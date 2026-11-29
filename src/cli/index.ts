@@ -11,6 +11,7 @@ import { csvSourceStatsCommand } from "./csv-source-stats";
 import { csvViewsCommand } from "./csv-views";
 import { deleteCsvAnalyticsEntryCommand } from "./delete-csv-analytics-entry";
 import { deploymentsCommand } from "./deployments";
+import { expenseAnalysisCommand } from "./expense-analysis";
 import { expenseTopSpendersCommand } from "./expense-top-spenders";
 import { explainRuleCommand } from "./explain-rule";
 import { expenseCreateRuleCommand } from "./expense-create-rule";
@@ -125,6 +126,7 @@ const commands: Record<string, Command> = {
   "journal-reports": journalReportsCommand,
   "journal-templates": journalTemplatesCommand,
   "expense-top-spenders": expenseTopSpendersCommand,
+  "expense-analysis": expenseAnalysisCommand,
   "export-portfolio": exportPortfolioCommand,
   "consult-ticker": consultTickerCommand,
   "explain-rule": explainRuleCommand,

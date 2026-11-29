@@ -61,6 +61,7 @@ alongside its row here.
 | [`journal-templates`](#journal-templates) | read (writes with `set`/`enable`/`disable`/`delete`/`set-icon`/`clear-icon`) | no |
 | [`journal-combos`](#journal-combos) | read (writes with `set`/`delete`) | no |
 | [`expense-top-spenders`](#expense-top-spenders) | read | no |
+| [`expense-analysis`](#expense-analysis) | read | no |
 | [`explain-rule`](#explain-rule) | read | no |
 | [`expense-create-rule`](#expense-create-rule) | write | no |
 | [`normalize-icon-overrides`](#normalize-icon-overrides) | write (read with `--dry-run`) | no |
@@ -923,6 +924,41 @@ Top 5 by category:
 Blank vendor renders as `(unknown)`, blank category as `(uncategorised)`.
 **Exit** — 0; 1 if `--limit` isn't a positive integer.
 Source: [src/cli/expense-top-spenders.ts](src/cli/expense-top-spenders.ts)
+
+---
+
+## `expense-analysis`
+
+The Expense → Analysis section from a terminal: the ranked plain-English findings,
+recurring burn rate, and the top categories and merchants for one period. Same
+use-case, same statistics exclusions as the web screen.
+
+```
+npm run cli -- expense-analysis
+npm run cli -- expense-analysis --timeframe 6M --month 2026-10
+npm run cli -- expense-analysis --timeframe YTD --json
+```
+
+**Input** — `--timeframe` (`1M` default, `3M`, `6M`, `12M`, `YTD`; case-insensitive),
+`--month` (`YYYY-MM`, the period's last month; default is the last complete month),
+`--json` (no value; prints the whole `ExpenseAnalysis` payload).
+**Calls** — `analyzeExpenses(request, deps.expenseRepo, { excludedCategories })`.
+**Output** — a header, then one line per finding (`[alert  ]`, `[warning]`, `[info   ]`),
+then the top 5 categories and merchants:
+
+```
+Expense analysis — 1M, Oct 2026
+  Spent $3,412.08
+  Recurring: 6 active, $96.41/month, $1,156.92/year
+
+Findings (4):
+  [alert  ] Travel was $1,500 in Oct 2026 — 275% ($1,100) above its usual $400 a month (5.5σ over 12 months).
+  [warning] Netflix increased from $15.49 to $22.99 (+48%). That's $90.00 more a year.
+```
+
+**Exit** — 0; 1 when `--timeframe` or `--month` is invalid. Unlike the web screen, which
+falls back to defaults on a bad `?tab=`/`?anchor=`, the CLI rejects it.
+Source: [src/cli/expense-analysis.ts](src/cli/expense-analysis.ts)
 
 ---
 

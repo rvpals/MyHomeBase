@@ -128,6 +128,9 @@ function renderSection(
         // the Transactions list, which is how the Journal's $ buttons link in.
         requestedDate={requestedDate}
         requestedDateWindowDays={requestedDateWindowDays}
+        // Analysis: ?tab= is the timeframe, ?anchor= the month it ends on.
+        requestedTab={requestedTab}
+        requestedAnchor={calendarAnchor}
       />
     );
   }

@@ -1762,10 +1762,20 @@ export const ICON_SLOTS: IconSlot[] = [
   },
   {
     id: "expense_section_charts",
-    label: "Charts and Analysis",
+    label: "Charts",
     group: "Expense sections",
-    where: "Expense → section panel → Charts and Analysis.",
+    where: "Expense → section panel → Charts.",
     defaultConcept: "chart",
+    wired: true,
+    namespace: "tree",
+  },
+  {
+    // Derived by `sectionSlotId` from the section slug `analysis`.
+    id: "expense_section_analysis",
+    label: "Analysis",
+    group: "Expense sections",
+    where: "Expense → section panel → Analysis.",
+    defaultConcept: "search",
     wired: true,
     namespace: "tree",
   },

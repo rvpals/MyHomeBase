@@ -10,6 +10,7 @@ import {
   MIN_STATEMENT_CLOSE_DAY,
 } from "./billing-cycle";
 import { AMOUNT_SIGN_MODES, RULE_ACTION_FIELDS, TRANSACTION_STATUSES } from "./types";
+import { ANALYSIS_TIMEFRAMES } from "./analysis-types";
 
 // zod is the single source of truth for every shape crossing a boundary (server
 // actions, CLI, CSV import).
@@ -252,4 +253,24 @@ export const postImportRuleSchema = z.object({
   actions: z.array(ruleActionSchema),
   createdAt: z.string(),
   updatedAt: z.string(),
+});
+
+// --- Analysis -------------------------------------------------------------
+
+/** One of the Analysis section's lookbacks (`1M`, `3M`, `6M`, `12M`, `YTD`). */
+export const analysisTimeframeSchema = z.enum(ANALYSIS_TIMEFRAMES);
+
+/** A YYYY-MM calendar month with a real month number. */
+export const analysisMonthSchema = z
+  .string()
+  .regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Expected a month as YYYY-MM");
+
+/**
+ * The strict shape of an Analysis request, for callers that want a hard error.
+ * The web screen and the CLI go through `parseAnalysisRequest` instead, which
+ * falls back to defaults per field rather than rejecting a stale link.
+ */
+export const analysisRequestSchema = z.object({
+  timeframe: analysisTimeframeSchema.default("1M"),
+  anchorMonth: analysisMonthSchema.optional(),
 });

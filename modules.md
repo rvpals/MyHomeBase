@@ -1100,6 +1100,16 @@ whole table.
 **Expense** (`expense`) — credit-card transactions imported from CSV, categorised
 by post-import rules, with a dashboard and charts. Library: `src/lib/expense`.
 
+The **Analysis** section (`/modules/expense/analysis`, `?tab=` timeframe `1M`/`3M`/`6M`/
+`12M`/`YTD`, `?anchor=` month) is a deterministic digest over the same rows: top categories
+and merchants against their trailing 3- and 6-month averages, per-category trend slopes
+(lifestyle creep), z-score spikes and large single charges, and recurring-charge detection
+with price-increase flags, all mapped to ranked plain-English `Insight`s. Entry point
+`analyzeExpenses` in `src/lib/expense/analysis.ts`; the steps are the `analysis-*.ts` files
+beside it. No LLM, no cache table — one read of `exp_transactions` per page load, like
+Charts. Also driveable as `expense-analysis` (CLI_registry.md). It opens on the **last
+complete month**, because the current one is nearly always part-imported.
+
 The **Transactions** section is one grid under a `ViewModeSwitch`: **All**, or grouped by
 **Account**, **Billing cycle**, **Vendor** or **Category**. Every grouping expands to the
 *same* grid — identical columns, row actions, selection, bulk edit and export — because it

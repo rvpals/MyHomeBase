@@ -8,6 +8,8 @@
 
 import { listNamedMappings } from "@/lib/csv-import";
 import {
+  analyzeExpenses,
+  parseAnalysisRequest,
   countUnprocessed,
   excludeCategoriesFromStats,
   excludeCategoryTotals,
@@ -27,6 +29,7 @@ import { listModuleSettingsFor } from "@/lib/module-settings";
 import { getModuleBySlug } from "@/lib/modules";
 import { deps } from "@/lib/wiring";
 import { ExpenseAccountsView } from "./expense-accounts-view";
+import { ExpenseAnalysisView } from "./expense-analysis-view";
 import { ExpenseChartsView } from "./expense-charts-view";
 import { ExpenseDashboardView } from "./expense-dashboard-view";
 import { ExpenseImportView } from "./expense-import-view";
@@ -57,6 +60,8 @@ function SectionBody({
   requestedGroupKey,
   requestedDate,
   requestedDateWindowDays,
+  requestedTab,
+  requestedAnchor,
 }: {
   section: ExpenseSection;
   prefillRuleName?: string;
@@ -66,6 +71,8 @@ function SectionBody({
   requestedGroupKey?: string;
   requestedDate?: string;
   requestedDateWindowDays?: number;
+  requestedTab?: string;
+  requestedAnchor?: string;
 }) {
   switch (section) {
     case "main": {
@@ -148,6 +155,20 @@ function SectionBody({
       );
     }
 
+    case "analysis":
+      // ?tab= is the timeframe and ?anchor= the month — the app's existing
+      // "which tab" and "which period" params. Invalid values fall back to the
+      // defaults inside the library rather than 404ing a stale link.
+      return (
+        <ExpenseAnalysisView
+          analysis={analyzeExpenses(
+            parseAnalysisRequest({ timeframe: requestedTab, anchorMonth: requestedAnchor }),
+            deps.expenseRepo,
+            { excludedCategories: loadSettings().statsExcludedCategories },
+          )}
+        />
+      );
+
     // Importing still *applies* the rules — that happens in the library
     // (`importExpenseCsv` / `runCleanupBatch`), not here. Only the editing UI
     // moved out, to the transaction-rules section.
@@ -195,6 +216,8 @@ export async function ExpenseSection({
   requestedGroupKey,
   requestedDate,
   requestedDateWindowDays,
+  requestedTab,
+  requestedAnchor,
 }: {
   section: ExpenseSection;
   /**
@@ -222,6 +245,10 @@ export async function ExpenseSection({
    */
   requestedDate?: string;
   requestedDateWindowDays?: number;
+  /** From ?tab= — the Analysis timeframe (`1M`, `3M`, `6M`, `12M`, `YTD`). */
+  requestedTab?: string;
+  /** From ?anchor= — the Analysis period's last month (YYYY-MM). */
+  requestedAnchor?: string;
 }) {
   // Defensive: an unknown section would otherwise crash on info.label. The route
   // already validates, so this only catches a future caller getting it wrong.
@@ -258,6 +285,8 @@ export async function ExpenseSection({
           requestedGroupKey={requestedGroupKey}
           requestedDate={requestedDate}
           requestedDateWindowDays={requestedDateWindowDays}
+          requestedTab={requestedTab}
+          requestedAnchor={requestedAnchor}
         />
       </div>
     </ExpenseShell>

@@ -46,8 +46,12 @@ function MainInstructions() {
             everything else refers to. Set a card up here first.
           </li>
           <li>
-            <strong className="text-ink">Charts and Analysis</strong> — spend by category, as a chart
-            and a table.
+            <strong className="text-ink">Charts</strong> — spend by category, as a chart and a
+            table.
+          </li>
+          <li>
+            <strong className="text-ink">Analysis</strong> — spikes, steady rises, subscriptions and
+            price increases, in plain English.
           </li>
           <li>
             <strong className="text-ink">Import Transaction</strong> — bring in a statement CSV, and
@@ -128,7 +132,7 @@ function MainInstructions() {
           </li>
           <li>
             <strong className="text-ink">By category</strong> is the same breakdown{" "}
-            <strong className="text-ink">Charts and Analysis</strong> shows in full, trimmed to the
+            <strong className="text-ink">Charts</strong> shows in full, trimmed to the
             top ten. Rows with no category are pooled as <Code>uncategorised</Code>.
           </li>
         </ul>
@@ -438,7 +442,7 @@ function SettingsInstructions() {
 
 function ChartsInstructions() {
   return (
-    <Section title="Charts and Analysis">
+    <Section title="Charts">
       <ul className="flex list-disc flex-col gap-1 pl-5">
         <li>
           Spend is grouped by <strong className="text-ink">category</strong>, so a transaction with
@@ -475,6 +479,49 @@ function ChartsInstructions() {
   );
 }
 
+function AnalysisInstructions() {
+  return (
+    <Section title="Analysis">
+      <ul className="flex list-disc flex-col gap-1 pl-5">
+        <li>
+          Everything here is <strong className="text-ink">worked out from your own history</strong>{" "}
+          with fixed rules — nothing is sent anywhere, and the same data always gives the same
+          findings.
+        </li>
+        <li>
+          It opens on the <strong className="text-ink">last complete month</strong>. The current
+          month is usually still being imported, and comparing a part-month with whole ones would
+          read as a fake drop.
+        </li>
+        <li>
+          A multi-month view (<Code>3M</Code>, <Code>6M</Code>, <Code>12M</Code>,{" "}
+          <Code>YTD</Code>) is compared <strong className="text-ink">per month</strong>: its monthly
+          average against the averages of the 3 and 6 months before it.
+        </li>
+        <li>
+          A <strong className="text-ink">spike</strong> is a month well above that category&apos;s
+          own last 12 months (more than 1.5 standard deviations is moderate, more than 2 is high).
+          A category needs 3 months of history first, and rises under $25 are never flagged.
+        </li>
+        <li>
+          A <strong className="text-ink">steady rise</strong> is a category climbing by more than
+          $15 a month over the last 6 months, with spend in at least 4 of them.
+        </li>
+        <li>
+          A <strong className="text-ink">subscription</strong> is a charge from one merchant in 3 or
+          more months, once a month, within 4 days of the same date. A price increase is reported
+          only when the earlier charges were a steady price — a utility bill that varies is
+          listed but never called a price hike.
+        </li>
+        <li>
+          Categories excluded under <strong className="text-ink">Settings</strong> (card payments,
+          transfers) are left out here, exactly as on the Home screen and Charts.
+        </li>
+      </ul>
+    </Section>
+  );
+}
+
 /** The instruction content for one section. */
 export function ExpenseInstructions({ section }: { section: ExpenseSection }) {
   return (
@@ -483,6 +530,7 @@ export function ExpenseInstructions({ section }: { section: ExpenseSection }) {
       {section === "transactions" && <TransactionsInstructions />}
       {section === "meta-data" && <MetaDataInstructions />}
       {section === "charts" && <ChartsInstructions />}
+      {section === "analysis" && <AnalysisInstructions />}
       {section === "import" && <ImportInstructions />}
       {section === "transaction-rules" && <TransactionRulesInstructions />}
       {section === "settings" && <SettingsInstructions />}

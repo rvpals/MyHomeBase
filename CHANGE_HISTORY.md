@@ -1,5 +1,47 @@
 # Change History
 
+## 2026-11-29 — Expense: a new Analysis section; Journal: bulk overwrite no longer closes on a stray click
+
+No migration, no `DEFAULT_MODULES` change, no dependency changes, no paid or outside service.
+
+### Expense → Analysis
+
+- **New section, Analysis**, between Charts and Import Transaction (`/modules/expense/analysis`).
+  "Charts and Analysis" is renamed to **Charts**; its page, instructions and icon slot label
+  follow.
+- **Timeframe chips** `1M` / `3M` / `6M` / `12M` / `YTD` and a month picker with ‹ › steps.
+  Both live in the URL (`?tab=`, `?anchor=`), so every view is bookmarkable. It opens on the
+  **last complete month**, since the current one is usually still being imported.
+- **Findings banner:** the top 5 ranked plain-English findings as cards (alert / warning /
+  info), each linking to the transactions behind it; "Show all" reveals the rest.
+- **Cards below:** spend over time (total plus the top 4 categories), categories this period
+  vs their 3- and 6-month averages, recurring charges and subscriptions, biggest merchants,
+  and unusually large single charges.
+- **What counts as a finding:** a spike is a month more than 1.5σ (moderate) or 2σ (high)
+  above the category's own last 12 months, once it has 3 months of history and the rise is
+  $25 or more. A steady rise is a category climbing over $15/month across 6 months with spend
+  in at least 4. A subscription is one merchant charging monthly, in 3+ months, within 4 days
+  of the same date; a price increase is flagged only when earlier charges were a steady price.
+- **Deterministic and local:** fixed rules over your own rows, one read of `exp_transactions`
+  per page load, no cache table, no LLM. Statistics-excluded categories (Settings) are left
+  out, as on Home and Charts.
+- **Library:** `analyzeExpenses` in `src/lib/expense/analysis.ts`, with the steps in
+  `analysis-period`, `-spend`, `-trends`, `-anomalies`, `-recurring` and `-digest`, each with
+  a Vitest file. Generic `mean`, `sampleStandardDeviation`, `zScore` and
+  `linearRegressionSlope` in the new `src/lib/shared/statistics.ts`.
+- **CLI:** `expense-analysis [--timeframe 1M|3M|6M|12M|YTD] [--month YYYY-MM] [--json]`.
+- **New component `InsightCard`:** one ranked finding with a coloured left edge, state glyph,
+  sentence, optional metric and drill-down link.
+- **Icons:** new icon slot `expense_section_analysis` ("Analysis", seeded on `search`).
+- **Phone:** stat tiles and finding cards fall to one column, the chips wrap, and the grids
+  use their compact card layout.
+
+### Journal
+
+- **Bulk overwrite** no longer closes when you click the dimmed area outside it, so a stray
+  click can't throw away the fields you've filled in. Escape and ✕ still close it.
+- **`Modal`:** new `closeOnOverlayClick` prop (default `true`) behind that.
+
 ## 2026-11-28 — Journal: "Show interesting person info" in the entry viewer
 
 No migration, no `DEFAULT_MODULES` change, no dependency changes.

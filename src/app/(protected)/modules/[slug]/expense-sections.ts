@@ -11,6 +11,7 @@ export const EXPENSE_SECTIONS = [
   "transactions",
   "meta-data",
   "charts",
+  "analysis",
   "import",
   "transaction-rules",
   "settings",
@@ -38,8 +39,13 @@ export const EXPENSE_SECTION_INFO: Record<ExpenseSection, { label: string; descr
       "The credit cards, categories and rule types everything else refers to.",
   },
   charts: {
-    label: "Charts and Analysis",
+    label: "Charts",
     description: "Where the money went, by category — and how this month compares to last.",
+  },
+  analysis: {
+    label: "Analysis",
+    description:
+      "Spikes, steady rises, subscriptions and price hikes — worked out from your own history.",
   },
   import: {
     label: "Import Transaction",
@@ -61,6 +67,7 @@ export const EXPENSE_SECTION_ICONS: Record<ExpenseSection, string> = {
   transactions: "list",
   "meta-data": "database",
   charts: "chart",
+  analysis: "search",
   import: "upload",
   "transaction-rules": "clip",
   settings: "sliders",
@@ -88,6 +95,21 @@ export function expenseSectionHref(section: ExpenseSection): string {
 export function expenseGroupHref(groupBy: string, groupKey: string): string {
   const params = new URLSearchParams({ groupBy, group: groupKey });
   return `${expenseSectionHref("transactions")}?${params.toString()}`;
+}
+
+/**
+ * A link to the Analysis section for one timeframe ending on one month.
+ *
+ * `?tab=` and `?anchor=` are the app's existing "which tab" and "which period"
+ * params, not new names for the same ideas. Either is omitted when absent, so the
+ * bare section URL opens on the library's defaults (1M, last complete month).
+ */
+export function expenseAnalysisHref(timeframe?: string, anchorMonth?: string): string {
+  const params = new URLSearchParams();
+  if (timeframe) params.set("tab", timeframe);
+  if (anchorMonth) params.set("anchor", anchorMonth);
+  const query = params.toString();
+  return `${expenseSectionHref("analysis")}${query ? `?${query}` : ""}`;
 }
 
 /**

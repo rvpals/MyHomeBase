@@ -187,6 +187,35 @@ export {
 } from "./month-breakdown";
 export { excludeCategoriesFromStats, excludeCategoryTotals } from "./statistics";
 export {
+  ANALYSIS_TIMEFRAMES,
+  type AnalysisPeriod,
+  type AnalysisRequest,
+  type AnalysisTimeframe,
+  type CategorySpike,
+  type CategoryTrend,
+  type ExpenseAnalysis,
+  type Insight,
+  type InsightCategory,
+  type InsightMetric,
+  type InsightSeverity,
+  type InsightSubject,
+  type MonthlyAmount,
+  type RecurringCharge,
+  type RecurringSummary,
+  type SpendComparison,
+  type SpikeSeverity,
+  type TransactionOutlier,
+} from "./analysis-types";
+export { analysisMonthSchema, analysisRequestSchema, analysisTimeframeSchema } from "./schema";
+export {
+  DEFAULT_ANALYSIS_TIMEFRAME,
+  defaultAnchorMonth,
+  parseAnalysisRequest,
+  resolveAnalysisPeriod,
+} from "./analysis-period";
+export { analyzeExpenses, type AnalyzeExpensesOptions } from "./analysis";
+export { formatPercent, formatWholeDollars } from "./analysis-digest";
+export {
   DEFAULT_EXPENSE_DATE_WINDOW_DAYS,
   MAX_EXPENSE_DATE_WINDOW_DAYS,
   buildExpensesOnDateView,

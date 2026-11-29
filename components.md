@@ -143,6 +143,7 @@ belongs in `src/components/` as usual.
 | [`UsageMeter`](#usagemeter) | A stat tile whose value is part of a known total | [src/components/usage-meter.tsx](src/components/usage-meter.tsx) | no |
 | [`Progress3D`](#progress3d) | **Any progress bar** — work underway, 0..max | [src/components/progress-3d.tsx](src/components/progress-3d.tsx) | no |
 | [`RankBar`](#rankbar) | **One row of a ranked list** — magnitude relative to the biggest | [src/components/rank-bar.tsx](src/components/rank-bar.tsx) | no |
+| [`InsightCard`](#insightcard) | **One ranked plain-English finding** — info / warning / alert, with a drill-down link | [src/components/insight-card.tsx](src/components/insight-card.tsx) | yes |
 | [`TaxonomyIcon`](#taxonomyicon) | **A tag/category/vendor's uploaded icon** — plus `TaxonomyChip` and `TaxonomyChipRow` for the labelled forms | [src/components/taxonomy-icon.tsx](src/components/taxonomy-icon.tsx) | no |
 | [`JournalViewer`](#journalviewer) | Full detail sheet for one journal entry | [src/components/journal-viewer.tsx](src/components/journal-viewer.tsx) | yes |
 | [`EncryptionPrompt`](#encryptionprompt) | **Password prompt for an encrypted journal entry** — unlock, encrypt, or confirm-before-decrypting | [src/components/encryption-prompt.tsx](src/components/encryption-prompt.tsx) | yes |
@@ -4354,6 +4355,50 @@ fraction of the whole", and only up to 5 slices.
 
 **Used by:** Investments allocation and dividend-income breakdown —
 [stock-positions-view.tsx](src/app/(protected)/modules/[slug]/stock-positions-view.tsx).
+
+---
+
+## InsightCard
+
+**One plain-English finding**, ranked by severity: a 4px coloured left edge and a state
+glyph, a title, one sentence, an optional metric line and an optional link to the rows
+behind it. Pure presentation — it never decides what a finding is or how severe.
+
+- **Source:** [src/components/insight-card.tsx](src/components/insight-card.tsx)
+- **Import:** `import { InsightCard } from "@/components/insight-card";`
+- **Client component:** yes (its glyph is a `TreeIcon`, which reads the icon set)
+
+| Prop | Type | Notes |
+|------|------|-------|
+| `severity` | `"info" \| "warning" \| "alert"` | Colours the edge and glyph. `alert` is `red-400`, `warning` `amber-300` — semantic and literal, by the same rule as gain/loss red and green (design.md → *The token system*). `info` takes the theme accent (`brass`). |
+| `title` | `string` | One line. |
+| `description` | `string` | The finding as a full sentence. |
+| `metric?` | `ReactNode` | A short figure line, e.g. `$640 vs $450 · +42%`. |
+| `href?` | `string` | Renders a "View transactions →" text link. Omit for a finding with nothing to drill into. |
+| `linkLabel?` | `string` | Overrides the link text. |
+| `className?` | `string` | Merged last. |
+
+```tsx
+<InsightCard
+  severity="warning"
+  title="Netflix raised its price"
+  description="Netflix increased from $15.49 to $22.99 (+48%). That's $90.00 more a year."
+  metric="$23 vs $15 · +48%"
+  href={expenseGroupHref("vendor", vendorGroupKeyForName("NETFLIX"))}
+/>
+```
+
+**It's a calm card, not a button.** Hairline border plus `.card-raised`; the link is a
+plain text link. The whole card is not a target, so it does not take the offset shadow.
+
+**The glyphs are state glyphs, not slots** — `info` / `warning` say what *kind* of finding
+this is, the same category as a row action's glyph, so they stay bare `TreeIcon` names.
+
+**Lay several out with a responsive grid at the call site** (`grid gap-3 lg:grid-cols-2
+xl:grid-cols-3`); the card fills its cell and falls to one column on a phone.
+
+**Used by:** Expense → Analysis's digest banner
+([expense-analysis-view.tsx](src/app/(protected)/modules/[slug]/expense-analysis-view.tsx)).
 
 ---
 
