@@ -34,6 +34,7 @@ import { listClipsForEntryAction } from "./clips-actions";
 import { listPersonsForEntryAction } from "./journal-person-actions";
 import { EntryClipsDialog } from "./clips-entry-clips-dialog";
 import { JournalDayExpenses } from "./journal-day-expenses";
+import { JournalPersonAges } from "./journal-person-ages";
 import { JournalEntryEditor } from "./journal-entry-editor";
 import { JournalPhotosCard } from "./journal-photos-card";
 
@@ -226,6 +227,8 @@ export function JournalEntryFullViewer({
   // here — `JournalDayExpenses` reads the rows when it mounts, the same split
   // the clips dialog uses.
   const [isExpensesOpen, setIsExpensesOpen] = useState(false);
+  // The "Show interesting person info" dialog — same flag-only split.
+  const [isPersonAgesOpen, setIsPersonAgesOpen] = useState(false);
   const [error, setError] = useState<string | undefined>(undefined);
 
   // Re-read whenever the edit form closes as well as on mount, because the edit
@@ -575,6 +578,7 @@ export function JournalEntryFullViewer({
           // Omitted entirely for a reader without the Expense module, which is
           // how JournalViewer decides not to draw the button at all.
           onOpenExpenses={canSeeExpense ? () => setIsExpensesOpen(true) : undefined}
+          onOpenPersonAges={() => setIsPersonAgesOpen(true)}
           previousHref={previousHref}
           previousDate={neighbors.previous?.date}
           nextHref={nextHref}
@@ -737,6 +741,10 @@ export function JournalEntryFullViewer({
 
       {isExpensesOpen && (
         <JournalDayExpenses date={entry.date} onClose={() => setIsExpensesOpen(false)} />
+      )}
+
+      {isPersonAgesOpen && (
+        <JournalPersonAges date={entry.date} onClose={() => setIsPersonAgesOpen(false)} />
       )}
     </div>
   );

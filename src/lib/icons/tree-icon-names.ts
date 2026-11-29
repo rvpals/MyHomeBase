@@ -167,6 +167,10 @@ export const TREE_ICON_NAMES = [
   // saying what is being added. Nothing else in this list means *duplicate*, and
   // a clone's whole claim is that the new thing starts as a copy of an old one.
   "copy",
+  // Journal's "Show interesting person info" button in the entry viewer — one
+  // round face. Deliberately not `users` (two people: Admin's user management)
+  // and not `musician` (a bust, already Music's Artists tab).
+  "face",
 ] as const;
 
 /** One concept `TreeIcon` can draw. */

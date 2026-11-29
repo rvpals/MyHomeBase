@@ -1,5 +1,22 @@
 # Change History
 
+## 2026-11-28 — Journal: "Show interesting person info" in the entry viewer
+
+No migration, no `DEFAULT_MODULES` change, no dependency changes.
+
+- **Entry viewer:** a new face button right after the $ button, with the hint "Show
+  interesting person info". It opens a dialog listing every person in the app with their
+  age on the entry's date as "7 years 3 months 12 days", oldest first, with each person's
+  headshot and a *Birthday* badge when the date is their birthday. People with no date of
+  birth, or not yet born on that date, are left out. A person born that very day shows
+  "Born this day".
+- **Entry viewer footer, reordered:** Edit, Lock/Unlock, Encrypt/Decrypt, Clone, Delete,
+  Print — Print moved from first to last, and Clone from beside Edit to after Encrypt.
+- **Library:** `personAgesOnDate` and `formatPersonAge` in `src/lib/journal/person-ages.ts`.
+  A Feb 29 birthday turns over on 1 Mar in a non-leap year.
+- **Icons:** new tree glyph `face` and icon slot `journal_entry_person_ages` ("Person info
+  on this date").
+
 ## 2026-11-28 (late night) — Journal: Persons; location chips on entries; sharper archive photo on Home
 
 **Migration 0189** (new tables `jrn_persons`, `jrn_entry_persons`, existing `jrn_` prefix).

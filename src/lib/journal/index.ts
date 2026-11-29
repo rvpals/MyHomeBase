@@ -408,6 +408,8 @@ export {
   personInitials,
 } from "./persons";
 export type { PersonTagMappingPreview } from "./persons";
+export { personAgesOnDate, formatPersonAge } from "./person-ages";
+export type { PersonAgeOnDate } from "./person-ages";
 export { savePersonSchema, defaultPersonDisplayName } from "./schema";
 export type { SavePersonInput } from "./schema";
 export type { JournalPersonRepository } from "./ports";

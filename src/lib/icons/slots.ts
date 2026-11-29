@@ -833,6 +833,15 @@ export const ICON_SLOTS: IconSlot[] = [
     wired: true,
     namespace: "tree",
   },
+  {
+    id: "journal_entry_person_ages",
+    label: "Person info on this date",
+    group: "Journal sections",
+    where: "Journal → entry viewer → the face button beside the $ button.",
+    defaultConcept: "face",
+    wired: true,
+    namespace: "tree",
+  },
   // --- Journal reports (migration 0132) -----------------------------------
   //
   // A group of their own rather than more "Journal cards" entries: these mark

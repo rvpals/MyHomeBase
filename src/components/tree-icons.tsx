@@ -981,6 +981,18 @@ const Money: IconComponent = (props) => (
   </svg>
 );
 
+/* A face seen head-on: a circle, two eyes, a smile. The Journal entry viewer's
+   "Show interesting person info" button, beside the $ coin. Eyes are small filled
+   dots rather than strokes so they survive at 16px. */
+const Face: IconComponent = (props) => (
+  <svg {...shared} {...props}>
+    <circle cx="12" cy="12" r="8.5" />
+    <circle cx="9.2" cy="10" r="0.9" fill="currentColor" stroke="none" />
+    <circle cx="14.8" cy="10" r="0.9" fill="currentColor" stroke="none" />
+    <path d="M8.6 14a4 4 0 0 0 6.8 0" />
+  </svg>
+);
+
 const TREE_ICONS = {
   flash: Flash,
   note: Note,
@@ -1050,6 +1062,7 @@ const TREE_ICONS = {
   rocket: RocketLaunch,
   lock: Lock,
   copy: Copy,
+  face: Face,
 } as const satisfies Record<TreeIconConcept, IconComponent>;
 
 /**

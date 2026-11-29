@@ -41,6 +41,8 @@ const CLIP_SLOT = getIconSlot("clips_linked_badge")!;
 // the running shoe next to it, because it points at another module's reading of
 // the same date; the shoe predates the slot registry.
 const EXPENSES_SLOT = getIconSlot("journal_entry_expenses")!;
+// The face after the $ — "Show interesting person info" (ages on this date).
+const PERSON_AGES_SLOT = getIconSlot("journal_entry_person_ages")!;
 
 export interface JournalViewerProps {
   entry: JournalEntry;
@@ -179,6 +181,13 @@ export interface JournalViewerProps {
    * `onOpenClips`: without a handler there is nowhere to go.
    */
   onOpenExpenses?: () => void;
+  /**
+   * Opens the caller's "Show interesting person info" dialog — every person's
+   * age on this entry's date. Draws a face button right after the $ button.
+   * A callback for the same reason as `onOpenExpenses`: the dialog opens over
+   * the entry and the caller does the fetching. Omit it to hide the button.
+   */
+  onOpenPersonAges?: () => void;
   /** Disables the actions while the caller is working. */
   isBusy?: boolean;
   /** Caller-supplied classes, merged last so they win. */
@@ -386,6 +395,7 @@ export function JournalViewer({
   photosSlot,
   calendarHref,
   onOpenExpenses,
+  onOpenPersonAges,
   isBusy = false,
   className = "",
 }: JournalViewerProps) {
@@ -459,6 +469,17 @@ export function JournalViewer({
               className="no-print shrink-0"
             >
               <SlotIcon slot={EXPENSES_SLOT} className="h-5 w-5" />
+            </Button>
+          )}
+          {onOpenPersonAges && (
+            <Button
+              onClick={onOpenPersonAges}
+              size="sm"
+              title="Show interesting person info"
+              ariaLabel="Show interesting person info"
+              className="no-print shrink-0"
+            >
+              <SlotIcon slot={PERSON_AGES_SLOT} className="h-5 w-5" />
             </Button>
           )}
           {entry.isPinned && (
@@ -707,39 +728,13 @@ export function JournalViewer({
 
       {hasActions && (
         <footer className="border-t border-line pt-4">
+          {/* Order: Edit, Lock/Unlock, Encrypt/Decrypt, Clone, Delete, Print. */}
           <div className="no-print flex flex-wrap items-center gap-2">
-            {onPrint && (
-              <Button size="sm" variant="secondary" onClick={onPrint} disabled={isBusy}>
-                Print / Save PDF
-              </Button>
-            )}
             {onEdit && (
               // Editing a locked entry is rejected by the updateEntry use-case,
               // so the button is disabled rather than failing after the click.
               <Button size="sm" onClick={onEdit} disabled={isBusy || entry.isLocked}>
                 Edit
-              </Button>
-            )}
-            {/* Clone sits beside Edit because the two are the pair a reader
-                chooses between on an entry they want more of: change this one,
-                or start another like it.
-
-                Deliberately NOT disabled on a locked entry, unlike every other
-                button in this row. A lock guards edits to *this* entry; cloning
-                reads fields already on screen and writes a separate new one, so
-                there is nothing here for the lock to protect. The hint says what
-                comes across, because "Clone" alone doesn't say that the date and
-                the writing are left for you to fill in. */}
-            {onClone && (
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={onClone}
-                disabled={isBusy}
-                title="Cloning existing entry to a new entry by copying some data over — its title, place, categories, tags and locations. The date and time are set to now and the content starts blank."
-              >
-                <SlotIcon slot={CLONE_ACTION_SLOT} className="h-4 w-4" />
-                Clone
               </Button>
             )}
             {onToggleLock && (
@@ -790,6 +785,24 @@ export function JournalViewer({
                 Remove encryption
               </Button>
             )}
+            {/* Deliberately NOT disabled on a locked entry, unlike Edit, Encrypt
+                and Delete. A lock guards edits to *this* entry; cloning reads
+                fields already on screen and writes a separate new one, so there
+                is nothing here for the lock to protect. The hint says what comes
+                across, because "Clone" alone doesn't say that the date and the
+                writing are left for you to fill in. */}
+            {onClone && (
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={onClone}
+                disabled={isBusy}
+                title="Cloning existing entry to a new entry by copying some data over — its title, place, categories, tags and locations. The date and time are set to now and the content starts blank."
+              >
+                <SlotIcon slot={CLONE_ACTION_SLOT} className="h-4 w-4" />
+                Clone
+              </Button>
+            )}
             {onDelete && !isConfirmingDelete && (
               <Button
                 size="sm"
@@ -812,6 +825,11 @@ export function JournalViewer({
                   Cancel
                 </Button>
               </span>
+            )}
+            {onPrint && (
+              <Button size="sm" variant="secondary" onClick={onPrint} disabled={isBusy}>
+                Print / Save PDF
+              </Button>
             )}
             {entry.isLocked && (onDelete || onEdit) && !isConfirmingDelete && (
               <span className="text-xs text-muted">Unlock the entry to edit or delete it.</span>
