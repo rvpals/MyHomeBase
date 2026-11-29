@@ -1271,6 +1271,7 @@ site change: a `Modal` you already render picks it up.
 | `onClose` | `() => void` | Fired by Escape, an overlay click, and the ✕. |
 | `size?` | `"sm" \| "md" \| "lg" \| "full" \| "window"` | Default `"md"` (`max-w-2xl`). `"full"` fills the viewport edge to edge and is the one size that neither drags nor takes the frame; `"window"` is the floating variant, **sized to its content** and capped at 56rem / 85vh (below). |
 | `isBusy?` | `boolean` | Suppresses Escape / overlay-click / ✕ while a write is in flight. |
+| `closeOnOverlayClick?` | `boolean` | Default `true`. Pass `false` so a click on the dimmed overlay does nothing, for a dialog holding a lot of unsaved input (Journal's bulk overwrite). Escape and the ✕ still close it. |
 | `onMinimize?` | `() => void` | When given, the header grows a `_` button left of maximize — the window-chrome trio `_ ▢ ✕`. For a dialog that shrinks rather than closes; see [`FloatingWindow`](#floatinglayer). Omitted for most dialogs on purpose: a confirmation you can park is one you can lose. |
 | `isNonModal?` | `boolean` | Drops the scrim, the scroll lock and the focus trap, so the page behind stays visible **and usable**, and the panel takes `.dialog-frame-floating` (a deeper cast than the usual `.dialog-frame`) to separate itself. For the floating layer only — a floating accessory is not a dialog you answer and dismiss. Escape and the ✕ still close it. |
 | `className?` | `string` | Applied to the panel, merged last. |

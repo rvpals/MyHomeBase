@@ -82,6 +82,13 @@ export interface ModalProps {
    */
   isBusy?: boolean;
   /**
+   * Set to `false` so a click on the dimmed overlay does nothing. For a dialog
+   * holding a lot of unsaved input (Journal's bulk overwrite), where one stray
+   * click outside the panel would throw all of it away. Escape and the ✕ still
+   * close it. Defaults to `true`.
+   */
+  closeOnOverlayClick?: boolean;
+  /**
    * When supplied, the header grows a `_` button left of maximize, giving the
    * window-chrome trio `_ ▢ ✕`. For a dialog that shrinks to a puck rather than
    * closing — see [`FloatingWindow`](components.md#floatinglayer).
@@ -164,6 +171,7 @@ export function Modal({
   onClose,
   size = "md",
   isBusy = false,
+  closeOnOverlayClick = true,
   onMinimize,
   isNonModal = false,
   className = "",
@@ -401,7 +409,7 @@ export function Modal({
         pressStartedOnOverlay.current = false;
         // A non-modal panel has no overlay to click, so there is nothing to dismiss
         // on: the reader is expected to keep using the page behind it.
-        if (isNonModal) return;
+        if (isNonModal || !closeOnOverlayClick) return;
         if (startedOnOverlay && event.target === event.currentTarget && !isBusy) onClose();
       }}
     >

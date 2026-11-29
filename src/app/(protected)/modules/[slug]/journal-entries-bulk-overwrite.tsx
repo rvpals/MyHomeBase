@@ -199,6 +199,7 @@ export function JournalEntriesBulkOverwrite({
       description={`${selected.length} ${selected.length === 1 ? "entry" : "entries"} selected. Every field you tick is replaced outright — what these entries hold now is discarded, whether or not you can see it on the rows.`}
       onClose={onCancel}
       isBusy={isSaving}
+      closeOnOverlayClick={false}
       footer={
         <>
           <Button variant="secondary" onClick={onCancel} disabled={isSaving}>
