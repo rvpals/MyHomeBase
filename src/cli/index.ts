@@ -32,6 +32,7 @@ import { importRecipesCsvCommand } from "./import-recipes-csv";
 import { importJournalIcsCommand } from "./import-journal-ics";
 import { journalCalendarCommand } from "./journal-calendar";
 import { journalCombosCommand } from "./journal-combos";
+import { journalPersonsCommand } from "./journal-persons";
 import { journalCloneCommand } from "./journal-clone";
 import { journalBulkEditCommand } from "./journal-bulk-edit";
 import { journalSameDateCommand } from "./journal-same-date";
@@ -117,6 +118,7 @@ const commands: Record<string, Command> = {
   "journal-calendar": journalCalendarCommand,
   "journal-clone": journalCloneCommand,
   "journal-combos": journalCombosCommand,
+  "journal-persons": journalPersonsCommand,
   "journal-same-date": journalSameDateCommand,
   "journal-taxonomy": journalTaxonomyCommand,
   "journal-topics": journalTopicsCommand,

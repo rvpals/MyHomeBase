@@ -59,6 +59,7 @@ import { SqliteInvestmentAccountRepository } from "./investment-accounts/reposit
 import { SharpIconImageProcessor } from "./icons/image-processor";
 import { SqliteIconOverridesRepository } from "./icons/repository";
 import { SqliteJournalRepository } from "./journal/repository";
+import { SqliteJournalPersonRepository } from "./journal/person-repository";
 import { SqliteSavedLocationRepository as SqliteSysLocationRepository } from "./sys-locations/repository";
 import { SqliteJournalReportRepository } from "./journal-reports/repository";
 import { NodePhotoFileStore } from "./journal-photos/file-store";
@@ -281,6 +282,9 @@ export const deps = {
   // lazily imported — see the class comment for why that matters on the NAS.
   carouselImageProcessor: new SharpCarouselImageProcessor(),
   journalRepo: new SqliteJournalRepository(db),
+  // Journal persons and their entry links (migration 0189). Its own port: person
+  // links are not part of the entry aggregate, so entry writes never touch it.
+  journalPersonRepo: new SqliteJournalPersonRepository(db),
   // The application-wide saved-location library (migration 0140), behind
   // Admin → Locations. These places belong to no module, which is why they are
   // sys_ tables rather than a module's; the journal's own jrn_location* family

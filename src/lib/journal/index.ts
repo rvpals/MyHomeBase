@@ -389,6 +389,30 @@ export {
 } from "./import-review";
 export { normalizeEntryTime } from "./time";
 
+// Persons (migration 0189) — the people an entry is about, the per-entry links,
+// and the Meta Data card's "Map existing tag → person" tool.
+export {
+  MAX_PERSON_HEADSHOT_BYTES,
+  listPersons,
+  createPerson,
+  updatePerson,
+  deletePerson,
+  setPersonHeadshot,
+  clearPersonHeadshot,
+  getPersonHeadshot,
+  listPersonsForEntry,
+  setEntryPersons,
+  previewPersonTagMapping,
+  linkPersonToEntries,
+  searchPersons,
+  personInitials,
+} from "./persons";
+export type { PersonTagMappingPreview } from "./persons";
+export { savePersonSchema, defaultPersonDisplayName } from "./schema";
+export type { SavePersonInput } from "./schema";
+export type { JournalPersonRepository } from "./ports";
+export type { JournalPerson, JournalPersonTagMatch, JournalPersonEntryLink } from "./types";
+
 // Metadata backup and restore — the categories, tags, icons, templates, filters
 // and preferences behind the Meta Data section's "Back up all meta data" button.
 // Entries are not part of this; they have the CSV path above.

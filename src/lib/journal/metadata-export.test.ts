@@ -287,6 +287,8 @@ function bundleOf(overrides: Partial<JournalMetadataBundle> = {}): JournalMetada
     // Required on `z.output` even though a JSON backup on disk may omit it — a
     // defaulted field is always present once parsed (migration 0177).
     combos: [],
+    // Same, for migration 0189.
+    persons: [],
     preferences: null,
     ...overrides,
   };

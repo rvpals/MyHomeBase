@@ -29,6 +29,42 @@ export function readImageFileAsBase64(file: File): Promise<string> {
 }
 
 /**
+ * Shrinks a picked photo to fit `maxEdge` pixels on its longer side and re-encodes
+ * it as JPEG, returning bare base64 — the person headshot upload (migration 0189).
+ *
+ * Done in the browser because a phone photo is several megabytes and a headshot
+ * shown at 80px needs a few dozen kilobytes; uploading the original would bust
+ * the server's cap for no visible gain. A picture already smaller than `maxEdge`
+ * is re-encoded at its own size, never enlarged.
+ */
+export function downscaleImageFileToJpegBase64(file: File, maxEdge = 512): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const scale = Math.min(1, maxEdge / Math.max(image.naturalWidth, image.naturalHeight));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      const context = canvas.getContext("2d");
+      if (!context) {
+        reject(new Error("This browser could not resize the picture."));
+        return;
+      }
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+      resolve(dataUrl.slice(dataUrl.indexOf(",") + 1));
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error("That file could not be read as a picture."));
+    };
+    image.src = objectUrl;
+  });
+}
+
+/**
  * Where a prefill template's icon is served from, or undefined when it has none
  * (migration 0176).
  *

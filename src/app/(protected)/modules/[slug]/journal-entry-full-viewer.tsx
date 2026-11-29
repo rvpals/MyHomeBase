@@ -14,6 +14,7 @@ import {
   type EntryLocation,
   type JournalEntry,
   type JournalEntryNeighbors,
+  type JournalPerson,
   type JournalPreferences,
   type JournalTaxonomyCombo,
 } from "@/lib/journal";
@@ -22,12 +23,15 @@ import {
   deleteJournalEntryAction,
   encryptJournalEntryAction,
   removeJournalEntryEncryptionAction,
+  savedLocationDetailsAction,
   setEntryLockAction,
 } from "./journal-actions";
+import type { SavedLocation } from "@/lib/sys-locations";
 import { journalEntriesFilterHref } from "./journal-shared";
 // Clips, read here because `JournalViewer` is a shared component and may not
 // fetch. `src/lib/journal` still knows nothing about clips — see migration 0155.
 import { listClipsForEntryAction } from "./clips-actions";
+import { listPersonsForEntryAction } from "./journal-person-actions";
 import { EntryClipsDialog } from "./clips-entry-clips-dialog";
 import { JournalDayExpenses } from "./journal-day-expenses";
 import { JournalEntryEditor } from "./journal-entry-editor";
@@ -244,6 +248,55 @@ export function JournalEntryFullViewer({
       cancelled = true;
     };
   }, [entry.id, isEditing, isClipsOpen]);
+
+  // The entry's people (migration 0189), for Misc Info. Read here for the same
+  // reason as the clip count, and re-read when the edit form closes, since that
+  // is where people are added and removed.
+  const [persons, setPersons] = useState<JournalPerson[]>([]);
+  useEffect(() => {
+    if (isEditing) return;
+    let cancelled = false;
+    void listPersonsForEntryAction(entry.id).then((result) => {
+      // A failure is left silent, as with clips: no People row draws, and the
+      // entry itself is still perfectly readable.
+      if (!cancelled && result.ok && result.persons) setPersons(result.persons);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [entry.id, isEditing]);
+
+  // The library places this entry's pins link to, for the Locations card's
+  // category/tag chips. Read here, not in `JournalViewer`, for the reason the
+  // clip count is: that component is shared and may not fetch.
+  //
+  // Keyed on the joined ids so an edit that adds or drops a library pin re-reads,
+  // while a re-render with the same pins does not. A failure is silent — the
+  // card falls back to names only, which is what it showed before.
+  const [savedPlaces, setSavedPlaces] = useState<Record<number, SavedLocation>>({});
+  const [locationCategoryIcons, setLocationCategoryIcons] = useState<Record<string, string>>({});
+  const [locationTagIcons, setLocationTagIcons] = useState<Record<string, string>>({});
+  const savedLocationIdsKey = entry.locations
+    .map((location) => location.savedLocationId)
+    .filter((id): id is number => id !== undefined)
+    .join(",");
+
+  useEffect(() => {
+    if (savedLocationIdsKey === "") return;
+    let cancelled = false;
+    const ids = savedLocationIdsKey.split(",").map(Number);
+
+    void savedLocationDetailsAction(ids).then((result) => {
+      if (cancelled || !result.ok) return;
+      setSavedPlaces(result.places ?? {});
+      setLocationCategoryIcons(result.categoryIcons ?? {});
+      setLocationTagIcons(result.tagIcons ?? {});
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [savedLocationIdsKey]);
 
   // --- encryption (migration 0131) -------------------------------------------
   //
@@ -513,6 +566,9 @@ export function JournalEntryFullViewer({
           onClone={handleClone}
           onShowLocation={(location) => setMapView({ kind: "one", location })}
           onShowAllLocations={() => setMapView({ kind: "all" })}
+          savedLocations={savedPlaces}
+          locationCategoryIcons={locationCategoryIcons}
+          locationTagIcons={locationTagIcons}
           onToggleLock={handleToggleLock}
           onDelete={handleDelete}
           calendarHref={calendarHref}
@@ -524,6 +580,7 @@ export function JournalEntryFullViewer({
           nextHref={nextHref}
           nextDate={neighbors.next?.date}
           clipCount={clipCount}
+          persons={persons}
           onOpenClips={() => setIsClipsOpen(true)}
           categoryIcons={categoryIcons}
           tagIcons={tagIcons}

@@ -47,6 +47,7 @@ export {
   generateMissingLocationTaxonomyIcons,
   getLocationTaxonomyIcon,
   getSavedLocation,
+  getSavedLocationsByIds,
   listLocationCategories,
   listLocationTags,
   listSavedLocations,

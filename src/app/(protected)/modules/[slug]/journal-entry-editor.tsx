@@ -11,8 +11,8 @@
 //   Main        [New: prefill template] Date, Time, Title, Categories, Tags, Content
 //   Location &  Weather (fetch buttons + typed reading), Place name, location
 //   Weather     picker (list, search, library, map)
-//   Misc        Edit: clips (attach/detach immediately) and read-only entry details.
-//               New:  empty — there is no entry yet for any of it to describe.
+//   Misc        Both: People (migration 0189), saved with the entry by Save.
+//               Edit: clips (attach/detach immediately) and read-only entry details.
 //   strip       Save, Close, [New: Clear]. Sticky to the bottom of the screen.
 //
 // All form state lives here, above the tabs: `Tabs` unmounts the panel it isn't
@@ -50,6 +50,7 @@ import {
   nextContentSizeUp,
   resolveJournalContentTexture,
   type JournalEntry,
+  type JournalPerson,
   type JournalHandwritingSize,
   type JournalPreferences,
   type JournalPrefillFormValues,
@@ -67,6 +68,8 @@ import {
   type JournalLocationInput,
 } from "./journal-actions";
 import { JournalEntryClipsField } from "./journal-entry-clips-field";
+import { JournalEntryPersonsField } from "./journal-entry-persons-field";
+import { listPersonsForEntryAction } from "./journal-person-actions";
 import { JournalLocationPicker } from "./journal-location-picker";
 import { journalPrefillTemplateIconUrl } from "./journal-shared";
 
@@ -314,6 +317,14 @@ function ComboPicker({
   );
 }
 
+/** An order-free key for a set of people, for the unsaved-changes check. */
+function personIdsKey(persons: JournalPerson[]): string {
+  return persons
+    .map((person) => person.id)
+    .sort((a, b) => a - b)
+    .join(",");
+}
+
 /** How the Misc tab names an entry's `source`. */
 function sourceLabel(source: string): string {
   if (source === "") return "Written by hand";
@@ -362,6 +373,8 @@ export interface JournalEntryEditorNewProps extends CommonProps {
   initialValues?: JournalEntryInitialValues;
   /** Starting pins (Clone). Separate from `initialValues`: not a typed field. */
   initialLocations?: JournalLocationInput[];
+  /** Starting people (Clone, migration 0189). Saved with the entry. */
+  initialPersons?: JournalPerson[];
   /**
    * Called after a successful save. Without it the form clears for the next
    * entry, which is what the New Entry screen wants.
@@ -433,6 +446,33 @@ export function JournalEntryEditor(props: JournalEntryEditorProps) {
   // Edit only: attached clips. Not part of Save — the field links and unlinks
   // immediately, so Close does not undo it.
   const [clips, setClips] = useState<ClipSummary[]>([]);
+  // The entry's people (migration 0189) — part of Save, unlike clips. New: the
+  // clone's people, ready at once. Edit: read after mount; until that read lands
+  // `personsLoaded` stays false and Save sends no `personIds`, so a slow or
+  // failed read can never wipe the entry's links.
+  const [persons, setPersons] = useState<JournalPerson[]>(() =>
+    entry ? [] : [...(newProps?.initialPersons ?? [])],
+  );
+  const [personsLoaded, setPersonsLoaded] = useState(!entry);
+  // The ids as loaded, for the unsaved-changes check. Kept apart from `baseline`
+  // because the edit-mode read lands after that baseline is taken.
+  const [personsBaseline, setPersonsBaseline] = useState(() => personIdsKey(persons));
+  const entryId = entry?.id;
+  useEffect(() => {
+    if (entryId === undefined) return;
+    let isCurrent = true;
+    void listPersonsForEntryAction(entryId).then((result) => {
+      if (!isCurrent || !result.ok || !result.persons) return;
+      setPersons(result.persons);
+      setPersonsBaseline(personIdsKey(result.persons));
+      setPersonsLoaded(true);
+    });
+    return () => {
+      isCurrent = false;
+    };
+  }, [entryId]);
+  /** What Save sends: the chosen ids, or undefined to leave the links alone. */
+  const personIdsToSave = personsLoaded ? persons.map((person) => person.id) : undefined;
 
   const [activeTab, setActiveTab] = useState("main");
   const [templateId, setTemplateId] = useState("");
@@ -484,7 +524,8 @@ export function JournalEntryEditor(props: JournalEntryEditorProps) {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- records the post-stamp starting point once; guarded so it cannot loop.
     setBaseline(snapshot);
   }, [baseline, form.date, snapshot]);
-  const isDirty = baseline !== undefined && snapshot !== baseline;
+  const isDirty =
+    (baseline !== undefined && snapshot !== baseline) || personIdsKey(persons) !== personsBaseline;
 
   function handleClose() {
     if (isDirty) {
@@ -514,6 +555,9 @@ export function JournalEntryEditor(props: JournalEntryEditorProps) {
     const fresh = seededForm(newProps?.initialValues, true);
     setForm(fresh);
     setLocations([...(newProps?.initialLocations ?? [])]);
+    const freshPersons = [...(newProps?.initialPersons ?? [])];
+    setPersons(freshPersons);
+    setPersonsBaseline(personIdsKey(freshPersons));
     setWeatherTemp("");
     setWeatherUnit("");
     setWeatherDescription("");
@@ -731,12 +775,14 @@ export function JournalEntryEditor(props: JournalEntryEditorProps) {
           locations,
           weather: typedWeather,
           isPinned,
+          personIds: personIdsToSave,
         });
         if (!result.ok) {
           setError(result.error);
           return;
         }
         setBaseline(snapshot);
+        setPersonsBaseline(personIdsKey(persons));
         if (props.mode === "edit") props.onSaved();
         return;
       }
@@ -747,6 +793,7 @@ export function JournalEntryEditor(props: JournalEntryEditorProps) {
         weather: typedWeather,
         isLocked: saveLocked,
         isPinned,
+        personIds: personIdsToSave,
       });
       if (!result.ok) {
         setError(result.error);
@@ -772,7 +819,7 @@ export function JournalEntryEditor(props: JournalEntryEditorProps) {
     setError(undefined);
     try {
       const result = await createEncryptedJournalEntryAction(
-        { ...form, locations, weather: typedWeather, isPinned },
+        { ...form, locations, weather: typedWeather, isPinned, personIds: personIdsToSave },
         password,
         hint,
       );
@@ -1054,9 +1101,17 @@ export function JournalEntryEditor(props: JournalEntryEditorProps) {
     </div>
   );
 
-  // New: nothing — there is no entry yet for clips or details to belong to.
+  // People on both forms — they are part of Save, so a new entry can carry them
+  // before it has an id. Clips and details only on Edit: there is no entry yet
+  // for them to belong to.
+  const personsCard = (
+    <div className="rounded-xl border border-line bg-paper-raised p-4">
+      <JournalEntryPersonsField value={persons} onChange={setPersons} disabled={isBusy || !personsLoaded} />
+    </div>
+  );
   const miscTab = entry ? (
     <div className="flex flex-col gap-4">
+      {personsCard}
       <div className="rounded-xl border border-line bg-paper-raised p-4">
         {/* `entryId` given, so attach/detach take effect immediately — not part
             of Save, and Close does not undo them. */}
@@ -1096,7 +1151,7 @@ export function JournalEntryEditor(props: JournalEntryEditorProps) {
       </div>
     </div>
   ) : (
-    <div />
+    <div className="flex flex-col gap-4">{personsCard}</div>
   );
 
   // --- render ----------------------------------------------------------------------

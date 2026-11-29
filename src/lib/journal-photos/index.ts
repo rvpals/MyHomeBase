@@ -21,6 +21,7 @@ export type { PhotoFileStore } from "./ports";
 export {
   photoDateSchema,
   photoRelativePathSchema,
+  photoThumbnailSizeSchema,
   photoFolderLookupSchema,
   photoFolderContentsSchema,
   photoFolderAllSchema,
@@ -101,7 +102,9 @@ export { NodePhotoFileStore } from "./file-store";
 // shrunk. Built in memory per request; nothing is written.
 export {
   THUMBNAIL_SIZE,
+  PHOTO_THUMBNAIL_SIZES,
   readPhotoThumbnail,
+  type PhotoThumbnailSize,
   type PhotoThumbnail,
   type PhotoThumbnailDeps,
   type PhotoThumbnailSource,

@@ -25,7 +25,9 @@ import { SlotIcon } from "@/components/slot-icon";
 import { TaxonomyIcon } from "@/components/taxonomy-icon";
 import { getIconSlot } from "@/lib/icons";
 import { ENCRYPTED_TITLE_PLACEHOLDER } from "@/lib/journal";
-import type { EntryLocation, JournalEntry } from "@/lib/journal";
+import type { EntryLocation, JournalEntry, JournalPerson } from "@/lib/journal";
+import { PersonHeadshot } from "@/components/person-headshot";
+import type { SavedLocation } from "@/lib/sys-locations";
 
 // Migration 0131. Resolved once at module scope, as the entries view does with
 // its own slots — `getIconSlot` is a lookup over a frozen table, not a hook.
@@ -68,6 +70,18 @@ export interface JournalViewerProps {
    * "Map" button already does the same job. Omit to hide it.
    */
   onShowAllLocations?: () => void;
+  /**
+   * Library places keyed by id, for pins that carry a `savedLocationId`. A pin
+   * whose place is found here gets a second line in the Locations card with
+   * the place's categories and tags. Pins without a link, or whose place has
+   * been deleted, render as before. Plain data — the caller fetches it, since
+   * this component may not.
+   */
+  savedLocations?: Record<number, SavedLocation>;
+  /** Location category name -> icon URL, for those chips. Separate from `categoryIcons`, which are the entry's own. */
+  locationCategoryIcons?: Record<string, string>;
+  /** Location tag name -> icon URL, same deal. */
+  locationTagIcons?: Record<string, string>;
   /** Called with the lock state to move to. Omit to hide the Lock button. */
   onToggleLock?: (nextLocked: boolean) => void;
   /**
@@ -128,6 +142,12 @@ export interface JournalViewerProps {
   categoryHref?: (name: string) => string | undefined;
   /** Same deal as categoryHref, for the entry's tags. */
   tagHref?: (name: string) => string | undefined;
+  /**
+   * The people this entry is about (migration 0189), listed under Misc Info with
+   * their headshots. Passed in, not fetched, for the same reason `clipCount` is:
+   * this component never fetches. Omitted or empty draws no People row.
+   */
+  persons?: JournalPerson[];
   /**
    * Rendered between the entry's content and Misc Info. The journal entry screen
    * passes its "Pictures of this date" card here.
@@ -343,6 +363,9 @@ export function JournalViewer({
   onClone,
   onShowLocation,
   onShowAllLocations,
+  savedLocations,
+  locationCategoryIcons,
+  locationTagIcons,
   onToggleLock,
   isUnlocked = false,
   onEncrypt,
@@ -359,6 +382,7 @@ export function JournalViewer({
   tagIcons,
   categoryHref,
   tagHref,
+  persons = [],
   photosSlot,
   calendarHref,
   onOpenExpenses,
@@ -496,7 +520,17 @@ export function JournalViewer({
       {hasLocations && (
         <CollapsibleCard title="Locations" defaultOpen className="my-4">
           <ul className="flex flex-col gap-1 text-sm text-ink">
-            {entry.locations.map((location, index) => (
+            {entry.locations.map((location, index) => {
+              // The library place this pin was picked from, when it still
+              // exists. Read live, unlike the name and coordinates, which are
+              // the entry's own copy from the day.
+              const place =
+                location.savedLocationId !== undefined
+                  ? savedLocations?.[location.savedLocationId]
+                  : undefined;
+              const hasPlaceTaxonomy =
+                place !== undefined && (place.categories.length > 0 || place.tags.length > 0);
+              return (
               <li key={location.id} className="flex flex-wrap items-center gap-2">
                 {/* The same 1-based number the map pins carry, so the list
                     and the pins can be read against each other. */}
@@ -528,8 +562,24 @@ export function JournalViewer({
                 >
                   Google Map
                 </Button>
+                {/* The saved place's categories then tags, each with its
+                    uploaded icon. `basis-full` puts them on their own line under
+                    the row, so on a phone the row grows taller instead of
+                    squeezing the name. Not linked: these are the *location*
+                    taxonomy, and the entry filter links only know the entry's. */}
+                {hasPlaceTaxonomy && (
+                  <div className="flex basis-full flex-wrap items-center gap-1.5 pl-6">
+                    {place.categories.length > 0 && (
+                      <Chips values={place.categories} icons={locationCategoryIcons} />
+                    )}
+                    {place.tags.length > 0 && (
+                      <Chips values={place.tags} icons={locationTagIcons} />
+                    )}
+                  </div>
+                )}
               </li>
-            ))}
+              );
+            })}
           </ul>
           {hasManyLocations && onShowAllLocations && (
             <Button
@@ -622,6 +672,28 @@ export function JournalViewer({
             {entry.tags.length > 0 && (
               <Field label="Tags">
                 <Chips values={entry.tags} hrefFor={tagHref} icons={tagIcons} />
+              </Field>
+            )}
+            {persons.length > 0 && (
+              <Field label="People">
+                <ul className="flex flex-wrap gap-2">
+                  {persons.map((person) => (
+                    <li
+                      key={person.id}
+                      title={person.description || undefined}
+                      className="flex items-center gap-1.5 rounded-full border border-line bg-paper py-0.5 pl-0.5 pr-2.5 text-sm text-ink"
+                    >
+                      <PersonHeadshot
+                        personId={person.id}
+                        displayName={person.displayName}
+                        headshotMimeType={person.headshotMimeType}
+                        version={person.updatedAt}
+                        size="sm"
+                      />
+                      {person.displayName}
+                    </li>
+                  ))}
+                </ul>
               </Field>
             )}
             <Field label="Entry #">

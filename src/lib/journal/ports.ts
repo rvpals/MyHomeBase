@@ -2,6 +2,7 @@ import type {
   BulkEntryEditData,
   EntryWriteData,
   JournalFilterWriteData,
+  PersonWriteData,
   PrefillTemplateWriteData,
   TaxonomyComboWriteData,
   UpsertCategoryInput,
@@ -13,6 +14,9 @@ import type {
   JournalEntryNeighbors,
   JournalFilter,
   JournalMonthCount,
+  JournalPerson,
+  JournalPersonEntryLink,
+  JournalPersonTagMatch,
   JournalPrefillField,
   JournalPrefillTemplate,
   JournalTag,
@@ -479,4 +483,54 @@ export interface JournalRepository {
   /** How many entries the bin holds — for the confirm dialog's count. */
   countRecycledEntries(): number;
 
+}
+
+/**
+ * Persons and their entry links (migration 0189).
+ *
+ * A port of its own rather than more methods on `JournalRepository`: person links
+ * are not part of the entry aggregate (see the migration), so nothing that writes
+ * an entry needs to know they exist, and `JournalRepository` is already the
+ * largest interface in the app.
+ *
+ * Every read that counts or lists entries joins `jrn_entries`, so an entry
+ * sitting in the recycle bin — whose links are deliberately kept — is invisible.
+ */
+export interface JournalPersonRepository {
+  /** Every person, display name A→Z, with live linked-entry counts. */
+  listPersons(): JournalPerson[];
+  getPersonById(id: number): JournalPerson | undefined;
+  /** Case-insensitive, matching the table's NOCASE unique index. */
+  getPersonByDisplayName(displayName: string): JournalPerson | undefined;
+  createPerson(input: PersonWriteData): JournalPerson;
+  updatePerson(id: number, input: PersonWriteData): JournalPerson;
+  /** Deletes the person and every link to it, in one transaction. */
+  deletePerson(id: number): void;
+
+  /** Used only by the serving route — never by anything rendering a list. */
+  getPersonHeadshot(id: number): DecodedImage | undefined;
+  /** `undefined` clears the headshot, leaving the person untouched. */
+  setPersonHeadshot(id: number, image: DecodedImage | undefined): void;
+
+  /** The people linked to one entry, display name A→Z. */
+  listPersonsForEntry(entryId: number): JournalPerson[];
+  /** Replaces an entry's links with exactly `personIds`, in one transaction. */
+  replaceEntryPersons(entryId: number, personIds: number[]): void;
+  /**
+   * Adds links from `personId` to each of `entryIds`; existing links are left
+   * alone (INSERT OR IGNORE). Ids that aren't live entries are skipped. Returns
+   * how many links were actually created.
+   */
+  linkPersonToEntries(personId: number, entryIds: number[]): number;
+
+  /**
+   * Every live entry carrying `tagName` (exact, as stored), newest first, each
+   * flagged with whether it already links to `personId`.
+   */
+  listTagMatchesForPerson(tagName: string, personId: number): JournalPersonTagMatch[];
+
+  /** Every live link `personId` has, with each entry's date — for the metadata backup. */
+  listEntryLinksForPerson(personId: number): JournalPersonEntryLink[];
+  /** The date of a live entry, or undefined when there is none at that id. */
+  getEntryDate(entryId: number): string | undefined;
 }

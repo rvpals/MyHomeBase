@@ -242,19 +242,22 @@ export function SystemRandomPhoto() {
           className="block w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass rounded-lg"
           title={pick.folderName}
         >
-          {/* The thumbnail route, not the original: a few KB for a 96px strip. */}
+          {/* The thumbnail route at its `card` size (480px short side), not the strip's
+              160px one, which stretched to the card's width looked soft. A 4:3 box
+              rather than a 96px strip, so a landscape photo shows whole instead of a
+              band across its middle; portrait still crops, to keep the card's height. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={thumbUrl(pick.relativePath)}
+            src={cardThumbUrl(pick.relativePath)}
             alt={pick.folderName ?? "A photo from the archive"}
-            className="h-24 w-full rounded-lg object-cover"
+            className="aspect-[4/3] w-full rounded-lg bg-paper-raised object-cover"
           />
           {pick.folderName && (
             <span className="mt-1 block truncate text-xs text-muted">{pick.folderName}</span>
           )}
         </button>
       ) : (
-        <div className="h-24 w-full animate-pulse rounded-lg bg-paper-raised" aria-hidden="true" />
+        <div className="aspect-[4/3] w-full animate-pulse rounded-lg bg-paper-raised" aria-hidden="true" />
       )}
 
       {/* A set of one: the single image viewer, not a folder browse. Mounted only while
@@ -284,4 +287,9 @@ function photoUrl(relativePath: string): string {
 
 function thumbUrl(relativePath: string): string {
   return `/api/journal/photos/thumb?path=${encodeURIComponent(relativePath)}`;
+}
+
+/** The same route at its `card` size, for the block's own picture. */
+function cardThumbUrl(relativePath: string): string {
+  return `${thumbUrl(relativePath)}&size=card`;
 }

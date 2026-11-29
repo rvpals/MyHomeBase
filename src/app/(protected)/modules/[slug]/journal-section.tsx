@@ -26,6 +26,9 @@ import {
   listRecentlyEditedEntries,
   listTags,
   listTaxonomyCombos,
+  listPersons,
+  listPersonsForEntry,
+  type JournalPerson,
   listTopCategories,
   listTopTags,
   getJournalHomeWidgets,
@@ -91,6 +94,7 @@ import { JournalReportRunView } from "./journal-report-run-view";
 import { JournalReportsView } from "./journal-reports-view";
 import { JournalReviewPanel } from "./journal-review-panel";
 import { JournalTaxonomyView } from "./journal-taxonomy-view";
+import { JournalPersonsView } from "./journal-persons-view";
 import { JournalTemplatesView } from "./journal-templates-view";
 import { JournalView } from "./journal-view";
 
@@ -243,13 +247,21 @@ function SectionBody({
       // renders in place of the toolbar), so this only closes the hand-edited-URL
       // path — and it closes it by falling back to a blank form, not by failing.
       let cloneSeed: JournalEntryCloneSeed | undefined;
+      // A clone carries the source's people too (migration 0189). Read beside the
+      // seed rather than folded into it: person links are not part of the entry
+      // aggregate, and `cloneSeedFromEntry` only sees the entry.
+      let clonePersons: JournalPerson[] = [];
       if (requestedCloneId !== undefined) {
         const source = getEntry(deps.journalRepo, requestedCloneId);
-        if (source && !source.isEncrypted) cloneSeed = cloneSeedFromEntry(source);
+        if (source && !source.isEncrypted) {
+          cloneSeed = cloneSeedFromEntry(source);
+          clonePersons = listPersonsForEntry(deps.journalPersonRepo, source.id);
+        }
       }
       return (
         <JournalNewEntryView
           cloneSeed={cloneSeed}
+          clonePersons={clonePersons}
           // ?date= — set by the Calendar day panel's "New entry" button, so the
           // form opens on the day the reader was looking at rather than today.
           // Left as the raw string: the form only uses it when it parses as a
@@ -457,6 +469,15 @@ function SectionBody({
               categories={listCategories(deps.journalRepo)}
               tags={listTags(deps.journalRepo)}
               combos={listTaxonomyCombos(deps.journalRepo)}
+            />
+          </CollapsibleCard>
+          {/* Migration 0189. Between the taxonomy and the restore card: people are
+              the same kind of thing as tags — what an entry is about — and the
+              mapping tool inside turns tags into people. */}
+          <CollapsibleCard title="Person" defaultOpen>
+            <JournalPersonsView
+              persons={listPersons(deps.journalPersonRepo)}
+              tagNames={listTags(deps.journalRepo).map((tag) => tag.name)}
             />
           </CollapsibleCard>
           <JournalMetadataRestoreCard />

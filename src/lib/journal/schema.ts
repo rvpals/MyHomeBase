@@ -675,6 +675,65 @@ export function parseStoredComboNames(json: string): string[] {
   return dedupeComboNames(names.map((name) => name.trim()));
 }
 
+// --- Persons (migration 0189) ------------------------------------------------
+
+/**
+ * "First Last", trimmed, with no double space when one half is missing — the
+ * display name a person gets when the writer leaves that field blank.
+ */
+export function defaultPersonDisplayName(firstName: string, lastName: string): string {
+  return [firstName.trim(), lastName.trim()].filter((part) => part !== "").join(" ");
+}
+
+/**
+ * A person as the add/edit form and the CLI send it.
+ *
+ * The display name is defaulted here, at the boundary, rather than in the
+ * repository: both callers parse with this, so "leave it blank and get First
+ * Last" behaves the same from the web and the terminal. A person with no first,
+ * last or display name is refused — there would be nothing to show on the chip.
+ */
+export const savePersonSchema = z
+  .object({
+    firstName: z.string().trim().max(100).default(""),
+    lastName: z.string().trim().max(100).default(""),
+    displayName: z.string().trim().max(200).default(""),
+    // '' is "not known" — the form's date input starts empty, and an empty input
+    // must not be a validation error.
+    dateOfBirth: z.union([entryDateSchema, z.literal("")]).default(""),
+    description: z.string().trim().max(2000).default(""),
+  })
+  .transform((person) => ({
+    ...person,
+    displayName:
+      person.displayName !== ""
+        ? person.displayName
+        : defaultPersonDisplayName(person.firstName, person.lastName),
+  }))
+  .refine((person) => person.displayName !== "", {
+    message: "Give the person a first name, a last name or a display name.",
+    path: ["displayName"],
+  });
+
+export type SavePersonInput = z.input<typeof savePersonSchema>;
+
+/** What the repository persists, after trimming and the display-name default. */
+export type PersonWriteData = z.output<typeof savePersonSchema>;
+
+/**
+ * The people chosen for one entry: positive ids, de-duplicated, order kept.
+ * An empty list is a real value — it clears the entry's people.
+ */
+export const entryPersonIdsSchema = z
+  .array(z.number().int().positive())
+  .transform((ids) => [...new Set(ids)]);
+
+/** The entries the "Map existing tag → person" preview had ticked. */
+export const personLinkEntryIdsSchema = z
+  .array(z.number().int().positive())
+  .min(1, "Tick at least one entry to link.")
+  .transform((ids) => [...new Set(ids)]);
+
 // --- Calendar (.ics) import --------------------------------------------------
 //
 // What the Calendar Import wizard sends across the boundary. The web action and

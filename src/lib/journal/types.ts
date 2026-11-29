@@ -947,3 +947,50 @@ export interface IcsImportReview {
   /** Selected events on dates with no existing entry — these just import. */
   unaffectedEventCount: number;
 }
+
+// --- Persons (migration 0189) -------------------------------------------------
+
+/**
+ * A person an entry can be about — managed on Meta Data → Person and linked to
+ * entries through jrn_entry_persons.
+ *
+ * Carries `headshotMimeType` (presence) rather than the bytes, the same split as
+ * `JournalCategory.iconMimeType`: the bytes are served by their own route, so no
+ * list read drags every headshot along.
+ */
+export interface JournalPerson {
+  id: number;
+  firstName: string;
+  lastName: string;
+  /** Never blank — "First Last" when the writer left it empty. */
+  displayName: string;
+  /** YYYY-MM-DD, or "" when not known. */
+  dateOfBirth: string;
+  description: string;
+  /** Set when a headshot is stored; undefined otherwise. */
+  headshotMimeType?: string;
+  /** How many live entries (recycle bin excluded) link to this person. */
+  linkedEntryCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * One row of the "Map existing tag → person" preview: an entry carrying the tag,
+ * and whether it already links to the chosen person.
+ */
+export interface JournalPersonTagMatch {
+  entryId: number;
+  entryDate: string;
+  entryTime: string;
+  /** The display title — the placeholder for an encrypted entry, never its ciphertext. */
+  title: string;
+  isAlreadyLinked: boolean;
+}
+
+/** A person link as a metadata backup carries it: the entry's id and date. */
+export interface JournalPersonEntryLink {
+  entryId: number;
+  /** Checked on restore, so a link is never re-attached to a different entry that happens to hold the id. */
+  entryDate: string;
+}

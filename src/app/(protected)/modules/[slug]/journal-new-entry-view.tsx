@@ -17,6 +17,7 @@ import { CollapsibleCard } from "@/components/collapsible-card";
 import type { DashboardTextureItem } from "@/lib/dashboard-texture";
 import type {
   JournalEntryCloneSeed,
+  JournalPerson,
   JournalPreferences,
   JournalPrefillTemplate,
   JournalTaxonomyCombo,
@@ -41,6 +42,7 @@ export function JournalNewEntryView({
   locationCategoryOptions = [],
   locationTagOptions = [],
   cloneSeed,
+  clonePersons = [],
   selectedDate,
 }: {
   categoryOptions: string[];
@@ -61,6 +63,8 @@ export function JournalNewEntryView({
    * the form and says so in the heading.
    */
   cloneSeed?: JournalEntryCloneSeed;
+  /** The cloned entry's people (migration 0189), read beside the seed. */
+  clonePersons?: JournalPerson[];
   /**
    * Set when the reader arrived from the Calendar day panel's "New entry"
    * button (?date=), so the form opens on the day they were looking at instead
@@ -125,6 +129,7 @@ export function JournalNewEntryView({
             : undefined
         }
         initialLocations={cloneSeed?.locations}
+        initialPersons={clonePersons}
         // Only while cloning. The form's own post-save behaviour is to clear
         // back to its starting values, which on a *seeded* form means the seed
         // — so after saving a clone it would sit there pre-filled and one click

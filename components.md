@@ -117,6 +117,7 @@ belongs in `src/components/` as usual.
 | [`MahjongWall`](#mahjongwall) | A rack, wall or discard pool of tiles, with a title and count | [src/components/mahjong-wall.tsx](src/components/mahjong-wall.tsx) | no |
 | [`JournalPinButton`](#journalpinbutton) | **Pin a journal entry** — the pushpin toggle on both entry forms | [src/components/journal-pin-button.tsx](src/components/journal-pin-button.tsx) | yes |
 | [`Avatar`](#avatar) | A user's picture, or initials fallback | [src/components/avatar.tsx](src/components/avatar.tsx) | no |
+| [`PersonHeadshot`](#personheadshot) | A **journal person's** headshot, or a two-initials circle | [src/components/person-headshot.tsx](src/components/person-headshot.tsx) | no |
 | [`TickerLogo`](#tickerlogo) | A stock/ETF logo, or a monogram fallback | [src/components/ticker-logo.tsx](src/components/ticker-logo.tsx) | yes |
 | [`FileDropzone`](#filedropzone) | Drag-and-drop file picker — **one** file | [src/components/file-dropzone.tsx](src/components/file-dropzone.tsx) | yes |
 | [`MultiFileDropzone`](#multifiledropzone) | **Several files at once** — drop zone plus the chosen list, each removable | [src/components/multi-file-dropzone.tsx](src/components/multi-file-dropzone.tsx) | yes |
@@ -3478,6 +3479,46 @@ avatar bytes are read and served.
 
 ---
 
+## PersonHeadshot
+
+A journal person's headshot (migration 0189), or a circle with up to two initials when
+they have none. `Avatar`'s sibling for `jrn_persons` — use `Avatar` for app users, this
+for the people an entry is about.
+
+- **Source:** [src/components/person-headshot.tsx](src/components/person-headshot.tsx)
+- **Import:** `import { PersonHeadshot } from "@/components/person-headshot";`
+- **Client component:** no
+
+| Prop | Type | Notes |
+|------|------|-------|
+| `personId` | `number` | Builds the image URL. |
+| `displayName` | `string` | Initials come from this (`personInitials` in `@/lib/journal`: "MinLiang Huang" → "MH"). |
+| `headshotMimeType?` | `string` | When set, renders the image; otherwise the initials circle. |
+| `version?` | `string` | Cache-buster — pass the person's `updatedAt`. |
+| `size?` | `"xs" \| "sm" \| "md" \| "lg"` | 20 / 28 / 40 / 80px. Default `"sm"`. |
+| `className?` | `string` | |
+
+```tsx
+<PersonHeadshot
+  personId={person.id}
+  displayName={person.displayName}
+  headshotMimeType={person.headshotMimeType}
+  version={person.updatedAt}
+  size="md"
+/>
+```
+
+**Used by:** `JournalViewer` (Misc Info → People), Meta Data → Person
+([journal-persons-view.tsx](src/app/(protected)/modules/[slug]/journal-persons-view.tsx)),
+and the entry form's People field
+([journal-entry-persons-field.tsx](src/app/(protected)/modules/[slug]/journal-entry-persons-field.tsx)).
+
+**Notes:** renders `<img src="/api/journal/persons/{personId}/photo">` — that route is the
+only place headshot bytes are read. Two initials rather than `Avatar`'s one, because a
+family journal is full of people sharing a first letter.
+
+---
+
 ## FileDropzone
 
 Drag-and-drop file picker with a click-to-browse fallback.
@@ -4940,6 +4981,8 @@ print/export view share it.
 | `onClone?` | `() => void` | Adds a Clone button beside Edit — start a new entry from this one, copying its title, place, categories, tags and locations. Omit to hide it. **Deliberately enabled on a locked entry**, unlike every other button in the row: a lock guards edits to *this* entry, and a clone only reads fields already on screen and writes a separate new one. The caller decides what cloning means — the journal entry screen navigates to `new-entry?clone=<id>`. |
 | `onShowLocation?` | `(location: EntryLocation) => void` | Adds a per-location "Map" button. |
 | `onShowAllLocations?` | `() => void` | Adds a "Map All Locations" button below the list. **Only rendered when the entry has more than one location** — with one, the per-location "Map" button already does the same job. The caller renders the multi-pin map. |
+| `savedLocations?` | `Record<number, SavedLocation>` | Library places by id, for pins carrying a `savedLocationId`. A found place adds a second line under its pin in the Locations card: the place's categories, then tags, as chips. Pins with no link, or whose place was deleted from the library, render as before. **Fetched by the caller** (`JournalEntryFullViewer` via `savedLocationDetailsAction`) — same rule as the icons. |
+| `locationCategoryIcons?` / `locationTagIcons?` | `Record<string, string>` | Name → icon URL for those chips. Separate from `categoryIcons`/`tagIcons`: the location taxonomy is a different list from the entry's. The chips are not linked — the entry filter links only know the entry's taxonomy. |
 | `onToggleLock?` | `(nextLocked: boolean) => void` | Omit to hide Lock. |
 | `isUnlocked?` | `boolean` | Whether an encrypted entry is currently open (migration 0131). When true the caller has spliced the **decrypted** title and content into `entry`, so the body renders normally and the toolbar offers Close / Remove encryption instead of Encrypt. |
 | `onEncrypt?` | `() => void` | Opens the caller's encrypt prompt. Omit to hide Encrypt. Disabled while locked — the use-case refuses a locked entry. |
@@ -4951,6 +4994,7 @@ print/export view share it.
 | `categoryIcons?` / `tagIcons?` | `Record<string, string>` | Name → icon URL for the icons shown at the right of the date/time row. Only names *with* an uploaded icon need an entry; anything missing is skipped. **Plain objects, not a `Map`** — this is a client component, and the page that fetches the icons is a server one. The caller builds the URLs, so the component takes no journal-lib dependency. |
 | `clipCount?` | `number` | How many clips are attached to this entry (migration 0155). Draws one **"N clips"** button below Locations — a count, not a list: *what* they are belongs in the modal `onOpenClips` opens, which also has somewhere to put a sealed clip's password prompt. **Counted by the caller, not fetched here** — same rule as the icons above. 0 or omitted draws nothing, so the four callers that know nothing about clips render exactly as before. |
 | `onOpenClips?` | `() => void` | Opens the caller's clips modal — [`EntryClipsDialog`](src/app/(protected)/modules/[slug]/clips-entry-clips-dialog.tsx) is the one to use. Without it the button is not drawn at all, since there would be nowhere to go. |
+| `persons?` | `JournalPerson[]` | The entry's people (migration 0189), drawn as a **People** row in Misc Info with each one's [`PersonHeadshot`](#personheadshot). **Read by the caller, not fetched here** — same rule as `clipCount`. Omitted or empty draws no row. |
 | `categoryHref?` / `tagHref?` | `(name: string) => string \| undefined` | Makes each category/tag clickable — both the header icon and the Misc Info chip link to whatever the caller returns (in the journal, a pre-filtered Entries list). Same arrangement as `previousHref`: the caller owns the URL. Return `undefined` for a name that can't be linked, and that one stays a plain label. Omit the prop and none of them are links. |
 | `photosSlot?` | `ReactNode` | Rendered between Content and Misc Info, inside a `no-print` wrapper. A **slot, not photo props** — the viewer stays free of any filesystem or archive types, and the caller supplies whatever card it likes. The journal entry screen passes its "Pictures of this date" card here. Omit it and the viewer is unchanged. |
 | `onOpenExpenses?` | `() => void` | Adds a `$` button immediately right of the calendar icon — what was spent around this entry's date. **A callback, not an href**, unlike `calendarHref` beside it: the dialog opens *over* the entry rather than navigating to the Expense module, so the reader doesn't lose the entry they were reading to glance at a total. The caller runs the action and owns the dialog ([`DayExpensesDialog`](#dayexpensesdialog) is the one to use, via [journal-day-expenses.tsx](src/app/(protected)/modules/[slug]/journal-day-expenses.tsx)). Without it the button is not drawn, which is what a caller passes for a reader who has not been granted the Expense module. |

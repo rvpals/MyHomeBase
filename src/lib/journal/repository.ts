@@ -686,6 +686,9 @@ export class SqliteJournalRepository implements JournalRepository {
       this.db.prepare("DELETE FROM jrn_entry_categories WHERE entry_id = ?").run(id);
       this.db.prepare("DELETE FROM jrn_entry_tags WHERE entry_id = ?").run(id);
       this.db.prepare("DELETE FROM jrn_entry_locations WHERE entry_id = ?").run(id);
+      // Person links (migration 0189) are not part of the aggregate and survive
+      // a *recycle*, but an outright delete has nothing to come back to.
+      this.db.prepare("DELETE FROM jrn_entry_persons WHERE entry_id = ?").run(id);
       this.db.prepare("DELETE FROM jrn_entries WHERE id = ?").run(id);
     })();
   }
@@ -785,6 +788,14 @@ export class SqliteJournalRepository implements JournalRepository {
       this.db.prepare("DELETE FROM jrn_entry_categories").run();
       this.db.prepare("DELETE FROM jrn_entry_tags").run();
       this.db.prepare("DELETE FROM jrn_entry_locations").run();
+      // Only the links of live entries: binned entries keep theirs (migration
+      // 0189) and this clears the journal, not the recycle bin.
+      this.db
+        .prepare(
+          `DELETE FROM jrn_entry_persons
+            WHERE entry_id NOT IN (SELECT entry_id FROM jrn_recycled_entries)`,
+        )
+        .run();
       this.db.prepare("DELETE FROM jrn_entries").run();
       return total;
     })();
@@ -1660,6 +1671,9 @@ export class SqliteJournalRepository implements JournalRepository {
        SELECT ?, latitude, longitude, location_name, sort_order
        FROM jrn_recycled_entry_locations WHERE recycled_entry_id = ? ORDER BY sort_order ASC`,
     );
+    const repointPersonLinks = this.db.prepare(
+      "UPDATE OR IGNORE jrn_entry_persons SET entry_id = ? WHERE entry_id = ?",
+    );
 
     let restored = 0;
     this.db.transaction(() => {
@@ -1707,6 +1721,9 @@ export class SqliteJournalRepository implements JournalRepository {
         restoreCategories.run(newEntryId, recycledId);
         restoreTags.run(newEntryId, recycledId);
         restoreLocations.run(newEntryId, recycledId);
+        // Person links stayed under the original id while the entry was binned
+        // (migration 0189). Only the fresh-id fallback needs them re-pointed.
+        if (!canKeepId) repointPersonLinks.run(newEntryId, row.entry_id);
 
         // Out of the bin: the entry lives in jrn_entries again, and leaving the
         // row here would let it be restored a second time.
@@ -1727,11 +1744,13 @@ export class SqliteJournalRepository implements JournalRepository {
   deleteRecycledEntriesForever(recycledIds: number[]): number {
     if (recycledIds.length === 0) return 0;
 
-    const exists = this.db.prepare("SELECT 1 FROM jrn_recycled_entries WHERE id = ?");
+    const readEntryId = this.db.prepare("SELECT entry_id FROM jrn_recycled_entries WHERE id = ?");
     let deleted = 0;
     this.db.transaction(() => {
       for (const recycledId of recycledIds) {
-        if (exists.get(recycledId) === undefined) continue;
+        const row = readEntryId.get(recycledId) as { entry_id: number } | undefined;
+        if (row === undefined) continue;
+        this.deletePersonLinksOfBinnedEntry(row.entry_id);
         this.deleteRecycledRows(recycledId);
         deleted += 1;
       }
@@ -1744,6 +1763,15 @@ export class SqliteJournalRepository implements JournalRepository {
     let deleted = 0;
     this.db.transaction(() => {
       deleted = this.countRecycledEntries();
+      // Person links (migration 0189) kept for the binned entries go for good —
+      // but never those of an id that is live again in jrn_entries.
+      this.db
+        .prepare(
+          `DELETE FROM jrn_entry_persons
+            WHERE entry_id IN (SELECT entry_id FROM jrn_recycled_entries)
+              AND entry_id NOT IN (SELECT id FROM jrn_entries)`,
+        )
+        .run();
       // Unqualified DELETEs rather than a per-row loop: this is the one
       // operation with nothing to preserve. Children first, so an interrupted
       // run can never leave a parent row without them.
@@ -1761,6 +1789,20 @@ export class SqliteJournalRepository implements JournalRepository {
       total: number;
     };
     return row.total;
+  }
+
+  /**
+   * Removes the person links a binned entry kept (migration 0189), unless its id
+   * is live again in jrn_entries. Deliberately NOT part of `deleteRecycledRows`:
+   * restore calls that too, and must keep the links. The caller owns the transaction.
+   */
+  private deletePersonLinksOfBinnedEntry(entryId: number): void {
+    this.db
+      .prepare(
+        `DELETE FROM jrn_entry_persons
+          WHERE entry_id = ? AND NOT EXISTS (SELECT 1 FROM jrn_entries WHERE id = ?)`,
+      )
+      .run(entryId, entryId);
   }
 
   /** Removes one bin row and its children. The caller owns the transaction. */

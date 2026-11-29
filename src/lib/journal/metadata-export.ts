@@ -1,8 +1,9 @@
 // Back up and restore the My Journal module's *metadata* — the things a reader
 // assembles by hand and would hate to rebuild: the managed category and tag
 // lists with their icons, the prefill templates (with their icons, migration
-// 0176), the taxonomy combos (migration 0177), the saved entry filters, and the
-// module preferences.
+// 0176), the taxonomy combos (migration 0177), the persons and their entry links
+// (migration 0189, headshots excluded), the saved entry filters, and the module
+// preferences.
 //
 // Entries are deliberately NOT in here. They already have a CSV import/export
 // path (./csv-import.ts) that understands duplicates and overwriting, and
@@ -15,11 +16,12 @@
 
 import { z } from "zod";
 import { decodeImageUpload, IMAGE_UPLOAD_MIME_TYPES } from "@/lib/shared/image-upload";
-import type { JournalRepository } from "./ports";
+import type { JournalPersonRepository, JournalRepository } from "./ports";
 import {
   journalFilterSchema,
   journalPrefillFieldValueSchema,
   MAX_JOURNAL_ICON_BYTES,
+  savePersonSchema,
 } from "./schema";
 import type { JournalPreferences } from "./types";
 
@@ -100,6 +102,29 @@ const metadataComboSchema = z.object({
   description: z.string().default(""),
   categories: z.array(z.string().min(1)).default([]),
   tags: z.array(z.string().min(1)).default([]),
+});
+
+/**
+ * A person (migration 0189), keyed by display name — unique per install, NOCASE.
+ *
+ * The headshot does NOT travel: a backup is meant to stay small enough to email,
+ * and headshots are the one thing here that isn't. Restoring keeps a stored
+ * person's headshot.
+ *
+ * `entries` are the person's links, each with the entry's id **and** date. Entries
+ * are not part of this bundle, so a link only means something on an install that
+ * holds the same entries; restore re-attaches a link only when the id is a live
+ * entry on that same date, and counts the rest as skipped.
+ */
+const metadataPersonSchema = z.object({
+  displayName: z.string().trim().min(1),
+  firstName: z.string().default(""),
+  lastName: z.string().default(""),
+  dateOfBirth: z.string().default(""),
+  description: z.string().default(""),
+  entries: z
+    .array(z.object({ entryId: z.number().int().positive(), entryDate: z.string() }))
+    .default([]),
 });
 
 const metadataFilterSchema = z.object({
@@ -239,6 +264,8 @@ export const journalMetadataBundleSchema = z.object({
    * the documented rule above: adding an optional field needs no bump.
    */
   combos: z.array(metadataComboSchema).default([]),
+  /** Migration 0189. Defaulted like `combos`, so the format version stays at 1. */
+  persons: z.array(metadataPersonSchema).default([]),
   preferences: metadataPreferencesSchema.nullish(),
 });
 
@@ -290,6 +317,11 @@ export function buildMetadataBundle(
   repo: JournalRepository,
   preferences: JournalPreferences,
   now: Date = new Date(),
+  /**
+   * Persons live behind their own port (migration 0189). Optional so a caller
+   * that has none — the older tests — still builds a legal bundle, with no persons.
+   */
+  personRepo?: JournalPersonRepository,
 ): JournalMetadataBundle {
   const categories = repo.listCategories().map((category) => ({
     name: category.name,
@@ -330,6 +362,15 @@ export function buildMetadataBundle(
     filter: saved.filter,
   }));
 
+  const persons = (personRepo?.listPersons() ?? []).map((person) => ({
+    displayName: person.displayName,
+    firstName: person.firstName,
+    lastName: person.lastName,
+    dateOfBirth: person.dateOfBirth,
+    description: person.description,
+    entries: personRepo ? personRepo.listEntryLinksForPerson(person.id) : [],
+  }));
+
   return {
     format: JOURNAL_METADATA_FORMAT,
     version: JOURNAL_METADATA_FORMAT_VERSION,
@@ -339,6 +380,7 @@ export function buildMetadataBundle(
     templates,
     filters,
     combos,
+    persons,
     preferences: {
       defaultLocation: preferences.defaultLocation,
       temperatureUnit: preferences.temperatureUnit,
@@ -382,7 +424,7 @@ export type JournalMetadataAction = "create" | "update";
 
 /** One row of the restore plan, as listed in the confirmation dialog. */
 export interface JournalMetadataPlanRow {
-  kind: "category" | "tag" | "template" | "filter" | "combo";
+  kind: "category" | "tag" | "template" | "filter" | "combo" | "person";
   name: string;
   action: JournalMetadataAction;
   /** True when this row will replace an icon the stored item already has. */
@@ -423,6 +465,8 @@ export interface JournalMetadataPlan {
 export function planMetadataImport(
   repo: JournalRepository,
   bundle: JournalMetadataBundle,
+  /** Optional, as on `buildMetadataBundle`; without it the bundle's persons are not planned. */
+  personRepo?: JournalPersonRepository,
 ): JournalMetadataPlan {
   const rows: JournalMetadataPlanRow[] = [];
 
@@ -476,6 +520,16 @@ export function planMetadataImport(
       name: combo.name,
       action: repo.getTaxonomyComboByName(combo.name) ? "update" : "create",
     });
+  }
+
+  if (personRepo) {
+    for (const person of bundle.persons) {
+      rows.push({
+        kind: "person",
+        name: person.displayName,
+        action: personRepo.getPersonByDisplayName(person.displayName) ? "update" : "create",
+      });
+    }
   }
 
   return {
@@ -577,6 +631,12 @@ export interface JournalMetadataRestoreSummary {
   templateCount: number;
   filterCount: number;
   comboCount: number;
+  /** Persons created or updated (migration 0189). */
+  personCount: number;
+  /** Person links re-attached — the id was a live entry on the same date. */
+  personLinkCount: number;
+  /** Person links skipped — no live entry at that id on that date. */
+  personLinkSkippedCount: number;
   iconCount: number;
   /** Preference entries the caller still needs to persist. Possibly empty. */
   preferenceEntries: { key: string; value: string }[];
@@ -600,6 +660,8 @@ export interface JournalMetadataRestoreSummary {
 export function applyMetadataImport(
   repo: JournalRepository,
   bundle: JournalMetadataBundle,
+  /** Optional, as on `buildMetadataBundle`; without it the bundle's persons are ignored. */
+  personRepo?: JournalPersonRepository,
 ): JournalMetadataRestoreSummary {
   let iconCount = 0;
 
@@ -663,15 +725,65 @@ export function applyMetadataImport(
     });
   }
 
+  const personOutcome = personRepo
+    ? applyPersonsImport(personRepo, bundle.persons)
+    : { personCount: 0, personLinkCount: 0, personLinkSkippedCount: 0 };
+
   return {
     categoryCount: bundle.categories.length,
     tagCount: bundle.tags.length,
     templateCount: bundle.templates.length,
     filterCount: bundle.filters.length,
     comboCount: bundle.combos.length,
+    ...personOutcome,
     iconCount,
     preferenceEntries: metadataPreferenceEntries(bundle),
   };
+}
+
+/**
+ * Restores the bundle's persons: "file wins, nothing deleted", like everything
+ * else here. A stored person with the same display name takes the file's fields
+ * (and keeps its headshot); links are added, never removed, and only where the id
+ * is a live entry on the date the backup recorded.
+ *
+ * Fields go through `savePersonSchema` — the bundle is a text file a reader can
+ * edit, so a malformed date of birth is refused here, naming the person.
+ */
+function applyPersonsImport(
+  personRepo: JournalPersonRepository,
+  persons: JournalMetadataBundle["persons"],
+): { personCount: number; personLinkCount: number; personLinkSkippedCount: number } {
+  let personLinkCount = 0;
+  let personLinkSkippedCount = 0;
+
+  for (const person of persons) {
+    const parsed = savePersonSchema.safeParse({
+      firstName: person.firstName,
+      lastName: person.lastName,
+      displayName: person.displayName,
+      dateOfBirth: person.dateOfBirth,
+      description: person.description,
+    });
+    if (!parsed.success) {
+      const reason = parsed.error.issues[0]?.message ?? "it could not be read";
+      throw new Error(`The person "${person.displayName}" was rejected — ${reason}`);
+    }
+    const stored = personRepo.getPersonByDisplayName(person.displayName);
+    const saved = stored
+      ? personRepo.updatePerson(stored.id, parsed.data)
+      : personRepo.createPerson(parsed.data);
+
+    const linkableIds = person.entries
+      .filter((link) => personRepo.getEntryDate(link.entryId) === link.entryDate)
+      .map((link) => link.entryId);
+    personLinkSkippedCount += person.entries.length - linkableIds.length;
+    if (linkableIds.length > 0) {
+      personLinkCount += personRepo.linkPersonToEntries(saved.id, linkableIds);
+    }
+  }
+
+  return { personCount: persons.length, personLinkCount, personLinkSkippedCount };
 }
 
 /**

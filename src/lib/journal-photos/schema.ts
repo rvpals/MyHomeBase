@@ -32,6 +32,12 @@ export const photoRelativePathSchema = z
   .max(1024)
   .refine((value) => isSafeRelativePath(value), "Path is outside the photo folder.");
 
+/**
+ * The thumbnail route's optional `size` parameter: one of the named sizes in
+ * `PHOTO_THUMBNAIL_SIZES`, never a number, so a request can't ask for an arbitrary render.
+ */
+export const photoThumbnailSizeSchema = z.enum(["strip", "card"]);
+
 /** What the card sends to look up the folders for one entry's date. */
 export const photoFolderLookupSchema = z.object({
   date: photoDateSchema,

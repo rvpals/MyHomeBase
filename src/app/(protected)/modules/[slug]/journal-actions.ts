@@ -50,6 +50,7 @@ import {
   saveFilter,
   searchEntries,
   setCategoryIcon,
+  setEntryPersons,
   setLocked,
   setTagIcon,
   updateEntry,
@@ -70,6 +71,7 @@ import { getCurrentWeather, type CurrentWeather, type TemperatureUnit } from "@/
 import {
   createSavedLocation,
   findLocationsAtCoordinates,
+  getSavedLocationsByIds,
   listSavedLocations,
   saveLocationTaxonomy,
   searchSavedLocations,
@@ -186,6 +188,32 @@ export interface NewJournalEntryInput {
    * `setEntryLockAction` once the entry exists.
    */
   isLocked?: boolean;
+  /**
+   * The people this entry is about (migration 0189), as person ids. Optional:
+   * omitted means "leave the entry's people as they are", which is what every
+   * caller that predates persons (the importers, the merge dialog, the CLI) gets.
+   * An empty array clears them.
+   */
+  personIds?: number[];
+}
+
+/**
+ * Writes an entry's people after the entry itself is saved. Returns an error
+ * message, or undefined on success or when the caller sent no `personIds`.
+ *
+ * Person links are not part of the entry aggregate (see migration 0189), so this
+ * is a second write. It can only fail if a picked person was deleted in another
+ * tab meanwhile; the message then says the entry itself *was* saved.
+ */
+function writeEntryPersons(entryId: number, personIds: number[] | undefined): string | undefined {
+  if (personIds === undefined) return undefined;
+  try {
+    setEntryPersons(deps.journalPersonRepo, entryId, personIds);
+    return undefined;
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : "unknown error";
+    return `The entry was saved, but its people were not linked: ${reason}`;
+  }
 }
 
 /** `ActionResult` plus the id of the entry just written, for a caller that has to
@@ -217,6 +245,8 @@ export async function createJournalEntryAction(
     return toErrorResult(error, "Failed to save entry.");
   }
   revalidatePath(JOURNAL_MODULE_PATH);
+  const personsError = writeEntryPersons(created.id, input.personIds);
+  if (personsError) return { ok: false, error: personsError, entryId: created.id };
   // The id is additive: every existing caller reads `ok` and ignores it.
   return { ok: true, entryId: created.id };
 }
@@ -250,6 +280,8 @@ export async function updateJournalEntryAction(
   }
   revalidatePath(JOURNAL_MODULE_PATH);
   revalidatePath(`${JOURNAL_MODULE_PATH}/entries/${id}`);
+  const personsError = writeEntryPersons(id, input.personIds);
+  if (personsError) return { ok: false, error: personsError };
   return { ok: true };
 }
 
@@ -314,6 +346,10 @@ export async function createEncryptedJournalEntryAction(
     return toErrorResult(error, "Failed to save the encrypted entry.");
   }
   revalidatePath(JOURNAL_MODULE_PATH);
+  // People are linked in the clear, like clips: a link says who the entry
+  // involves, and says nothing of what it contains.
+  const personsError = writeEntryPersons(created.id, input.personIds);
+  if (personsError) return { ok: false, error: personsError, entryId: created.id };
   // Additive, as on `createJournalEntryAction`. A clip attached to a sealed entry
   // is itself unencrypted — the link says what supports what, and says nothing
   // about the entry's contents.
@@ -1081,6 +1117,36 @@ export async function locationTaxonomyIconsAction(): Promise<LocationTaxonomyIco
     };
   } catch (error) {
     return toErrorResult(error, "Failed to load location icons.");
+  }
+}
+
+export interface SavedLocationDetailsResult extends LocationTaxonomyIconsResult {
+  /** Library place by id. Ids whose row no longer exists are absent. */
+  places?: Record<number, SavedLocation>;
+}
+
+/**
+ * The library places an entry's pins link to (`savedLocationId`, migration
+ * 0151), plus the location category/tag icons — for the entry viewer's
+ * Locations card, which shows each linked pin's categories and tags.
+ *
+ * Read by `JournalEntryFullViewer` rather than passed from the page, for the
+ * same reason the clip count is: the viewer opens from several screens (the
+ * entry page and three dialogs), and only this one component needs the data.
+ */
+export async function savedLocationDetailsAction(
+  ids: number[],
+): Promise<SavedLocationDetailsResult> {
+  await requireModuleAccess(JOURNAL_MODULE_SLUG);
+  try {
+    return {
+      ok: true,
+      places: getSavedLocationsByIds(deps.sysLocationRepo, ids),
+      categoryIcons: locationTaxonomyIconMap("category"),
+      tagIcons: locationTaxonomyIconMap("tag"),
+    };
+  } catch (error) {
+    return toErrorResult(error, "Failed to load saved location details.");
   }
 }
 

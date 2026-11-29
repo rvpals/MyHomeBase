@@ -1,6 +1,7 @@
 import type { ConcurrencyLimit } from "@/lib/shared/concurrency";
 import { orientationTransform, readEmbeddedThumbnail } from "./embedded-thumbnail";
 import { EXIF_HEADER_BYTES } from "./exif";
+import { readJpegSize } from "./jpeg-size";
 import { isSafeRelativePath, normaliseRelativePath } from "./paths";
 import type { PhotoFileStore, PhotoThumbnailRenderer } from "./ports";
 
@@ -27,6 +28,23 @@ import type { PhotoFileStore, PhotoThumbnailRenderer } from "./ports";
 
 /** Pixels on the thumbnail's shorter side: a 64px slot at 2x, with a little to spare. */
 export const THUMBNAIL_SIZE = 160;
+
+/**
+ * The named sizes a caller may ask for. Named, not a number from the query string, so a
+ * request cannot make the server render arbitrarily large images.
+ *
+ * - `strip` (default): the viewer's 64px strip. Any embedded preview is used, however
+ *   small -- the camera's 160x120 is the whole point of the strip being quick.
+ * - `card`: the home screen's "From the archive" photo, drawn ~360px wide at 2x. A
+ *   160x120 preview stretched to that is visibly soft, so an embedded preview is used
+ *   only when it is already big enough; otherwise the original is shrunk to this size.
+ */
+export const PHOTO_THUMBNAIL_SIZES = {
+  strip: { size: THUMBNAIL_SIZE, minEmbeddedShortSide: 0 },
+  card: { size: 480, minEmbeddedShortSide: 480 },
+} as const;
+
+export type PhotoThumbnailSize = keyof typeof PHOTO_THUMBNAIL_SIZES;
 
 export type PhotoThumbnailSource = "embedded" | "rendered" | "original";
 
@@ -71,7 +89,7 @@ export interface PhotoThumbnailDeps {
  */
 export async function readPhotoThumbnail(
   deps: PhotoThumbnailDeps,
-  input: { relativePath: string },
+  input: { relativePath: string; size?: PhotoThumbnailSize },
 ): Promise<PhotoThumbnail | undefined> {
   const relativePath = normaliseRelativePath(input.relativePath);
   // Refused here as well as at the route's schema and again in `NodePhotoFileStore`.
@@ -79,10 +97,12 @@ export async function readPhotoThumbnail(
   // normalising drops empty segments, which would turn `/etc/x.jpg` into `etc/x.jpg`.
   if (!isSafeRelativePath(input.relativePath)) return undefined;
 
+  const { size, minEmbeddedShortSide } = PHOTO_THUMBNAIL_SIZES[input.size ?? "strip"];
+
   const header = await readHeaderQuietly(deps.store, relativePath);
   const embedded = header === undefined ? undefined : readEmbeddedThumbnail(header);
 
-  if (embedded !== undefined) {
+  if (embedded !== undefined && isBigEnough(embedded.jpeg, minEmbeddedShortSide)) {
     const transform = orientationTransform(embedded.orientation);
     if (transform === undefined) {
       return { data: embedded.jpeg, mimeType: "image/jpeg", source: "embedded" };
@@ -91,7 +111,7 @@ export async function readPhotoThumbnail(
     // renderer is unavailable the preview would show on its side, so fall through to
     // the original rather than serve something wrong.
     try {
-      const data = await deps.renderer.render(embedded.jpeg, { size: THUMBNAIL_SIZE, transform });
+      const data = await deps.renderer.render(embedded.jpeg, { size, transform });
       return { data, mimeType: "image/jpeg", source: "embedded" };
     } catch {
       // Fall through.
@@ -110,12 +130,22 @@ export async function readPhotoThumbnail(
     const original = await deps.store.readPhoto(relativePath);
     if (original === undefined) return undefined;
     try {
-      const data = await deps.renderer.render(original.data, { size: THUMBNAIL_SIZE });
+      const data = await deps.renderer.render(original.data, { size });
       return { data, mimeType: "image/jpeg", source: "rendered" as const };
     } catch {
       return { data: original.data, mimeType: original.mimeType, source: "original" as const };
     }
   });
+}
+
+/**
+ * Whether an embedded preview is at least `minShortSide` on its shorter side. A threshold
+ * of 0 accepts anything without parsing; an unmeasurable preview fails any real threshold.
+ */
+function isBigEnough(jpeg: Uint8Array, minShortSide: number): boolean {
+  if (minShortSide <= 0) return true;
+  const dimensions = readJpegSize(jpeg);
+  return dimensions !== undefined && Math.min(dimensions.width, dimensions.height) >= minShortSide;
 }
 
 /** The header bytes, or `undefined` when the read fails -- a failure here is not fatal. */

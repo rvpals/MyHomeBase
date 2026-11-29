@@ -110,6 +110,7 @@ const KIND_LABELS: Record<JournalMetadataPlanRowKind, string> = {
   template: "Templates",
   filter: "Saved filters",
   combo: "Tag & category combos",
+  person: "People",
 };
 
 /** One line of the plan, e.g. "12 new, 40 updated". */
@@ -118,7 +119,7 @@ function planSummaryLine(plan: JournalMetadataPlan): string {
   if (plan.createCount > 0) parts.push(`${plan.createCount} new`);
   if (plan.updateCount > 0) parts.push(`${plan.updateCount} updated`);
   if (parts.length === 0)
-    return "This backup holds no categories, tags, templates, filters or combos.";
+    return "This backup holds no categories, tags, templates, filters, combos or people.";
   return parts.join(", ");
 }
 
@@ -130,6 +131,7 @@ function tallyByKind(plan: JournalMetadataPlan) {
     "template",
     "filter",
     "combo",
+    "person",
   ];
   return kinds
     .map((kind) => {
@@ -246,6 +248,13 @@ export function JournalMetadataRestoreCard() {
                   {summary.templateCount} templates, {summary.filterCount} saved filters,{" "}
                   {summary.comboCount} combos
                 </li>
+                {summary.personCount > 0 && (
+                  <li>
+                    {summary.personCount} people, {summary.personLinkCount} entry links restored
+                    {summary.personLinkSkippedCount > 0 &&
+                      ` (${summary.personLinkSkippedCount} skipped — no matching entry on this install)`}
+                  </li>
+                )}
                 {summary.preferenceEntries.length > 0 && <li>Preferences applied.</li>}
               </ul>
             </div>

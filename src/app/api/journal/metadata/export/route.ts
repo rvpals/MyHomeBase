@@ -42,7 +42,7 @@ export async function GET() {
     journalModule ? listModuleSettingsFor(deps.moduleSettingsRepo, journalModule.id) : [],
   );
 
-  const bundle = buildMetadataBundle(deps.journalRepo, preferences);
+  const bundle = buildMetadataBundle(deps.journalRepo, preferences, new Date(), deps.journalPersonRepo);
   const body = serializeMetadataBundle(bundle);
   const fileName = metadataExportFileName(new Date());
 

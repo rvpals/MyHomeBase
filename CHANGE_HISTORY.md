@@ -1,5 +1,43 @@
 # Change History
 
+## 2026-11-28 (late night) — Journal: Persons; location chips on entries; sharper archive photo on Home
+
+**Migration 0189** (new tables `jrn_persons`, `jrn_entry_persons`, existing `jrn_` prefix).
+No `DEFAULT_MODULES` change, no dependency changes, no paid or outside service.
+
+### Persons
+
+- **Configuration → Meta Data → Person**, a new card between the taxonomy and the restore
+  card. Add, edit and delete people (first/last/display name, date of birth, description)
+  and upload or clear a headshot. The browser downsizes the picture before upload.
+- **Map existing tag → person:** preview, then link every entry that carries a tag to a
+  person in one go.
+- **Entry editor:** a People field on the Misc tab, on both New Entry and Edit. A clone
+  carries its source's people.
+- **Entry viewer:** a People row under Misc Info, each person with their headshot.
+- **New component `PersonHeadshot`:** the headshot, or a circle with two initials.
+  Served by the new `/api/journal/persons/[id]/photo` route.
+- **Metadata backup:** carries persons and their entry links but not the headshots. On
+  restore, a link is re-attached only when its id is a live entry on the same date.
+  Skipped links are counted in the restore summary.
+- **Recycle bin:** person links stay while an entry is binned and are hidden meanwhile.
+  *Delete forever* and *Empty bin* remove them.
+- **CLI:** `journal-persons list | add | delete | map`.
+
+### Locations card: the library place's categories and tags
+
+- A pin linked to a saved place now shows a second line in the entry viewer's Locations
+  card: the place's categories and then its tags, as chips with their icons. Pins with no
+  link, or whose place was deleted from the library, look as they did.
+- New lib function `getSavedLocationsByIds` (`sys-locations`).
+
+### Home: "From the archive" photo is sharper
+
+- The photo thumbnail route takes an optional `size=strip|card`. `card` is 480px on the
+  short side and uses a camera's embedded preview only when it's at least that big.
+- The Home block now uses `card` in a 4:3 box instead of a 96px strip, so a landscape
+  photo shows in full. A portrait photo is still cropped.
+
 ## 2026-11-28 (night) — Docs: lessons learned from the NAS OCR hunt
 
 No code change, no migration, no new table, no `DEFAULT_MODULES` change, no dependency

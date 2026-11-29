@@ -84,6 +84,27 @@ export function getSavedLocation(
 }
 
 /**
+ * The saved places behind a set of ids, keyed by id — what a journal entry's
+ * Locations card reads to show each library-linked pin's categories and tags.
+ *
+ * Duplicates are read once. An id with no row is simply absent from the result:
+ * entry pins point here with no foreign key (migration 0151), so a place deleted
+ * from the library is an ordinary case, not an error. An id that is not a
+ * positive integer still throws — that is a caller bug, not stale data.
+ */
+export function getSavedLocationsByIds(
+  repo: SavedLocationRepository,
+  ids: number[],
+): Record<number, SavedLocation> {
+  const result: Record<number, SavedLocation> = {};
+  for (const id of new Set(ids.map((value) => locationIdSchema.parse(value)))) {
+    const place = repo.getLocationById(id);
+    if (place) result[id] = place;
+  }
+  return result;
+}
+
+/**
  * The places matching a text query and/or category and tag filters.
  *
  * Backs three screens at once — the Location Manager's search box, the "add

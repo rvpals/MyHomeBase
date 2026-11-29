@@ -3,7 +3,7 @@ import { createConcurrencyLimit } from "@/lib/shared/concurrency";
 import { FAKE_PREVIEW, buildJpegWithPreview } from "./embedded-thumbnail.fixture";
 import { buildJpegWithExif } from "./exif.fixture";
 import type { PhotoFileStore, PhotoThumbnailRenderer } from "./ports";
-import { THUMBNAIL_SIZE, readPhotoThumbnail } from "./thumbnail";
+import { PHOTO_THUMBNAIL_SIZES, THUMBNAIL_SIZE, readPhotoThumbnail } from "./thumbnail";
 import type { PhotoRootCheck } from "./types";
 
 // The use-case only reads a header and, failing that, the whole photo. The fake
@@ -164,6 +164,79 @@ describe("readPhotoThumbnail", () => {
       Array.from({ length: 6 }, () => readPhotoThumbnail(shared, { relativePath: PATH })),
     );
     expect(peak).toBe(2);
+  });
+
+  // The home screen's "From the archive" card asks for `size: "card"`: a 160x120 preview
+  // stretched to the card's width was soft, so a small preview is skipped there.
+  describe("at the card size", () => {
+    const CARD = PHOTO_THUMBNAIL_SIZES.card.size;
+
+    /** A preview whose frame header declares `width` x `height`. */
+    function previewOf(width: number, height: number): number[] {
+      return [
+        0xff, 0xd8,
+        0xff, 0xc0, 0x00, 0x0b, 0x08,
+        (height >> 8) & 0xff, height & 0xff,
+        (width >> 8) & 0xff, width & 0xff,
+        0x01, 0x01, 0x11, 0x00,
+        0xff, 0xd9,
+      ];
+    }
+
+    it("skips a small embedded preview and shrinks the original to the card size", async () => {
+      const store = new FakeStore(buildJpegWithPreview({ thumbnail: previewOf(160, 120) }));
+      const renderer = new FakeRenderer();
+      const result = await readPhotoThumbnail(deps(store, renderer), {
+        relativePath: PATH,
+        size: "card",
+      });
+
+      expect(result?.source).toBe("rendered");
+      expect(store.photoReads).toBe(1);
+      expect(renderer.calls[0][1]).toEqual({ size: CARD });
+    });
+
+    it("uses an embedded preview that is already big enough, without reading the photo", async () => {
+      const preview = previewOf(640, 480);
+      const store = new FakeStore(buildJpegWithPreview({ thumbnail: preview }));
+      const renderer = new FakeRenderer();
+      const result = await readPhotoThumbnail(deps(store, renderer), {
+        relativePath: PATH,
+        size: "card",
+      });
+
+      expect(result?.source).toBe("embedded");
+      expect([...result!.data]).toEqual(preview);
+      expect(store.photoReads).toBe(0);
+    });
+
+    it("treats a preview whose size can't be read as too small", async () => {
+      const store = new FakeStore(buildJpegWithPreview()); // FAKE_PREVIEW has no frame header
+      const result = await readPhotoThumbnail(deps(store), { relativePath: PATH, size: "card" });
+
+      expect(result?.source).toBe("rendered");
+      expect(store.photoReads).toBe(1);
+    });
+
+    it("sends the original when resizing is switched off rather than a soft preview", async () => {
+      const store = new FakeStore(buildJpegWithPreview({ thumbnail: previewOf(160, 120) }));
+      const renderer = new FakeRenderer();
+      const result = await readPhotoThumbnail(deps(store, renderer, false), {
+        relativePath: PATH,
+        size: "card",
+      });
+
+      expect(result?.source).toBe("original");
+      expect(renderer.calls).toEqual([]);
+    });
+
+    it("leaves the strip default untouched: a small preview is still used there", async () => {
+      const store = new FakeStore(buildJpegWithPreview({ thumbnail: previewOf(160, 120) }));
+      const result = await readPhotoThumbnail(deps(store), { relativePath: PATH, size: "strip" });
+
+      expect(result?.source).toBe("embedded");
+      expect(store.photoReads).toBe(0);
+    });
   });
 
   // The `photo_thumbnail_resize` switch (migrations/0185). Only reaches a photo with no

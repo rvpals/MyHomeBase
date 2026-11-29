@@ -62,7 +62,7 @@ export async function planJournalMetadataImportAction(
     if (error) return { ok: false, error };
 
     const bundle = parseMetadataBundle(text!);
-    return { ok: true, plan: planMetadataImport(deps.journalRepo, bundle) };
+    return { ok: true, plan: planMetadataImport(deps.journalRepo, bundle, deps.journalPersonRepo) };
   } catch (error) {
     // Covers bad JSON, a file that isn't a backup, and a newer format version —
     // all of which `parseMetadataBundle` reports with a message worth showing.
@@ -93,7 +93,7 @@ export async function runJournalMetadataImportAction(
     if (error) return { ok: false, error };
 
     const bundle = parseMetadataBundle(text!);
-    const summary = applyMetadataImport(deps.journalRepo, bundle);
+    const summary = applyMetadataImport(deps.journalRepo, bundle, deps.journalPersonRepo);
 
     // Preferences live outside the journal repository, so the use-case hands back
     // the entries it wants written and they're persisted here. `Partial` leaves

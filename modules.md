@@ -586,6 +586,26 @@ carries the combos and the template icons alongside what it already held. The fo
 version stays at 1: every new field is optional or defaulted, so an older bundle still
 restores and an older reader still ignores what it doesn't know.
 
+**Persons** (`migrations/0189`, tables `jrn_persons` and `jrn_entry_persons`) are the
+people an entry is about: a name, a birthday, a note and a headshot. They're managed on
+Configuration → Meta Data → **Person**, which also has a *Map existing tag → person*
+tool that links every entry carrying a tag to a person in one go. Entries pick their
+people in the editor's Misc tab, and the viewer lists them under Misc Info. Choices
+worth knowing:
+
+- **Links are not part of the entry aggregate.** They have their own use-case
+  (`setEntryPersons`) and stay put while an entry sits in the recycle bin, the same
+  arrangement clip links use (0155). Every list and count joins `jrn_entries`, so a
+  binned entry's links stay hidden until it's restored.
+- **The display name is unique (`NOCASE`).** The pickers list it and the metadata
+  backup matches on it.
+- **Headshots are BLOBs served by `/api/journal/persons/[id]/photo`**, never base64 in a
+  column. They are left out of the metadata backup to keep it small. A person's entry
+  links travel as id plus date, and restore re-attaches a link only where that id is a
+  live entry on the same date.
+- **A clone copies its source's people too.**
+- CLI: `journal-persons list | add | delete | map`.
+
 **CSV import lives in its own section** — *CSV Import*, now the first child of the
 **Data Management** group in the section panel. It used to be an "Import from CSV" card at
 the bottom of the home screen; importing is an occasional, deliberate act, and the mapping

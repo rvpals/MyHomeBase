@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { SESSION_COOKIE_NAME, getCurrentUser } from "@/lib/auth";
 import {
   photoRelativePathSchema,
+  photoThumbnailSizeSchema,
   readPhotoThumbnail,
   resolvePhotoThumbnailSettings,
 } from "@/lib/journal-photos";
@@ -21,10 +22,12 @@ export async function GET(request: Request) {
   const currentUser = getCurrentUser(sessionId, deps.sessionRepo, deps.userRepo);
   if (!currentUser) return new NextResponse(null, { status: 401 });
 
-  const parsed = photoRelativePathSchema.safeParse(
-    new URL(request.url).searchParams.get("path") ?? "",
-  );
+  const params = new URL(request.url).searchParams;
+  const parsed = photoRelativePathSchema.safeParse(params.get("path") ?? "");
   if (!parsed.success) return new NextResponse(null, { status: 400 });
+  // Optional; absent means the viewer strip's size, as before the parameter existed.
+  const size = photoThumbnailSizeSchema.optional().safeParse(params.get("size") ?? undefined);
+  if (!size.success) return new NextResponse(null, { status: 400 });
 
   // Read per request, not at boot: switching resizing off on the Configuration screen
   // takes effect on the next tile with no restart. One indexed read of a small table.
@@ -37,7 +40,7 @@ export async function GET(request: Request) {
       limit: deps.photoThumbnailLimit,
       resizeOriginals,
     },
-    { relativePath: parsed.data },
+    { relativePath: parsed.data, size: size.data },
   );
   if (thumbnail === undefined) return new NextResponse(null, { status: 404 });
 

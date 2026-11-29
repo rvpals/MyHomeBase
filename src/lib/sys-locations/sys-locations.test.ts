@@ -9,6 +9,7 @@ import {
   findLocationDuplicates,
   getLocationTaxonomyIcon,
   getSavedLocation,
+  getSavedLocationsByIds,
   listSavedLocations,
   mergeSavedLocations,
   promoteToSavedLocation,
@@ -30,6 +31,38 @@ function repoWithTaxonomy(): FakeSavedLocationRepository {
 }
 
 const PRINCETON = { latitude: 40.3399, longitude: -74.4619 };
+
+describe("getSavedLocationsByIds", () => {
+  it("returns each found place keyed by id, with its categories and tags", () => {
+    const repo = repoWithTaxonomy();
+    const a = createSavedLocation(repo, { ...PRINCETON, name: "A", categories: ["Restaurant"] });
+    const b = createSavedLocation(repo, { ...PRINCETON, name: "B", tags: ["Family"] });
+
+    const result = getSavedLocationsByIds(repo, [a.id, b.id]);
+
+    expect(Object.keys(result)).toHaveLength(2);
+    expect(result[a.id].categories).toEqual(["Restaurant"]);
+    expect(result[b.id].tags).toEqual(["Family"]);
+  });
+
+  it("skips ids with no row and reads duplicates once", () => {
+    const repo = repoWithTaxonomy();
+    const a = createSavedLocation(repo, { ...PRINCETON, name: "A" });
+
+    const result = getSavedLocationsByIds(repo, [a.id, a.id, 99999]);
+
+    expect(Object.keys(result)).toEqual([String(a.id)]);
+  });
+
+  it("returns an empty map for no ids", () => {
+    expect(getSavedLocationsByIds(repoWithTaxonomy(), [])).toEqual({});
+  });
+
+  it("rejects an id that is not a positive integer", () => {
+    expect(() => getSavedLocationsByIds(repoWithTaxonomy(), [0])).toThrow();
+    expect(() => getSavedLocationsByIds(repoWithTaxonomy(), [1.5])).toThrow();
+  });
+});
 
 describe("createSavedLocation", () => {
   it("saves a place with its categories and tags", () => {
