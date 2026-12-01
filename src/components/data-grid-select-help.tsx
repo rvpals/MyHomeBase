@@ -37,3 +37,37 @@ export function SelectModeHelp(): ReactNode {
     </div>
   );
 }
+
+/**
+ * True when a click landed on something that does its own thing — a row's Edit /
+ * Delete / Create Rule button, a link, a form control. Select mode turns the whole
+ * row into one big checkbox, and without this a click on "Create Rule" would both
+ * open the rule editor and tick the row.
+ *
+ * Walks up from the click target to the row, because the click usually lands on a
+ * `<span>` or an `<svg>` *inside* the button rather than the button itself.
+ *
+ * Here rather than in `data-grid` for the same reason as `SelectModeHelp`: the list
+ * layout (`compact-data-grid`) needs it at runtime, and importing a value from
+ * `data-grid` would turn the grids' types-only cycle into a real one. `data-grid`
+ * re-exports it.
+ */
+export function isInteractiveTarget(target: EventTarget | null, stopAt: Element | null): boolean {
+  let node = target instanceof Element ? target : null;
+  while (node && node !== stopAt) {
+    const tag = node.tagName.toLowerCase();
+    if (
+      tag === "button" ||
+      tag === "a" ||
+      tag === "input" ||
+      tag === "select" ||
+      tag === "textarea" ||
+      tag === "label" ||
+      node.getAttribute("role") === "button"
+    ) {
+      return true;
+    }
+    node = node.parentElement;
+  }
+  return false;
+}

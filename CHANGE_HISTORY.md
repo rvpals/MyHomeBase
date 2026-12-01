@@ -1,5 +1,65 @@
 # Change History
 
+## 2026-11-30 — Journal on the phone: its own entry form and a two-line Entries list
+
+No migration, no `DEFAULT_MODULES` change, no dependency changes, no paid or outside service.
+
+### Journal → New Entry / Edit entry on compact
+
+- **A phone-only layout for the entry form** (New Entry, Edit entry in the viewer, and
+  Review Data's merge draft), chosen with `useIsCompact()` in `JournalEntryEditor`. The
+  desktop form renders exactly as before.
+- **Writing first:** Date and Time pills ("Add time" stamps now, then the native picker),
+  the Title (focused on New, so the keyboard opens there), and Content filling the rest of
+  the screen with the handwriting and fullscreen toggles.
+- **Details as chips:** Categories, Tags, Location, Weather and People — plus Clips and
+  Entry details when editing. An empty chip shows its name dashed; a filled one shows a
+  summary ("beach · winter +1", "7°C Clear", "3 people"). Each opens a bottom sheet.
+- **Weather is fetched only when asked**, from the buttons in the Location & Weather sheet;
+  opening the form fetches nothing.
+- **Bottom bar:** Close, Pin, a ⋯ More menu (Save locked, Save encrypted…) and Save, sticky
+  above the shared section bar.
+- **Same form underneath:** every field, save, fetch and unsaved-changes rule moved into
+  the shared hook `use-journal-entry-form.tsx`; pieces both layouts draw are in
+  `journal-entry-editor-parts.tsx`. `journal-entry-editor.tsx` is now just the switch plus
+  the desktop layout.
+- **Library:** `summarizeNames`, `summarizeLocations`, `summarizeWeather` and
+  `summarizeCount` in the new `src/lib/journal/entry-summary.ts`, with a Vitest file.
+
+### Journal → Entries on compact: the list layout
+
+- **New `DataGrid` phone layout, `compactLayout="list"` (`CompactDataGrid`):** one two-line
+  row per record — title and a right-aligned value on line one, a muted meta line two —
+  about eight rows per screen instead of two. Tapping a row opens it; other columns can
+  expand in place under a chevron.
+- **It adds what the cards lacked:** sort in both directions, per-column filters in a
+  bottom sheet, footer totals with group subtotals, removable chips for the active sort and
+  filters, and a select mode.
+- **Sticky group headers** over runs of rows sharing the `group` column, shown while the
+  list is in its natural order or sorted by that column.
+- **Columns choose their slot** with a new `compact` role (`title`, `trailing`, `meta`,
+  `group`, `detail`, `hidden`); with none declared the list guesses. Journal's entry columns
+  put Date as the group, Title and Time on line one, Categories and Tags on line two.
+- **Opt-in:** only the four Entries tabs use it. Search Results and every other grid stay on
+  the cards layout.
+- **Library:** `resolveCompactRoles` and `groupConsecutive` in `src/lib/shared/table.ts`,
+  with tests.
+
+### Shared pieces
+
+- **New component `DetailChip`:** a tappable pill standing for a group of fields on a
+  compact form.
+- **`Modal size="sheet"`:** a bottom sheet on compact (full width, bottom edge, max 85vh,
+  clears the home indicator); an ordinary `"md"` dialog on full.
+- **`isInteractiveTarget`** moved to `data-grid-select-help.tsx` so the list layout can use
+  it without an import cycle; `data-grid` re-exports it.
+- **Icons:** new slots `journal_group_location` (pin), `journal_group_weather` (cloud),
+  `journal_group_people` (users), `journal_group_clips` (clip) and
+  `journal_group_entry_details` (info), in Journal cards. New hand-drawn `cloud` concept.
+- **Docs:** new `compact-screen-coding-guide.md` (how to give one screen its own phone
+  layout); `design.md` → *Compact-only screens* lists the screens that have one; `CLAUDE.md`
+  points at both. Mockups in `docs/mockups/`.
+
 ## 2026-11-29 — Expense: a new Analysis section; Journal: bulk overwrite no longer closes on a stray click
 
 No migration, no `DEFAULT_MODULES` change, no dependency changes, no paid or outside service.

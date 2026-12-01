@@ -30,6 +30,10 @@ Strict layering: **all logic lives in `src/lib/`; the presentation layers
   a fifth surface or a fresh `fixed bottom-0`. Nothing about *where you are* may float;
   that belongs in a navigation tier. **Floating ids are permanent once shipped** (they're
   persisted in the enabled list and in each reader's state rows) — same rule as icon slots.
+- **Before giving a screen its own phone layout (a `-compact` file):** read
+  `./compact-screen-coding-guide.md`. It's opt-in per screen; every other screen keeps the
+  `max-lg:` default, and each compact-only screen is listed in `./design.md` →
+  *Compact-only screens*.
 - **Creating a new reusable component:** start from `./src/components/_component-template.tsx`.
 - **Before adding a table, column, or schema change:** read `./coding-guide.md` (table naming, migration conventions).
 - **Before adding any icon to a new screen, card, or nav:** read `./coding-guide.md` →

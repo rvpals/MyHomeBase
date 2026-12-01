@@ -21,7 +21,8 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { Button } from "@/components/button";
 import { Comments } from "@/components/comments";
-import { SelectModeHelp } from "@/components/data-grid-select-help";
+import { SelectModeHelp, isInteractiveTarget } from "@/components/data-grid-select-help";
+import { CompactDataGrid } from "@/components/compact-data-grid";
 import { DataGridCompact } from "@/components/data-grid-compact";
 import { DataGridCompact2 } from "@/components/data-grid-compact-2";
 import { Modal } from "@/components/modal";
@@ -36,10 +37,15 @@ import {
   toCsv,
   type AggregateKind,
   type CellValue,
+  type CompactRole,
   type SortDirection,
 } from "@/lib/shared/table";
 
-export type { CellValue, AggregateKind };
+export type { CellValue, AggregateKind, CompactRole };
+// Lives in the leaf module so the compact layouts can use it without importing a
+// value from this file — see `data-grid-select-help`. Re-exported so existing
+// imports of it from here keep working.
+export { isInteractiveTarget };
 
 export interface DataGridColumn<T> {
   /** Unique key for this column, used as the React key and sort identity. */
@@ -106,6 +112,18 @@ export interface DataGridColumn<T> {
    * Unset means the modal uses `render`, which is what every existing column does.
    */
   renderRecord?: (row: T) => ReactNode;
+  /**
+   * The part this column plays in the compact **list** layout
+   * (`compactLayout="list"`, `CompactDataGrid`), where a row is a two-line
+   * summary: `title` and `trailing` on line one, `meta` columns on a muted line
+   * two, `group` as a sticky header over each run of rows sharing its value,
+   * `detail` only when the row is expanded, `hidden` nowhere. Ignored by the
+   * table and by the other compact layouts.
+   *
+   * Optional: with no roles on any column the list guesses a summary — see
+   * `resolveCompactRoles` in `@/lib/shared/table`.
+   */
+  compact?: CompactRole;
 }
 
 export type PageSize = number | "ALL";
@@ -267,10 +285,15 @@ export interface DataGridProps<T> {
    *   field wrapped, not truncated. Better for **reading** ("what does this one
    *   record say?"). No search or selection.
    *
+   * - `"list"` — `CompactDataGrid`: one two-line summary row per record, expanded
+   *   in place for the rest, with sort direction, column filters, footer totals,
+   *   group headers and a selection mode. Tune it with each column's `compact`
+   *   role. Opt-in while it is being tried out (Journal → Entries first).
+   *
    * Callers still don't choose *whether* to go compact — only which shape suits
    * the grid. Leave it unset unless the grid is one people read rather than scan.
    */
-  compactLayout?: "cards" | "record";
+  compactLayout?: "cards" | "record" | "list";
   /** The SQL that produced these rows. With `onRunSql`, a "Show SQL" button appears. */
   sql?: string;
   /** Called with the edited SQL when the user runs it from the "Show SQL" dialog. */
@@ -279,35 +302,6 @@ export interface DataGridProps<T> {
 
 const CONTROL_CLASS =
   "rounded-md border border-line bg-paper px-2 py-1 text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass";
-
-/**
- * True when a click landed on something that does its own thing — a row's Edit /
- * Delete / Create Rule button, a link, a form control. Select mode turns the whole
- * row into one big checkbox, and without this a click on "Create Rule" would both
- * open the rule editor and tick the row.
- *
- * Walks up from the click target to the row, because the click usually lands on a
- * `<span>` or an `<svg>` *inside* the button rather than the button itself.
- */
-export function isInteractiveTarget(target: EventTarget | null, stopAt: Element | null): boolean {
-  let node = target instanceof Element ? target : null;
-  while (node && node !== stopAt) {
-    const tag = node.tagName.toLowerCase();
-    if (
-      tag === "button" ||
-      tag === "a" ||
-      tag === "input" ||
-      tag === "select" ||
-      tag === "textarea" ||
-      tag === "label" ||
-      node.getAttribute("role") === "button"
-    ) {
-      return true;
-    }
-    node = node.parentElement;
-  }
-  return false;
-}
 
 function storageEntryKey(storageKey: string): string {
   return `datagrid:${storageKey}`;
@@ -374,6 +368,27 @@ export function DataGrid<T>(props: DataGridProps<T>) {
         emptyMessage={props.emptyMessage}
         onRowClick={props.onRowClick}
         enableSort={props.showToolbar}
+        className={props.className}
+      />
+    );
+  }
+
+  if (isCompact && props.compactLayout === "list") {
+    // Forwards more than the cards do: column filters and footer totals have a
+    // phone-sized form here (a bottom sheet, the summary line).
+    return (
+      <CompactDataGrid
+        columns={props.columns}
+        rows={props.rows}
+        getRowKey={props.getRowKey}
+        emptyMessage={props.emptyMessage}
+        showToolbar={props.showToolbar}
+        showStatusBar={props.showStatusBar}
+        enableSearch={props.enableSearch}
+        enableColumnFilters={props.enableColumnFilters}
+        onRowClick={props.onRowClick}
+        enableSelection={props.enableSelection}
+        renderSelectionActions={props.renderSelectionActions}
         className={props.className}
       />
     );

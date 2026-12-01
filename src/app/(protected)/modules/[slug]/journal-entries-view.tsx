@@ -1064,6 +1064,9 @@ function EntriesTab({
             // rows, so a width, an order or a hidden column set on one holds on all
             // of them. Three keys is what let the tabs look like three screens.
             storageKey="myhomebase:journal-entries-grid"
+            // The phone list layout (CompactDataGrid), tried here first. All four
+            // tabs, since they are this one component. Search Results stays on cards.
+            compactLayout="list"
             formOptions={{
               categoryOptions,
               tagOptions,

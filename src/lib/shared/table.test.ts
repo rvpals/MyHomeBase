@@ -4,12 +4,15 @@ import {
   compareValues,
   computePageSlice,
   computeRowBands,
+  groupConsecutive,
   matchesFilter,
   matchesSearch,
   parseFilterExpression,
+  resolveCompactRoles,
   sortRows,
   toCsv,
   toCsvField,
+  type CompactRoleInput,
 } from "./table";
 
 describe("compareValues", () => {
@@ -280,5 +283,118 @@ describe("computeRowBands", () => {
 
   it("returns no bands for no rows", () => {
     expect(computeRowBands([], (row: { date: string }) => row.date)).toEqual([]);
+  });
+});
+
+describe("resolveCompactRoles", () => {
+  const column = (
+    key: string,
+    extra: Partial<CompactRoleInput> = {},
+  ): CompactRoleInput => ({ key, hasValue: true, hasAggregate: false, ...extra });
+
+  it("honours declared roles and sends unassigned columns to the detail, in column order", () => {
+    const roles = resolveCompactRoles([
+      column("date", { compact: "group" }),
+      column("time", { compact: "trailing" }),
+      column("title", { compact: "title" }),
+      column("memo"),
+      column("categories", { compact: "meta" }),
+      column("tags", { compact: "meta" }),
+      column("status", { compact: "detail" }),
+      column("actions", { compact: "hidden", hasValue: false }),
+    ]);
+    expect(roles).toEqual({
+      group: "date",
+      trailing: "time",
+      title: "title",
+      meta: ["categories", "tags"],
+      detail: ["memo", "status"],
+    });
+  });
+
+  it("promotes the first unassigned column to title when none is declared", () => {
+    const roles = resolveCompactRoles([
+      column("amount", { compact: "trailing" }),
+      column("payee"),
+      column("memo"),
+    ]);
+    expect(roles.title).toBe("payee");
+    expect(roles.detail).toEqual(["memo"]);
+  });
+
+  it("keeps only the first of a duplicated single-slot role and details the rest", () => {
+    const roles = resolveCompactRoles([
+      column("a", { compact: "title" }),
+      column("b", { compact: "title" }),
+    ]);
+    expect(roles.title).toBe("a");
+    expect(roles.detail).toEqual(["b"]);
+  });
+
+  it("leaves the title empty when every column is hidden", () => {
+    const roles = resolveCompactRoles([column("x", { compact: "hidden" })]);
+    expect(roles.title).toBeUndefined();
+    expect(roles.detail).toEqual([]);
+  });
+
+  it("guesses a summary when no roles are declared", () => {
+    const roles = resolveCompactRoles([
+      column("payee"),
+      column("category"),
+      column("amount", { hasAggregate: true }),
+      column("account"),
+      column("memo"),
+      column("actions", { hasValue: false }),
+    ]);
+    expect(roles).toEqual({
+      title: "payee",
+      trailing: "amount",
+      meta: ["category", "account"],
+      detail: ["memo", "actions"],
+    });
+  });
+
+  it("never guesses a group, and skips value-less columns for the meta line", () => {
+    const roles = resolveCompactRoles([
+      column("date"),
+      column("thumb", { hasValue: false }),
+      column("name"),
+    ]);
+    expect(roles.group).toBeUndefined();
+    expect(roles.trailing).toBeUndefined();
+    expect(roles.meta).toEqual(["name"]);
+    expect(roles.detail).toEqual(["thumb"]);
+  });
+
+  it("returns empty roles for no columns", () => {
+    expect(resolveCompactRoles([])).toEqual({ meta: [], detail: [] });
+  });
+});
+
+describe("groupConsecutive", () => {
+  it("groups adjacent rows sharing a key, in order", () => {
+    const rows = [
+      { d: "2026-11-28", n: 1 },
+      { d: "2026-11-28", n: 2 },
+      { d: "2026-11-27", n: 3 },
+    ];
+    expect(groupConsecutive(rows, (row) => row.d)).toEqual([
+      { key: "2026-11-28", rows: [rows[0], rows[1]] },
+      { key: "2026-11-27", rows: [rows[2]] },
+    ]);
+  });
+
+  it("starts a new group when a key comes back after a different one", () => {
+    const groups = groupConsecutive(["a", "b", "a"], (row) => row);
+    expect(groups.map((group) => group.key)).toEqual(["a", "b", "a"]);
+  });
+
+  it("treats null as a key of its own", () => {
+    const groups = groupConsecutive([null, null, "x"], (row) => row);
+    expect(groups.map((group) => group.rows.length)).toEqual([2, 1]);
+  });
+
+  it("returns no groups for no rows", () => {
+    expect(groupConsecutive([], (row: string) => row)).toEqual([]);
   });
 });

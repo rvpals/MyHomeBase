@@ -109,12 +109,32 @@ const CLIP_SLOT = getIconSlot("clips_linked_badge")!;
  * byte-identical everywhere. A re-declared column is a column free to drift,
  * which is the whole failure above.
  */
+//
+// The `compact` roles only matter on a screen that asks for the phone **list**
+// layout (`compactLayout="list"` — the Entries tabs). Every other journal screen
+// is on the cards layout, which ignores them. Date heads each day's group, so it
+// isn't repeated on every row; Title and Time make line one; Categories and Tags
+// make the muted line two. That leaves nothing for an expansion, so these rows
+// have no chevron — a tap opens the entry.
 export const JOURNAL_ENTRY_COLUMNS: DataGridColumn<JournalEntry>[] = [
-  { key: "date", header: "Date", value: (entry) => entry.date, render: (entry) => entry.date },
-  { key: "time", header: "Time", value: (entry) => entry.time, render: (entry) => entry.time },
+  {
+    key: "date",
+    header: "Date",
+    compact: "group",
+    value: (entry) => entry.date,
+    render: (entry) => entry.date,
+  },
+  {
+    key: "time",
+    header: "Time",
+    compact: "trailing",
+    value: (entry) => entry.time,
+    render: (entry) => entry.time,
+  },
   {
     key: "title",
     header: "Title",
+    compact: "title",
     // An encrypted entry's title column is blank (migration 0131), so both the
     // sort value and the cell use the placeholder — otherwise every encrypted
     // row would sort together at the top under an empty string and read as a
@@ -140,12 +160,14 @@ export const JOURNAL_ENTRY_COLUMNS: DataGridColumn<JournalEntry>[] = [
   {
     key: "categories",
     header: "Categories",
+    compact: "meta",
     value: (entry) => entry.categories.join(", "),
     render: (entry) => entry.categories.join(", "),
   },
   {
     key: "tags",
     header: "Tags",
+    compact: "meta",
     value: (entry) => entry.tags.join(", "),
     render: (entry) => entry.tags.join(", "),
   },
@@ -301,6 +323,11 @@ export interface JournalEntriesGridProps<Row extends JournalEntry> {
   onRunSql?: (sql: string) => void | Promise<void>;
   /** Extra buttons on the selection bar, after Delete. */
   extraSelectionActions?: (selectedRows: Row[], clearSelection: () => void) => ReactNode;
+  /**
+   * The phone layout, forwarded to `DataGrid`. Unset is the cards layout. The
+   * Entries tabs pass `"list"` while `CompactDataGrid` is being tried out there.
+   */
+  compactLayout?: "cards" | "list";
 }
 
 /** One pending dialog over a ticked selection. */
@@ -329,6 +356,7 @@ export function JournalEntriesGrid<Row extends JournalEntry>({
   sql,
   onRunSql,
   extraSelectionActions,
+  compactLayout,
 }: JournalEntriesGridProps<Row>) {
   const router = useRouter();
   // The `keepSelectionAfterBulkAction` preference. Read off `formOptions`, which
@@ -504,6 +532,7 @@ export function JournalEntriesGrid<Row extends JournalEntry>({
         // The eye column is off everywhere: the row click already opens the entry.
         enableRecordView={false}
         onRowClick={onRowClick}
+        compactLayout={compactLayout}
         enableSelection
         renderSelectionActions={(selectedRows, clearSelection) => (
           <>

@@ -571,6 +571,15 @@ export {
 } from "./home-widgets";
 export type { JournalHomeWidgetId, JournalHomeWidgetPreference } from "./home-widgets";
 
+// What the phone entry form's Details chips say about a filled field.
+export {
+  summarizeCount,
+  summarizeLocations,
+  summarizeNames,
+  summarizeWeather,
+  type EntryDetailSummary,
+} from "./entry-summary";
+
 // The Pinned Entries card's read.
 export { PINNED_ENTRY_LIMIT, listPinnedEntries } from "./pinned-entries";
 export {

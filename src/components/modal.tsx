@@ -15,7 +15,7 @@ import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 
 import { useIsCompact } from "@/components/viewport-context";
 import { useBodyScrollLock } from "@/components/body-scroll-lock";
 
-type Size = "sm" | "md" | "lg" | "full" | "window";
+type Size = "sm" | "md" | "lg" | "full" | "window" | "sheet";
 
 /**
  * How much of a dragged panel must stay on screen, in pixels.
@@ -73,6 +73,12 @@ export interface ModalProps {
    * it to the full-bleed treatment and back. Still a dialog — the overlay, Escape,
    * the focus trap and the scroll lock all behave exactly as they do at every other
    * size, unless `isNonModal` lifts them.
+   *
+   * `"sheet"` is a **bottom sheet on compact**: full width, anchored to the bottom
+   * edge, top corners rounded, at most 85vh tall. On full it is exactly `"md"` — a
+   * centred dialog — because a panel glued to the bottom of a 27" monitor is
+   * nowhere near the pointer. For a phone form that opens a group of fields over
+   * the page (the phone entry form's Details chips).
    */
   size?: Size;
   /**
@@ -135,6 +141,9 @@ const sizeClasses: Record<Size, string> = {
   // A caller that genuinely wants a different shape still passes `className` — it is
   // merged last, so `lg:w-[22rem]` wins over this.
   window: "h-auto max-h-[85vh] w-auto min-w-[20rem] max-w-[min(56rem,92vw)]",
+  // Compact only (full resolves "sheet" to "md" before this table is read). The
+  // bottom padding clears the home indicator on an installed PWA.
+  sheet: "max-h-[85vh] w-full max-w-none rounded-b-none pb-[env(safe-area-inset-bottom)]",
 };
 
 /** Elements that can hold focus inside the panel, for the focus trap. */
@@ -205,7 +214,10 @@ export function Modal({
   const isDraggable = size !== "full" && !isMaximized && !isCompact;
   // A maximized floating window *is* the full-bleed treatment, reusing it rather
   // than approximating it.
-  const effectiveSize: Size = isFloating && isMaximized ? "full" : size;
+  // A sheet is a compact shape; on full it is the ordinary centred dialog.
+  const effectiveSize: Size =
+    isFloating && isMaximized ? "full" : size === "sheet" && !isCompact ? "md" : size;
+  const isSheet = effectiveSize === "sheet";
 
   /**
    * Where the panel would sit with no offset, plus the pointer's grab point.
@@ -391,12 +403,15 @@ export function Modal({
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex items-center justify-center ${
+      className={`fixed inset-0 z-50 flex justify-center ${
+        // A sheet sits on the bottom edge; everything else is centred.
+        isSheet ? "items-end" : "items-center"
+      } ${
         // No scrim and no pointer capture when non-modal: the container still spans
         // the viewport so the panel can be centred, but clicks fall through to the
         // page, which stays usable. The panel itself takes pointer events back.
         isNonModal ? "pointer-events-none" : "bg-black/60"
-      } ${effectiveSize === "full" ? "p-0" : "p-4"}`}
+      } ${effectiveSize === "full" || isSheet ? "p-0" : "p-4"}`}
       // A click that starts inside the panel and ends on the overlay (a drag off
       // a text selection) shouldn't dismiss. The browser targets that click at the
       // overlay (the common ancestor), so the press start is recorded here and both

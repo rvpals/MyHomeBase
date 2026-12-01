@@ -1433,6 +1433,44 @@ Fine for small static markup. **Not** for grids or charts: both trees mount, so 
 measures a zero-width hidden container and any data the hidden one loads is fetched
 twice. Pick one with `useIsCompact()` instead.
 
+### Compact-only screens — a deliberate exception, one screen at a time
+
+> **Building one?** Read [compact-screen-coding-guide.md](compact-screen-coding-guide.md) —
+> the recipe, the hook pattern, the shell rules and the pitfalls. This section is the summary.
+
+The default above still holds for **every screen not listed below**: restyle with
+`max-lg:`, fork a shared component when its shape differs, and never fork a page. A
+compact-only screen is the one sanctioned exception — a screen where the phone wants a
+different *set* of things in a different order, not a narrower copy of the desktop.
+
+**The rules:**
+
+- **Opt-in, per screen, by code.** A screen gets a compact layout only when someone adds
+  one *and* edits that screen's own switch. Nothing looks for a `-compact` file
+  automatically; a screen without one renders exactly as it always has.
+- **Naming:** `foo-view.tsx` → `foo-view-compact.tsx`, exporting `FooViewCompact`, in the
+  same folder.
+- **Where the switch lives:** in the screen's server section `case` when the screen *is* a
+  section (`viewport` from `resolveViewport`), so compact loads only what it draws.
+  When the screen is rendered from inside a client component — a dialog, a viewer —
+  switch on `useIsCompact()` in the component the callers already render. Never
+  `max-lg:hidden` + `lg:hidden` around the two.
+- **Same form, same data.** Both layouts take the same props type. State and behaviour
+  that both need move into a shared hook (`use-<name>.tsx`); pieces both draw move into a
+  shared `-parts.tsx` or `src/components/`. The compact file never imports private
+  pieces from the desktop file, and logic stays in `src/lib/` as always.
+- **Content only.** The compact screen replaces the page content. The header, the
+  section bar, the music player and the floating layer stay the shared shell's.
+- **The desktop file is not restyled** to make room — the point is that full stays
+  provably as it was.
+- **List it below** in the same change, so "which screens fork?" has one answer.
+
+**The screens that have one:**
+
+| Screen | Compact file | Switch | Mock |
+|---|---|---|---|
+| Journal entry form — New Entry, Edit entry, Review Data's merge draft | `journal-entry-editor-compact.tsx` (state: `use-journal-entry-form.tsx`, shared: `journal-entry-editor-parts.tsx`) | `useIsCompact()` in `JournalEntryEditor` — Edit renders inside the entry viewer, a client component | `docs/mockups/journal-new-entry-compact-mockup.html` |
+
 ### Collections size themselves — don't count columns per breakpoint
 
 A row of *the same thing repeated* — cards, tiles — is not a layout-shape question, so

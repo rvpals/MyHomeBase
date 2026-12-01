@@ -1087,6 +1087,56 @@ export const ICON_SLOTS: IconSlot[] = [
     wired: true,
     namespace: "tree",
   },
+  // The phone entry form's Details chips (journal-entry-editor-compact.tsx). Date/Time
+  // and Categories & Tags reuse the two group slots above; these are the groups the
+  // desktop form shows as tabs and fieldsets rather than as slotted group boxes.
+  {
+    id: "journal_group_location",
+    label: "Location group",
+    group: "Journal cards",
+    where: "Journal → New Entry or Edit (phone) → Details → Location chip, and its sheet heading.",
+    // A single map pin, not the folded `map`: the chip is about where *this* entry
+    // happened, which is one place.
+    defaultConcept: "pin",
+    wired: true,
+    namespace: "tree",
+  },
+  {
+    id: "journal_group_weather",
+    label: "Weather group",
+    group: "Journal cards",
+    where: "Journal → New Entry or Edit (phone) → Details → Weather chip.",
+    defaultConcept: "cloud",
+    wired: true,
+    namespace: "tree",
+  },
+  {
+    id: "journal_group_people",
+    label: "People group",
+    group: "Journal cards",
+    where: "Journal → New Entry or Edit (phone) → Details → People chip, and its sheet heading.",
+    defaultConcept: "users",
+    wired: true,
+    namespace: "tree",
+  },
+  {
+    id: "journal_group_clips",
+    label: "Clips group",
+    group: "Journal cards",
+    where: "Journal → Edit entry (phone) → Details → Clips chip, and its sheet heading.",
+    defaultConcept: "clip",
+    wired: true,
+    namespace: "tree",
+  },
+  {
+    id: "journal_group_entry_details",
+    label: "Entry details group",
+    group: "Journal cards",
+    where: "Journal → Edit entry (phone) → Details → Entry details chip, and its sheet heading.",
+    defaultConcept: "info",
+    wired: true,
+    namespace: "tree",
+  },
 
   /* ---------------------------------------------------------------------------------
      CSV Analysis — nav sections.

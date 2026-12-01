@@ -277,6 +277,135 @@ export function computeRowBands<T>(rows: T[], getGroupKey: (row: T) => CellValue
   return bands;
 }
 
+/**
+ * The part a column plays in the compact list layout (`CompactDataGrid`), where a
+ * row is a two-line summary instead of a table row:
+ *
+ * - `title` — the line-one text that tells records apart (a payee, an entry title).
+ * - `trailing` — the right-aligned value on line one (an amount, a time).
+ * - `meta` — the muted line two, joined with " · " (a category, an account).
+ * - `group` — becomes the sticky header over each run of rows sharing its value
+ *   (a date), so it is not repeated on every row.
+ * - `detail` — shown only when the row is expanded.
+ * - `hidden` — not shown in the list layout at all (an actions column).
+ */
+export type CompactRole = "title" | "trailing" | "meta" | "group" | "detail" | "hidden";
+
+/** What `resolveCompactRoles` needs to know about each column. */
+export interface CompactRoleInput {
+  key: string;
+  compact?: CompactRole;
+  /** The column supplies a sortable/filterable `value`. */
+  hasValue: boolean;
+  /** The column declares a footer `aggregate`. */
+  hasAggregate: boolean;
+}
+
+/** Which column (by key) fills each slot of a compact list row. */
+export interface CompactRoles {
+  title?: string;
+  trailing?: string;
+  meta: string[];
+  group?: string;
+  detail: string[];
+}
+
+/** How many columns the fallback puts on a row's meta line. */
+const FALLBACK_META_COUNT = 2;
+
+/**
+ * Assigns columns to the slots of a compact list row.
+ *
+ * **When any column declares a role**, the declarations win: the first `title`,
+ * `trailing` and `group` are used, every `meta` is kept in order, and `hidden`
+ * columns go nowhere. A column with no role goes to the expanded detail — except
+ * that when nobody claimed `title`, the first such column takes it, so a row is
+ * never headless.
+ *
+ * **When no column declares a role** — every grid that hasn't been tuned for the
+ * list layout — a guess: the first column is the title, the first other column
+ * with an `aggregate` is trailing (a total-bearing column is usually the number
+ * the row is about), the next two columns with a `value` form the meta line, and
+ * the rest go to the detail. No group header is guessed: grouping changes how the
+ * list reads, so it is only ever asked for.
+ */
+export function resolveCompactRoles(columns: CompactRoleInput[]): CompactRoles {
+  const roles: CompactRoles = { meta: [], detail: [] };
+  const hasDeclaredRoles = columns.some((column) => column.compact !== undefined);
+
+  if (hasDeclaredRoles) {
+    const unassigned: string[] = [];
+    for (const column of columns) {
+      switch (column.compact) {
+        case "title":
+          if (roles.title === undefined) roles.title = column.key;
+          else roles.detail.push(column.key);
+          break;
+        case "trailing":
+          if (roles.trailing === undefined) roles.trailing = column.key;
+          else roles.detail.push(column.key);
+          break;
+        case "group":
+          if (roles.group === undefined) roles.group = column.key;
+          else roles.detail.push(column.key);
+          break;
+        case "meta":
+          roles.meta.push(column.key);
+          break;
+        case "detail":
+          roles.detail.push(column.key);
+          break;
+        case "hidden":
+          break;
+        case undefined:
+          unassigned.push(column.key);
+          break;
+      }
+    }
+    if (roles.title === undefined) roles.title = unassigned.shift();
+    // Unassigned columns keep their place relative to explicit `detail` ones.
+    const detailSet = new Set([...roles.detail, ...unassigned]);
+    roles.detail = columns.map((column) => column.key).filter((key) => detailSet.has(key));
+    return roles;
+  }
+
+  const [first, ...rest] = columns;
+  if (!first) return roles;
+  roles.title = first.key;
+  roles.trailing = rest.find((column) => column.hasAggregate)?.key;
+  for (const column of rest) {
+    if (column.key === roles.trailing) continue;
+    if (column.hasValue && roles.meta.length < FALLBACK_META_COUNT) roles.meta.push(column.key);
+    else roles.detail.push(column.key);
+  }
+  return roles;
+}
+
+/** A run of adjacent rows sharing one group key. */
+export interface RowGroup<T> {
+  key: CellValue;
+  rows: T[];
+}
+
+/**
+ * Splits rows into runs of adjacent rows that share `getGroupKey`, in order.
+ *
+ * Like `computeRowBands`, a group is a *consecutive* run — the same key coming
+ * back after a different one starts a new group — because the groups are drawn
+ * as headers over the rows exactly as they sit on screen. Keys compare with
+ * `Object.is`.
+ */
+export function groupConsecutive<T>(rows: T[], getGroupKey: (row: T) => CellValue): RowGroup<T>[] {
+  const groups: RowGroup<T>[] = [];
+  for (const row of rows) {
+    const key = getGroupKey(row);
+    const last = groups[groups.length - 1];
+    if (last && Object.is(last.key, key)) last.rows.push(row);
+    else groups.push({ key, rows: [row] });
+  }
+  return groups;
+}
+
 /** Escapes one value for CSV, quoting only when the text needs it. */
 export function toCsvField(value: CellValue): string {
   const text = value === null ? "" : String(value);

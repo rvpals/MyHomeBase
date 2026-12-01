@@ -69,8 +69,10 @@ belongs in `src/components/` as usual.
 | [`DataGrid`](#datagrid) | **Result grid** — any table of records | [src/components/data-grid.tsx](src/components/data-grid.tsx) | yes |
 | [`DataGridCompact`](#datagridcompact) | `DataGrid`'s card list below 1024px — **not called directly** | [src/components/data-grid-compact.tsx](src/components/data-grid-compact.tsx) | yes |
 | [`DataGridCompact2`](#datagridcompact2) | `DataGrid`'s other compact form — one record per tab. Via `compactLayout="record"`, **not called directly** | [src/components/data-grid-compact-2.tsx](src/components/data-grid-compact-2.tsx) | yes |
+| [`CompactDataGrid`](#compactdatagrid) | `DataGrid`'s compact list layout: two-line summary rows that expand, with filters, totals and group headers. Via `compactLayout="list"`, **not called directly** | [src/components/compact-data-grid.tsx](src/components/compact-data-grid.tsx) | yes |
 | [`BlobCell`](#blobcell) | A BLOB cell in a grid — its type/size plus Save, and Preview if it is an image | [src/components/blob-cell.tsx](src/components/blob-cell.tsx) | yes |
 | [`Modal`](#modal) | **Any dialog** — overlay, panel, Esc/focus handling | [src/components/modal.tsx](src/components/modal.tsx) | yes |
+| [`DetailChip`](#detailchip) | **A tappable pill standing for a group of fields on a compact form** — dashed name when empty, solid summary when filled | [src/components/detail-chip.tsx](src/components/detail-chip.tsx) | yes |
 | [`ToastProvider` / `toast-notify`](#toast) | **Transient feedback after a save, delete or failure** — a themed Sonner toast | [src/components/toast-provider.tsx](src/components/toast-provider.tsx), [src/components/toast-notify.ts](src/components/toast-notify.ts) | yes |
 | [`BulkConfirm`](#bulkconfirm) | **Confirming a bulk action on a ticked selection** — count, caveat, Cancel/confirm | [src/components/bulk-confirm.tsx](src/components/bulk-confirm.tsx) | yes |
 | [`JournalEntryFullViewer`](#journalentryfullviewer) ⚑ | **A whole journal entry with its toolbar**, and the edit form behind it — as a page or as a modal. **Route-local** (see above) | [journal-entry-full-viewer.tsx](<src/app/(protected)/modules/[slug]/journal-entry-full-viewer.tsx>) | yes |
@@ -324,6 +326,42 @@ stays a fixed semantic red across every color theme. Respects `prefers-reduced-m
 
 ---
 
+## DetailChip
+
+**A tappable pill that stands for a group of fields on a compact form.** Empty, it shows the
+group's name with a dashed edge; filled, it goes solid (`--brass-soft` on `--brass-dark`) and
+shows a summary, with a `+N` for what the summary left out. Tapping raises `onClick` — the
+caller decides what opens (the phone Journal entry form opens a `Modal size="sheet"`).
+
+Pure presentation. The summary text comes from lib (`summarizeNames`, `summarizeWeather`,
+`summarizeLocations`, `summarizeCount` in `src/lib/journal`), so what a field's value "says"
+is decided once, not per chip.
+
+| Prop | Type | Notes |
+|---|---|---|
+| `label` | `string` | The group's name. Shown when empty; always in the accessible name. |
+| `summary?` | `string` | What the group holds. `""` (default) means empty. |
+| `more?` | `number` | Items the summary left out; renders `+N` above zero. |
+| `icon?` | `ReactNode` | A `SlotIcon` for the group's slot. Tinted `--brass` once filled. |
+| `isInvalid?` | `boolean` | Red edge — a value inside needs fixing (an unparseable temperature). |
+| `onClick` | `() => void` | Open the group's editor. |
+| `disabled?` | `boolean` | While a save is in flight. |
+| `className?` | `string` | Merged last. |
+
+```tsx
+<DetailChip label="Tags" summary="beach · winter" more={1}
+  icon={<SlotIcon slot={CATEGORIES_TAGS_SLOT} className="h-4 w-4" />}
+  onClick={() => setSheet("taxonomy")} />
+```
+
+**Responsive:** a compact control by intent — 36px tall, wraps with its siblings. Nothing
+stops it rendering on full, but no full screen uses it.
+
+**Call sites:** the phone Journal entry form,
+[journal-entry-editor-compact.tsx](<src/app/(protected)/modules/[slug]/journal-entry-editor-compact.tsx>).
+
+---
+
 ## CopyButton
 
 **Copies a string to the clipboard and says so.** A `Button` that writes `text`, then
@@ -559,6 +597,7 @@ and an optional "Show SQL" re-run dialog. Do not build another table.
 | `minWidth?` | `number` | Resize floor in pixels. Default `64`. |
 | `excludeFromRecordView?` | `boolean` | Keep this column out of the record modal. **Set it on action columns** — a row's Edit/Delete buttons don't belong in a read-out of the record. |
 | `renderRecord?` | `(row: T) => ReactNode` | Draw this column differently *in the record modal*, instead of `render`. For the column that carries real content **and** a control — a title cell with a `RowActionBar` docked in its corner. Excluding it would lose the title; rendering it as-is would put Edit and Delete in a read-out. Unset means the modal uses `render`. |
+| `compact?` | `"title" \| "trailing" \| "meta" \| "group" \| "detail" \| "hidden"` | The column's slot in the phone **list** layout (`compactLayout="list"`). Ignored everywhere else. See [`CompactDataGrid`](#compactdatagrid). |
 
 ### Grid props — `DataGridProps<T>`
 
@@ -589,6 +628,7 @@ and an optional "Show SQL" re-run dialog. Do not build another table.
 | `recordViewTitle?` | `(row: T) => string` | `"Record"` | Heading for that modal. |
 | `storageKey?` | `string` | — | Persists the view (order, hidden, widths, density, sort, page size) to `localStorage`. **Not** search/filters. |
 | `onRowClick?` | `(row: T) => void` | — | Makes rows clickable/keyboard-focusable for "open this record". |
+| `compactLayout?` | `"cards" \| "record" \| "list"` | `"cards"` | Which layout renders below 1024px: [`DataGridCompact`](#datagridcompact), [`DataGridCompact2`](#datagridcompact2) or [`CompactDataGrid`](#compactdatagrid). Desktop is unaffected. |
 | `sql?` | `string` | — | With `onRunSql`, adds a "Show SQL" button. |
 | `onRunSql?` | `(sql: string) => void \| Promise<void>` | — | Called with the edited query; **the caller runs it** and passes fresh `rows` back. |
 
@@ -905,6 +945,103 @@ record 1, because the tab you were on refers to a position that now holds someth
   on unrelated re-renders.
 - `DataGrid` dispatches to it **before** the `"cards"` branch and as a sibling component,
   for the same hook-count reason documented on `DataGridCompact`.
+
+---
+
+## CompactDataGrid
+
+**`DataGrid`'s compact list layout: one two-line summary row per record.** You do not
+call this; `DataGrid` delegates to it below 1024px when the caller passes
+`compactLayout="list"`. **Opt-in while it is being tried out**, and the first screen
+using it is Journal → Entries.
+
+- **Source:** [src/components/compact-data-grid.tsx](src/components/compact-data-grid.tsx)
+- **Client component:** yes
+- **Mockup:** [docs/mockups/compact-data-grid-mockup.html](docs/mockups/compact-data-grid-mockup.html)
+- **Used by:** Journal → Entries, all four tabs
+  ([journal-entries-view.tsx](src/app/(protected)/modules/[slug]/journal-entries-view.tsx),
+  through `JournalEntriesGrid`'s `compactLayout` prop). Search Results and the other
+  journal screens stay on cards.
+
+`DataGridCompact` prints every column on every card, which comes to about 300px per
+record and two records per phone screen. That suits reading one record, not scanning
+forty. Here a row has three parts:
+
+- a **title** on line one,
+- a right-aligned **trailing** value on line one,
+- a muted **meta** line two.
+
+That's about 60px a row, or roughly eight per screen. The remaining columns open in place
+under the row via a chevron.
+
+**Column roles.** Each `DataGridColumn` can set `compact`:
+
+| Role | Where it goes |
+|------|---------------|
+| `title` | Line one, truncated (repeated in full in the expansion) |
+| `trailing` | Line one, right-aligned, tabular figures |
+| `meta` | Line two, joined with " · "; a column whose `value` is blank is skipped |
+| `group` | A sticky header over each run of rows sharing its value, with a subtotal or count |
+| `detail` | Only in the expansion |
+| `hidden` | Nowhere (an actions column) |
+
+When no column sets a role, the layout guesses: column 0 becomes the title, the first
+column with an `aggregate` goes trailing, the next two columns with a `value` become meta,
+and everything else goes to the detail. It never guesses a group. The logic is
+`resolveCompactRoles` in [src/lib/shared/table.ts](src/lib/shared/table.ts), which is
+tested. Change the logic there, not here.
+
+**What it does that the cards don't:**
+
+- **Sort with a direction.** The cards layout only sorts ascending.
+- **Per-column filters**, in a `Modal size="sheet"`. They use the same operators as the
+  desktop filter row, via `matchesFilter`.
+- **The footer total** on the summary line, with per-group subtotals and a total for the
+  selected rows.
+- **Chips for the active sort and filters.** Each one can be removed.
+
+**Group headers only show in the group column's order.** They appear when the list is in
+its original order or sorted by the `group` column. Sorted by anything else, the list goes
+flat, because a date header over every row is noise. Grouping uses `groupConsecutive`, so
+a group is a run of adjacent rows. The headers stick just below the toolbar: a
+`ResizeObserver` measures the toolbar's height. The list wrapper has **no
+`overflow-hidden`**, because that would make it the headers' scroll container and stop
+them sticking.
+
+**What a tap does:**
+
+1. In selection mode, it ticks the row.
+2. Otherwise, with `onRowClick`, it opens the row.
+3. Otherwise, it expands the row.
+
+The chevron only appears when there are `detail` columns, so a Journal row (whose summary
+already carries everything) has none. The row is a `div` with `role="button"`, not a
+`<button>`. A cell may hold its own control, such as the journal title's paperclip, and
+`isInteractiveTarget` keeps those controls working.
+
+**Selection mode** is entered with the toolbar's Select button, or a **long-press**
+(500ms, cancelled by more than 10px of movement), which also ticks the pressed row. The
+toolbar is replaced by a bar showing:
+
+- the count, and the selected total when there is one,
+- Select all / Select none,
+- **Actions**,
+- ✕, which clears the selection and leaves the mode.
+
+**Actions** opens the caller's `renderSelectionActions` buttons stacked in a sheet. Tapping
+any of them closes the sheet, so the dialog that action raises isn't stacked on top of it.
+**There is deliberately no bottom action bar**, because the bottom edge belongs to the
+shared nav bar and the music player. Selection is pruned to what's visible, the same
+contract as the other layouts.
+
+**Not here:** column reorder and resize, density, CSV export, Show SQL, and the record-view
+modal. The first four need a pointer and a wide screen. No caller of this layout uses the
+record view yet. Sort and filters aren't persisted, which matches how desktop search and
+filters behave. Rows render 50 at a time behind "Show more", as on the cards layout.
+
+**`isInteractiveTarget` lives in `data-grid-select-help.tsx`** and is re-exported from
+`data-grid`. This layout needs it at runtime, and importing a value from `data-grid` would
+make the grids' types-only import cycle real.
 
 ---
 
@@ -1270,7 +1407,7 @@ site change: a `Modal` you already render picks it up.
 | `children` | `ReactNode` | The body. The only part that scrolls. |
 | `footer?` | `ReactNode` | Bottom-right action bar; pass `Button`s in reading order. |
 | `onClose` | `() => void` | Fired by Escape, an overlay click, and the ✕. |
-| `size?` | `"sm" \| "md" \| "lg" \| "full" \| "window"` | Default `"md"` (`max-w-2xl`). `"full"` fills the viewport edge to edge and is the one size that neither drags nor takes the frame; `"window"` is the floating variant, **sized to its content** and capped at 56rem / 85vh (below). |
+| `size?` | `"sm" \| "md" \| "lg" \| "full" \| "window" \| "sheet"` | Default `"md"` (`max-w-2xl`). `"full"` fills the viewport edge to edge and is the one size that neither drags nor takes the frame; `"window"` is the floating variant, **sized to its content** and capped at 56rem / 85vh (below); `"sheet"` is a **bottom sheet on compact** and plain `"md"` on full (below). |
 | `isBusy?` | `boolean` | Suppresses Escape / overlay-click / ✕ while a write is in flight. |
 | `closeOnOverlayClick?` | `boolean` | Default `true`. Pass `false` so a click on the dimmed overlay does nothing, for a dialog holding a lot of unsaved input (Journal's bulk overwrite). Escape and the ✕ still close it. |
 | `onMinimize?` | `() => void` | When given, the header grows a `_` button left of maximize — the window-chrome trio `_ ▢ ✕`. For a dialog that shrinks rather than closes; see [`FloatingWindow`](#floatinglayer). Omitted for most dialogs on purpose: a confirmation you can park is one you can lose. |
@@ -1361,6 +1498,19 @@ reset behaviour is the shared behaviour above; **maximized-ness** resets on moun
 ```tsx
 <Modal title={ticker} size="window" onClose={onClose}>
   <TickerBody />
+</Modal>
+```
+
+**`size="sheet"` — a bottom sheet on compact.** Below 1024px (or pinned compact) the panel is
+full width, anchored to the bottom edge with no gutter, at most 85vh tall, and pads for the
+home indicator. On full it resolves to `"md"`, an ordinary centred dialog — a panel glued to
+the bottom of a wide monitor is nowhere near the pointer. Every other behaviour (overlay,
+Escape, focus trap, scroll lock, stacking) is the shared one. First used by the phone
+Journal entry form's Details chips, one sheet per group of fields.
+
+```tsx
+<Modal title="Categories & Tags" size="sheet" onClose={close} footer={<Button onClick={close}>Done</Button>}>
+  <TokenPicker … />
 </Modal>
 ```
 

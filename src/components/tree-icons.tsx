@@ -993,6 +993,14 @@ const Face: IconComponent = (props) => (
   </svg>
 );
 
+/* A cloud: a flat base and two rounded humps, the right one taller. The phone
+   entry form's Weather chip. One closed outline, so it reads at 16px. */
+const Cloud: IconComponent = (props) => (
+  <svg {...shared} {...props}>
+    <path d="M7 18.5h10.5a3.75 3.75 0 0 0 .4-7.48A5.75 5.75 0 0 0 6.9 10.6 3.95 3.95 0 0 0 7 18.5Z" />
+  </svg>
+);
+
 const TREE_ICONS = {
   flash: Flash,
   note: Note,
@@ -1063,6 +1071,7 @@ const TREE_ICONS = {
   lock: Lock,
   copy: Copy,
   face: Face,
+  cloud: Cloud,
 } as const satisfies Record<TreeIconConcept, IconComponent>;
 
 /**

@@ -171,6 +171,11 @@ export const TREE_ICON_NAMES = [
   // round face. Deliberately not `users` (two people: Admin's user management)
   // and not `musician` (a bust, already Music's Artists tab).
   "face",
+  // The phone entry form's Weather chip (`journal_group_weather`). A cloud, the
+  // one shape that says "weather" at 16px whatever the sky is doing — a sun would
+  // read as "light mode", a raindrop as "water". Hand-drawn; no themed set ships it,
+  // so every set falls back to this drawing.
+  "cloud",
 ] as const;
 
 /** One concept `TreeIcon` can draw. */

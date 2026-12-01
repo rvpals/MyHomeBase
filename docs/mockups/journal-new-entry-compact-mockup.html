@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>New Entry Compact</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&family=Great+Vibes&display=swap" rel="stylesheet">
+<style>
+  /* Default theme tokens, copied from src/app/globals.css :root */
+  :root {
+    --paper: #12161a;
+    --paper-raised: #1a1f26;
+    --ink: #eef2f3;
+    --line: #2b323b;
+    --muted: #8b96a1;
+    --brass: #33e2b8;
+    --brass-dark: #1c8a71;
+    --brass-soft: #15332d;
+    --page: #0b0e11;
+    --danger: #f87171;
+    --font-body: "Inter", system-ui, sans-serif;
+    --font-display: "Space Grotesk", var(--font-body);
+    --font-script: "Great Vibes", cursive;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--page); color: var(--ink);
+    font-family: var(--font-body); font-size: 14px; line-height: 1.45;
+  }
+  header.doc { max-width: 1200px; margin: 0 auto; padding: 32px 16px 8px; }
+  header.doc h1 { font-family: var(--font-display); font-size: 26px; margin: 0 0 6px; }
+  header.doc p { color: var(--muted); margin: 0; max-width: 760px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 14px; font-size: 12px; color: var(--muted); }
+  .legend span::before { content: ""; display: inline-block; width: 18px; height: 10px; margin-right: 6px; vertical-align: middle; border-radius: 3px; }
+  .legend .l-shared::before { border: 1px dashed #6b7480; }
+  .legend .l-new::before { background: var(--brass-soft); border: 1px solid var(--brass-dark); }
+
+  .frames { max-width: 1200px; margin: 0 auto; padding: 16px; display: flex; flex-wrap: wrap; gap: 36px 28px; justify-content: center; }
+  figure { margin: 0; width: 360px; max-width: 100%; }
+  figcaption { margin-top: 12px; }
+  figcaption b { font-family: var(--font-display); font-size: 15px; display: block; margin-bottom: 4px; }
+  figcaption ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 12.5px; }
+  figcaption li { margin: 2px 0; }
+
+  /* Phone frame, 360 x 760 (scaled iPhone-ish) */
+  .phone {
+    position: relative; width: 360px; max-width: 100%; height: 760px; overflow: hidden;
+    border-radius: 38px; border: 8px solid #262c33; background: var(--paper);
+    box-shadow: 0 20px 50px rgba(0,0,0,.5); display: flex; flex-direction: column;
+  }
+  .status { height: 30px; flex: none; display: flex; justify-content: space-between; align-items: center; padding: 0 22px; font-size: 11px; color: var(--muted); }
+
+  /* Shared chrome: unchanged by this design */
+  .shared { outline: 1px dashed #4a525c; outline-offset: -1px; position: relative; }
+  .shared::after { content: "shared"; position: absolute; right: 6px; top: 2px; font-size: 9px; letter-spacing: .08em; text-transform: uppercase; color: #6b7480; }
+  .appbar { flex: none; height: 46px; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; border-bottom: 1px solid var(--line); background: var(--paper-raised); }
+  .appbar .brand { font-family: var(--font-display); font-weight: 600; }
+  .avatar { width: 28px; height: 28px; border-radius: 50%; background: var(--brass-soft); color: var(--brass); display: grid; place-items: center; font-size: 12px; font-weight: 600; }
+  .sectionbar { flex: none; height: 50px; display: flex; align-items: center; gap: 10px; padding: 0 14px; border-top: 1px solid var(--line); background: var(--paper-raised); font-size: 13px; }
+  .sectionbar .crumb { color: var(--muted); }
+  .sectionbar .crumb b { color: color-mix(in srgb, var(--brass) 78%, var(--ink)); font-weight: 600; }
+  .homebar { flex: none; height: 18px; display: grid; place-items: center; background: var(--paper-raised); }
+  .homebar::before { content: ""; width: 110px; height: 4px; border-radius: 4px; background: #4a525c; }
+
+  /* The new compact screen */
+  .screen { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
+  .scroll { flex: 1; min-height: 0; overflow: hidden; padding: 14px 14px 10px; display: flex; flex-direction: column; gap: 12px; }
+
+  .when { display: flex; gap: 8px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px;
+    border-radius: 999px; border: 1px solid var(--line); background: var(--paper-raised);
+    color: var(--ink); font: inherit; font-size: 13px; white-space: nowrap;
+  }
+  .pill.ghost { color: var(--muted); border-style: dashed; }
+  .pill svg { width: 15px; height: 15px; color: var(--brass); flex: none; }
+
+  .title-input {
+    border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--ink);
+    font-family: var(--font-display); font-size: 20px; padding: 4px 0 8px; width: 100%;
+  }
+  .title-input::placeholder { color: var(--muted); }
+  .title-input.filled { color: var(--ink); }
+  .title-input.focus { border-bottom: 2px solid var(--brass); }
+  .caret { display: inline-block; width: 2px; height: 22px; background: var(--brass); vertical-align: middle; margin-left: 1px; }
+  .title-fake { font-family: var(--font-display); font-size: 20px; color: var(--muted); padding: 4px 0 8px; border-bottom: 2px solid var(--brass); }
+
+  .content {
+    flex: 1; min-height: 0; position: relative; border-radius: 12px; border: 1px solid var(--line);
+    background: var(--paper-raised); padding: 12px 12px 40px; color: var(--muted); font-size: 15px;
+  }
+  .content.focus { border-color: var(--brass-dark); box-shadow: 0 0 0 2px color-mix(in srgb, var(--brass) 30%, transparent); }
+  .content.written { color: var(--ink); }
+  .content.cursive { font-family: var(--font-script); font-size: 27px; line-height: 1.25; color: var(--ink);
+    background-image: repeating-linear-gradient(transparent 0 33px, color-mix(in srgb, var(--line) 80%, transparent) 33px 34px); }
+  .content-tools { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 6px; }
+  .icon-btn {
+    width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--line); background: var(--paper);
+    display: grid; place-items: center; color: var(--muted);
+  }
+  .icon-btn.on { background: var(--brass-soft); color: var(--brass); border-color: var(--brass-dark); }
+  .icon-btn svg { width: 17px; height: 17px; }
+
+  .details-label { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin-bottom: -4px; }
+  .chips { display: flex; gap: 8px; overflow: hidden; flex-wrap: nowrap; mask-image: linear-gradient(90deg, #000 85%, transparent); }
+  .chips.wrap { flex-wrap: wrap; mask-image: none; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 11px; border-radius: 999px;
+    border: 1px dashed var(--line); color: var(--muted); font-size: 12.5px; white-space: nowrap; flex: none;
+  }
+  .chip svg { width: 14px; height: 14px; flex: none; }
+  .chip.set { border: 1px solid var(--brass-dark); background: var(--brass-soft); color: var(--ink); }
+  .chip.set svg { color: var(--brass); }
+  .chip .n { font-size: 11px; color: var(--brass); font-weight: 600; }
+
+  /* Action bar: sits directly above the shared section bar */
+  .actions {
+    flex: none; display: flex; align-items: center; gap: 8px; padding: 9px 12px;
+    border-top: 1px solid var(--line); background: var(--paper);
+  }
+  .btn { height: 44px; border-radius: 11px; border: 1px solid var(--line); background: var(--paper-raised); color: var(--ink); font: inherit; font-weight: 500; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 12px; }
+  .btn svg { width: 18px; height: 18px; }
+  .btn.sq { width: 44px; padding: 0; color: var(--muted); }
+  .btn.sq.on { background: var(--brass-soft); border-color: var(--brass-dark); color: var(--brass); }
+  .btn.primary { flex: 1; background: var(--brass); border-color: var(--brass); color: #06231c; font-weight: 600; }
+  .dirty { position: absolute; left: 50%; transform: translateX(-50%); top: -11px; font-size: 10.5px; color: var(--muted); background: var(--paper); padding: 0 8px; border-radius: 6px; border: 1px solid var(--line); }
+
+  /* Bottom sheet */
+  .scrim { position: absolute; inset: 0; background: rgba(0,0,0,.55); z-index: 5; }
+  .sheet {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; background: var(--paper-raised);
+    border-top-left-radius: 20px; border-top-right-radius: 20px; border-top: 1px solid var(--line);
+    padding: 8px 16px 14px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 -10px 30px rgba(0,0,0,.4);
+  }
+  .grabber { width: 40px; height: 4px; border-radius: 4px; background: #4a525c; margin: 2px auto 2px; }
+  .sheet-head { display: flex; align-items: center; justify-content: space-between; }
+  .sheet-head h3 { margin: 0; font-family: var(--font-display); font-size: 17px; }
+  .link { color: var(--brass); font-weight: 600; font-size: 14px; }
+  .field-label { font-size: 12px; color: var(--muted); margin-bottom: 6px; display: flex; justify-content: space-between; }
+  .input { height: 42px; border-radius: 10px; border: 1px solid var(--line); background: var(--paper); color: var(--muted); padding: 0 12px; display: flex; align-items: center; font-size: 14px; width: 100%; }
+  .input.val { color: var(--ink); }
+  .token { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 6px 0 10px; border-radius: 999px; background: var(--brass-soft); border: 1px solid var(--brass-dark); font-size: 12.5px; }
+  .token i { font-style: normal; color: var(--muted); width: 18px; text-align: center; }
+  .suggest { display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line); font-size: 12.5px; color: var(--muted); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .grid3 { display: grid; grid-template-columns: 70px 56px 1fr; gap: 8px; }
+  .wide-btn { height: 46px; border-radius: 11px; border: 1px solid var(--brass-dark); background: var(--brass-soft); color: var(--ink); display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 500; }
+  .wide-btn svg { width: 18px; height: 18px; color: var(--brass); }
+  .loc { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--paper); }
+  .loc svg { width: 16px; height: 16px; color: var(--brass); flex: none; }
+  .loc small { display: block; color: var(--muted); font-size: 11.5px; }
+  .loc .x { margin-left: auto; color: var(--muted); }
+  .divider { height: 1px; background: var(--line); margin: 0 -16px; }
+
+  .menu-item { display: flex; align-items: center; gap: 12px; height: 50px; padding: 0 4px; border-bottom: 1px solid var(--line); font-size: 15px; }
+  .menu-item:last-child { border-bottom: 0; }
+  .menu-item svg { width: 19px; height: 19px; color: var(--muted); flex: none; }
+  .menu-item small { margin-left: auto; color: var(--muted); font-size: 12px; }
+  .menu-item.danger { color: var(--danger); }
+  .menu-item.danger svg { color: var(--danger); }
+  .toggle { margin-left: auto; width: 40px; height: 24px; border-radius: 999px; background: var(--line); position: relative; }
+  .toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--muted); }
+  .toggle.on { background: var(--brass-dark); }
+  .toggle.on::after { left: 19px; background: var(--ink); }
+
+  section.notes { max-width: 1200px; margin: 10px auto 60px; padding: 0 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+  .note { border: 1px solid var(--line); background: var(--paper-raised); border-radius: 14px; padding: 16px 18px; }
+  .note h2 { font-family: var(--font-display); font-size: 16px; margin: 0 0 8px; }
+  .note ul, .note ol { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13px; }
+  .note li { margin: 4px 0; }
+  .note li b { color: var(--ink); font-weight: 500; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="i-cal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+    <symbol id="i-quill" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4c-7 1-12 6-14 14l-2 2M9 15c3 0 6-2 8-5"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3.5 7a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="i-tag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3.5 12.5V4.5h8l9 9-8 8z"/><circle cx="8" cy="9" r="1.4"/></symbol>
+    <symbol id="i-pin-map" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6 11a3.5 3.5 0 0 0 1 7z"/></symbol>
+    <symbol id="i-people" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="8.5" r="3.2"/><path d="M3 19c.6-3.2 3-5 6-5s5.4 1.8 6 5"/><path d="M15.5 5.5a3 3 0 0 1 0 6M17.5 14.5c1.8.6 3 2.2 3.4 4.5"/></symbol>
+    <symbol id="i-template" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="4" y="3.5" width="16" height="17" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></symbol>
+    <symbol id="i-pushpin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6l-1 5 3 3H7l3-3zM12 12v8"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18.5" cy="12" r="1.7"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l2 2M14 9l2 2"/></symbol>
+    <symbol id="i-erase" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/></symbol>
+    <symbol id="i-gps" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></symbol>
+    <symbol id="i-combo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l8 4.5-8 4.5-8-4.5z"/><path d="M4 12l8 4.5 8-4.5M4 16.5L12 21l8-4.5"/></symbol>
+  </defs>
+</svg>
+
+<header class="doc">
+  <h1>Journal: New Entry for phones (draft)</h1>
+  <p>The phone version of New Entry, <code>journal-new-entry-view-compact.tsx</code>. Writing comes first. Categories, tags, location, weather, people and the prefill template become a row of chips that open bottom sheets, replacing the three tabs. Save stays in a bar at the bottom. The desktop form doesn't change.</p>
+  <div class="legend"><span class="l-shared">Shared app chrome (unchanged)</span><span class="l-new">New compact screen</span></div>
+</header>
+
+<div class="frames">
+
+  <!-- 1. Blank, ready to write -->
+  <figure>
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>●●● 5G ▮</span></div>
+      <div class="appbar shared"><span class="brand">My Journal</span><span class="avatar">M</span></div>
+      <div class="screen">
+        <div class="scroll">
+          <div class="when">
+            <span class="pill"><svg><use href="#i-cal"/></svg>Mon, 30 Nov 2026</span>
+            <span class="pill ghost"><svg><use href="#i-clock"/></svg>Add time</span>
+          </div>
+          <div class="title-fake"><span class="caret"></span> Title</div>
+          <div class="content">What happened today…
+            <div class="content-tools">
+              <span class="icon-btn" title="Handwriting"><svg><use href="#i-quill"/></svg></span>
+              <span class="icon-btn" title="Full screen"><svg><use href="#i-expand"/></svg></span>
+            </div>
+          </div>
+          <div class="details-label">Details</div>
+          <div class="chips">
+            <span class="chip"><svg><use href="#i-folder"/></svg>Categories</span>
+            <span class="chip"><svg><use href="#i-tag"/></svg>Tags</span>
+            <span class="chip"><svg><use href="#i-pin-map"/></svg>Location</span>
+            <span class="chip"><svg><use href="#i-cloud"/></svg>Weather</span>
+            <span class="chip"><svg><use href="#i-people"/></svg>People</span>
+          </div>
+        </div>
+        <div class="actions">
+          <span class="btn sq" title="Close"><svg><use href="#i-x"/></svg></span>
+          <span class="btn sq" title="Pin"><svg><use href="#i-pushpin"/></svg></span>
+          <span class="btn sq" title="More"><svg><use href="#i-dots"/></svg></span>
+          <span class="btn primary">Save entry</span>
+        </div>
+      </div>
+      <div class="sectionbar shared"><svg width="18" height="18" style="color:var(--muted)"><use href="#i-grid"/></svg><span class="crumb">My Journal › <b>New Entry</b></span></div>
+      <div class="homebar"></div>
+    </div>
+    <figcaption>
+      <b>1 · Opens ready to write</b>
+      <ul>
+        <li>Date is set to today, and time is optional, as on desktop. Each pill opens the phone's own date or time picker. A long press on <i>Add time</i> sets the current time, replacing desktop's double-click.</li>
+        <li>The keyboard opens on the <b>Title</b>. The content box gets every pixel that's left, and Return in the title moves you to it. The keyboard is left out of this frame so you can see the layout.</li>
+        <li>There are no tabs. Everything else is a <i>Details</i> chip.</li>
+        <li>The action bar sits directly above the shared section bar, so Save can be reached from anywhere.</li>
+      </ul>
+    </figcaption>
+  </figure>
+
+  <!-- 2. Filled in -->
+  <figure>
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>●●● 5G ▮</span></div>
+      <div class="appbar shared"><span class="brand">My Journal</span><span class="avatar">M</span></div>
+      <div class="screen">
+        <div class="scroll">
+          <div class="when">
+            <span class="pill"><svg><use href="#i-cal"/></svg>Mon, 30 Nov 2026</span>
+            <span class="pill"><svg><use href="#i-clock"/></svg>18:42</span>
+          </div>
+          <input class="title-input filled" value="Beach walk with the kids" aria-label="Title">
+          <div class="content cursive">Cold but bright. The tide was all the way out and we found three sand dollars…
+            <div class="content-tools">
+              <span class="icon-btn on" title="Handwriting on"><svg><use href="#i-quill"/></svg></span>
+              <span class="icon-btn" title="Full screen"><svg><use href="#i-expand"/></svg></span>
+            </div>
+          </div>
+          <div class="details-label">Details</div>
+          <div class="chips wrap">
+            <span class="chip set"><svg><use href="#i-folder"/></svg>Family</span>
+            <span class="chip set"><svg><use href="#i-tag"/></svg>beach · winter <span class="n">+1</span></span>
+            <span class="chip set"><svg><use href="#i-pin-map"/></svg>Island Beach SP</span>
+            <span class="chip set"><svg><use href="#i-cloud"/></svg>7°C Clear</span>
+            <span class="chip set"><svg><use href="#i-people"/></svg>3 people</span>
+          </div>
+        </div>
+        <div class="actions" style="position:relative">
+          <span class="dirty">Unsaved changes</span>
+          <span class="btn sq" title="Close"><svg><use href="#i-x"/></svg></span>
+          <span class="btn sq on" title="Pinned"><svg><use href="#i-pushpin"/></svg></span>
+          <span class="btn sq" title="More"><svg><use href="#i-dots"/></svg></span>
+          <span class="btn primary">Save entry</span>
+        </div>
+      </div>
+      <div class="sectionbar shared"><svg width="18" height="18" style="color:var(--muted)"><use href="#i-grid"/></svg><span class="crumb">My Journal › <b>New Entry</b></span></div>
+      <div class="homebar"></div>
+    </div>
+    <figcaption>
+      <b>2 · Filled in</b>
+      <ul>
+        <li>A chip that has a value turns solid and shows a summary. Tags show the first two, then <i>+N</i>.</li>
+        <li>Once filled, the chips wrap onto two rows, so nothing is hidden off the edge.</li>
+        <li>Handwriting is on here, with the same cursive font and lined paper as desktop.</li>
+        <li>Pin is the only toggle kept in the bar, because it's used often. Lock and encrypt are in ⋯.</li>
+      </ul>
+    </figcaption>
+  </figure>
+
+  <!-- 3. Categories & Tags sheet -->
+  <figure>
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>●●● 5G ▮</span></div>
+      <div class="appbar shared"><span class="brand">My Journal</span><span class="avatar">M</span></div>
+      <div class="screen">
+        <div class="scroll">
+          <div class="when"><span class="pill"><svg><use href="#i-cal"/></svg>Mon, 30 Nov 2026</span></div>
+          <input class="title-input filled" value="Beach walk with the kids" aria-label="Title">
+          <div class="content written">Cold but bright…</div>
+        </div>
+        <div class="scrim"></div>
+        <div class="sheet">
+          <div class="grabber"></div>
+          <div class="sheet-head"><h3>Categories &amp; Tags</h3><span class="link">Done</span></div>
+          <span class="pill" style="align-self:flex-start"><svg><use href="#i-combo"/></svg>Use a saved combo</span>
+          <div>
+            <div class="field-label"><span>Categories</span></div>
+            <div class="row" style="margin-bottom:8px"><span class="token">Family <i>×</i></span></div>
+            <div class="input">Filter or add a category…</div>
+            <div class="row" style="margin-top:8px"><span class="suggest">Travel</span><span class="suggest">Health</span><span class="suggest">Work</span><span class="suggest">School</span></div>
+          </div>
+          <div class="divider"></div>
+          <div>
+            <div class="field-label"><span>Tags</span><span>3 selected</span></div>
+            <div class="row" style="margin-bottom:8px"><span class="token">beach <i>×</i></span><span class="token">winter <i>×</i></span><span class="token">kids <i>×</i></span></div>
+            <div class="input val">sand|</div>
+            <div class="row" style="margin-top:8px"><span class="suggest">sandcastle</span><span class="suggest" style="color:var(--brass);border-color:var(--brass-dark)">+ Add "sand"</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="homebar" style="position:relative;z-index:7"></div>
+    </div>
+    <figcaption>
+      <b>3 · Categories &amp; Tags sheet</b>
+      <ul>
+        <li>Opened from either chip. It contains the same <code>TokenPicker</code> as desktop, stacked instead of side by side.</li>
+        <li>Most-used suggestions appear under the box, so most picks take one tap and no typing.</li>
+        <li><i>Use a saved combo</i> is at the top, because it replaces both fields. It's hidden when you have no combos.</li>
+        <li>The sheet covers the section bar while it's open, like the existing compact <code>Modal</code>.</li>
+      </ul>
+    </figcaption>
+  </figure>
+
+  <!-- 4. Location & Weather sheet -->
+  <figure>
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>●●● 5G ▮</span></div>
+      <div class="appbar shared"><span class="brand">My Journal</span><span class="avatar">M</span></div>
+      <div class="screen">
+        <div class="scroll">
+          <div class="when"><span class="pill"><svg><use href="#i-cal"/></svg>Mon, 30 Nov 2026</span></div>
+          <input class="title-input filled" value="Beach walk with the kids" aria-label="Title">
+        </div>
+        <div class="scrim"></div>
+        <div class="sheet">
+          <div class="grabber"></div>
+          <div class="sheet-head"><h3>Location &amp; Weather</h3><span class="link">Done</span></div>
+          <div class="wide-btn"><svg><use href="#i-gps"/></svg>Use my location + weather</div>
+          <div>
+            <div class="field-label"><span>Place name</span></div>
+            <div class="input val">Island Beach State Park</div>
+          </div>
+          <div>
+            <div class="field-label"><span>Locations</span><span class="link" style="font-size:12px">+ From library</span></div>
+            <div class="loc"><svg><use href="#i-pin-map"/></svg><div>Island Beach SP<small>Seaside Park, NJ · from GPS</small></div><span class="x">×</span></div>
+          </div>
+          <div class="divider"></div>
+          <div>
+            <div class="field-label"><span>Weather</span><span class="link" style="font-size:12px">Fetch today's</span></div>
+            <div class="grid3">
+              <div class="input val">7</div>
+              <div class="input val">°C</div>
+              <div class="input val">Clear</div>
+            </div>
+            <div class="field-label" style="margin:6px 0 0"><span>Clear the temperature to record no weather.</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="homebar" style="position:relative;z-index:7"></div>
+    </div>
+    <figcaption>
+      <b>4 · Location &amp; Weather sheet</b>
+      <ul>
+        <li>One sheet for both chips, because <i>GPS + Weather</i> fills both in one tap. On a phone this is the main button.</li>
+        <li>Weather is <b>only fetched when you tap</b> <i>Use my location + weather</i> or <i>Fetch today's</i>. Opening the screen or the sheet never fetches it.</li>
+        <li>Location comes before weather, the reverse of desktop. On a phone you usually record where you are first.</li>
+        <li>Temperature, unit and description fit on one row at this width.</li>
+        <li>The location library opens as its own full-screen picker. It reuses the existing <code>JournalLocationPicker</code>, which still needs checking on a phone.</li>
+      </ul>
+    </figcaption>
+  </figure>
+
+  <!-- 5. More menu -->
+  <figure>
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>●●● 5G ▮</span></div>
+      <div class="appbar shared"><span class="brand">My Journal</span><span class="avatar">M</span></div>
+      <div class="screen">
+        <div class="scroll">
+          <div class="when"><span class="pill"><svg><use href="#i-cal"/></svg>Mon, 30 Nov 2026</span></div>
+          <input class="title-input filled" value="Beach walk with the kids" aria-label="Title">
+        </div>
+        <div class="scrim"></div>
+        <div class="sheet">
+          <div class="grabber"></div>
+          <div class="sheet-head"><h3>More</h3><span class="link">Cancel</span></div>
+          <div>
+            <div class="menu-item"><svg><use href="#i-template"/></svg>Start from a template<small>Fills blanks</small></div>
+            <div class="menu-item"><svg><use href="#i-lock"/></svg>Save locked<span class="toggle"></span></div>
+            <div class="menu-item"><svg><use href="#i-key"/></svg>Save encrypted…<small>Asks for a password</small></div>
+            <div class="menu-item danger"><svg><use href="#i-erase"/></svg>Clear form</div>
+          </div>
+        </div>
+      </div>
+      <div class="homebar" style="position:relative;z-index:7"></div>
+    </div>
+    <figcaption>
+      <b>5 · ⋯ More</b>
+      <ul>
+        <li>Holds the actions you rarely use. Each one does exactly what it does on desktop.</li>
+        <li><i>Save locked</i> is a switch, because it changes what Save writes. <i>Save encrypted…</i> is a second save that opens the existing password prompt.</li>
+        <li>The template item only appears when at least one template is enabled. Choosing one fills the blank fields, as on desktop.</li>
+        <li><i>Clear form</i> is last and red, because it throws away what you've typed.</li>
+      </ul>
+    </figcaption>
+  </figure>
+
+</div>
+
+<section class="notes">
+  <div class="note">
+    <h2>What changes against desktop</h2>
+    <ul>
+      <li><b>Tabs become chips and sheets.</b> Main, Location &amp; Weather and Misc are replaced by a Details row.</li>
+      <li><b>Content gets the space.</b> On desktop the 12-row text box sits below three cards. Here it fills the screen.</li>
+      <li><b>Header toggles move.</b> Pin goes to the action bar. Lock, encrypt, template and Clear go into ⋯.</li>
+      <li><b>Double-click to set the time becomes a long press</b>, because a phone has no double-click.</li>
+    </ul>
+  </div>
+  <div class="note">
+    <h2>What stays the same</h2>
+    <ul>
+      <li><b>The same saving code.</b> It uses the same server action, zod schema and lib functions, so the entry saved is identical.</li>
+      <li><b>The same picker parts</b> inside the sheets: <code>TokenPicker</code>, <code>JournalLocationPicker</code>, the people field, the combo picker and the encrypt prompt.</li>
+      <li><b>Shared app chrome:</b> the header, the section bar and the music player. The screen only replaces the page content.</li>
+      <li><b>The desktop form</b> is untouched, for both New and Edit.</li>
+    </ul>
+  </div>
+  <div class="note">
+    <h2>Decisions (confirmed by Min)</h2>
+    <ol>
+      <li><b>The keyboard opens on the Title</b>, not on the content box.</li>
+      <li><b>Weather is fetched only when you ask for it</b>, never automatically.</li>
+      <li><b>Pin is the toggle in the bar.</b> Lock stays in ⋯.</li>
+      <li><b>Edit entry on a phone uses this layout too.</b> It adds Clips and Entry details as extra chips and sheets, and has no Clear or template.</li>
+    </ol>
+  </div>
+</section>
+
+</body>
+</html>
