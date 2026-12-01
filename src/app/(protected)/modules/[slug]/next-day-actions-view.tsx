@@ -57,7 +57,7 @@ export function NextDayActionsView({ initialThresholds }: { initialThresholds: N
 
   const columns: DataGridColumn<NextDayActionSignal>[] = [
     {
-      key: "ticker",
+      key: "ticker", compact: "title",
       header: "Ticker",
       value: (signal) => signal.ticker,
       render: (signal) => (
@@ -72,7 +72,7 @@ export function NextDayActionsView({ initialThresholds }: { initialThresholds: N
     { key: "value", header: "Value", render: (signal) => formatCents(signal.positionValueCents) },
     { key: "allocation", header: "Alloc%", render: (signal) => `${signal.allocationPct.toFixed(1)}%` },
     {
-      key: "return",
+      key: "return", compact: "trailing",
       header: "Return%",
       render: (signal) => (
         <span className={signal.totalReturnPct < 0 ? "text-[#d03b3b]" : "text-[#0ca30c]"}>
@@ -81,7 +81,7 @@ export function NextDayActionsView({ initialThresholds }: { initialThresholds: N
         </span>
       ),
     },
-    { key: "action", header: "Action", render: (signal) => <ActionBadge action={signal.action} /> },
+    { key: "action", compact: "meta", header: "Action", render: (signal) => <ActionBadge action={signal.action} /> },
     {
       key: "reasoning",
       header: "Reasoning",
@@ -129,6 +129,7 @@ export function NextDayActionsView({ initialThresholds }: { initialThresholds: N
           )}
 
           <DataGrid
+            compactLayout="list"
             columns={columns}
             rows={signals}
             getRowKey={(signal) => signal.ticker}

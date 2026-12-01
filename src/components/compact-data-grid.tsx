@@ -172,13 +172,21 @@ export function CompactDataGrid<T>({
       ),
     [columns],
   );
+  const leadingColumn = roles.leading ? byKey.get(roles.leading) : undefined;
   const titleColumn = roles.title ? byKey.get(roles.title) : undefined;
   const trailingColumn = roles.trailing ? byKey.get(roles.trailing) : undefined;
   const groupColumn = roles.group ? byKey.get(roles.group) : undefined;
   const metaColumns = roles.meta.map((key) => byKey.get(key)!).filter(Boolean);
   const detailColumns = roles.detail.map((key) => byKey.get(key)!).filter(Boolean);
-  // The column whose total the summary line shows — the first with an aggregate.
-  const totalColumn = columns.find((column) => column.aggregate && column.value);
+  // The column whose total the summary line, the group headers and the selection
+  // bar show: the trailing column when it carries an aggregate — it is the number
+  // each row is about — else the first column that does. Without the preference a
+  // tax-lot list whose first aggregate is Adj. Shares would total shares while its
+  // rows lead with Current Value.
+  const totalColumn =
+    trailingColumn?.aggregate && trailingColumn.value
+      ? trailingColumn
+      : columns.find((column) => column.aggregate && column.value);
 
   const sortableColumns = columns.filter((column) => column.value && column.sortable !== false);
   const filterableColumns = enableColumnFilters ? columns.filter((column) => column.value) : [];
@@ -257,11 +265,47 @@ export function CompactDataGrid<T>({
   const showSearch = showToolbar && enableSearch;
   const hasSheet = showToolbar && (sortableColumns.length > 0 || filterableColumns.length > 0);
   const total = formatTotal(visible);
+  // "Value total", but "Period total" rather than "Period total total": a header
+  // that already says total isn't told so twice. Done here rather than by renaming
+  // the column, which would change the desktop header too. Only a *sum* is a total:
+  // a max, min, average or count shows the bare header, and the column's own
+  // `formatAggregate` says which ("Score best 1,234", not "Score total best …").
+  const totalHeader = totalColumn?.header ?? "";
+  const totalLabel =
+    totalColumn?.aggregate !== "sum" || /\btotal$/i.test(totalHeader.trim())
+      ? totalHeader
+      : `${totalHeader} total`;
   const sortLabel = sort
     ? `${byKey.get(sort.key)?.header ?? sort.key} ${sort.direction === "asc" ? "↑" : "↓"}`
     : undefined;
 
   if (!titleColumn) return null;
+
+  // The count-and-total line. Drawn inside the sticky toolbar when there is one,
+  // and on its own above the rows when there isn't — it answers to `showStatusBar`,
+  // not to `showToolbar`.
+  const statusLine =
+    showStatusBar && visible.length > 0 ? (
+      <div className="flex items-baseline justify-between gap-2 text-xs text-muted">
+        <span>
+          <span className="mr-1 rounded-full bg-brass-soft px-2 py-0.5 font-semibold tabular-nums text-brass-dark">
+            {visible.length === rows.length
+              ? visible.length.toLocaleString()
+              : `${visible.length.toLocaleString()} of ${rows.length.toLocaleString()}`}
+          </span>
+          {rows.length === 1 ? "record" : "records"}
+          {sortLabel && <> · {sortLabel}</>}
+        </span>
+        {total !== undefined && (
+          // Names the column: the total can come from a column other than the
+          // trailing one, and a bare "Total" beside a Day G/L sum misleads.
+          <span className="min-w-0 truncate">
+            {totalLabel}{" "}
+            <span className="font-semibold tabular-nums text-ink">{total}</span>
+          </span>
+        )}
+      </div>
+    ) : undefined;
 
   return (
     <div className={className}>
@@ -288,7 +332,9 @@ export function CompactDataGrid<T>({
                 </div>
                 <div className="truncate text-xs text-muted">
                   {selectedRows.length > 0 && formatTotal(selectedRows) !== undefined ? (
-                    <>Total {formatTotal(selectedRows)}</>
+                    <>
+                      {totalLabel} {formatTotal(selectedRows)}
+                    </>
                   ) : (
                     "Tap rows to add them"
                   )}
@@ -379,26 +425,16 @@ export function CompactDataGrid<T>({
             </div>
           )}
 
-          {showStatusBar && !selectMode && visible.length > 0 && (
-            <div className="mt-2 flex items-baseline justify-between gap-2 text-xs text-muted">
-              <span>
-                <span className="mr-1 rounded-full bg-brass-soft px-2 py-0.5 font-semibold tabular-nums text-brass-dark">
-                  {visible.length === rows.length
-                    ? visible.length.toLocaleString()
-                    : `${visible.length.toLocaleString()} of ${rows.length.toLocaleString()}`}
-                </span>
-                {rows.length === 1 ? "record" : "records"}
-                {sortLabel && <> · {sortLabel}</>}
-              </span>
-              {total !== undefined && (
-                <span>
-                  Total <span className="font-semibold tabular-nums text-ink">{total}</span>
-                </span>
-              )}
-            </div>
-          )}
+          {statusLine && !selectMode && <div className="mt-2">{statusLine}</div>}
         </div>
       )}
+
+      {/* No toolbar, but the count and total still belong on screen — on desktop
+          `showToolbar={false}` hides only the controls and keeps the footer, so the
+          phone shouldn't drop more than that (Expense → Analysis, Simulation). Not
+          sticky: these are short lists inside cards. Selection mode needs the
+          toolbar, so it can't be on here. */}
+      {!showToolbar && statusLine && <div className="mb-2">{statusLine}</div>}
 
       {visible.length === 0 ? (
         <p className="mt-2 rounded-lg border border-dashed border-line p-6 text-center text-sm text-muted">
@@ -417,7 +453,9 @@ export function CompactDataGrid<T>({
                   style={{ top: showToolbar ? toolbarHeight : 0 }}
                   className="sticky z-[5] flex items-baseline justify-between gap-2 border-b border-line bg-paper-raised px-3 py-1.5 text-[11px] uppercase tracking-wide text-muted"
                 >
-                  <span className="min-w-0 truncate">{groupColumn!.render(group.rows[0])}</span>
+                  {/* `renderCompact` when set: a cell that says something about one
+                      row ("1 of 3") is wrong on a header over the whole run. */}
+                  <span className="min-w-0 truncate">{renderSummary(groupColumn!, group.rows[0])}</span>
                   <span className="shrink-0 normal-case tabular-nums tracking-normal">
                     {formatTotal(group.rows) ?? group.rows.length.toLocaleString()}
                   </span>
@@ -430,6 +468,7 @@ export function CompactDataGrid<T>({
                     <ListRow
                       key={key}
                       row={row}
+                      leadingColumn={leadingColumn}
                       titleColumn={titleColumn}
                       trailingColumn={trailingColumn}
                       metaColumns={metaColumns}
@@ -647,8 +686,14 @@ function Chip({
   );
 }
 
+/** A column's summary-row drawing: its `renderCompact` when it has one. */
+function renderSummary<T>(column: DataGridColumn<T>, row: T): ReactNode {
+  return column.renderCompact ? column.renderCompact(row) : column.render(row);
+}
+
 function ListRow<T>({
   row,
+  leadingColumn,
   titleColumn,
   trailingColumn,
   metaColumns,
@@ -663,6 +708,7 @@ function ListRow<T>({
   onLongPress,
 }: {
   row: T;
+  leadingColumn?: DataGridColumn<T>;
   titleColumn: DataGridColumn<T>;
   trailingColumn?: DataGridColumn<T>;
   metaColumns: DataGridColumn<T>[];
@@ -681,7 +727,19 @@ function ListRow<T>({
   // A long-press ends in a click; this swallows it so the row doesn't also open.
   const suppressClick = useRef(false);
 
-  const canExpand = detailColumns.length > 0;
+  // Summary columns drawn differently on the summary line (`renderCompact`) keep
+  // their full cell — a description, an action bar, a skip reason — for the
+  // expansion, so the row must expand even with no detail columns, or what was
+  // left off the summary would be unreachable. The title is always repeated there
+  // (the summary truncates it); the others only when they were abbreviated.
+  const abbreviatedColumns = [leadingColumn, trailingColumn, ...metaColumns].filter(
+    (column): column is DataGridColumn<T> => column?.renderCompact !== undefined,
+  );
+  const expansionColumns = [titleColumn, ...abbreviatedColumns, ...detailColumns];
+  const canExpand =
+    detailColumns.length > 0 ||
+    titleColumn.renderCompact !== undefined ||
+    abbreviatedColumns.length > 0;
   const shownMeta = metaColumns.filter((column) => !column.value || !isBlank(column.value(row)));
   // What a plain tap does: tick in select mode, else open, else expand.
   const tapAction = selectMode
@@ -776,23 +834,35 @@ function ListRow<T>({
             )}
           </span>
         )}
+        {leadingColumn && (
+          // A fixed box whatever the cell draws: an image inside is cropped to fill
+          // it, so a list of thumbnails lines up regardless of the caller's sizing.
+          <span className="h-11 w-11 shrink-0 overflow-hidden rounded-md bg-paper-raised [&_img]:h-11 [&_img]:w-11 [&_img]:max-w-none [&_img]:object-cover">
+            {renderSummary(leadingColumn, row)}
+          </span>
+        )}
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline gap-2">
             <span className="min-w-0 flex-1 truncate text-[15px] font-medium text-ink">
-              {titleColumn.render(row)}
+              {renderSummary(titleColumn, row)}
             </span>
             {trailingColumn && (
               <span className="shrink-0 text-[15px] font-semibold tabular-nums text-ink">
-                {trailingColumn.render(row)}
+                {renderSummary(trailingColumn, row)}
               </span>
             )}
           </div>
           {shownMeta.length > 0 && (
-            <div className="mt-0.5 truncate text-xs text-muted">
+            // A flex row, not inline text: a cell that renders its own `flex` span
+            // (Expense's category pill with its icon) would otherwise become a block
+            // and break onto a line of its own. Items shrink rather than wrap.
+            <div className="mt-0.5 flex min-w-0 items-center overflow-hidden whitespace-nowrap text-xs text-muted">
               {shownMeta.map((column, index) => (
-                <span key={column.key}>
-                  {index > 0 && <span className="px-1 opacity-60">·</span>}
-                  {column.render(row)}
+                <span key={column.key} className="flex min-w-0 shrink items-center">
+                  {index > 0 && <span className="shrink-0 px-1 opacity-60">·</span>}
+                  <span className="flex min-w-0 items-center overflow-hidden">
+                    {renderSummary(column, row)}
+                  </span>
                 </span>
               ))}
             </div>
@@ -824,7 +894,7 @@ function ListRow<T>({
               field not already on the summary, unclamped. Grid lines as in the
               cards layout: a hairline above each pair, a seam between them. */}
           <dl className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-            {[titleColumn, ...detailColumns].map((column) => (
+            {expansionColumns.map((column) => (
               <div key={column.key} className="col-span-2 grid grid-cols-subgrid border-t border-line">
                 <dt className="border-r border-line py-1.5 pr-3 text-[11px] uppercase tracking-wide text-muted [overflow-wrap:anywhere]">
                   {column.header}

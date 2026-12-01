@@ -113,7 +113,7 @@ export function ClipsRecycledView({ clips }: ClipsRecycledViewProps) {
 
   const columns: DataGridColumn<RecycledClip>[] = [
     {
-      key: "title",
+      key: "title", compact: "title", renderCompact: (row) => row.title || "Untitled",
       header: "Clip",
       // `title` already reads "(encrypted)" for a sealed clip — `displayTitle` is
       // applied in the repository, so the bin cannot accidentally print ciphertext.
@@ -128,7 +128,7 @@ export function ClipsRecycledView({ clips }: ClipsRecycledViewProps) {
       value: (row) => row.title,
     },
     {
-      key: "filed",
+      key: "filed", compact: "meta", renderCompact: (row) => [...row.categories, ...row.tags].join(", "),
       header: "Filed under",
       render: (row) => {
         const names = [...row.categories, ...row.tags];
@@ -146,7 +146,7 @@ export function ClipsRecycledView({ clips }: ClipsRecycledViewProps) {
       value: (row) => [...row.categories, ...row.tags].join(", "),
     },
     {
-      key: "contents",
+      key: "contents", compact: "meta",
       header: "Holds",
       // What would come back with it. The count is the honest thing to show here:
       // the bin never serves a binned image, so there is nothing to draw.
@@ -160,7 +160,7 @@ export function ClipsRecycledView({ clips }: ClipsRecycledViewProps) {
       value: (row) => row.items.length + row.imageCount + row.linkCount,
     },
     {
-      key: "deletedAt",
+      key: "deletedAt", compact: "trailing",
       header: "Deleted",
       render: (row) => formatWhen(row.deletedAt),
       value: (row) => row.deletedAt,
@@ -217,6 +217,7 @@ export function ClipsRecycledView({ clips }: ClipsRecycledViewProps) {
       )}
 
       <DataGrid
+        compactLayout="list"
         columns={columns}
         rows={clips}
         // The bin's own key, never the clip id and never the row's position: the

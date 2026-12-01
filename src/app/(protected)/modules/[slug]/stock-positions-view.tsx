@@ -408,14 +408,14 @@ export function StockPositionsView({
 
   const columns: DataGridColumn<StockPosition>[] = [
     {
-      key: "ticker",
+      key: "ticker", compact: "title",
       header: "Ticker",
       value: (position) => position.ticker,
       render: (position) => <TickerCell ticker={position.ticker} onOpen={setOpenTicker} />,
     },
     { key: "name", header: "Name", value: (position) => position.name, render: (position) => position.name || "—" },
     {
-      key: "account",
+      key: "account", compact: "meta",
       header: "Account",
       value: (position) => accountName(position.accountId),
       render: (position) => (
@@ -440,7 +440,7 @@ export function StockPositionsView({
     },
     { key: "quantity", header: "Qty", value: (position) => position.quantity, render: (position) => position.quantity },
     {
-      key: "value",
+      key: "value", compact: "trailing",
       header: "Value",
       // `value` earns this column sorting, search and CSV export as well as the
       // footer total — the total is what needed it.
@@ -479,7 +479,7 @@ export function StockPositionsView({
       formatAggregate: (cents) => formatCents(cents),
     },
     {
-      key: "unrealizedPct",
+      key: "unrealizedPct", compact: "meta",
       header: "Total G/L %",
       value: (position) => position.unrealizedGainLossPct,
       render: (position) =>
@@ -493,7 +493,7 @@ export function StockPositionsView({
         ),
     },
     {
-      key: "dayGainLoss",
+      key: "dayGainLoss", compact: "meta",
       header: "Day G/L",
       value: (position) => position.dayGainLossCents,
       render: (position) => (
@@ -516,7 +516,7 @@ export function StockPositionsView({
     { key: "cusip", header: "CUSIP", value: (position) => position.cusip, render: (position) => position.cusip || "—" },
     { key: "isin", header: "ISIN", value: (position) => position.isin, render: (position) => position.isin || "—" },
     {
-      key: "actions",
+      key: "actions", compact: "detail",
       header: "Actions",
       excludeFromRecordView: true,
       render: (position) => (
@@ -563,6 +563,7 @@ export function StockPositionsView({
     label: `${label} (${byBucket[bucket].length})`,
     content: (
       <DataGrid
+        compactLayout="list"
         // Type is dropped where the tab already says it. Not on Others, which
         // collapses Bond, MutualFund, Crypto and Other into one list — there
         // it's the only thing telling them apart.

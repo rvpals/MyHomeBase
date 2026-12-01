@@ -44,7 +44,7 @@ export function EntriesAtLocationView({
 }: EntriesAtLocationViewProps) {
   const columns: DataGridColumn<JournalEntry>[] = [
     {
-      key: "date",
+      key: "date", compact: "group",
       header: "Date",
       render: (entry) => (
         <Link
@@ -57,13 +57,13 @@ export function EntriesAtLocationView({
       value: (entry) => entry.date,
     },
     {
-      key: "time",
+      key: "time", compact: "trailing",
       header: "Time",
       render: (entry) => entry.time || "—",
       value: (entry) => entry.time,
     },
     {
-      key: "title",
+      key: "title", compact: "title",
       header: "Title",
       render: (entry) => (
         <Link
@@ -76,13 +76,13 @@ export function EntriesAtLocationView({
       value: (entry) => titleOf(entry),
     },
     {
-      key: "categories",
+      key: "categories", compact: "meta",
       header: "Categories",
       render: (entry) => entry.categories.join(", ") || "—",
       value: (entry) => entry.categories.join(", "),
     },
     {
-      key: "tags",
+      key: "tags", compact: "meta",
       header: "Tags",
       render: (entry) => entry.tags.join(", ") || "—",
       value: (entry) => entry.tags.join(", "),
@@ -126,6 +126,7 @@ export function EntriesAtLocationView({
         </p>
       ) : (
         <DataGrid
+          compactLayout="list"
           rows={entries}
           columns={columns}
           getRowKey={(entry) => entry.id}

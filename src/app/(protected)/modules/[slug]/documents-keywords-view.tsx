@@ -161,7 +161,7 @@ export function DocumentsKeywordsView({
 
   const keywordColumns: DataGridColumn<DocumentKeyword>[] = [
     {
-      key: "word",
+      key: "word", compact: "title",
       header: "Keyword",
       value: (row) => row.word,
       render: (row) => (
@@ -198,7 +198,7 @@ export function DocumentsKeywordsView({
       ),
     },
     {
-      key: "documentCount",
+      key: "documentCount", compact: "trailing",
       header: "Documents",
       value: (row) => row.documentCount,
       // The default sort and the figure the screen leads with: "appears in 7
@@ -208,7 +208,7 @@ export function DocumentsKeywordsView({
       className: "text-right tabular-nums",
     },
     {
-      key: "occurrences",
+      key: "occurrences", compact: "meta",
       header: "Uses",
       value: (row) => row.occurrences,
       // The second figure, which answers a different question — a word used 40 times
@@ -221,7 +221,7 @@ export function DocumentsKeywordsView({
 
   const documentColumns: DataGridColumn<DocumentSummary>[] = [
     {
-      key: "title",
+      key: "title", compact: "title", renderCompact: (row) => row.title,
       header: "Title",
       value: (row) => row.title,
       // The cell draws the description under the title, so the search box has to see
@@ -238,7 +238,7 @@ export function DocumentsKeywordsView({
       ),
     },
     {
-      key: "categories",
+      key: "categories", compact: "meta",
       header: "Categories",
       value: (row) => row.categories.join(", "),
       // `url` is looked up from the taxonomy lists — a chip with no uploaded icon
@@ -250,7 +250,7 @@ export function DocumentsKeywordsView({
       ),
     },
     {
-      key: "tags",
+      key: "tags", compact: "meta",
       header: "Tags",
       value: (row) => row.tags.join(", "),
       render: (row) => (
@@ -363,6 +363,7 @@ export function DocumentsKeywordsView({
           )}
 
           <DataGrid
+            compactLayout="list"
             columns={keywordColumns}
             rows={visibleKeywords}
             getRowKey={(row) => row.word}
@@ -408,6 +409,7 @@ export function DocumentsKeywordsView({
               </div>
 
               <DataGrid
+                compactLayout="list"
                 columns={documentColumns}
                 rows={matchingDocuments}
                 getRowKey={(row) => row.id}

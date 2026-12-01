@@ -141,7 +141,7 @@ export function DocumentsTreeView({
 
   const columns: DataGridColumn<DocumentSummary>[] = [
     {
-      key: "title",
+      key: "title", compact: "title", renderCompact: (row) => row.title,
       header: "Title",
       value: (row) => row.title,
       render: (row) => (
@@ -156,7 +156,7 @@ export function DocumentsTreeView({
       ),
     },
     {
-      key: "tags",
+      key: "tags", compact: "meta",
       header: "Tags",
       value: (row) => row.tags.join(", "),
       render: (row) => (
@@ -180,7 +180,7 @@ export function DocumentsTreeView({
         ),
     },
     {
-      key: "updated",
+      key: "updated", compact: "trailing",
       header: "Updated",
       value: (row) => row.updatedAt,
       render: (row) => <span className="text-muted">{row.updatedAt.slice(0, 10)}</span>,
@@ -230,6 +230,7 @@ export function DocumentsTreeView({
             />
 
             <DataGrid
+              compactLayout="list"
               columns={columns}
               rows={documents}
               getRowKey={(row) => row.id}

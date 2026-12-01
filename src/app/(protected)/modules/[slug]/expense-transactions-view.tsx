@@ -813,6 +813,7 @@ export function ExpenseTransactionsView({
   const columns: DataGridColumn<ExpenseTransaction>[] = [
     {
       key: "actions",
+      compact: "detail",
       header: "Actions",
       className: "w-44",
       excludeFromRecordView: true,
@@ -870,6 +871,7 @@ export function ExpenseTransactionsView({
     },
     {
       key: "transactionDate",
+      compact: "group",
       header: "Date",
       hint:
         "The date the purchase happened, as the statement reports it. Sorting, filters and the monthly charts all key off this one, not Posted.",
@@ -878,6 +880,7 @@ export function ExpenseTransactionsView({
     },
     {
       key: "postingDate",
+      compact: "detail",
       header: "Posted",
       hint:
         "When the charge settled on the card. Often a day or two after Date, and blank when the import did not supply it. Deliberately ignored when skipping already-imported rows.",
@@ -888,6 +891,7 @@ export function ExpenseTransactionsView({
     },
     {
       key: "description",
+      compact: "title",
       header: "Description",
       hint:
         "The raw text from the statement. Post-import rules match against this to set the vendor and category, so editing it can change what future rules do.",
@@ -896,6 +900,7 @@ export function ExpenseTransactionsView({
     },
     {
       key: "vendor",
+      compact: "meta",
       header: "Vendor",
       hint:
         "Who was paid. Usually filled in by a post-import rule from the Description rather than typed.",
@@ -912,6 +917,7 @@ export function ExpenseTransactionsView({
     },
     {
       key: "category",
+      compact: "meta",
       header: "Category",
       hint:
         "What the spend counts as. Drives the category totals and the charts; blank means uncategorised and it still counts toward the overall total.",
@@ -930,6 +936,7 @@ export function ExpenseTransactionsView({
     },
     {
       key: "amount",
+      compact: "trailing",
       header: "Amount",
       hint:
         "A charge is POSITIVE, a refund or credit NEGATIVE. Totals are net sums, so a refund subtracts — and a wrong sign moves a total by twice the amount. Use Flip sign / Make + / Make − on a selection to correct it.",
@@ -947,6 +954,7 @@ export function ExpenseTransactionsView({
     },
     {
       key: "status",
+      compact: "detail",
       header: "Status",
       hint:
         "Where the row sits in the reconciliation workflow: new, reconciled or irreconcilable. Separate from Processed, which is about the rules engine.",
@@ -955,6 +963,7 @@ export function ExpenseTransactionsView({
     },
     {
       key: "processed",
+      compact: "detail",
       header: "Processed",
       hint:
         "Whether the post-import rules have been run over this row yet. Not a payment or reconciliation state — that is Status.",
@@ -968,6 +977,7 @@ export function ExpenseTransactionsView({
     },
     {
       key: "account",
+      compact: "detail",
       header: "Account",
       hint:
         "Which credit card the transaction belongs to. Part of what makes a row count as already imported.",
@@ -984,6 +994,7 @@ export function ExpenseTransactionsView({
     },
     {
       key: "note",
+      compact: "detail",
       header: "Note",
       hint: "Your own free text. Never set by an import or a rule, so it is safe from a re-import.",
       value: (row) => row.note,
@@ -1017,6 +1028,11 @@ export function ExpenseTransactionsView({
         // The row actions sit in the leading Actions column, so the grid's own
         // record-view eye is redundant here.
         enableRecordView={false}
+        // The phone list layout (CompactDataGrid): Description and Amount on line
+        // one, Vendor · Category on line two, a header per day with its net total,
+        // and the Actions column (Edit / Delete / Create Rule) inside each row's
+        // expansion. The `compact` roles on the columns above decide that.
+        compactLayout="list"
         enableSelection
         renderSelectionActions={(selectedRows, clearSelection) => (
           <>

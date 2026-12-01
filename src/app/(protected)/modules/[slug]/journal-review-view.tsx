@@ -474,7 +474,7 @@ export function JournalReviewView({
 
   const columns: DataGridColumn<SameDateRow>[] = [
     {
-      key: "date",
+      key: "date", compact: "group",
       header: "Date",
       // Sorting on this keeps one day's entries adjacent, which is what makes a
       // flat grid readable as groups. It is the order the rows arrive in.
@@ -525,7 +525,7 @@ export function JournalReviewView({
       value: (row) => row.date,
     },
     {
-      key: "time",
+      key: "time", compact: "trailing",
       header: "Time",
       render: (row) => (
         <span className="whitespace-nowrap">
@@ -535,7 +535,7 @@ export function JournalReviewView({
       value: (row) => row.time,
     },
     {
-      key: "title",
+      key: "title", compact: "title",
       header: "Title",
       // Untitled entries are kept on this screen (unlike the Duplicates card,
       // which groups by title and has to skip them), so the blank case is a real
@@ -579,7 +579,7 @@ export function JournalReviewView({
       value: (row) => row.title,
     },
     {
-      key: "excerpt",
+      key: "excerpt", compact: "meta", renderCompact: (row) => row.excerpt,
       header: "Content",
       // Reading the content is how you decide whether two entries on one day
       // belong together, so this is the widest column and it is searchable.
@@ -644,6 +644,7 @@ export function JournalReviewView({
           )}
 
           <DataGrid
+            compactLayout="list"
             columns={columns}
             rows={rows}
             getRowKey={(row) => row.id}

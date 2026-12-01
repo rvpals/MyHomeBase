@@ -381,9 +381,9 @@ function AccountHistory({ entry }: { entry: AccountEntry }) {
   }
 
   const columns: DataGridColumn<PerformanceRecord>[] = [
-    { key: "recordDate", header: "Date", render: (record) => record.recordDate },
-    { key: "totalValue", header: "Total Value", render: (record) => formatCents(record.totalValueCents) },
-    { key: "note", header: "Note", render: (record) => <span className="text-muted">{record.note || "—"}</span> },
+    { key: "recordDate", compact: "title", header: "Date", render: (record) => record.recordDate },
+    { key: "totalValue", compact: "trailing", header: "Total Value", render: (record) => formatCents(record.totalValueCents) },
+    { key: "note", compact: "meta", header: "Note", render: (record) => <span className="text-muted">{record.note || "—"}</span> },
     {
       key: "actions",
       header: "Actions",
@@ -445,7 +445,7 @@ function AccountHistory({ entry }: { entry: AccountEntry }) {
           />
         </div>
       )}
-      <DataGrid columns={columns} rows={entry.history} getRowKey={(record) => record.id} emptyMessage="No performance records yet." />
+      <DataGrid compactLayout="list" columns={columns} rows={entry.history} getRowKey={(record) => record.id} emptyMessage="No performance records yet." />
     </div>
   );
 }
@@ -507,7 +507,7 @@ function AccountPerformanceOverTime({ entries }: { entries: AccountEntry[] }) {
   });
 
   const columns: DataGridColumn<AccountPerformancePoint>[] = [
-    { key: "date", header: "Date", value: (point) => point.date, render: (point) => point.date },
+    { key: "date", compact: "title", header: "Date", value: (point) => point.date, render: (point) => point.date },
     ...visible.map((entry) => ({
       key: `a${entry.accountId}`,
       header: entry.accountName,
@@ -520,7 +520,7 @@ function AccountPerformanceOverTime({ entries }: { entries: AccountEntry[] }) {
       },
     })),
     {
-      key: "total",
+      key: "total", compact: "trailing",
       header: "Total recorded",
       value: (point) => visibleTotalCents(point, visible),
       render: (point) => {
@@ -629,6 +629,7 @@ function AccountPerformanceOverTime({ entries }: { entries: AccountEntry[] }) {
             reported on that date.
           </p>
           <DataGrid
+            compactLayout="list"
             columns={columns}
             rows={[...history.points].reverse()}
             getRowKey={(point) => point.date}
@@ -698,7 +699,7 @@ export function StockAccountsView({ entries }: { entries: AccountEntry[] }) {
 
   const columns: DataGridColumn<AccountEntry>[] = [
     {
-      key: "name",
+      key: "name", compact: "title",
       header: "Name",
       value: (entry) => entry.account.name,
       render: (entry) => (
@@ -709,7 +710,7 @@ export function StockAccountsView({ entries }: { entries: AccountEntry[] }) {
       ),
     },
     {
-      key: "description",
+      key: "description", compact: "meta",
       header: "Description",
       render: (entry) => <span className="text-muted">{entry.account.description || "—"}</span>,
     },
@@ -719,7 +720,7 @@ export function StockAccountsView({ entries }: { entries: AccountEntry[] }) {
       render: (entry) => formatCents(entry.account.initialValueCents),
     },
     {
-      key: "lastValue",
+      key: "lastValue", compact: "trailing",
       header: "Last Value",
       render: (entry) =>
         entry.account.lastValueCents !== undefined ? formatCents(entry.account.lastValueCents) : "—",
@@ -822,7 +823,7 @@ export function StockAccountsView({ entries }: { entries: AccountEntry[] }) {
       )}
 
       <div className="mt-4">
-        <DataGrid columns={columns} rows={entries} getRowKey={(entry) => entry.account.id} emptyMessage="No accounts yet." />
+        <DataGrid compactLayout="list" columns={columns} rows={entries} getRowKey={(entry) => entry.account.id} emptyMessage="No accounts yet." />
       </div>
 
       {expandedEntry && (

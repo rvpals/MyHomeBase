@@ -288,8 +288,16 @@ export function computeRowBands<T>(rows: T[], getGroupKey: (row: T) => CellValue
  *   (a date), so it is not repeated on every row.
  * - `detail` — shown only when the row is expanded.
  * - `hidden` — not shown in the list layout at all (an actions column).
+ * - `leading` — a small fixed box at the row's left edge (a photo thumbnail).
  */
-export type CompactRole = "title" | "trailing" | "meta" | "group" | "detail" | "hidden";
+export type CompactRole =
+  | "title"
+  | "trailing"
+  | "meta"
+  | "group"
+  | "detail"
+  | "hidden"
+  | "leading";
 
 /** What `resolveCompactRoles` needs to know about each column. */
 export interface CompactRoleInput {
@@ -303,6 +311,7 @@ export interface CompactRoleInput {
 
 /** Which column (by key) fills each slot of a compact list row. */
 export interface CompactRoles {
+  leading?: string;
   title?: string;
   trailing?: string;
   meta: string[];
@@ -326,8 +335,8 @@ const FALLBACK_META_COUNT = 2;
  * list layout — a guess: the first column is the title, the first other column
  * with an `aggregate` is trailing (a total-bearing column is usually the number
  * the row is about), the next two columns with a `value` form the meta line, and
- * the rest go to the detail. No group header is guessed: grouping changes how the
- * list reads, so it is only ever asked for.
+ * the rest go to the detail. No group header and no leading thumbnail is guessed:
+ * both change how the list reads, so they are only ever asked for.
  */
 export function resolveCompactRoles(columns: CompactRoleInput[]): CompactRoles {
   const roles: CompactRoles = { meta: [], detail: [] };
@@ -347,6 +356,10 @@ export function resolveCompactRoles(columns: CompactRoleInput[]): CompactRoles {
           break;
         case "group":
           if (roles.group === undefined) roles.group = column.key;
+          else roles.detail.push(column.key);
+          break;
+        case "leading":
+          if (roles.leading === undefined) roles.leading = column.key;
           else roles.detail.push(column.key);
           break;
         case "meta":

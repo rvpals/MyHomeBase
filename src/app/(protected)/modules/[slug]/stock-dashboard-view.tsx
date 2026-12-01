@@ -179,7 +179,7 @@ function PortfolioSummaryCard({
 
   const columns: DataGridColumn<DailySnapshot>[] = [
     {
-      key: "date",
+      key: "date", compact: "title",
       header: "Date",
       value: (row) => row.snapshotDate,
       render: (row) => row.snapshotDate,
@@ -203,13 +203,13 @@ function PortfolioSummaryCard({
       render: (row) => (row.otherValueCents > 0 ? formatCents(row.otherValueCents) : "—"),
     },
     {
-      key: "total",
+      key: "total", compact: "trailing",
       header: "Total",
       value: (row) => row.totalValueCents,
       render: (row) => <span className="font-medium text-ink">{formatCents(row.totalValueCents)}</span>,
     },
     {
-      key: "gainLoss",
+      key: "gainLoss", compact: "meta",
       header: "Day G/L",
       value: (row) => row.totalGainLossCents,
       render: (row) => (
@@ -221,7 +221,7 @@ function PortfolioSummaryCard({
       formatAggregate: (cents) => formatCents(cents),
     },
     {
-      key: "gainLossPct",
+      key: "gainLossPct", compact: "meta",
       header: "Day G/L %",
       value: (row) => snapshotChangePct(row),
       render: (row) => {
@@ -308,6 +308,7 @@ function PortfolioSummaryCard({
           <h4 className="text-xs font-medium uppercase tracking-wide text-muted">History</h4>
           <div className="mt-2">
             <DataGrid
+              compactLayout="list"
               columns={columns}
               rows={tableRows}
               getRowKey={(row) => row.snapshotDate}

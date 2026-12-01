@@ -491,7 +491,7 @@ export function HouseholdRecipesView({
 
   const columns: DataGridColumn<RecipeSummary>[] = [
     {
-      key: "name",
+      key: "name", compact: "title",
       header: "Name",
       render: (row) => <div className="text-ink">{row.name}</div>,
       value: (row) => row.name,
@@ -504,7 +504,7 @@ export function HouseholdRecipesView({
       value: (row) => row.description,
     },
     {
-      key: "tags",
+      key: "tags", compact: "meta",
       header: "Tags",
       render: (row) =>
         row.tags.length === 0 ? (
@@ -524,14 +524,14 @@ export function HouseholdRecipesView({
       value: (row) => row.tags.join(", "),
     },
     {
-      key: "madeCount",
+      key: "madeCount", compact: "meta",
       header: "Made",
       render: (row) => row.madeCount,
       value: (row) => row.madeCount,
       aggregate: "sum",
     },
     {
-      key: "rating",
+      key: "rating", compact: "trailing",
       header: "Rating",
       // An unrated recipe reads "—", never 0: the two are different facts, and a
       // zero would sort and total as though someone had judged it the worst thing
@@ -653,6 +653,7 @@ export function HouseholdRecipesView({
       />
 
       <DataGrid
+        compactLayout="list"
         columns={columns}
         rows={visibleRecipes}
         // The row's real database id, never its position: a bulk action keyed on

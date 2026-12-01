@@ -394,20 +394,20 @@ function WatchListCard({
 
   const columns: DataGridColumn<StockWatchListItem>[] = [
     {
-      key: "ticker",
+      key: "ticker", compact: "title",
       header: "Ticker",
       value: (item) => item.ticker,
       render: (item) => <TickerCell ticker={item.ticker} onOpen={onOpenTicker} />,
     },
     { key: "shares", header: "Shares", render: (item) => item.shares },
     {
-      key: "priceWhenAdded",
+      key: "priceWhenAdded", compact: "trailing",
       header: "Price Added",
       render: (item) => formatCents(item.priceWhenAddedCents),
     },
     { key: "addedDate", header: "Added", render: (item) => item.addedDate },
     {
-      key: "watch",
+      key: "watch", compact: "meta",
       header: "Watching",
       // `value` so the column sorts and exports by what it watches; the cell
       // itself is an editor, which CSV cannot carry.
@@ -423,7 +423,7 @@ function WatchListCard({
       ),
     },
     {
-      key: "reminder",
+      key: "reminder", compact: "meta",
       header: "Reminder",
       render: (item) => <span className="text-muted">{item.reminderMessage || "—"}</span>,
     },
@@ -483,7 +483,7 @@ function WatchListCard({
         </button>
       </div>
       <AddItemForm watchListId={entry.list.id} />
-      <DataGrid columns={columns} rows={entry.items} getRowKey={(item) => item.id} emptyMessage="Nothing on this list yet." />
+      <DataGrid compactLayout="list" columns={columns} rows={entry.items} getRowKey={(item) => item.id} emptyMessage="Nothing on this list yet." />
     </CollapsibleCard>
   );
 }

@@ -62,8 +62,8 @@ const RECENT_SCOPE = (): BulkRefreshScope => ({ tab: "recent" });
 // shortlist you scan rather than a table you read. Everything else about an entry —
 // place, categories, tags, locations — is one click away, because the row opens it.
 const PINNED_COLUMNS: DataGridColumn<JournalEntry>[] = [
-  { key: "date", header: "Date", value: (entry) => entry.date, render: (entry) => entry.date },
-  { key: "title", header: "Title", value: (entry) => entry.title, render: (entry) => entry.title },
+  { key: "date", compact: "trailing", header: "Date", value: (entry) => entry.date, render: (entry) => entry.date },
+  { key: "title", compact: "title", header: "Title", value: (entry) => entry.title, render: (entry) => entry.title },
 ];
 
 /**
@@ -74,10 +74,10 @@ const PINNED_COLUMNS: DataGridColumn<JournalEntry>[] = [
  * tab exists to surface.
  */
 const RECENTLY_EDITED_COLUMNS: DataGridColumn<JournalEntry>[] = [
-  { key: "date", header: "Date", value: (entry) => entry.date, render: (entry) => entry.date },
-  { key: "title", header: "Title", value: (entry) => entry.title, render: (entry) => entry.title },
+  { key: "date", compact: "meta", header: "Date", value: (entry) => entry.date, render: (entry) => entry.date },
+  { key: "title", compact: "title", header: "Title", value: (entry) => entry.title, render: (entry) => entry.title },
   {
-    key: "updatedAt",
+    key: "updatedAt", compact: "trailing",
     header: "Edited",
     // Sorts on the raw ISO timestamp but shows the date part: the time of day is
     // noise in a shortlist, while the stored string is what makes the column sort
@@ -924,6 +924,7 @@ export function JournalView({
                         comfortably. A date beside a title is the same shape on both
                         screens. */}
                     <DataGrid
+                      compactLayout="list"
                       columns={PINNED_COLUMNS}
                       rows={pinnedEntries}
                       getRowKey={(entry) => entry.id}
@@ -973,6 +974,7 @@ export function JournalView({
 
                   <div className="mt-3">
                     <DataGrid
+                      compactLayout="list"
                       columns={RECENTLY_EDITED_COLUMNS}
                       rows={recentlyEditedEntries}
                       getRowKey={(entry) => entry.id}
@@ -1036,6 +1038,7 @@ export function JournalView({
             // storage key, because the columns are exactly the shared set — a width
             // or hidden column set there holds here too.
             <JournalEntriesGrid
+              compactLayout="list"
               rows={recentRows}
               scope={RECENT_SCOPE}
               onRowsChanged={(nextRows, message) => {

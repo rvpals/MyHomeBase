@@ -248,7 +248,7 @@ export function JournalCorrectView({
    * two different facts.
    */
   const groupColumn: DataGridColumn<DuplicateRow> = {
-    key: "group",
+    key: "group", compact: "group", renderCompact: (row) => row.groupKey,
     header: "Duplicate of",
     render: (row) => (
       <span className="flex items-center gap-1.5 whitespace-nowrap">
@@ -263,7 +263,7 @@ export function JournalCorrectView({
 
   const recycledColumns: DataGridColumn<RecycledJournalEntry>[] = [
     {
-      key: "title",
+      key: "title", compact: "title",
       header: "Title",
       // A binned entry can be encrypted (migration 0131) -- its ciphertext moved
       // into the bin with it, so the row shows the placeholder rather than the
@@ -279,7 +279,7 @@ export function JournalCorrectView({
       value: (entry) => displayEntryTitle(entry.title, entry.isEncrypted),
     },
     {
-      key: "date",
+      key: "date", compact: "meta",
       header: "Date",
       render: (entry) => (
         <span className="whitespace-nowrap">
@@ -290,13 +290,13 @@ export function JournalCorrectView({
       value: (entry) => `${entry.date} ${entry.time}`.trim(),
     },
     {
-      key: "deleted",
+      key: "deleted", compact: "trailing",
       header: "Deleted",
       render: (entry) => <span className="whitespace-nowrap">{entry.deletedAt}</span>,
       value: (entry) => entry.deletedAt,
     },
     {
-      key: "tags",
+      key: "tags", compact: "meta",
       header: "Tags",
       render: (entry) => entry.tags.join(", "),
       value: (entry) => entry.tags.join(", "),
@@ -324,6 +324,10 @@ export function JournalCorrectView({
             </p>
 
             <JournalEntriesGrid<DuplicateRow>
+              // Phone list: "Duplicate of" (a leading column) claims the group
+              // header, so each set of copies sits under one header and Date
+              // moves to the row's expansion.
+              compactLayout="list"
               rows={duplicateRows}
               // No filter and no cap: duplicate detection is a whole-journal
               // question, so the server re-groups every entry after each write.
@@ -393,6 +397,7 @@ export function JournalCorrectView({
             </p>
 
             <DataGrid
+              compactLayout="list"
               columns={recycledColumns}
               rows={recycled}
               getRowKey={(entry) => entry.recycledId}

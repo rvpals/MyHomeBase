@@ -1,5 +1,46 @@
 # Change History
 
+## 2026-12-01 — The two-line phone list across the app
+
+No migration, no `DEFAULT_MODULES` change, no dependency changes, no paid or outside service.
+
+### More screens on `compactLayout="list"`
+
+Every screen below moved from phone cards to the two-line list, with `compact` roles on
+its columns:
+
+- **Journal:** Recent entries, Pinned and Recently edited on the home, Duplicates, Recycled
+  entries, Review, Calendar import, Entries at a location, Search Results, the Today in
+  history widget and its dialog. Only the home's SQL re-run results stay on cards, because
+  their columns depend on the query.
+- **Investments:** every grid except the Correlation matrix: Positions, Transactions,
+  Watchlist, Accounts, Tax lots (single and multi), T-Bills, Dashboard history, Biggest
+  changes, Next-day actions, Volatility, Sharpe details and Simulation.
+- **Expense:** Transactions (flat and grouped) and all four Analysis grids.
+- **Household:** HSA and Recipes.
+- **Documents:** the main list, Keywords, the recycle bin and the folder tree's list.
+- **Clips:** the recycle bin. **Games:** Scores. **Gallery:** Favourite photos.
+- Admin and Attendance are left as they were.
+
+### `CompactDataGrid` changes
+
+- **New `leading` role:** a fixed 44px box at the row's left edge, with any image cropped
+  to fill it. Used for Favourite photos' thumbnails. It's never guessed.
+- **New column option `renderCompact`:** what a column draws on the summary row instead of
+  `render`. The expansion still draws the full cell, and a row expands whenever a column
+  uses it. Documents uses it to keep titles to one line, and Duplicates uses it to drop
+  "1 of 3" from the group header.
+- **Which column gets totalled:** the trailing column when it has an aggregate, otherwise
+  the first column that does. The label now names the column ("Value total $…"). Only a
+  `sum` gets the word "total", and a header that already ends in "total" doesn't get it
+  twice.
+- **The count-and-total line shows without a toolbar.** It follows `showStatusBar`, as the
+  desktop footer does.
+- **The meta line is a flex row**, so a cell that draws its own pill (Expense's category)
+  no longer breaks onto a line of its own.
+- **Library:** `CompactRole` gains `leading` and `resolveCompactRoles` assigns it, with
+  tests in `src/lib/shared/table.test.ts`.
+
 ## 2026-11-30 — Journal on the phone: its own entry form and a two-line Entries list
 
 No migration, no `DEFAULT_MODULES` change, no dependency changes, no paid or outside service.

@@ -1065,7 +1065,7 @@ function EntriesTab({
             // of them. Three keys is what let the tabs look like three screens.
             storageKey="myhomebase:journal-entries-grid"
             // The phone list layout (CompactDataGrid), tried here first. All four
-            // tabs, since they are this one component. Search Results stays on cards.
+            // tabs, since they are this one component. Search Results passes it too.
             compactLayout="list"
             formOptions={{
               categoryOptions,
@@ -1215,6 +1215,8 @@ function SearchTab({
           exportFileName="journal-search-entries"
           // The same key as the four tabs: same columns, same rows.
           storageKey="myhomebase:journal-entries-grid"
+          // The phone list layout, same as the four tabs.
+          compactLayout="list"
           formOptions={{
             categoryOptions,
             tagOptions,

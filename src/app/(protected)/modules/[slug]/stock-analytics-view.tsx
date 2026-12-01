@@ -55,21 +55,21 @@ function VolatilityTab({ initialResults }: { initialResults: VolatilityResult[] 
 
   const columns: DataGridColumn<VolatilityResult>[] = [
     {
-      key: "ticker",
+      key: "ticker", compact: "title",
       header: "Ticker",
       value: (item) => item.ticker,
       render: (item) => <TickerCell ticker={item.ticker} onOpen={setOpenTicker} />,
     },
     { key: "company", header: "Company", render: (item) => item.companyName || "—" },
     { key: "type", header: "Type", render: (item) => item.type },
-    { key: "price", header: "Price", render: (item) => formatCents(item.currentPriceCents) },
+    { key: "price", compact: "trailing", header: "Price", render: (item) => formatCents(item.currentPriceCents) },
     {
       key: "range",
       header: "52-Week Range",
       render: (item) => `${formatCents(item.low52wCents)} – ${formatCents(item.high52wCents)} (${item.rangePositionPct.toFixed(0)}%)`,
     },
-    { key: "vol", header: "Annualized Vol", render: (item) => formatPct(item.annualizedVolPct) },
-    { key: "label", header: "Label", render: (item) => item.volatilityLabel },
+    { key: "vol", compact: "meta", header: "Annualized Vol", render: (item) => formatPct(item.annualizedVolPct) },
+    { key: "label", compact: "meta", header: "Label", render: (item) => item.volatilityLabel },
   ];
 
   return (
@@ -87,7 +87,7 @@ function VolatilityTab({ initialResults }: { initialResults: VolatilityResult[] 
           {isBusy ? "Computing…" : "Recompute All"}
         </Button>
       </div>
-      <DataGrid columns={columns} rows={initialResults} getRowKey={(item) => item.ticker} emptyMessage="Not yet computed." />
+      <DataGrid compactLayout="list" columns={columns} rows={initialResults} getRowKey={(item) => item.ticker} emptyMessage="Not yet computed." />
 
       {openTicker && (
         <TickerViewerHost ticker={openTicker} onClose={() => setOpenTicker(undefined)} />
@@ -211,14 +211,14 @@ function SharpeTab({ initialResult }: { initialResult?: SharpeResult }) {
 
   const detailColumns: DataGridColumn<NonNullable<SharpeResult["tickerDetails"]>[number]>[] = [
     {
-      key: "ticker",
+      key: "ticker", compact: "title",
       header: "Ticker",
       value: (row) => row.ticker,
       render: (row) => <TickerCell ticker={row.ticker} onOpen={setOpenTicker} size={20} />,
     },
-    { key: "weight", header: "Weight", render: (row) => formatPct(row.weight * 100) },
-    { key: "return", header: "Ann. Return", render: (row) => formatPct(row.annualizedReturn * 100) },
-    { key: "vol", header: "Ann. Volatility", render: (row) => formatPct(row.annualizedVolatility * 100) },
+    { key: "weight", compact: "trailing", header: "Weight", render: (row) => formatPct(row.weight * 100) },
+    { key: "return", compact: "meta", header: "Ann. Return", render: (row) => formatPct(row.annualizedReturn * 100) },
+    { key: "vol", compact: "meta", header: "Ann. Volatility", render: (row) => formatPct(row.annualizedVolatility * 100) },
     { key: "days", header: "Trading Days", render: (row) => row.tradingDays },
   ];
 
@@ -288,7 +288,7 @@ function SharpeTab({ initialResult }: { initialResult?: SharpeResult }) {
             />
           )}
           {result.tickerDetails.length > 0 && (
-            <DataGrid columns={detailColumns} rows={result.tickerDetails} getRowKey={(row) => row.ticker} />
+            <DataGrid compactLayout="list" columns={detailColumns} rows={result.tickerDetails} getRowKey={(row) => row.ticker} />
           )}
         </div>
       )}

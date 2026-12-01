@@ -235,7 +235,7 @@ export function HouseholdHsaView({
 
   const columns: DataGridColumn<HsaExpense>[] = [
     {
-      key: "date",
+      key: "date", compact: "group",
       header: "Date",
       render: (row) => (
         <div className="whitespace-nowrap text-ink">
@@ -246,7 +246,7 @@ export function HouseholdHsaView({
       value: (row) => `${row.entryDate} ${row.entryTime}`.trim(),
     },
     {
-      key: "amount",
+      key: "amount", compact: "trailing",
       header: "Amount",
       render: (row) => <span className="whitespace-nowrap">{formatCents(row.amountCents)}</span>,
       value: (row) => centsToDollars(row.amountCents),
@@ -254,13 +254,13 @@ export function HouseholdHsaView({
       formatAggregate: (total) => formatCents(Math.round(total * 100)),
     },
     {
-      key: "productService",
+      key: "productService", compact: "title",
       header: "Product or service",
       render: (row) => row.productService,
       value: (row) => row.productService,
     },
     { key: "type", header: "Type", render: (row) => row.type, value: (row) => row.type },
-    { key: "payee", header: "Payee", render: (row) => row.payee, value: (row) => row.payee },
+    { key: "payee", compact: "meta", header: "Payee", render: (row) => row.payee, value: (row) => row.payee },
     {
       key: "serviceDate",
       header: "Date of service",
@@ -274,7 +274,7 @@ export function HouseholdHsaView({
       value: (row) => row.paidWith,
     },
     {
-      key: "isReimbursed",
+      key: "isReimbursed", compact: "meta",
       header: "Reimbursed?",
       render: (row) => (row.isReimbursed ? "Yes" : "No"),
       value: (row) => (row.isReimbursed ? "Yes" : "No"),
@@ -355,6 +355,7 @@ export function HouseholdHsaView({
   function renderGrid(rows: HsaExpense[], storageKey: string) {
     return (
       <DataGrid
+        compactLayout="list"
         columns={columns}
         rows={rows}
         // The row's real database id, never its position.

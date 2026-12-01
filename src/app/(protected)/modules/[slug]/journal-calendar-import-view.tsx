@@ -723,7 +723,7 @@ export function JournalCalendarImportView({
 
   const columns: DataGridColumn<IcsPreviewRow>[] = [
     {
-      key: "date",
+      key: "date", compact: "meta",
       header: "When",
       render: (row) => (
         <span className="whitespace-nowrap">
@@ -735,7 +735,7 @@ export function JournalCalendarImportView({
       value: (row) => `${row.date} ${row.time}`.trim(),
     },
     {
-      key: "summary",
+      key: "summary", compact: "title",
       header: "Title",
       render: (row) =>
         row.title === "" ? (
@@ -746,13 +746,13 @@ export function JournalCalendarImportView({
       value: (row) => row.title,
     },
     {
-      key: "location",
+      key: "location", compact: "meta",
       header: "Place",
       render: (row) => row.place,
       value: (row) => row.place,
     },
     {
-      key: "recurring",
+      key: "recurring", compact: "meta",
       header: "Repeats",
       render: (row) =>
         row.isRecurring ? (
@@ -763,7 +763,7 @@ export function JournalCalendarImportView({
       value: (row) => (row.isRecurring ? "first only" : ""),
     },
     {
-      key: "action",
+      key: "action", compact: "trailing", renderCompact: (row) => row.action === "create" ? <span className="text-brass-dark">new</span> : row.action === "update" ? "refresh" : <span className="text-muted">skip</span>,
       header: "Import as",
       render: (row) =>
         row.action === "create" ? (
@@ -1116,6 +1116,7 @@ export function JournalCalendarImportView({
               </p>
 
               <DataGrid
+                compactLayout="list"
                 columns={columns}
                 rows={rows}
                 getRowKey={(row) => row.index}

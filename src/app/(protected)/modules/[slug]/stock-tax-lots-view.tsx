@@ -337,7 +337,7 @@ function buildLotColumns(
 ): DataGridColumn<LotPerformance>[] {
   const columns: DataGridColumn<LotPerformance>[] = [
     {
-      key: "buyDate",
+      key: "buyDate", compact: "title",
       header: "Purchase Date",
       value: (lot) => lot.buyDate,
       render: (lot) => (
@@ -378,7 +378,7 @@ function buildLotColumns(
       formatAggregate: (total) => <span className="tabular-nums">{formatDollars(total)}</span>,
     },
     {
-      key: "currentValue",
+      key: "currentValue", compact: "trailing",
       header: "Current Value",
       value: (lot) => lot.currentValue,
       render: (lot) => <span className="tabular-nums">{formatDollars(lot.currentValue)}</span>,
@@ -386,7 +386,7 @@ function buildLotColumns(
       formatAggregate: (total) => <span className="tabular-nums">{formatDollars(total)}</span>,
     },
     {
-      key: "gain",
+      key: "gain", compact: "meta",
       header: "Total Gain",
       // Sorted by percent, since that is the comparable figure across lots of
       // different sizes — the dollar amount rides along in the cell.
@@ -427,7 +427,7 @@ function buildLotColumns(
       render: (lot) => <span className="tabular-nums">{lot.yearsHeld.toFixed(2)}</span>,
     },
     {
-      key: "taxStatus",
+      key: "taxStatus", compact: "meta",
       header: "Tax Status",
       // Sorts long-term together rather than alphabetically by chance.
       value: (lot) => lot.taxClassification,
@@ -846,6 +846,7 @@ export function StockTaxLotsTable({ lots, storedLots, adhocLots }: TaxLotsViewPr
   return (
     <>
       <DataGrid
+        compactLayout="list"
         columns={columns}
         rows={lots}
         // Ad-hoc lots all carry id 0, so the stored id would collide across every

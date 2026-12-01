@@ -103,7 +103,7 @@ export function DocumentsRecycleView({ documents }: DocumentsRecycleViewProps) {
 
   const columns: DataGridColumn<RecycledDocument>[] = [
     {
-      key: "title",
+      key: "title", compact: "title", renderCompact: (row) => row.title,
       header: "Title",
       value: (row) => row.title,
       render: (row) => (
@@ -116,7 +116,7 @@ export function DocumentsRecycleView({ documents }: DocumentsRecycleViewProps) {
       ),
     },
     {
-      key: "filing",
+      key: "filing", compact: "meta",
       header: "Filed under",
       value: (row) => [...row.categories, ...row.tags].join(", "),
       render: (row) =>
@@ -142,7 +142,7 @@ export function DocumentsRecycleView({ documents }: DocumentsRecycleViewProps) {
         ),
     },
     {
-      key: "deletedAt",
+      key: "deletedAt", compact: "trailing",
       header: "Deleted",
       value: (row) => row.deletedAt,
       // Date only, matching every other list in the module: the bin is sorted by
@@ -178,6 +178,7 @@ export function DocumentsRecycleView({ documents }: DocumentsRecycleViewProps) {
         )}
 
         <DataGrid
+          compactLayout="list"
           columns={columns}
           rows={documents}
           getRowKey={(row) => row.recycledId}

@@ -32,7 +32,7 @@ export function GamesScoresView({ scores }: { scores: Score[] }) {
       minWidth: 48,
     },
     {
-      key: "game",
+      key: "game", compact: "title",
       header: "Game",
       // The stored key stays the `value`, so sorting, the column filter and the CSV
       // export keep grouping by the thing scores are actually keyed on — a score whose
@@ -58,13 +58,13 @@ export function GamesScoresView({ scores }: { scores: Score[] }) {
       },
     },
     {
-      key: "player",
+      key: "player", compact: "meta",
       header: "Player",
       value: (row) => row.userName,
       render: (row) => <span className="text-ink">{row.userName}</span>,
     },
     {
-      key: "score",
+      key: "score", compact: "trailing",
       header: "Score",
       // The raw number is the `value`, so sorting and the footer total are numeric
       // while the cell still shows the game's own unit.
@@ -84,7 +84,7 @@ export function GamesScoresView({ scores }: { scores: Score[] }) {
       className: "text-right",
     },
     {
-      key: "playedAt",
+      key: "playedAt", compact: "meta",
       header: "Played",
       value: (row) => row.playedAt,
       render: (row) => (
@@ -95,6 +95,7 @@ export function GamesScoresView({ scores }: { scores: Score[] }) {
 
   return (
     <DataGrid
+      compactLayout="list"
       columns={columns}
       rows={scores}
       getRowKey={(row) => row.id}

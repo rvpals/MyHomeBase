@@ -68,7 +68,7 @@ function ChangeTable({
 
   const columns: DataGridColumn<PositionChange>[] = [
     {
-      key: "ticker",
+      key: "ticker", compact: "title",
       header: "Ticker",
       value: (row) => row.ticker,
       render: (row) => (
@@ -79,7 +79,7 @@ function ChangeTable({
       ),
     },
     {
-      key: "type",
+      key: "type", compact: "meta",
       header: "Type",
       value: (row) => row.type,
       render: (row) => <span className="text-xs text-muted">{row.type}</span>,
@@ -91,7 +91,7 @@ function ChangeTable({
       render: (row) => <span className="font-mono">{formatCents(row.currentValueCents)}</span>,
     },
     {
-      key: "periodGainLoss",
+      key: "periodGainLoss", compact: "trailing",
       header: "Change",
       value: (row) => row.periodGainLossCents,
       render: (row) => (
@@ -102,7 +102,7 @@ function ChangeTable({
       ),
     },
     {
-      key: "periodGainLossPct",
+      key: "periodGainLossPct", compact: "meta",
       header: "Change %",
       value: (row) => row.periodGainLossPct,
       render: (row) => (
@@ -124,6 +124,7 @@ function ChangeTable({
     <div>
       <h4 className="text-sm font-medium text-ink mb-3">{title}</h4>
       <DataGrid
+        compactLayout="list"
         columns={columns}
         rows={changes}
         getRowKey={(row) => `${row.ticker}`}

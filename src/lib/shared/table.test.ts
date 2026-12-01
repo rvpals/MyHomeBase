@@ -366,6 +366,23 @@ describe("resolveCompactRoles", () => {
     expect(roles.detail).toEqual(["thumb"]);
   });
 
+  it("assigns a declared leading column and details a second one", () => {
+    const roles = resolveCompactRoles([
+      column("thumb", { compact: "leading", hasValue: false }),
+      column("name", { compact: "title" }),
+      column("other", { compact: "leading" }),
+    ]);
+    expect(roles.leading).toBe("thumb");
+    expect(roles.title).toBe("name");
+    expect(roles.detail).toEqual(["other"]);
+  });
+
+  it("never guesses a leading column", () => {
+    const roles = resolveCompactRoles([column("thumb", { hasValue: false }), column("name")]);
+    expect(roles.leading).toBeUndefined();
+    expect(roles.title).toBe("thumb");
+  });
+
   it("returns empty roles for no columns", () => {
     expect(resolveCompactRoles([])).toEqual({ meta: [], detail: [] });
   });

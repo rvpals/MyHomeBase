@@ -328,7 +328,7 @@ export function DocumentsMainView({
   }
 
   const titleColumn: DataGridColumn<DocumentSummary> = {
-    key: "title",
+    key: "title", compact: "title", renderCompact: (row) => row.title,
     header: "Title",
     value: (row) => row.title,
     // The cell draws the description under the title, so the search box has to
@@ -461,7 +461,7 @@ export function DocumentsMainView({
   const columns: DataGridColumn<DocumentSummary>[] = [
     titleColumn,
     {
-      key: "categories",
+      key: "categories", compact: "meta",
       header: "Categories",
       value: (row) => row.categories.join(", "),
       // `url` is looked up from the taxonomy lists — a chip with no uploaded icon
@@ -473,7 +473,7 @@ export function DocumentsMainView({
       ),
     },
     {
-      key: "tags",
+      key: "tags", compact: "meta",
       header: "Tags",
       value: (row) => row.tags.join(", "),
       render: (row) => (
@@ -506,7 +506,7 @@ export function DocumentsMainView({
         ),
     },
     {
-      key: "updated",
+      key: "updated", compact: "trailing",
       header: "Updated",
       value: (row) => row.updatedAt,
       render: (row) => <span className="text-muted">{row.updatedAt.slice(0, 10)}</span>,
@@ -629,6 +629,7 @@ export function DocumentsMainView({
         )}
 
         <DataGrid
+          compactLayout="list"
           columns={columns}
           rows={documents}
           getRowKey={(row) => row.id}

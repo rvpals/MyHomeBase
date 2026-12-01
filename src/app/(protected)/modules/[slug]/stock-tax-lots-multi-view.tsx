@@ -93,7 +93,7 @@ function MetricCard({
 function lotColumns(): DataGridColumn<LotPerformance>[] {
   return [
     {
-      key: "buyDate",
+      key: "buyDate", compact: "title",
       header: "Purchase Date",
       value: (lot) => lot.buyDate,
       render: (lot) => (
@@ -132,7 +132,7 @@ function lotColumns(): DataGridColumn<LotPerformance>[] {
       formatAggregate: (total) => <span className="tabular-nums">{formatDollars(total)}</span>,
     },
     {
-      key: "currentValue",
+      key: "currentValue", compact: "trailing",
       header: "Current Value",
       value: (lot) => lot.currentValue,
       render: (lot) => <span className="tabular-nums">{formatDollars(lot.currentValue)}</span>,
@@ -140,7 +140,7 @@ function lotColumns(): DataGridColumn<LotPerformance>[] {
       formatAggregate: (total) => <span className="tabular-nums">{formatDollars(total)}</span>,
     },
     {
-      key: "gain",
+      key: "gain", compact: "meta",
       header: "Total Gain",
       value: (lot) => lot.unrealizedGainPercent,
       render: (lot) => (
@@ -153,7 +153,7 @@ function lotColumns(): DataGridColumn<LotPerformance>[] {
       ),
     },
     {
-      key: "taxStatus",
+      key: "taxStatus", compact: "meta",
       header: "Tax Status",
       value: (lot) => lot.taxClassification,
       render: (lot) => (
@@ -227,6 +227,7 @@ function TickerSection({ section }: { section: TickerAnalysisSection }) {
         </div>
 
         <DataGrid
+          compactLayout="list"
           columns={lotColumns()}
           rows={lots}
           // Ad-hoc lots share id 0, so identity comes from the fields. Cost per

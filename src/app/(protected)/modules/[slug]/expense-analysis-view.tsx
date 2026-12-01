@@ -291,7 +291,7 @@ function spendColumns(
 ): DataGridColumn<SpendComparison>[] {
   const columns: DataGridColumn<SpendComparison>[] = [
     {
-      key: "label",
+      key: "label", compact: "title",
       header: kind === "category" ? "Category" : "Merchant",
       value: (row) => (kind === "category" ? categoryName(row.label) : row.label),
       render: (row) => (
@@ -304,7 +304,7 @@ function spendColumns(
       ),
     },
     {
-      key: "total",
+      key: "total", compact: "trailing",
       header: "Period total",
       value: (row) => row.periodTotalCents,
       render: (row) => formatCents(row.periodTotalCents),
@@ -318,7 +318,7 @@ function spendColumns(
       render: (row) => row.transactionCount,
     },
     {
-      key: "monthly",
+      key: "monthly", compact: "meta",
       header: "Per month",
       value: (row) => row.periodMonthlyAverageCents,
       render: (row) => formatWholeDollars(row.periodMonthlyAverageCents),
@@ -349,7 +349,7 @@ function spendColumns(
   ];
   if (kind === "category") {
     columns.push({
-      key: "velocity",
+      key: "velocity", compact: "meta",
       header: "Trend $/mo",
       hint: "Best-fit change per month over the last 6 months. Positive means rising.",
       value: (row) => velocityByCategory.get(row.key) ?? 0,
@@ -370,7 +370,7 @@ function spendColumns(
 
 const RECURRING_COLUMNS: DataGridColumn<RecurringCharge>[] = [
   {
-    key: "merchant",
+    key: "merchant", compact: "title",
     header: "Merchant",
     value: (row) => row.merchantLabel,
     render: (row) => (
@@ -386,7 +386,7 @@ const RECURRING_COLUMNS: DataGridColumn<RecurringCharge>[] = [
     render: (row) => categoryName(row.categoryName),
   },
   {
-    key: "frequency",
+    key: "frequency", compact: "meta",
     header: "Frequency",
     value: (row) => row.monthCount,
     render: (row) => `Monthly, ~day ${row.typicalDayOfMonth} · ${row.monthCount} months`,
@@ -398,7 +398,7 @@ const RECURRING_COLUMNS: DataGridColumn<RecurringCharge>[] = [
     render: (row) => row.lastChargeDate,
   },
   {
-    key: "amount",
+    key: "amount", compact: "trailing",
     header: "Amount",
     value: (row) => row.lastAmountCents,
     render: (row) => formatCents(row.lastAmountCents),
@@ -420,7 +420,7 @@ const RECURRING_COLUMNS: DataGridColumn<RecurringCharge>[] = [
     },
   },
   {
-    key: "status",
+    key: "status", compact: "meta",
     header: "Status",
     value: (row) => (row.isActive ? "active" : "lapsed"),
     render: (row) => (row.isActive ? "Active" : <span className="text-muted">Lapsed</span>),
@@ -429,7 +429,7 @@ const RECURRING_COLUMNS: DataGridColumn<RecurringCharge>[] = [
 
 const OUTLIER_COLUMNS: DataGridColumn<TransactionOutlier>[] = [
   {
-    key: "date",
+    key: "date", compact: "meta",
     header: "Date",
     value: (row) => row.transactionDate,
     render: (row) => (
@@ -439,7 +439,7 @@ const OUTLIER_COLUMNS: DataGridColumn<TransactionOutlier>[] = [
     ),
   },
   {
-    key: "merchant",
+    key: "merchant", compact: "title",
     header: "Merchant",
     value: (row) => row.merchantLabel,
     searchValue: (row) => row.description,
@@ -459,7 +459,7 @@ const OUTLIER_COLUMNS: DataGridColumn<TransactionOutlier>[] = [
     render: (row) => categoryName(row.categoryName),
   },
   {
-    key: "amount",
+    key: "amount", compact: "trailing",
     header: "Amount",
     value: (row) => row.amountCents,
     render: (row) => formatCents(row.amountCents),
@@ -472,7 +472,7 @@ const OUTLIER_COLUMNS: DataGridColumn<TransactionOutlier>[] = [
     render: (row) => formatWholeDollars(row.baselineMeanCents),
   },
   {
-    key: "z",
+    key: "z", compact: "meta",
     header: "σ above",
     hint: "How many standard deviations above the usual charge. Over 2 is high.",
     value: (row) => row.zScore,
@@ -488,6 +488,9 @@ const GRID_DEFAULTS = {
   enableRecordView: false,
   defaultPageSize: "ALL" as const,
   maxHeight: "",
+  // The phone list layout (CompactDataGrid) for all four grids; the `compact`
+  // roles on each column set decide the summary rows. Desktop is unaffected.
+  compactLayout: "list" as const,
 };
 
 export function ExpenseAnalysisView({ analysis }: { analysis: ExpenseAnalysis }) {

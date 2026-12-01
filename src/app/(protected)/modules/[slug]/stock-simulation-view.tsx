@@ -80,7 +80,7 @@ function toneFor(cents: number): string {
 function buildResultColumns(): DataGridColumn<RangeSimulation>[] {
   return [
     {
-      key: "range",
+      key: "range", compact: "title",
       header: "Range",
       value: (row) => SIMULATION_RANGES.indexOf(row.range),
       render: (row) => (
@@ -120,13 +120,13 @@ function buildResultColumns(): DataGridColumn<RangeSimulation>[] {
       render: (row) => formatCents(row.totalCostCents),
     },
     {
-      key: "currentValue",
+      key: "currentValue", compact: "meta",
       header: "Current Value",
       value: (row) => row.currentValueCents,
       render: (row) => formatCents(row.currentValueCents),
     },
     {
-      key: "gainLoss",
+      key: "gainLoss", compact: "meta",
       header: "Gain / Loss",
       value: (row) => row.gainLossCents,
       render: (row) => (
@@ -134,7 +134,7 @@ function buildResultColumns(): DataGridColumn<RangeSimulation>[] {
       ),
     },
     {
-      key: "gainLossPct",
+      key: "gainLossPct", compact: "trailing",
       header: "Gain / Loss %",
       value: (row) => row.gainLossPct,
       render: (row) => (
@@ -345,6 +345,7 @@ export function StockSimulationView() {
               <p className="text-sm text-muted">No range returned usable price history.</p>
             ) : (
               <DataGrid
+                compactLayout="list"
                 columns={resultColumns}
                 rows={result.simulations}
                 getRowKey={(row) => row.range}

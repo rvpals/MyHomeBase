@@ -348,7 +348,7 @@ export function FavPhotosList({
 
   const columns: DataGridColumn<FavPhoto>[] = [
     {
-      key: "thumbnail",
+      key: "thumbnail", compact: "leading",
       header: "Photo",
       // No `value`: an image sorts, searches and exports as nothing useful. The name
       // column carries the sortable text for this row.
@@ -385,7 +385,7 @@ duplicate of ${fileNameOf(verdict.duplicateOf)}`))
       className: "w-24 max-lg:w-16",
     },
     {
-      key: "photo",
+      key: "photo", compact: "title", renderCompact: (row) => fileNameOf(row.relativePath),
       header: "Photo name",
       value: (row) => row.relativePath,
       render: (row) => (
@@ -404,7 +404,7 @@ duplicate of ${fileNameOf(verdict.duplicateOf)}`))
       render: (row) => <NoteCell key={row.relativePath} favorite={row} onSave={handleSaveNote} />,
     },
     {
-      key: "createdAt",
+      key: "createdAt", compact: "meta",
       header: "Added",
       value: (row) => row.createdAt,
       render: (row) => <span className="text-sm text-muted">{row.createdAt}</span>,
@@ -484,6 +484,7 @@ duplicate of ${fileNameOf(verdict.duplicateOf)}`))
       )}
 
       <DataGrid
+        compactLayout="list"
         columns={columns}
         rows={favorites}
         getRowKey={(row) => row.relativePath}

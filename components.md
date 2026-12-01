@@ -597,7 +597,8 @@ and an optional "Show SQL" re-run dialog. Do not build another table.
 | `minWidth?` | `number` | Resize floor in pixels. Default `64`. |
 | `excludeFromRecordView?` | `boolean` | Keep this column out of the record modal. **Set it on action columns** — a row's Edit/Delete buttons don't belong in a read-out of the record. |
 | `renderRecord?` | `(row: T) => ReactNode` | Draw this column differently *in the record modal*, instead of `render`. For the column that carries real content **and** a control — a title cell with a `RowActionBar` docked in its corner. Excluding it would lose the title; rendering it as-is would put Edit and Delete in a read-out. Unset means the modal uses `render`. |
-| `compact?` | `"title" \| "trailing" \| "meta" \| "group" \| "detail" \| "hidden"` | The column's slot in the phone **list** layout (`compactLayout="list"`). Ignored everywhere else. See [`CompactDataGrid`](#compactdatagrid). |
+| `compact?` | `"title" \| "trailing" \| "meta" \| "group" \| "detail" \| "hidden" \| "leading"` | The column's slot in the phone **list** layout (`compactLayout="list"`). Ignored everywhere else. See [`CompactDataGrid`](#compactdatagrid). |
+| `renderCompact?` | `(row: T) => ReactNode` | What the column draws on that layout's summary row, instead of `render`. The expansion still uses `render`. Ignored everywhere else. |
 
 ### Grid props — `DataGridProps<T>`
 
@@ -958,10 +959,63 @@ using it is Journal → Entries.
 - **Source:** [src/components/compact-data-grid.tsx](src/components/compact-data-grid.tsx)
 - **Client component:** yes
 - **Mockup:** [docs/mockups/compact-data-grid-mockup.html](docs/mockups/compact-data-grid-mockup.html)
-- **Used by:** Journal → Entries, all four tabs
-  ([journal-entries-view.tsx](src/app/(protected)/modules/[slug]/journal-entries-view.tsx),
-  through `JournalEntriesGrid`'s `compactLayout` prop). Search Results and the other
-  journal screens stay on cards.
+- **Used by:**
+  - Journal → Entries, all four tabs
+    ([journal-entries-view.tsx](src/app/(protected)/modules/[slug]/journal-entries-view.tsx),
+    through `JournalEntriesGrid`'s `compactLayout` prop).
+  - The rest of Journal:
+    - Recent entries, Pinned and Recently edited on the Journal home.
+    - Duplicates: its leading "Duplicate of" column claims the group header, and its
+      `renderCompact` drops the per-row "1 of 3".
+    - Recycled entries, Review (grouped by Date), Calendar import, Entries at a
+      location, and the Today in history widget.
+    - The Today in history dialog. It overrides the shared Date to `detail` in its own
+      column list, since one date across many years would give one-row groups.
+  - Journal's Search Results tab, the same `JournalEntriesGrid` as the Entries tabs.
+  - **Still on cards:** the Journal home's SQL re-run results, whose columns depend on
+    the query.
+  - Clips → Recycle bin, and Games → Scores. Score has a max aggregate, so the summary
+    reads "Score best …"; see the total label rule below.
+  - Expense → Transactions, both the flat list and each grouped grid
+    ([expense-transactions-view.tsx](src/app/(protected)/modules/[slug]/expense-transactions-view.tsx)).
+    It's the example to copy for a grid with a total and an actions column: Amount goes
+    trailing, so it drives the summary total, the day subtotals and the selected total,
+    and the Actions column goes in the detail, so Edit / Delete / Create Rule sit in
+    each row's expansion.
+  - **Investments: every grid except the Correlation matrix.** That covers Positions,
+    Transactions (grouped by date), Watchlist, Accounts (list, history and performance
+    over time), Tax lots (single and multi), T-Bills, Dashboard history, Biggest changes,
+    Next-day actions, Volatility, Sharpe details and Simulation. The Correlation matrix
+    in `stock-analytics-view` is a ticker-by-ticker matrix, which a summary row can't
+    represent, so it stays on cards.
+  - Household → HSA (grouped by Date) and Household → Recipes.
+  - Expense → Analysis, all four grids, through the file's shared `GRID_DEFAULTS`.
+    Those grids have no toolbar (`showToolbar: false`), so there's no search, sort or
+    selection. They still show the count-and-total line above the rows, because that
+    line depends on `showStatusBar`, not on `showToolbar`. That matches desktop, where
+    hiding the toolbar keeps the footer.
+  - Documents: the main list, Keywords (both grids), the recycle bin and the folder
+    tree's list. Every title cell there stacks a description under the title, and the
+    main list docks its action bar in the same cell, so each title sets `renderCompact`
+    to the bare title. The full cell, with the description, OCR badge and action bar,
+    shows in the expansion.
+  - Gallery → Favourite photos, with the thumbnail as `leading`. It's the example for a
+    list of images.
+
+**Which column the total comes from.** The summary line, the group headers and the
+selection bar total the **trailing** column when it has an `aggregate`, and otherwise the
+first column that has one. The label names that column ("Value total $…"), because it may
+not be the trailing one. Dashboard history's trailing Total has no sum, so its line totals
+Day G/L. The label rules:
+
+- **Only a `sum` adds the word "total".** A max, min, average or count shows the bare
+  header, and the column's own `formatAggregate` says which ("Score best 1,234").
+- **A header that already ends in "total"** isn't told so twice ("Period total $…").
+
+**What the expansion shows:** the title in full, then any summary column that set
+`renderCompact` (so whatever it left off the summary line can still be reached, such as
+Calendar import's skip reason), then the `detail` columns. Group headers also use
+`renderCompact`.
 
 `DataGridCompact` prints every column on every card, which comes to about 300px per
 record and two records per phone screen. That suits reading one record, not scanning
@@ -984,6 +1038,13 @@ under the row via a chevron.
 | `group` | A sticky header over each run of rows sharing its value, with a subtotal or count |
 | `detail` | Only in the expansion |
 | `hidden` | Nowhere (an actions column) |
+| `leading` | A fixed 44px box at the row's left edge, with any image inside cropped to fill it (a thumbnail). Never guessed |
+
+**`renderCompact`** on a column replaces `render` on the summary row only. Use it for a
+cell that's too much for one line, such as a title with its description stacked
+underneath or an action bar docked in it. The expansion still draws `render`, and a title
+with `renderCompact` always gets the chevron, so whatever was left off the summary is one
+tap away.
 
 When no column sets a role, the layout guesses: column 0 becomes the title, the first
 column with an `aggregate` goes trailing, the next two columns with a `value` become meta,

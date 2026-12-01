@@ -131,7 +131,7 @@ export function JournalOnThisDayDialog({
     const yearsAgoOf = (row: OnThisDayRow) => referenceYear - Number(row.date.slice(0, 4));
 
     const yearsAgoColumn: DataGridColumn<OnThisDayRow> = {
-      key: "yearsAgo",
+      key: "yearsAgo", compact: "trailing",
       header: "Years ago",
       // The number, so the column sorts chronologically rather than
       // alphabetically — "10 years ago" must not sort between "1" and "2".
@@ -142,7 +142,7 @@ export function JournalOnThisDayDialog({
     };
 
     const contentColumn: DataGridColumn<OnThisDayRow> = {
-      key: "excerpt",
+      key: "excerpt", compact: "meta", renderCompact: (row) => row.excerpt,
       header: "Content",
       // The excerpt, not `content` — the body is blanked on these rows, and
       // sorting or exporting an empty string would be a column of nothing.
@@ -162,9 +162,16 @@ export function JournalOnThisDayDialog({
 
     return [
       yearsAgoColumn,
-      ...(JOURNAL_ENTRY_COLUMNS as DataGridColumn<OnThisDayRow>[]).filter(
-        (column) => column.key !== "categories" && column.key !== "tags",
-      ),
+      ...(JOURNAL_ENTRY_COLUMNS as DataGridColumn<OnThisDayRow>[])
+        .filter((column) => column.key !== "categories" && column.key !== "tags")
+        // Phone list only: the shared Date is a group header, but here every row
+        // is a different year of one date, so each header would cover one row.
+        // Years ago carries that instead; Date moves to the expansion. A copy with
+        // one field changed, not a re-declared column, so the desktop cell and the
+        // shared array are untouched.
+        .map((column) =>
+          column.key === "date" ? { ...column, compact: "detail" as const } : column,
+        ),
       contentColumn,
     ];
   }, [date]);
@@ -216,6 +223,7 @@ export function JournalOnThisDayDialog({
           <p className="py-6 text-center text-sm text-muted">Loading…</p>
         ) : (
           <JournalEntriesGrid
+            compactLayout="list"
             rows={rows}
             scope={scope}
             // The calendar behind this dialog goes stale on any write — a deleted

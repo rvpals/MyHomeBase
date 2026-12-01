@@ -124,6 +124,15 @@ export interface DataGridColumn<T> {
    * `resolveCompactRoles` in `@/lib/shared/table`.
    */
   compact?: CompactRole;
+  /**
+   * What this column draws on the compact list's **summary row** (its title,
+   * trailing, meta or leading slot), instead of `render`. For a cell that is too
+   * much for one line — a title with its description stacked underneath, or with
+   * an action bar docked in it. The row's expansion still draws `render`, so
+   * nothing is lost; a title with this set always gets the expand chevron.
+   * Ignored by the table and by the other compact layouts.
+   */
+  renderCompact?: (row: T) => ReactNode;
 }
 
 export type PageSize = number | "ALL";

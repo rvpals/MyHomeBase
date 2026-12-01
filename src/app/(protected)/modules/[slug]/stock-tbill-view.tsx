@@ -152,7 +152,7 @@ export function StockTBillView({
       value: (row) => row.purchasePrice,
     },
     {
-      key: "symbol",
+      key: "symbol", compact: "title",
       header: "Symbol",
       render: (row) => <span className="whitespace-nowrap text-ink">{row.symbol}</span>,
       value: (row) => row.symbol,
@@ -177,14 +177,14 @@ export function StockTBillView({
       value: (row) => row.description,
     },
     {
-      key: "datePayout",
+      key: "datePayout", compact: "meta",
       header: "Date Payout",
       hint: "The maturity date — when the bill is redeemed at face value.",
       render: (row) => <span className="whitespace-nowrap">{row.datePayout}</span>,
       value: (row) => row.datePayout,
     },
     {
-      key: "payoutAmount",
+      key: "payoutAmount", compact: "trailing",
       header: "Payout Amount",
       render: (row) => (
         <span className="whitespace-nowrap">{formatCents(row.payoutAmountCents)}</span>
@@ -239,7 +239,7 @@ export function StockTBillView({
       value: (row) => row.daysToMaturity,
     },
     {
-      key: "yieldPct",
+      key: "yieldPct", compact: "meta",
       header: "Yield",
       hint: "(100 − purchase price) ÷ purchase price × 100 × 365 ÷ days to maturity. Reads — when there is no term to annualise over.",
       render: (row) => <span className="whitespace-nowrap">{formatPct(row.yieldPct, 3)}</span>,
@@ -348,6 +348,7 @@ export function StockTBillView({
       </div>
 
       <DataGrid
+        compactLayout="list"
         columns={columns}
         rows={purchases}
         getRowKey={(row) => row.id}

@@ -435,19 +435,19 @@ export function StockTransactionsView({
 
   const columns: DataGridColumn<StockTransaction>[] = [
     {
-      key: "transactionAt",
+      key: "transactionAt", compact: "group",
       header: "Date",
       value: (transaction) => transaction.transactionAt,
       render: (transaction) => transaction.transactionAt,
     },
     {
-      key: "action",
+      key: "action", compact: "meta",
       header: "Action",
       value: (transaction) => transaction.action,
       render: (transaction) => transaction.action,
     },
     {
-      key: "ticker",
+      key: "ticker", compact: "title",
       header: "Ticker",
       value: (transaction) => transaction.ticker,
       render: (transaction) => (
@@ -455,7 +455,7 @@ export function StockTransactionsView({
       ),
     },
     {
-      key: "account",
+      key: "account", compact: "meta",
       header: "Account",
       // Unassigned rows fall back to the firm string so a pre-0094 transaction still
       // shows what it knows, marked so it reads as unattributed rather than linked.
@@ -463,7 +463,7 @@ export function StockTransactionsView({
       render: (transaction) => accountLabel(transaction),
     },
     {
-      key: "shares",
+      key: "shares", compact: "meta",
       header: "Shares",
       value: (transaction) => transaction.numberOfShares,
       render: (transaction) => transaction.numberOfShares,
@@ -475,7 +475,7 @@ export function StockTransactionsView({
       render: (transaction) => formatCents(transaction.pricePerShareCents),
     },
     {
-      key: "total",
+      key: "total", compact: "trailing",
       header: "Total",
       value: (transaction) => transaction.totalAmountCents,
       render: (transaction) => formatCents(transaction.totalAmountCents),
@@ -551,6 +551,7 @@ export function StockTransactionsView({
 
       <div className="mt-4">
         <DataGrid
+          compactLayout="list"
           columns={columns}
           rows={transactions}
           getRowKey={(transaction) => transaction.id}

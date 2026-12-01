@@ -111,8 +111,8 @@ const CLIP_SLOT = getIconSlot("clips_linked_badge")!;
  */
 //
 // The `compact` roles only matter on a screen that asks for the phone **list**
-// layout (`compactLayout="list"` — the Entries tabs). Every other journal screen
-// is on the cards layout, which ignores them. Date heads each day's group, so it
+// layout (`compactLayout="list"`, which every host of this grid passes). Date
+// heads each day's group, so it
 // isn't repeated on every row; Title and Time make line one; Categories and Tags
 // make the muted line two. That leaves nothing for an expansion, so these rows
 // have no chevron — a tap opens the entry.
@@ -324,8 +324,9 @@ export interface JournalEntriesGridProps<Row extends JournalEntry> {
   /** Extra buttons on the selection bar, after Delete. */
   extraSelectionActions?: (selectedRows: Row[], clearSelection: () => void) => ReactNode;
   /**
-   * The phone layout, forwarded to `DataGrid`. Unset is the cards layout. The
-   * Entries tabs pass `"list"` while `CompactDataGrid` is being tried out there.
+   * The phone layout, forwarded to `DataGrid`. Unset is the cards layout. Every
+   * host passes `"list"`: the Entries tabs and Search Results, the Journal home's
+   * Recent entries, Duplicates and the Today in history dialog.
    */
   compactLayout?: "cards" | "list";
 }

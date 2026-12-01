@@ -19,15 +19,15 @@ function yearsAgoLabel(yearsAgo: number): string {
 
 const TODAY_IN_HISTORY_COLUMNS: DataGridColumn<TodayInHistoryEntry>[] = [
   {
-    key: "yearsAgo",
+    key: "yearsAgo", compact: "trailing",
     header: "When",
     value: (item) => item.yearsAgo,
     render: (item) => yearsAgoLabel(item.yearsAgo),
   },
   { key: "date", header: "Date", value: (item) => item.entry.date, render: (item) => item.entry.date },
-  { key: "title", header: "Title", value: (item) => item.entry.title, render: (item) => item.entry.title },
+  { key: "title", compact: "title", header: "Title", value: (item) => item.entry.title, render: (item) => item.entry.title },
   {
-    key: "categories",
+    key: "categories", compact: "meta",
     header: "Categories",
     value: (item) => item.entry.categories.join(", "),
     render: (item) => item.entry.categories.join(", "),
@@ -86,6 +86,7 @@ export function TodayInHistoryWidget({
       defaultOpen={todayInHistory.length > 0}
     >
       <DataGrid
+        compactLayout="list"
         columns={TODAY_IN_HISTORY_COLUMNS}
         rows={todayInHistory}
         getRowKey={(item) => item.entry.id}
