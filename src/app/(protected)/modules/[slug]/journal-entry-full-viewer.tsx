@@ -27,7 +27,7 @@ import {
   setEntryLockAction,
 } from "./journal-actions";
 import type { SavedLocation } from "@/lib/sys-locations";
-import { journalEntriesFilterHref } from "./journal-shared";
+import { journalEntriesFilterHref, journalEntriesPersonHref } from "./journal-shared";
 // Clips, read here because `JournalViewer` is a shared component and may not
 // fetch. `src/lib/journal` still knows nothing about clips — see migration 0155.
 import { listClipsForEntryAction } from "./clips-actions";
@@ -590,6 +590,7 @@ export function JournalEntryFullViewer({
           tagIcons={tagIcons}
           categoryHref={(name) => taxonomyFilterHref("category", name)}
           tagHref={(name) => taxonomyFilterHref("tag", name)}
+          personHref={(person) => journalEntriesPersonHref(person.id)}
           photosSlot={<JournalPhotosCard date={entry.date} />}
           isBusy={isBusy}
         />

@@ -216,6 +216,10 @@ export type JournalFilterField =
   | "placeName"
   | "category"
   | "tag"
+  // The people linked to the entry (jrn_entry_persons, migration 0189). Values are
+  // person ids written as strings; a value that isn't all digits is matched
+  // against the display name instead — see compilePersonCondition in filters.ts.
+  | "person"
   | "isPinned"
   | "isLocked"
   // Whether the entry is sealed, not what it says: `is_encrypted` is its own

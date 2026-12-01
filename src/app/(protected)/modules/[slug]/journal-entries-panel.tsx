@@ -33,6 +33,7 @@ import {
   listCategories,
   listEnabledPrefillTemplates,
   listFilters,
+  listPersons,
   listTags,
   resolveJournalPreferences,
   searchEntries,
@@ -106,6 +107,13 @@ export function JournalEntriesPanel({
   canRunSql = false,
 }: JournalEntriesPanelProps) {
   const savedFilters = listFilters(deps.journalRepo);
+  // The filter builder's Person picker, and id -> name for the descriptions: a
+  // person condition stores ids (`person = 17`), which mean nothing on screen.
+  const personOptions = listPersons(deps.journalPersonRepo).map((person) => ({
+    id: person.id,
+    name: person.displayName,
+  }));
+  const personNames = Object.fromEntries(personOptions.map((person) => [String(person.id), person.name]));
 
   let filter: JournalFilter = emptyFilter();
   let initialFilterId: number | undefined;
@@ -131,7 +139,7 @@ export function JournalEntriesPanel({
     const parsed = tryParseFilterQuery(filterQuery);
     if (parsed.ok) {
       filter = parsed.filter;
-      appliedQuery = { text: filterQuery.trim(), description: describeFilter(parsed.filter) };
+      appliedQuery = { text: filterQuery.trim(), description: describeFilter(parsed.filter, { personNames }) };
     } else {
       queryError = parsed.error;
     }
@@ -265,6 +273,7 @@ export function JournalEntriesPanel({
       initialFilters={savedFilters}
       categoryOptions={categories.map((category) => category.name)}
       tagOptions={tags.map((tag) => tag.name)}
+      personOptions={personOptions}
       locationCategoryOptions={listLocationCategories(deps.sysLocationRepo).map(
         (row) => row.name,
       )}

@@ -92,7 +92,11 @@ import type { BulkRefreshScope } from "./journal-bulk-actions";
 // behind them, shared with Data Management → Duplicate entries. Adding a button
 // or a column for one screen goes in there, not here.
 import { JournalEntriesGrid } from "./journal-entries-grid";
-import { JournalFilterBuilder } from "./journal-filter-builder";
+import {
+  JournalFilterBuilder,
+  personNameMap,
+  type JournalFilterPersonOption,
+} from "./journal-filter-builder";
 
 // Resolved once at module scope; the registry is static, so this is not I/O.
 const FILTERS_SLOT = getIconSlot("journal_card_entry_filters")!;
@@ -147,6 +151,7 @@ export function JournalEntriesView({
   initialFilters,
   categoryOptions,
   tagOptions,
+  personOptions = [],
   locationCategoryOptions,
   locationTagOptions,
   preferences,
@@ -206,6 +211,7 @@ export function JournalEntriesView({
           initialFilters={initialFilters}
           categoryOptions={categoryOptions}
           tagOptions={tagOptions}
+          personOptions={personOptions}
           locationCategoryOptions={locationCategoryOptions}
           locationTagOptions={locationTagOptions}
           preferences={preferences}
@@ -233,6 +239,7 @@ export function JournalEntriesView({
           initialFilters={initialFilters}
           categoryOptions={categoryOptions}
           tagOptions={tagOptions}
+          personOptions={personOptions}
           locationCategoryOptions={locationCategoryOptions}
           locationTagOptions={locationTagOptions}
           preferences={preferences}
@@ -260,6 +267,7 @@ export function JournalEntriesView({
           initialFilters={initialFilters}
           categoryOptions={categoryOptions}
           tagOptions={tagOptions}
+          personOptions={personOptions}
           locationCategoryOptions={locationCategoryOptions}
           locationTagOptions={locationTagOptions}
           preferences={preferences}
@@ -292,6 +300,7 @@ export function JournalEntriesView({
           initialFilters={initialFilters}
           categoryOptions={categoryOptions}
           tagOptions={tagOptions}
+          personOptions={personOptions}
           locationCategoryOptions={locationCategoryOptions}
           locationTagOptions={locationTagOptions}
           preferences={preferences}
@@ -372,6 +381,8 @@ export interface JournalEntriesViewProps {
   initialFilters: SavedJournalFilter[];
   categoryOptions: string[];
   tagOptions: string[];
+  /** Every person, for the filter builder's Person picker and for naming ids in filter descriptions. */
+  personOptions?: JournalFilterPersonOption[];
   /**
    * The saved-location library's own category/tag names, for the bulk-edit
    * dialog's location picker. Separate from the two above on purpose: a *place*
@@ -464,6 +475,7 @@ function EntriesTab({
   initialFilters,
   categoryOptions,
   tagOptions,
+  personOptions = [],
   locationCategoryOptions,
   locationTagOptions,
   preferences,
@@ -919,7 +931,7 @@ function EntriesTab({
           <div className="border-t border-line pt-4">
             {selected ? (
               <div className="flex flex-col gap-2">
-                <p className="text-sm text-ink">{describeFilter(selected.filter)}</p>
+                <p className="text-sm text-ink">{describeFilter(selected.filter, { personNames: personNameMap(personOptions) })}</p>
                 {/* The reader's own words. The criteria line above is generated
                     from the conditions and says what the filter matches; this
                     says why it exists, which nothing can derive. */}
@@ -1086,6 +1098,7 @@ function EntriesTab({
           existing={editing}
           categoryOptions={categoryOptions}
           tagOptions={tagOptions}
+          personOptions={personOptions}
           // The same derived list the grouped mode's category box uses, rather
           // than a prop threaded down from the server: it is computed from
           // `filters`, which `handleSave` already replaces, so a category

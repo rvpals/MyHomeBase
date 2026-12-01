@@ -437,3 +437,46 @@ describe("parseStoredJournalFilter with a sort", () => {
     expect(parsed.groups[0].conditions).toHaveLength(1);
   });
 });
+
+describe("person field", () => {
+  it("matches an all-digit value by person id, as a number", () => {
+    const compiled = buildFilterSql(oneCondition({ field: "person", operator: "hasAny", values: ["17"] }))!;
+    expect(compiled.sql).toContain("FROM jrn_entry_persons x JOIN jrn_persons p");
+    expect(compiled.sql).toContain("x.person_id IN (@g0c0_0)");
+    expect(compiled.sql).not.toContain("display_name");
+    expect(compiled.params).toEqual({ g0c0_0: 17 });
+  });
+
+  it("falls back to the display name for a non-numeric value", () => {
+    const compiled = buildFilterSql(oneCondition({ field: "person", operator: "hasAny", values: ["Alice"] }))!;
+    expect(compiled.sql).toContain("p.display_name COLLATE NOCASE IN (@g0c0_0)");
+    expect(compiled.sql).not.toContain("person_id IN");
+    expect(compiled.params).toEqual({ g0c0_0: "Alice" });
+  });
+
+  it("ORs ids and names together, and negates for hasNone", () => {
+    const compiled = buildFilterSql(
+      oneCondition({ field: "person", operator: "hasNone", values: ["3", "Bob"] }),
+    )!;
+    expect(compiled.sql.startsWith("NOT EXISTS")).toBe(true);
+    expect(compiled.sql).toContain("(x.person_id IN (@g0c0_0) OR p.display_name COLLATE NOCASE IN (@g0c0_1))");
+  });
+
+  it("contributes nothing with no values, and rejects a text operator", () => {
+    expect(buildFilterSql(oneCondition({ field: "person", operator: "hasAny", values: [" "] }))).toBeUndefined();
+    expect(buildFilterSql(oneCondition({ field: "person", operator: "contains", value: "A" }))).toBeUndefined();
+  });
+
+  it("describes ids by name when given the names, and by #id when not", () => {
+    const condition: JournalFilterCondition = { field: "person", operator: "hasAny", values: ["17", "Bob"] };
+    expect(describeCondition(condition, { personNames: { "17": "Alice" } })).toBe("Person is any of Alice, Bob");
+    expect(describeCondition(condition)).toBe("Person is any of #17, Bob");
+  });
+
+  it("survives the stored-filter schema", () => {
+    const parsed = parseStoredJournalFilter(
+      JSON.stringify(oneCondition({ field: "person", operator: "hasAny", values: ["17"] })),
+    );
+    expect(parsed.groups[0].conditions[0]).toMatchObject({ field: "person", values: ["17"] });
+  });
+});

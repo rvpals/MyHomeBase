@@ -1,0 +1,713 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Journal Calendar Compact</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Theme tokens: Signal Deck (default) and Daybreak (light), from src/lib/settings/themes.ts.
+     The mock only ever reads the nine roles, so switching theme proves nothing is literal. */
+  :root, :root[data-theme="signal"] {
+    --paper: #12161a; --paper-raised: #1a1f26; --ink: #eef2f3; --line: #2b323b;
+    --muted: #8b96a1; --muted-inverse: #5b6470;
+    --brass: #33e2b8; --brass-dark: #1c8a71; --brass-soft: #15332d;
+    --page: #0b0e11; --frame: #262c33; --shared: #4a525c;
+  }
+  :root[data-theme="daybreak"] {
+    --paper: #f4f1f2; --paper-raised: #ffffff; --ink: #232830; --line: #e7e2e4;
+    --muted: #6b7280; --muted-inverse: #9aa1ac;
+    --brass: #f43f5e; --brass-dark: #c21e48; --brass-soft: #fce4ea;
+    --page: #e6e1e3; --frame: #c9c3c6; --shared: #b3acb0;
+  }
+  :root {
+    --danger: #f87171;
+    --font-body: "Manrope", system-ui, sans-serif;
+    --font-display: "Space Grotesk", var(--font-body);
+    /* The seven category tints (globals.css .clip-tint-*). Hue literals, like the app. */
+    --t-rose: #f43f5e; --t-amber: #f59e0b; --t-sage: #84a98c; --t-ocean: #0ea5e9;
+    --t-indigo: #6366f1; --t-slate: #94a3b8;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font-family: var(--font-body);
+         font-size: 14px; line-height: 1.45; }
+  button { font: inherit; color: inherit; }
+
+  /* ---------- Document around the phone ---------- */
+  header.doc { max-width: 1200px; margin: 0 auto; padding: 28px 16px 4px; }
+  header.doc h1 { font-family: var(--font-display); font-size: 26px; font-weight: 600; margin: 0 0 6px; }
+  header.doc p { color: var(--muted); margin: 0; max-width: 780px; }
+  .doc-controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; align-items: center; }
+  .doc-controls .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin-right: 4px; }
+  .doc-btn { height: 30px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line);
+             background: var(--paper-raised); cursor: pointer; font-size: 12.5px; }
+  .doc-btn[aria-pressed="true"] { background: var(--brass); color: var(--paper); border-color: var(--brass); }
+  .legend { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 12px; font-size: 12px; color: var(--muted); }
+  .legend span::before { content: ""; display: inline-block; width: 18px; height: 10px; margin-right: 6px;
+                         vertical-align: middle; border-radius: 3px; }
+  .legend .l-shared::before { border: 1px dashed var(--shared); }
+  .legend .l-new::before { background: var(--brass-soft); border: 1px solid var(--brass-dark); }
+
+  .layout { max-width: 1200px; margin: 0 auto; padding: 18px 16px 48px; display: flex; gap: 36px;
+            align-items: flex-start; flex-wrap: wrap; justify-content: center; }
+  .notes { flex: 1 1 420px; max-width: 640px; }
+  .notes h2 { font-family: var(--font-display); font-size: 17px; font-weight: 600; margin: 22px 0 6px; }
+  .notes h2:first-child { margin-top: 0; }
+  .notes ul, .notes ol { margin: 0; padding-left: 20px; color: var(--muted); font-size: 13px; }
+  .notes li { margin: 4px 0; }
+  .notes li b { color: var(--ink); font-weight: 600; }
+  .notes code { font-size: 12px; background: var(--paper-raised); border: 1px solid var(--line);
+                padding: 0 4px; border-radius: 4px; color: var(--ink); }
+  .notes table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .notes td, .notes th { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .notes th { color: var(--muted); font-weight: 500; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+  .notes td:first-child { color: var(--ink); white-space: nowrap; }
+  .notes td { color: var(--muted); }
+
+  /* ---------- Phone frame ---------- */
+  .phone { position: relative; width: 375px; max-width: 100%; height: 800px; overflow: hidden; flex: none;
+           border-radius: 40px; border: 8px solid var(--frame); background: var(--paper);
+           box-shadow: 0 20px 50px rgba(0,0,0,.35); display: flex; flex-direction: column; }
+  .status { height: 28px; flex: none; display: flex; justify-content: space-between; align-items: center;
+            padding: 0 24px; font-size: 11px; color: var(--muted); }
+
+  .shared { outline: 1px dashed var(--shared); outline-offset: -1px; position: relative; }
+  .shared::after { content: "shared"; position: absolute; right: 6px; top: 2px; font-size: 9px;
+                   letter-spacing: .08em; text-transform: uppercase; color: var(--shared); }
+  .appbar { flex: none; height: 44px; display: flex; align-items: center; justify-content: space-between;
+            padding: 0 14px; border-bottom: 1px solid var(--line); background: var(--paper-raised); }
+  .appbar b { font-family: var(--font-display); font-weight: 600; }
+  .avatar { width: 26px; height: 26px; border-radius: 50%; background: var(--brass-soft); color: var(--brass);
+            display: grid; place-items: center; font-size: 11px; font-weight: 700; }
+  .player { flex: none; height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 14px;
+            border-top: 1px solid var(--line); background: var(--paper); font-size: 12px; color: var(--muted); }
+  .player .art { width: 24px; height: 24px; border-radius: 5px; background: var(--brass-soft); }
+  .sectionbar { flex: none; height: 50px; display: flex; align-items: center; gap: 10px; padding: 0 14px;
+                border-top: 1px solid var(--line); background: var(--paper-raised); font-size: 13px; color: var(--muted); }
+  .sectionbar b { color: var(--brass); font-weight: 600; }
+  .homebar { flex: none; height: 16px; display: grid; place-items: center; background: var(--paper-raised); }
+  .homebar::before { content: ""; width: 110px; height: 4px; border-radius: 4px; background: var(--shared); }
+
+  /* ---------- The compact calendar (the new part) ---------- */
+  .screen { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
+
+  /* Header: period + scope. Sticks to the top of the content area, never the page. */
+  .cal-head { flex: none; padding: 10px 12px 8px; border-bottom: 1px solid var(--line); background: var(--paper);
+              display: flex; flex-direction: column; gap: 8px; position: relative; z-index: 3; }
+  .row1 { display: flex; align-items: center; gap: 6px; }
+  .btn { height: 36px; min-width: 36px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--line);
+         background: var(--paper-raised); display: inline-grid; place-items: center; cursor: pointer; font-size: 13px; }
+  .btn:active { background: var(--brass-soft); }
+  .btn svg { width: 17px; height: 17px; }
+  .btn.ghost { background: transparent; border-color: transparent; color: var(--muted); }
+  .btn.primary { background: var(--brass); border-color: var(--brass); color: var(--paper); font-weight: 600; }
+  .btn.danger { color: var(--danger); }
+  .btn[disabled] { opacity: .4; }
+  .period { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 2px; }
+  .period-title { border: 0; background: transparent; cursor: pointer; padding: 0 4px; text-align: center; min-width: 0; }
+  .period-title .t { font-family: var(--font-display); font-weight: 600; font-size: 17px; display: block;
+                     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .period-title .t::after { content: " ▾"; font-size: 11px; color: var(--muted); }
+  .period-title .c { font-size: 11px; color: var(--muted); display: block; margin-top: -2px; }
+
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+  .seg button { flex: 1; height: 32px; border: 0; background: var(--paper-raised); color: var(--muted); cursor: pointer; font-size: 13px; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button[aria-pressed="true"] { background: var(--brass); color: var(--paper); font-weight: 600; }
+
+  /* Selection bar replaces row1 while ticking entries. At the top, never the bottom. */
+  .selbar { display: flex; align-items: center; gap: 6px; }
+  .selbar .n { flex: 1; font-weight: 600; }
+  .selacts { display: flex; gap: 6px; }
+  .selacts .btn { flex: 1; }
+
+  .body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+  .body::-webkit-scrollbar { display: none; }
+
+  /* Month grid: numbers and dots only. Titles don't fit a 50px cell. */
+  .grid-wrap { padding: 6px 8px 0; touch-action: pan-y; user-select: none; }
+  .wk { display: grid; grid-template-columns: repeat(7, 1fr); font-size: 10.5px; color: var(--muted);
+        text-transform: uppercase; letter-spacing: .06em; text-align: center; padding: 2px 0 4px; }
+  .days { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 2px; transition: transform .18s ease, opacity .18s; }
+  .day { height: 48px; border: 0; background: transparent; cursor: pointer; display: flex; flex-direction: column;
+         align-items: center; justify-content: flex-start; gap: 3px; padding-top: 4px; border-radius: 10px; position: relative; }
+  .day .num { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+              font-family: var(--font-display); font-size: 15px; line-height: 1; }
+  .day.other .num { color: var(--muted); opacity: .55; }
+  .day.today .num { background: var(--brass); color: var(--paper); font-weight: 600; opacity: 1; }
+  .day.sel { background: var(--brass-soft); box-shadow: inset 0 0 0 2px var(--brass); }
+  .day.future .num { color: var(--muted-inverse); }
+  .dots { display: flex; gap: 3px; height: 6px; align-items: center; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--brass); flex: none; }
+  .dots .more { font-size: 9px; line-height: 6px; color: var(--muted); font-weight: 700; }
+  .c-rose { background: var(--t-rose); } .c-amber { background: var(--t-amber); } .c-sage { background: var(--t-sage); }
+  .c-ocean { background: var(--t-ocean); } .c-indigo { background: var(--t-indigo); } .c-slate { background: var(--t-slate); }
+
+  .fold { display: flex; justify-content: center; padding: 2px 0 6px; }
+  .fold button { border: 0; background: transparent; cursor: pointer; padding: 6px 30px; display: grid; place-items: center; gap: 2px; }
+  .fold button::before { content: ""; width: 36px; height: 4px; border-radius: 4px; background: var(--line); }
+  .fold span { font-size: 10px; color: var(--muted); }
+
+  /* The open day's agenda. Its header sticks under the calendar head while it scrolls. */
+  .agenda { border-top: 1px solid var(--line); }
+  .ag-head { position: sticky; top: 0; z-index: 2; background: var(--paper); padding: 10px 12px 8px;
+             display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--line); }
+  .ag-head .d { flex: 1; min-width: 0; }
+  .ag-head .d b { font-family: var(--font-display); font-weight: 600; font-size: 15px; display: block; }
+  .ag-head .d small { color: var(--muted); font-size: 11.5px; }
+  .ag-acts { display: flex; gap: 4px; }
+  .ag-acts .btn { height: 34px; min-width: 34px; padding: 0 8px; }
+
+  .rows { list-style: none; margin: 0; padding: 0; }
+  .entry { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--line);
+           cursor: pointer; min-height: 58px; }
+  .entry:active { background: var(--paper-raised); }
+  .entry.ticked { background: var(--brass-soft); }
+  .entry .bar { width: 4px; align-self: stretch; border-radius: 4px; background: var(--brass); flex: none; }
+  .entry .main { flex: 1; min-width: 0; }
+  .entry .l1 { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+  .entry .tm { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; flex: none; }
+  .entry .ti { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .entry .l2 { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+  .entry .st { color: var(--brass-dark); font-size: 11px; flex: none; }
+  .entry .chev { color: var(--muted); flex: none; }
+  .tick { width: 22px; height: 22px; border-radius: 6px; border: 1.5px solid var(--muted); flex: none; display: grid; place-items: center; }
+  .entry.ticked .tick { background: var(--brass); border-color: var(--brass); color: var(--paper); }
+  .tick svg { width: 14px; height: 14px; }
+
+  .empty { padding: 22px 16px 26px; text-align: center; color: var(--muted); font-size: 13px; }
+  .empty .btn { margin-top: 10px; display: inline-flex; gap: 6px; }
+
+  /* Week scope: a vertical agenda, one block per day */
+  .wday { display: flex; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+  .wday .lab { width: 42px; flex: none; text-align: center; padding-top: 6px; }
+  .wday .lab small { display: block; font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .wday .lab b { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%;
+                 font-family: var(--font-display); font-weight: 500; font-size: 17px; }
+  .wday.today .lab b { background: var(--brass); color: var(--paper); }
+  .wday .list { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+  .wcard { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line);
+           background: var(--paper-raised); cursor: pointer; min-width: 0; }
+  .wcard .dot { width: 8px; height: 8px; }
+  .wcard .tx { min-width: 0; flex: 1; }
+  .wcard .ti { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+  .wcard .tm { font-size: 11px; color: var(--muted); }
+  .wday .none { color: var(--muted-inverse); font-size: 12.5px; padding: 12px 0 0; display: flex; justify-content: space-between; align-items: center; }
+  .wday .none button { border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 18px; padding: 0 6px; }
+
+  /* Year scope: twelve mini heatmaps, three across */
+  .year { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 12px; }
+  .mm { border: 1px solid var(--line); border-radius: 10px; background: var(--paper-raised); padding: 7px 6px 6px; }
+  .mm-h { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
+  .mm-h button { border: 0; background: transparent; padding: 0; cursor: pointer; font-family: var(--font-display); font-weight: 600; font-size: 12.5px; }
+  .mm-h span { font-size: 10px; color: var(--muted); }
+  .mm-g { display: grid; grid-template-columns: repeat(7, 1fr); gap: 1.5px; }
+  .mm-g i { aspect-ratio: 1; border-radius: 2px; display: block; cursor: pointer; }
+  .h0 { background: var(--paper); } .h1 { background: var(--brass-soft); }
+  .h2 { background: color-mix(in srgb, var(--brass) 40%, var(--paper)); }
+  .h3 { background: color-mix(in srgb, var(--brass) 70%, var(--paper)); } .h4 { background: var(--brass); }
+  .mm-g i.pad { visibility: hidden; }
+  .mm-g i.td { box-shadow: inset 0 0 0 1px var(--ink); }
+  .heat-legend { display: flex; justify-content: flex-end; align-items: center; gap: 4px; padding: 0 12px 16px; font-size: 11px; color: var(--muted); }
+  .heat-legend i { width: 11px; height: 11px; border-radius: 3px; border: 1px solid var(--line); display: inline-block; }
+
+  /* The ⋯ menu and the Jump panel drop from the header, never rise from the bottom */
+  .drop { position: absolute; left: 10px; right: 10px; top: calc(100% + 6px); z-index: 5; background: var(--paper-raised);
+          border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 14px 34px rgba(0,0,0,.35); padding: 6px; }
+  .drop[hidden] { display: none; }
+  .mi { display: flex; align-items: center; gap: 12px; width: 100%; border: 0; background: transparent; cursor: pointer;
+        padding: 0 10px; height: 46px; border-radius: 9px; text-align: left; font-size: 14px; }
+  .mi:active { background: var(--brass-soft); }
+  .mi .g { width: 22px; text-align: center; color: var(--brass); font-size: 15px; }
+  .mi small { margin-left: auto; color: var(--muted); font-size: 11.5px; }
+  .mi[disabled] { opacity: .4; }
+  .sep { height: 1px; background: var(--line); margin: 4px 6px; }
+  .jump { padding: 8px; display: flex; flex-direction: column; gap: 10px; }
+  .jump label { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
+  .jump .r { display: flex; gap: 8px; }
+  .inp { height: 40px; border-radius: 9px; border: 1px solid var(--line); background: var(--paper); color: var(--ink);
+         padding: 0 10px; font: inherit; font-size: 15px; min-width: 0; }
+  .inp.grow { flex: 1; }
+  .jump .hint { font-size: 11.5px; color: var(--muted); margin-top: -4px; }
+  .jump .foot { display: flex; justify-content: space-between; gap: 8px; }
+
+  .scrim { position: absolute; inset: 0; z-index: 4; background: rgba(0,0,0,.25); }
+  .scrim[hidden] { display: none; }
+
+  .toast { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); z-index: 9; background: var(--ink); color: var(--paper);
+           padding: 7px 14px; border-radius: 999px; font-size: 12.5px; white-space: nowrap; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.on { opacity: 1; }
+
+  @media (prefers-reduced-motion: reduce) { .days { transition: none; } .toast { transition: none; } }
+  @media (max-width: 420px) {
+    .phone { border-width: 0; border-radius: 0; height: 760px; box-shadow: none; }
+    .layout { padding: 12px 0 40px; }
+    .notes { padding: 0 16px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="doc">
+  <h1>Journal → Calendar, compact-only draft</h1>
+  <p>A phone layout for the Calendar section: a dot-only month that folds to a week, the open day's
+     entries as a two-line list underneath, and everything else behind the title and ⋯. Today is
+     Tue Dec 1 2026; the mock opens on November with the 24th selected. The phone is live: tap
+     days, swipe the grid, switch Week / Month / Year, tap Select on a day with entries.</p>
+  <div class="doc-controls">
+    <span class="lbl">Jump to state</span>
+    <button class="doc-btn" data-state="month">Month, day open</button>
+    <button class="doc-btn" data-state="folded">Folded to a week</button>
+    <button class="doc-btn" data-state="empty">Empty day</button>
+    <button class="doc-btn" data-state="week">Week agenda</button>
+    <button class="doc-btn" data-state="year">Year heatmap</button>
+    <button class="doc-btn" data-state="select">Selecting entries</button>
+    <button class="doc-btn" data-state="menu">⋯ menu</button>
+    <button class="doc-btn" data-state="jump">Jump to date</button>
+  </div>
+  <div class="doc-controls">
+    <span class="lbl">Theme</span>
+    <button class="doc-btn" data-theme-btn="signal" aria-pressed="true">Signal Deck</button>
+    <button class="doc-btn" data-theme-btn="daybreak" aria-pressed="false">Daybreak</button>
+  </div>
+  <div class="legend"><span class="l-shared">Shell chrome, unchanged</span><span class="l-new">The new compact screen (content only)</span></div>
+</header>
+
+<div class="layout">
+  <div class="phone" id="phone">
+    <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+    <div class="appbar shared"><b>MyHomeBase</b><span class="avatar">M</span></div>
+
+    <div class="screen" id="screen">
+      <div class="toast" id="toast"></div>
+      <div class="cal-head" id="head"></div>
+      <div class="scrim" id="scrim" hidden></div>
+      <div class="body" id="body"></div>
+    </div>
+
+    <div class="player shared"><span class="art"></span><span>Now playing · Clair de Lune</span><span style="margin-left:auto">❚❚</span></div>
+    <div class="sectionbar shared"><span>☰</span><span>Journal › <b>Calendar</b></span></div>
+    <div class="homebar"></div>
+  </div>
+
+  <div class="notes">
+    <h2>Why a compact-only screen, not <code>max-lg:</code></h2>
+    <ul>
+      <li>Today's phone grid squeezes the desktop cell: one 7-character title, two icon buttons and a count badge inside a 50px square. Nothing in it is readable or tappable reliably.</li>
+      <li>The phone wants a <b>different set of things in a different order</b>: the grid becomes an index (dots), and reading happens in the list below it. That's the guide's test for a <code>-compact</code> file.</li>
+    </ul>
+
+    <h2>Top to bottom</h2>
+    <ol>
+      <li><b>Header row:</b> Today · <code>‹ November 2026 ›</code> (tap the title to jump to a date) · ⋯. The title carries the entry count, as desktop does.</li>
+      <li><b>Range switch:</b> Week / Month / Year. <b>5 Weeks is dropped on compact</b> (open question 1).</li>
+      <li><b>Month grid:</b> day numbers plus up to 3 category dots, then a <code>+</code>. Today is the filled circle, the open day the ringed tile, future days dimmed. Swipe left or right changes month.</li>
+      <li><b>Fold handle:</b> collapses the month to the open day's week, so the list gets the screen. Swipe then moves a week at a time.</li>
+      <li><b>Day agenda:</b> sticky heading with Today in history, photos, $ (only with Expense access) and <b>+ New</b>. Rows are the same two-line shape as the compact Entries list: colour bar, time, title, pin/lock, then categories · people · place.</li>
+    </ol>
+
+    <h2>Gestures and touch</h2>
+    <ul>
+      <li>Tap an entry to open it on its own screen (<code>/modules/journal/entries/[id]</code>), same as desktop.</li>
+      <li>Tap <b>Select</b> to start ticking. <b>No long-press</b>: the guide rules it out, because phones select text or open the system menu instead. The selection bar <b>replaces the header row</b> with Merge / Lock / Unlock / Delete. The bottom edge belongs to the section bar and the player.</li>
+      <li>The ⋯ menu, Jump to date and Help open as the shared <code>Modal size="sheet"</code>. A dialog may cover the shell's bars; a page bar may not. (The mock draws them as drop-downs.)</li>
+      <li>Every tap target is at least 44px. Grid cells are 48px tall. Year's day squares are the exception (about 13px), and the month name above each one is the 44px way in.</li>
+    </ul>
+
+    <h2>What compact drops, and where it went</h2>
+    <table>
+      <tr><th>Desktop</th><th>Compact</th></tr>
+      <tr><td>Titles in cells</td><td>Dots in cells, titles in the day list</td></tr>
+      <tr><td>Hover <code>+</code> per cell</td><td><b>+ New</b> in the day heading (dated that day)</td></tr>
+      <tr><td>History / photo per cell</td><td>In the day heading, for the open day only</td></tr>
+      <tr><td>« » next/prev entry</td><td>⋯ menu</td></tr>
+      <tr><td>Photos of the month</td><td>⋯ menu</td></tr>
+      <tr><td>⛶ Display</td><td>Not offered (already hidden narrow)</td></tr>
+      <tr><td>Help (Comments)</td><td>⋯ → How the calendar works</td></tr>
+      <tr><td>Year tooltips</td><td>Tap a square to open that day in Month</td></tr>
+    </table>
+
+    <h2>How it would be wired (for the plan, not built)</h2>
+    <ul>
+      <li><code>journal-calendar-view-compact.tsx</code>, same <code>JournalCalendarViewProps</code>. Switched on the server in <code>JournalCalendarPanel</code> (guide §3a), because Calendar is a section. A <code>?scope=weeks</code> link on a phone falls back to Month.</li>
+      <li>Lift state and handlers (<code>navigate</code>, <code>selectDay</code>, <code>jumpToAdjacentEntry</code>, the dialog dates) into <code>use-journal-calendar.tsx</code>. Copy them by script so the desktop JSX stays character-for-character.</li>
+      <li><code>DayEntriesPanel</code>'s bulk state and the dialogs (photos, expenses, history, merge) move to a <code>-parts.tsx</code> both layouts render.</li>
+      <li>Lib (<code>calendar-compact.ts</code>): <code>calendarCellDots</code>, <code>compactCalendarScope</code>, <code>summarizeCalendarRow</code> and <code>calendarSwipeStep</code>, each tested. The grids still come from <code>buildMonthGrid</code> / <code>buildWeekGrid</code> / <code>buildYearGrid</code>.</li>
+      <li>Row line two is <b>categories · tags · place</b>, as in the compact Entries list. People aren't on a <code>JournalEntry</code>, so the mock's names aren't drawn.</li>
+      <li>No migration. <b>No new icon slots:</b> $ reuses <code>journal_calendar_day_expenses</code>. Everything else is a row action or state glyph.</li>
+      <li>Register the screen in design.md → <i>Compact-only screens</i>.</li>
+    </ul>
+
+    <h2>Decided</h2>
+    <ol>
+      <li><b>5 Weeks:</b> dropped on the phone. The folded week covers "around now".</li>
+      <li><b>Dots:</b> one per entry, coloured by its category, capped at 3, then a +.</li>
+      <li><b>Folded state:</b> remembered per reader in localStorage (<code>myhomebase:journal-calendar-compact-folded</code>).</li>
+      <li><b>Week scope:</b> empty days stay as a thin line with a +.</li>
+      <li><b>Open an entry:</b> full screen, as on desktop.</li>
+    </ol>
+  </div>
+</div>
+
+<script>
+(() => {
+  // ---------- Sample data, seeded by date so it is stable across reloads ----------
+  const TODAY = "2026-12-01";
+  const POOL = {
+    sage:   { cat: "Family", titles: ["Dinner at Grandma's", "Board games night", "Call with Mom", "Sunday pancakes"] },
+    ocean:  { cat: "Swim",   titles: ["Swim practice — AG3", "Meet warm-up", "Pool time trial"] },
+    amber:  { cat: "Work",   titles: ["Late release night", "Quarterly review", "Team lunch downtown"] },
+    rose:   { cat: "Health", titles: ["Dentist checkup", "Morning run 5k", "Flu shot"] },
+    indigo: { cat: "School", titles: ["Parent-teacher conference", "Science fair build", "Piano recital"] },
+    slate:  { cat: "Home",   titles: ["Cleaned the gutters", "Fixed the garage door", "Grocery run"] },
+    "":     { cat: "Note",   titles: ["Thoughts on the week", "Started a new novel", "Quiet evening"] },
+  };
+  const COLORS = Object.keys(POOL);
+  const PEOPLE = ["Mom", "Dad", "Ellie", "Sam", "Grandma"];
+  const PLACES = ["Home", "Princeton", "Community pool", "Office", ""];
+  const FIXED = {
+    "2026-11-24": [
+      { time: "07:30", color: "ocean", title: "Swim practice — AG3, new 100 free PB", people: ["Ellie"], place: "Community pool", pin: true },
+      { time: "12:15", color: "amber", title: "Team lunch downtown", people: [], place: "Office" },
+      { time: "", color: "sage", title: "Packed for the Thanksgiving drive", people: ["Mom", "Sam"], place: "Home", lock: true },
+    ],
+    "2026-11-26": [
+      { time: "15:00", color: "sage", title: "Thanksgiving at Grandma's", people: ["Grandma", "Mom", "Dad", "Ellie", "Sam"], place: "Princeton", pin: true },
+      { time: "", color: "", title: "Grateful list, 2026", people: [], place: "" },
+      { time: "20:30", color: "slate", title: "Dishes until midnight", people: ["Dad"], place: "Princeton" },
+      { time: "", color: "rose", title: "Walk after dinner", people: ["Ellie"], place: "Princeton" },
+    ],
+    "2026-11-18": [],
+  };
+  function hash(s) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function rng(seed) { let x = seed || 1; return () => { x ^= x << 13; x >>>= 0; x ^= x >> 17; x ^= x << 5; x >>>= 0; return x / 4294967296; }; }
+  let nextId = 1000;
+  const cache = {};
+  function entriesOn(date) {
+    if (cache[date]) return cache[date];
+    let list;
+    if (date > TODAY) list = [];
+    else if (FIXED[date]) list = FIXED[date].map(e => ({ ...e }));
+    else {
+      const r = rng(hash(date)); const p = r();
+      const n = p < .36 ? 0 : p < .72 ? 1 : p < .9 ? 2 : p < .97 ? 3 : 5;
+      list = [];
+      for (let i = 0; i < n; i++) {
+        const color = COLORS[Math.floor(r() * COLORS.length)];
+        const titles = POOL[color].titles;
+        const timed = r() < .6;
+        list.push({
+          time: timed ? `${String(7 + Math.floor(r() * 14)).padStart(2, "0")}:${r() < .5 ? "00" : "30"}` : "",
+          color, title: titles[Math.floor(r() * titles.length)],
+          people: r() < .5 ? [PEOPLE[Math.floor(r() * PEOPLE.length)]] : [],
+          place: PLACES[Math.floor(r() * PLACES.length)], pin: r() < .06, lock: r() < .05,
+        });
+      }
+    }
+    list.forEach(e => { e.id = nextId++; e.cat = POOL[e.color].cat; });
+    list.sort((a, b) => (a.time === "") - (b.time === "") || a.time.localeCompare(b.time));
+    return (cache[date] = list);
+  }
+
+  // ---------- Date helpers (the real screen gets all of these from @/lib/journal) ----------
+  const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  const WD = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+  const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const parse = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+  const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return iso(d); };
+  const startOfWeek = s => addDays(s, -parse(s).getDay());
+  function monthCells(anchor) {
+    const d = parse(anchor); const first = new Date(d.getFullYear(), d.getMonth(), 1);
+    const start = addDays(iso(first), -first.getDay());
+    return Array.from({ length: 42 }, (_, i) => addDays(start, i));
+  }
+  const sameMonth = (a, b) => a.slice(0, 7) === b.slice(0, 7);
+  const longDay = s => { const d = parse(s); return `${["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][d.getDay()]}, ${MONTHS[d.getMonth()].slice(0,3)} ${d.getDate()}`; };
+  const count = n => n === 1 ? "1 entry" : `${n} entries`;
+
+  // ---------- View state (the real screen keeps scope/anchor/date in the URL) ----------
+  const S = { scope: "month", anchor: "2026-11-24", date: "2026-11-24", folded: false,
+              selecting: false, ticked: new Set(), drop: null, exhausted: {} };
+
+  const $ = id => document.getElementById(id);
+  const head = $("head"), body = $("body"), scrim = $("scrim");
+  const ICON = {
+    history: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3.5 10a6.5 6.5 0 1 0 2-4.7"/><path d="M3 3.5v3h3"/><path d="M10 6.5V10l2.5 1.5"/></svg>',
+    photo: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="2.5" y="4" width="15" height="12" rx="2"/><circle cx="7" cy="8.5" r="1.5"/><path d="m3 15 4.5-4.5 3 3 2-2L17 15"/></svg>',
+    more: '<svg viewBox="0 0 20 20" fill="currentColor"><circle cx="4.5" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="15.5" cy="10" r="1.6"/></svg>',
+    check: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 10.5 3.5 3.5 7.5-8"/></svg>',
+  };
+
+  function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("on"), 1600); }
+
+  function periodTitle() {
+    const d = parse(S.anchor);
+    if (S.scope === "year") return { t: String(d.getFullYear()), n: yearCount(d.getFullYear()) };
+    if (S.scope === "week" || (S.scope === "month" && S.folded)) {
+      const s = startOfWeek(S.anchor), e = addDays(s, 6), sd = parse(s), ed = parse(e);
+      const t = sd.getMonth() === ed.getMonth()
+        ? `${MONTHS[sd.getMonth()].slice(0,3)} ${sd.getDate()} – ${ed.getDate()}`
+        : `${MONTHS[sd.getMonth()].slice(0,3)} ${sd.getDate()} – ${MONTHS[ed.getMonth()].slice(0,3)} ${ed.getDate()}`;
+      let n = 0; for (let i = 0; i < 7; i++) n += entriesOn(addDays(s, i)).length;
+      return { t, n };
+    }
+    let n = 0; monthCells(S.anchor).forEach(c => { if (sameMonth(c, S.anchor)) n += entriesOn(c).length; });
+    return { t: `${MONTHS[d.getMonth()]} ${d.getFullYear()}`, n };
+  }
+  function yearCount(y) { let n = 0; for (let d = `${y}-01-01`; d <= `${y}-12-31`; d = addDays(d, 1)) n += entriesOn(d).length; return n; }
+
+  function step(delta) {
+    const d = parse(S.anchor);
+    if (S.scope === "year") d.setFullYear(d.getFullYear() + delta);
+    else if (S.scope === "week" || S.folded) d.setDate(d.getDate() + 7 * delta);
+    else { d.setDate(1); d.setMonth(d.getMonth() + delta); }
+    S.anchor = iso(d); S.exhausted = {};
+    if (S.folded && S.scope === "month") S.date = S.anchor;
+    render();
+  }
+
+  // ---------- Header ----------
+  function renderHead() {
+    const p = periodTitle();
+    let html;
+    if (S.selecting) {
+      const n = S.ticked.size;
+      html = `
+        <div class="selbar">
+          <button class="btn ghost" data-act="sel-off" aria-label="Stop selecting">✕</button>
+          <span class="n">${n} selected</span>
+          <button class="btn" data-act="sel-all">Select all</button>
+        </div>
+        <div class="selacts">
+          <button class="btn" ${n < 2 ? "disabled" : ""} data-act="bulk" data-v="Merge">Merge</button>
+          <button class="btn" ${n ? "" : "disabled"} data-act="bulk" data-v="Lock">Lock</button>
+          <button class="btn" ${n ? "" : "disabled"} data-act="bulk" data-v="Unlock">Unlock</button>
+          <button class="btn danger" ${n ? "" : "disabled"} data-act="bulk" data-v="Delete">Delete</button>
+        </div>`;
+    } else {
+      html = `
+        <div class="row1">
+          <button class="btn" data-act="today">Today</button>
+          <div class="period">
+            <button class="btn ghost" data-act="step" data-v="-1" aria-label="Previous">‹</button>
+            <button class="period-title" data-act="jump" aria-expanded="${S.drop === "jump"}">
+              <span class="t">${p.t}</span><span class="c">${count(p.n)}</span>
+            </button>
+            <button class="btn ghost" data-act="step" data-v="1" aria-label="Next">›</button>
+          </div>
+          <button class="btn" data-act="menu" aria-label="More" aria-expanded="${S.drop === "menu"}">${ICON.more}</button>
+        </div>
+        <div class="seg" role="group" aria-label="Calendar range">
+          ${["week","month","year"].map(s => `<button data-act="scope" data-v="${s}" aria-pressed="${S.scope === s}">${s[0].toUpperCase() + s.slice(1)}</button>`).join("")}
+        </div>`;
+    }
+    html += `<div class="drop" id="drop" ${S.drop ? "" : "hidden"}>${S.drop === "menu" ? menuHtml() : S.drop === "jump" ? jumpHtml() : ""}</div>`;
+    head.innerHTML = html;
+    scrim.hidden = !S.drop;
+  }
+  function menuHtml() {
+    const m = MONTHS[parse(S.anchor).getMonth()];
+    return `
+      <button class="mi" data-act="jump"><span class="g">⇥</span>Jump to date…</button>
+      <button class="mi" data-act="adj" data-v="prev" ${S.exhausted.prev ? "disabled" : ""}><span class="g">«</span>Previous entry<small>${S.exhausted.prev ? "none earlier" : "skips empty days"}</small></button>
+      <button class="mi" data-act="adj" data-v="next" ${S.exhausted.next ? "disabled" : ""}><span class="g">»</span>Next entry<small>${S.exhausted.next ? "none later" : ""}</small></button>
+      <div class="sep"></div>
+      <button class="mi" data-act="say" data-v="Photo dialog for all of ${m}"><span class="g">▣</span>Photos of ${m}</button>
+      <button class="mi" data-act="say" data-v="Opens the help sheet (the desktop Comments text, trimmed)"><span class="g">?</span>How the calendar works</button>`;
+  }
+  function jumpHtml() {
+    const d = parse(S.date || S.anchor);
+    const mdY = `${String(d.getMonth() + 1).padStart(2, "0")}/${String(d.getDate()).padStart(2, "0")}/${d.getFullYear()}`;
+    return `
+      <div class="jump">
+        <label for="jd">Jump to date</label>
+        <div class="r">
+          <input class="inp grow" id="jd" inputmode="numeric" value="${mdY}">
+          <select class="inp" aria-label="Date format"><option>MM/DD/YYYY</option><option>DD/MM/YYYY</option><option>YYYY-MM-DD</option></select>
+        </div>
+        <div class="hint">Type a date as MM/DD/YYYY, or pick one below.</div>
+        <input class="inp" type="date" id="jp" value="${iso(d)}">
+        <div class="foot">
+          <button class="btn" data-act="today">Today</button>
+          <span style="display:flex;gap:8px"><button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="go">Go</button></span>
+        </div>
+      </div>`;
+  }
+
+  // ---------- Body ----------
+  function dotsHtml(list) {
+    const shown = list.slice(0, 3).map(e => `<span class="dot ${e.color ? "c-" + e.color : ""}"></span>`).join("");
+    return `<span class="dots">${shown}${list.length > 3 ? '<span class="more">+</span>' : ""}</span>`;
+  }
+  function dayBtn(date, inPeriod) {
+    const list = entriesOn(date);
+    const cls = ["day", inPeriod ? "" : "other", date === TODAY ? "today" : "", date === S.date ? "sel" : "", date > TODAY ? "future" : ""].join(" ");
+    return `<button class="${cls}" data-act="day" data-v="${date}" aria-label="${date}, ${count(list.length)}" aria-selected="${date === S.date}">
+              <span class="num">${parse(date).getDate()}</span>${dotsHtml(list)}</button>`;
+  }
+  function renderMonth() {
+    const cells = S.folded ? Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(S.date || S.anchor), i)) : monthCells(S.anchor);
+    const grid = `
+      <div class="grid-wrap" id="swipe">
+        <div class="wk">${WD.map(w => `<span>${w[0]}</span>`).join("")}</div>
+        <div class="days" id="days">${cells.map(c => dayBtn(c, S.folded || sameMonth(c, S.anchor))).join("")}</div>
+      </div>
+      <div class="fold"><button data-act="fold" aria-expanded="${!S.folded}" aria-label="${S.folded ? "Show the whole month" : "Fold to this week"}"><span>${S.folded ? "show month" : "fold to week"}</span></button></div>`;
+    return grid + agendaHtml();
+  }
+  function rowHtml(e) {
+    const l2 = [e.cat, e.people.join(", "), e.place].filter(Boolean).join(" · ");
+    const ticked = S.ticked.has(e.id);
+    return `<li class="entry ${ticked ? "ticked" : ""}" data-act="entry" data-v="${e.id}">
+      ${S.selecting ? `<span class="tick">${ticked ? ICON.check : ""}</span>` : ""}
+      <span class="bar ${e.color ? "c-" + e.color : ""}"></span>
+      <div class="main">
+        <div class="l1">${e.time ? `<span class="tm">${e.time}</span>` : ""}
+          ${e.pin ? '<span class="st" title="Pinned">📌</span>' : ""}${e.lock ? '<span class="st" title="Locked">🔒</span>' : ""}
+          <span class="ti">${e.title}</span></div>
+        <div class="l2">${l2 || "&nbsp;"}</div>
+      </div>
+      ${S.selecting ? "" : '<span class="chev">›</span>'}
+    </li>`;
+  }
+  function agendaHtml() {
+    if (!S.date) return `<div class="empty">Tap a day to list its entries.</div>`;
+    const list = entriesOn(S.date);
+    const future = S.date > TODAY;
+    const acts = `
+      <div class="ag-acts">
+        <button class="btn ghost" data-act="say" data-v="Today in history: ${S.date.slice(5)} in every year" aria-label="Today in history">${ICON.history}</button>
+        <button class="btn ghost" data-act="say" data-v="Photos filed under ${S.date}" aria-label="Photos of this day">${ICON.photo}</button>
+        <button class="btn ghost" data-act="say" data-v="Expenses on ${S.date} (Expense access only)" aria-label="Expenses this day">$</button>
+        <button class="btn primary" data-act="say" data-v="New entry dated ${S.date}">+ New</button>
+      </div>`;
+    const headHtml = `<div class="ag-head"><div class="d"><b>${longDay(S.date)}</b><small>${count(list.length)}${list.length > 1 && !S.selecting ? ' · <a href="#" data-act="sel-on" style="color:var(--brass)">Select</a>' : ""}</small></div>${acts}</div>`;
+    const rows = list.length
+      ? `<ul class="rows">${list.map(rowHtml).join("")}</ul>`
+      : `<div class="empty">${future ? "Nothing written yet — it hasn't happened." : `Nothing written on ${longDay(S.date).split(", ")[1]}.`}<br>
+           <button class="btn" data-act="say" data-v="Today in history: ${S.date.slice(5)} in every year">${ICON.history}<span>What happened on this date before?</span></button></div>`;
+    return `<section class="agenda">${headHtml}${rows}</section>`;
+  }
+  function renderWeek() {
+    const s = startOfWeek(S.anchor);
+    return Array.from({ length: 7 }, (_, i) => {
+      const d = addDays(s, i), list = entriesOn(d);
+      const inner = list.length
+        ? list.map(e => `<div class="wcard" data-act="entry" data-v="${e.id}"><span class="dot ${e.color ? "c-" + e.color : ""}"></span>
+            <span class="tx"><span class="ti">${e.pin ? "📌 " : ""}${e.lock ? "🔒 " : ""}${e.title}</span><span class="tm">${[e.time, e.cat].filter(Boolean).join(" · ")}</span></span></div>`).join("")
+        : `<div class="none"><span>Nothing written</span><button data-act="say" data-v="New entry dated ${d}" aria-label="New entry on ${d}">+</button></div>`;
+      return `<div class="wday ${d === TODAY ? "today" : ""}"><div class="lab"><small>${WD[parse(d).getDay()]}</small><b>${parse(d).getDate()}</b></div><div class="list">${inner}</div></div>`;
+    }).join("");
+  }
+  function renderYear() {
+    const y = parse(S.anchor).getFullYear();
+    const counts = []; let max = 0;
+    for (let m = 0; m < 12; m++) {
+      const first = new Date(y, m, 1), days = new Date(y, m + 1, 0).getDate(), row = [];
+      for (let i = 0; i < first.getDay(); i++) row.push(null);
+      for (let d = 1; d <= days; d++) { const k = iso(new Date(y, m, d)); const n = entriesOn(k).length; max = Math.max(max, n); row.push([k, n]); }
+      counts.push(row);
+    }
+    const level = n => n === 0 || max === 0 ? 0 : Math.min(4, Math.ceil((n / max) * 4));
+    const months = counts.map((row, m) => {
+      const total = row.reduce((a, c) => a + (c ? c[1] : 0), 0);
+      return `<div class="mm"><div class="mm-h"><button data-act="open-month" data-v="${y}-${String(m + 1).padStart(2, "0")}-01">${MONTHS[m].slice(0, 3)}</button><span>${total}</span></div>
+        <div class="mm-g">${row.map(c => c ? `<i class="h${level(c[1])} ${c[0] === TODAY ? "td" : ""}" data-act="year-day" data-v="${c[0]}" title="${c[0]}: ${count(c[1])}"></i>` : '<i class="pad"></i>').join("")}</div></div>`;
+    }).join("");
+    return `<div class="year">${months}</div>
+      <div class="heat-legend">Less ${[0,1,2,3,4].map(l => `<i class="h${l}"></i>`).join("")} More · busiest day ${max}</div>`;
+  }
+
+  function render() {
+    renderHead();
+    body.innerHTML = S.scope === "month" ? renderMonth() : S.scope === "week" ? renderWeek() : renderYear();
+    wireSwipe();
+  }
+
+  // ---------- Events ----------
+  let suppressClick = false;
+  document.getElementById("screen").addEventListener("click", ev => {
+    if (suppressClick) { suppressClick = false; return; }
+    if (ev.target === scrim) { S.drop = null; render(); return; }
+    const el = ev.target.closest("[data-act]"); if (!el) return;
+    const act = el.dataset.act, v = el.dataset.v;
+    if (el.tagName === "A") ev.preventDefault();
+    switch (act) {
+      case "today": S.anchor = TODAY; S.date = TODAY; S.drop = null; S.exhausted = {}; break;
+      case "step": step(Number(v)); return;
+      case "scope": S.scope = v; S.drop = null; if (v !== "month") S.folded = false; break;
+      case "menu": S.drop = S.drop === "menu" ? null : "menu"; break;
+      case "jump": S.drop = S.drop === "jump" ? null : "jump"; break;
+      case "close": S.drop = null; break;
+      case "go": {
+        const raw = $("jd").value.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+        if (!raw) { toast("Not a date in MM/DD/YYYY"); return; }
+        const d = `${raw[3]}-${raw[1]}-${raw[2]}`; S.anchor = d; S.date = d; S.scope = "month"; S.drop = null; break;
+      }
+      case "adj": {
+        let d = S.date || S.anchor, found;
+        for (let i = 0; i < 400; i++) { d = addDays(d, v === "prev" ? -1 : 1); if (d > TODAY) break; if (entriesOn(d).length) { found = d; break; } }
+        if (found) { S.anchor = found; S.date = found; S.drop = null; S.exhausted = {}; if (S.scope === "year") S.scope = "month"; }
+        else S.exhausted[v] = true;
+        break;
+      }
+      case "day":
+        if (S.selecting) { toast("Finish or cancel the selection first"); return; }
+        S.date = S.date === v && !S.folded ? null : v;
+        if (!sameMonth(v, S.anchor) || S.folded) S.anchor = v;
+        break;
+      case "fold": S.folded = !S.folded; if (S.folded && !S.date) S.date = sameMonth(TODAY, S.anchor) ? TODAY : S.anchor; break;
+      case "open-month": S.scope = "month"; S.anchor = v; S.date = null; break;
+      case "year-day": S.scope = "month"; S.anchor = v; S.date = v; break;
+      case "entry":
+        if (S.selecting) { const id = Number(v); S.ticked.has(id) ? S.ticked.delete(id) : S.ticked.add(id); break; }
+        toast(`Would open entry #${v} on its own screen`); return;
+      case "sel-on": S.selecting = true; S.ticked.clear(); break;
+      case "sel-off": S.selecting = false; S.ticked.clear(); break;
+      case "sel-all": entriesOn(S.date).forEach(e => S.ticked.add(e.id)); break;
+      case "bulk": toast(`${v} ${S.ticked.size} entries (confirm dialog first)`); return;
+      case "say": S.drop = null; render(); toast(v); return;
+    }
+    render();
+  });
+
+  // Horizontal swipe on the grid steps the period (month, or week when folded).
+  function wireSwipe() {
+    const el = $("swipe"); if (!el) return;
+    let x0 = null, y0 = null;
+    el.addEventListener("pointerdown", e => { x0 = e.clientX; y0 = e.clientY; });
+    el.addEventListener("pointerup", e => {
+      if (x0 === null) return;
+      const dx = e.clientX - x0, dy = e.clientY - y0; x0 = null;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { suppressClick = true; setTimeout(() => (suppressClick = false), 0); step(dx < 0 ? 1 : -1); }
+    });
+  }
+
+  // ---------- Doc controls ----------
+  const STATES = {
+    month:  { scope: "month", anchor: "2026-11-24", date: "2026-11-24", folded: false },
+    folded: { scope: "month", anchor: "2026-11-26", date: "2026-11-26", folded: true },
+    empty:  { scope: "month", anchor: "2026-11-18", date: "2026-11-18", folded: false },
+    week:   { scope: "week",  anchor: "2026-11-24", date: "2026-11-24", folded: false },
+    year:   { scope: "year",  anchor: "2026-11-24", date: null, folded: false },
+    select: { scope: "month", anchor: "2026-11-26", date: "2026-11-26", folded: true, selecting: true },
+    menu:   { scope: "month", anchor: "2026-11-24", date: "2026-11-24", folded: false, drop: "menu" },
+    jump:   { scope: "month", anchor: "2026-11-24", date: "2026-11-24", folded: false, drop: "jump" },
+  };
+  document.querySelectorAll("[data-state]").forEach(b => b.addEventListener("click", () => {
+    const st = STATES[b.dataset.state];
+    Object.assign(S, { selecting: false, drop: null, exhausted: {}, ticked: new Set() }, st);
+    if (st.selecting) entriesOn(st.date).slice(0, 2).forEach(e => S.ticked.add(e.id));
+    render(); body.scrollTop = 0;
+  }));
+  document.querySelectorAll("[data-theme-btn]").forEach(b => b.addEventListener("click", () => {
+    document.documentElement.dataset.theme = b.dataset.themeBtn;
+    document.querySelectorAll("[data-theme-btn]").forEach(o => o.setAttribute("aria-pressed", String(o === b)));
+  }));
+
+  render();
+})();
+</script>
+</body>
+</html>

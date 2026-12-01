@@ -1,5 +1,47 @@
 # Change History
 
+## 2026-12-01 — Journal Calendar on the phone; filter entries by person
+
+No migration, no `DEFAULT_MODULES` change, no dependency changes, no paid or outside service.
+
+### Journal → Calendar has its own phone layout
+
+The desktop grid shrunk to 50px cells couldn't show a readable title or a button big
+enough to tap, so the phone now gets a separate compact-only screen
+([journal-calendar-view-compact.tsx](src/app/(protected)/modules/[slug]/journal-calendar-view-compact.tsx)),
+mocked in `docs/mockups/journal-calendar-compact-mockup.html`:
+
+- **The month shows day numbers and category dots.** Each entry gets one dot in its
+  category's colour, up to three, then a `+`. The month can fold down to a single week strip.
+- **The open day's entries sit underneath as a two-line list:** the title, then
+  categories · tags · place, with names past three folded into `+N`.
+- **Swipe left or right to change period.** A drag counts only if it's at least 50px and
+  clearly sideways, so scrolling down past the grid never changes the month.
+- **The phone offers Week, Month and Year, but not 5 Weeks.** A `?scope=weeks` link opened
+  on a phone shows that month instead.
+- **Jump to date, « », the month's photos and help** sit behind the title and the ⋯ menu.
+- `JournalCalendarPanel` chooses the layout on the server from the viewport cookie, and
+  passes the same props to both. The state moved into `use-journal-calendar.tsx`, and the
+  day-selection handlers and dialogs moved into `journal-calendar-parts.tsx`. The desktop
+  view uses both, so its markup and behaviour stay the same.
+- The decisions behind the layout (dots, scopes, the row summary, the swipe test) are in
+  `src/lib/journal/calendar-compact.ts`, with tests.
+
+### Filter entries by person
+
+- **New filter field: Person**, with "has any of" and "has none of". In the filter builder
+  you pick people by name, and the filter saves their ids, so renaming someone doesn't
+  break a saved filter.
+- **Typed queries accept it too:** `person = 17`, or a name like `person = Alice`. A name
+  is matched case-insensitively against the display name, and `persons`/`people` work as
+  aliases.
+- **Filter descriptions show names, not ids.** "Reads as", the saved-filter summary and
+  the applied-query banner all say "Person is any of Alice" instead of an id. An id
+  with no matching person shows as `#17`.
+- **People chips in the entry viewer are links.** Clicking a person under Misc Info → People
+  opens Entries filtered to that person (by id). The new `personHref` prop on `JournalViewer`
+  controls this; without it the chips stay plain.
+
 ## 2026-12-01 — The two-line phone list across the app
 
 No migration, no `DEFAULT_MODULES` change, no dependency changes, no paid or outside service.

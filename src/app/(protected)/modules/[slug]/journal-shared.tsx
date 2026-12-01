@@ -146,6 +146,14 @@ export function journalEntriesFilterHref(kind: TaxonomyKind, name: string): stri
 }
 
 /**
+ * The Entries list narrowed to the entries linked to one person. By id, not
+ * name, so the link survives a rename and a comma in the name can't split it.
+ */
+export function journalEntriesPersonHref(personId: number): string {
+  return `/modules/journal/entries?filter=${encodeURIComponent(`person = ${personId}`)}`;
+}
+
+/**
  * A category's or tag's icon at label size, with its name as a hover hint.
  *
  * Now a thin wrapper over the shared `TaxonomyIcon` — the markup it used to own

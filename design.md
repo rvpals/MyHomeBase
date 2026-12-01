@@ -1470,6 +1470,7 @@ different *set* of things in a different order, not a narrower copy of the deskt
 | Screen | Compact file | Switch | Mock |
 |---|---|---|---|
 | Journal entry form — New Entry, Edit entry, Review Data's merge draft | `journal-entry-editor-compact.tsx` (state: `use-journal-entry-form.tsx`, shared: `journal-entry-editor-parts.tsx`) | `useIsCompact()` in `JournalEntryEditor` — Edit renders inside the entry viewer, a client component | `docs/mockups/journal-new-entry-compact-mockup.html` |
+| Journal → Calendar | `journal-calendar-view-compact.tsx` (state: `use-journal-calendar.tsx`, shared: `journal-calendar-parts.tsx`; lib: `src/lib/journal/calendar-compact.ts`) | Server switch in `JournalCalendarPanel` (`resolveViewport`) — Calendar is a section. Compact has no 5 Weeks: `?scope=weeks` falls back to Month | `docs/mockups/journal-calendar-compact-mockup.html` |
 
 ### Collections size themselves — don't count columns per breakpoint
 

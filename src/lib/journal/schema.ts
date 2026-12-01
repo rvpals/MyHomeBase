@@ -328,6 +328,7 @@ export const journalFilterFieldSchema = z.enum([
   "placeName",
   "category",
   "tag",
+  "person",
   "isPinned",
   "isLocked",
   "isEncrypted",

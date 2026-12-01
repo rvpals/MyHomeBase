@@ -49,6 +49,9 @@ const FIELD_ALIASES: Record<string, JournalFilterField> = {
   categories: "category",
   tag: "tag",
   tags: "tag",
+  person: "person",
+  persons: "person",
+  people: "person",
   pinned: "isPinned",
   ispinned: "isPinned",
   locked: "isLocked",
@@ -102,6 +105,7 @@ const SUGGESTED_FIELD_NAMES = [
   "place",
   "category",
   "tags",
+  "person",
   "pinned",
   "locked",
   "encrypted",
@@ -159,8 +163,9 @@ function buildCondition(
   const value = rawValue.trim();
 
   // Multi-valued fields: `=` means "is any of", `!=` means "is none of", and a
-  // comma-separated list is the point of them.
-  if (field === "category" || field === "tag") {
+  // comma-separated list is the point of them. A person value is an id
+  // (`person = 17`) or, failing that, a display name (`person = Alice`).
+  if (field === "category" || field === "tag" || field === "person") {
     const values = value
       .split(",")
       .map((part) => part.trim())

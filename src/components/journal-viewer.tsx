@@ -151,6 +151,12 @@ export interface JournalViewerProps {
    */
   persons?: JournalPerson[];
   /**
+   * Where clicking a person under Misc Info should go — typically the entries
+   * list filtered to that person. Same deal as `tagHref`; omit to leave the
+   * people as plain chips.
+   */
+  personHref?: (person: JournalPerson) => string | undefined;
+  /**
    * Rendered between the entry's content and Misc Info. The journal entry screen
    * passes its "Pictures of this date" card here.
    *
@@ -392,6 +398,7 @@ export function JournalViewer({
   categoryHref,
   tagHref,
   persons = [],
+  personHref,
   photosSlot,
   calendarHref,
   onOpenExpenses,
@@ -698,22 +705,42 @@ export function JournalViewer({
             {persons.length > 0 && (
               <Field label="People">
                 <ul className="flex flex-wrap gap-2">
-                  {persons.map((person) => (
-                    <li
-                      key={person.id}
-                      title={person.description || undefined}
-                      className="flex items-center gap-1.5 rounded-full border border-line bg-paper py-0.5 pl-0.5 pr-2.5 text-sm text-ink"
-                    >
-                      <PersonHeadshot
-                        personId={person.id}
-                        displayName={person.displayName}
-                        headshotMimeType={person.headshotMimeType}
-                        version={person.updatedAt}
-                        size="sm"
-                      />
-                      {person.displayName}
-                    </li>
-                  ))}
+                  {persons.map((person) => {
+                    const chipClass =
+                      "flex items-center gap-1.5 rounded-full border border-line bg-paper py-0.5 pl-0.5 pr-2.5 text-sm text-ink";
+                    const chipContent = (
+                      <>
+                        <PersonHeadshot
+                          personId={person.id}
+                          displayName={person.displayName}
+                          headshotMimeType={person.headshotMimeType}
+                          version={person.updatedAt}
+                          size="sm"
+                        />
+                        {person.displayName}
+                      </>
+                    );
+                    const href = personHref?.(person);
+                    return (
+                      <li key={person.id}>
+                        {href ? (
+                          // The description stays the hover hint when there is one;
+                          // otherwise the hint says what a click does.
+                          <Link
+                            href={href}
+                            title={person.description || `Show all entries with ${person.displayName}`}
+                            className={`${chipClass} transition-colors hover:border-brass hover:bg-brass-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass`}
+                          >
+                            {chipContent}
+                          </Link>
+                        ) : (
+                          <span title={person.description || undefined} className={chipClass}>
+                            {chipContent}
+                          </span>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
               </Field>
             )}

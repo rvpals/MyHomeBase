@@ -41,6 +41,7 @@ const FIELD_COLUMNS: Record<
   | { kind: "date"; column: string }
   | { kind: "boolean"; column: string }
   | { kind: "taxonomy"; table: string; nameColumn: string }
+  | { kind: "person" }
 > = {
   date: { kind: "date", column: "e.entry_date" },
   time: { kind: "date", column: "e.entry_time" },
@@ -49,6 +50,7 @@ const FIELD_COLUMNS: Record<
   placeName: { kind: "text", column: "e.place_name" },
   category: { kind: "taxonomy", table: "jrn_entry_categories", nameColumn: "category_name" },
   tag: { kind: "taxonomy", table: "jrn_entry_tags", nameColumn: "tag_name" },
+  person: { kind: "person" },
   isPinned: { kind: "boolean", column: "e.is_pinned" },
   isLocked: { kind: "boolean", column: "e.is_locked" },
   isEncrypted: { kind: "boolean", column: "e.is_encrypted" },
@@ -65,6 +67,7 @@ export const OPERATORS_BY_FIELD: Record<JournalFilterField, JournalFilterOperato
   // and "has none of" are different EXISTS shapes, not one operator negated.
   category: ["hasAny", "hasNone"],
   tag: ["hasAny", "hasNone"],
+  person: ["hasAny", "hasNone"],
   isPinned: ["is"],
   isLocked: ["is"],
   isEncrypted: ["is"],
@@ -79,6 +82,7 @@ export const FIELD_LABELS: Record<JournalFilterField, string> = {
   placeName: "Place",
   category: "Category",
   tag: "Tag",
+  person: "Person",
   isPinned: "Pinned",
   isLocked: "Locked",
   isEncrypted: "Encrypted",
@@ -153,6 +157,50 @@ export interface CompiledSql {
   params: Record<string, string | number>;
 }
 
+/** A person filter value that is a person id rather than a name. */
+export function isPersonIdValue(value: string): boolean {
+  return /^\d+$/.test(value.trim());
+}
+
+/**
+ * The EXISTS test for a person condition: "linked to any of these people".
+ *
+ * Values are ids first, names as the fallback. An all-digit value matches
+ * `person_id` — what the builder and the entry viewer's links write, so a rename
+ * can't break them. Anything else matches the display name, case-insensitively
+ * (the column's unique index is NOCASE, so a name identifies at most one person),
+ * which is what a hand-typed `person = Alice` query relies on.
+ */
+function compilePersonExists(values: string[], paramPrefix: string): CompiledSql {
+  const params: Record<string, string | number> = {};
+  const idPlaceholders: string[] = [];
+  const namePlaceholders: string[] = [];
+  values.forEach((value, index) => {
+    const key = `${paramPrefix}_${index}`;
+    if (isPersonIdValue(value)) {
+      params[key] = Number(value);
+      idPlaceholders.push(`@${key}`);
+    } else {
+      params[key] = value;
+      namePlaceholders.push(`@${key}`);
+    }
+  });
+
+  const tests: string[] = [];
+  if (idPlaceholders.length > 0) tests.push(`x.person_id IN (${idPlaceholders.join(", ")})`);
+  if (namePlaceholders.length > 0) {
+    tests.push(`p.display_name COLLATE NOCASE IN (${namePlaceholders.join(", ")})`);
+  }
+  const match = tests.length > 1 ? `(${tests.join(" OR ")})` : tests[0];
+
+  // Correlated EXISTS for the same reason as the taxonomy fields: an entry linked
+  // to two of the named people must still appear once.
+  return {
+    sql: `EXISTS (SELECT 1 FROM jrn_entry_persons x JOIN jrn_persons p ON p.id = x.person_id WHERE x.entry_id = e.id AND ${match})`,
+    params,
+  };
+}
+
 /**
  * Compiles one condition. Returns undefined when the condition can't apply — an
  * unknown field/operator, or a blank value for an operator that needs one.
@@ -190,6 +238,13 @@ function compileCondition(
     // must appear once, and a JOIN would duplicate the row per match.
     const exists = `EXISTS (SELECT 1 FROM ${spec.table} x WHERE x.entry_id = e.id AND x.${spec.nameColumn} IN (${placeholders.join(", ")}))`;
     return { sql: operator === "hasNone" ? `NOT ${exists}` : exists, params };
+  }
+
+  if (spec.kind === "person") {
+    const values = (condition.values ?? []).map((value) => value.trim()).filter((value) => value !== "");
+    if (values.length === 0) return undefined;
+    const exists = compilePersonExists(values, paramPrefix);
+    return { sql: operator === "hasNone" ? `NOT ${exists.sql}` : exists.sql, params: exists.params };
   }
 
   if (spec.kind === "boolean") {
@@ -387,15 +442,33 @@ export function sortDirectionLabel(field: JournalSortField, direction: JournalSo
   }
 }
 
+/**
+ * What `describeFilter` needs to know beyond the filter itself. Optional: without
+ * it a person condition reads with its raw ids ("Person is any of 17").
+ */
+export interface DescribeFilterContext {
+  /** Person id (as a string) -> display name. */
+  personNames?: Record<string, string>;
+}
+
 /** One condition in English, e.g. `Category is any of Travel, Work`. */
-export function describeCondition(condition: JournalFilterCondition): string {
+export function describeCondition(
+  condition: JournalFilterCondition,
+  context: DescribeFilterContext = {},
+): string {
   const field = FIELD_LABELS[condition.field] ?? condition.field;
   const operator = OPERATOR_LABELS[condition.operator] ?? condition.operator;
 
   if (VALUELESS_OPERATORS.has(condition.operator)) return `${field} ${operator}`;
 
   if (LIST_OPERATORS.has(condition.operator)) {
-    const names = (condition.values ?? []).filter((name) => name.trim() !== "");
+    const names = (condition.values ?? [])
+      .filter((name) => name.trim() !== "")
+      .map((value) =>
+        condition.field === "person" && isPersonIdValue(value)
+          ? (context.personNames?.[value.trim()] ?? `#${value.trim()}`)
+          : value,
+      );
     return names.length === 0 ? `${field} ${operator} …` : `${field} ${operator} ${names.join(", ")}`;
   }
 
@@ -425,10 +498,10 @@ export function describeCondition(condition: JournalFilterCondition): string {
  * because this text explains a *saved* filter: silently omitting a condition the
  * user can see in the builder would be worse than showing it as unfinished.
  */
-export function describeFilter(filter: JournalFilter): string {
+export function describeFilter(filter: JournalFilter, context: DescribeFilterContext = {}): string {
   const groups = filter.groups
     .map((group) => {
-      const parts = group.conditions.map(describeCondition);
+      const parts = group.conditions.map((condition) => describeCondition(condition, context));
       if (parts.length === 0) return "";
       const joined = parts.join(group.join === "OR" ? " OR " : " AND ");
       return parts.length > 1 ? `(${joined})` : joined;

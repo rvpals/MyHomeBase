@@ -11,6 +11,7 @@
 
 import {
   categoryColorMap,
+  compactCalendarScope,
   isJournalCalendarScope,
   journalCalendarRange,
   listCategories,
@@ -25,12 +26,14 @@ import { listDashboardTextures } from "@/lib/dashboard-texture";
 import { listModuleSettingsFor } from "@/lib/module-settings";
 import { listLocationCategories, listLocationTags } from "@/lib/sys-locations";
 import { todayIsoLocal } from "@/lib/shared/date";
+import { VIEWPORT_COOKIE, resolveViewport } from "@/lib/viewport";
 import { deps } from "@/lib/wiring";
 import { cookies } from "next/headers";
 import { SESSION_COOKIE_NAME, getCurrentUser } from "@/lib/auth";
 import { getModuleBySlug } from "@/lib/modules";
 import { userHasModuleAccess } from "@/lib/user";
 import { JournalCalendarView } from "./journal-calendar-view";
+import { JournalCalendarViewCompact } from "./journal-calendar-view-compact";
 import { journalTaxonomyIconUrlsByName } from "./journal-shared";
 
 /** Matched by full slug, never by prefix — the same rule the actions follow. */
@@ -63,8 +66,21 @@ export async function JournalCalendarPanel({
   // A bad param degrades to the default rather than throwing. These arrive from
   // a URL anyone can edit, and a hand-mangled ?anchor= should show this month,
   // not a 500 — the screen is still perfectly usable at the default.
-  const scope: JournalCalendarScope =
+  const requestedScope: JournalCalendarScope =
     rawScope !== undefined && isJournalCalendarScope(rawScope) ? rawScope : "month";
+
+  // The phone gets its own layout (journal-calendar-view-compact.tsx): a
+  // compact-only screen, switched here because Calendar is a section
+  // (compact-screen-coding-guide.md §3a; mock in
+  // docs/mockups/journal-calendar-compact-mockup.html). Decided before the range,
+  // because the phone has no 5 Weeks: a ?scope=weeks link opened on a phone
+  // lands on that month, and the range read has to match what it draws.
+  const cookieStore = await cookies();
+  const isCompact =
+    resolveViewport({ cookieValue: cookieStore.get(VIEWPORT_COOKIE)?.value }) === "compact";
+  const scope: JournalCalendarScope = isCompact
+    ? compactCalendarScope(requestedScope)
+    : requestedScope;
   const anchor = rawAnchor !== undefined && ISO_DATE.test(rawAnchor) ? rawAnchor : today;
   const selectedDate =
     rawSelectedDate !== undefined && ISO_DATE.test(rawSelectedDate) ? rawSelectedDate : undefined;
@@ -100,7 +116,7 @@ export async function JournalCalendarPanel({
     journalModule ? listModuleSettingsFor(deps.moduleSettingsRepo, journalModule.id) : [],
   );
 
-  const sessionId = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
+  const sessionId = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   const currentUser = getCurrentUser(sessionId, deps.sessionRepo, deps.userRepo);
   const expenseModule = getModuleBySlug(deps.moduleRepo, EXPENSE_MODULE_SLUG);
   const canSeeExpense =
@@ -108,8 +124,11 @@ export async function JournalCalendarPanel({
     expenseModule !== undefined &&
     userHasModuleAccess(currentUser, expenseModule.id, deps.userRepo);
 
+  // Same props for both layouts — the phone draws the same data differently.
+  const CalendarView = isCompact ? JournalCalendarViewCompact : JournalCalendarView;
+
   return (
-    <JournalCalendarView
+    <CalendarView
       scope={scope}
       anchor={resolvedAnchor}
       today={today}

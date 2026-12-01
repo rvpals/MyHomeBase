@@ -12,6 +12,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { SqliteJournalPersonRepository } from "./person-repository";
 import { SqliteJournalRepository } from "./repository";
 import { savePersonSchema } from "./schema";
+import { parseFilterQuery } from "./filter-query";
 import {
   applyMetadataImport,
   buildMetadataBundle,
@@ -208,5 +209,38 @@ describe("person links across the entry lifecycle", () => {
 
     const remaining = db.prepare("SELECT entry_id FROM jrn_entry_persons").all() as { entry_id: number }[];
     expect(remaining.map((row) => row.entry_id)).toEqual([binned]);
+  });
+});
+
+// The entry viewer's person chips link to `?filter=person = <id>`. Run against
+// the real schema so the EXISTS/JOIN is proven to be valid SQL, not just a string.
+describe("findEntries with a person filter", () => {
+  function idsFor(query: string): number[] {
+    return journal
+      .findEntries(parseFilterQuery(query), 100)
+      .map((entry) => entry.id)
+      .sort((a, b) => a - b);
+  }
+
+  it("lists the entries linked to a person, by id or by name", () => {
+    const alice = newPerson("Alice");
+    const bob = newPerson("Bob");
+    const both = insertEntry("2026-01-01");
+    const aliceOnly = insertEntry("2026-01-02");
+    const nobody = insertEntry("2026-01-03");
+    persons.replaceEntryPersons(both, [alice.id, bob.id]);
+    persons.replaceEntryPersons(aliceOnly, [alice.id]);
+
+    expect(idsFor(`person = ${alice.id}`)).toEqual([both, aliceOnly]);
+    expect(idsFor("person = alice")).toEqual([both, aliceOnly]);
+    expect(idsFor(`person = ${bob.id}`)).toEqual([both]);
+    expect(idsFor(`person != ${bob.id}`)).toEqual([aliceOnly, nobody]);
+  });
+
+  it("matches nothing for an unknown id or name", () => {
+    const alice = newPerson("Alice");
+    persons.replaceEntryPersons(insertEntry("2026-01-01"), [alice.id]);
+    expect(idsFor("person = 9999")).toEqual([]);
+    expect(idsFor("person = Nobody")).toEqual([]);
   });
 });

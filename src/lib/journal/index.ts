@@ -168,6 +168,19 @@ export {
   type CalendarRange,
   type ParseJumpDateResult,
 } from "./calendar";
+// The phone Calendar's decisions (journal-calendar-view-compact.tsx).
+export {
+  CALENDAR_COMPACT_DOT_LIMIT,
+  CALENDAR_SWIPE_MIN_PX,
+  COMPACT_CALENDAR_SCOPES,
+  calendarCellDots,
+  calendarSwipeStep,
+  compactCalendarScope,
+  summarizeCalendarRow,
+  type CalendarCellDots,
+  type CalendarRowSource,
+  type CompactCalendarScope,
+} from "./calendar-compact";
 export {
   findAdjacentEntryDate,
   isAdjacentEntryDirection,
@@ -193,9 +206,11 @@ export {
   isValuelessOperator,
   isListOperator,
   isBooleanField,
+  isPersonIdValue,
   OPERATORS_BY_FIELD,
   FIELD_LABELS,
 } from "./filters";
+export type { DescribeFilterContext } from "./filters";
 export type { JournalEntryMatchKey, JournalRepository } from "./ports";
 export { SqliteJournalRepository } from "./repository";
 export {

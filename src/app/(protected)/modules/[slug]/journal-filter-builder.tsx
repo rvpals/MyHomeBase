@@ -46,7 +46,22 @@ const SORT_ACTION_CLASS =
 const FIELDS = Object.keys(FIELD_LABELS) as JournalFilterField[];
 
 /** Fields whose value is picked from a known list rather than typed. */
-const TAXONOMY_FIELDS: ReadonlySet<JournalFilterField> = new Set(["category", "tag"]);
+const TAXONOMY_FIELDS: ReadonlySet<JournalFilterField> = new Set(["category", "tag", "person"]);
+
+/**
+ * One person in the builder's picker. The option's value is the id — a person
+ * condition stores ids so renaming someone doesn't break a saved filter — and
+ * the label is the display name.
+ */
+export interface JournalFilterPersonOption {
+  id: number;
+  name: string;
+}
+
+/** id (as a string) -> name, the shape `describeFilter` reads person names from. */
+export function personNameMap(options: JournalFilterPersonOption[]): Record<string, string> {
+  return Object.fromEntries(options.map((person) => [String(person.id), person.name]));
+}
 
 function operatorLabel(operator: JournalFilterOperator): string {
   switch (operator) {
@@ -75,18 +90,28 @@ function ConditionRow({
   condition,
   categoryOptions,
   tagOptions,
+  personOptions,
   onChange,
   onRemove,
 }: {
   condition: JournalFilterCondition;
   categoryOptions: string[];
   tagOptions: string[];
+  personOptions: JournalFilterPersonOption[];
   onChange: (next: JournalFilterCondition) => void;
   onRemove: () => void;
 }) {
   const operators = OPERATORS_BY_FIELD[condition.field] ?? [];
   const isTaxonomy = TAXONOMY_FIELDS.has(condition.field);
-  const names = condition.field === "category" ? categoryOptions : tagOptions;
+  // value/label pairs: a person is picked by name but stored by id; categories
+  // and tags are their own names.
+  const choices: { value: string; label: string }[] =
+    condition.field === "person"
+      ? personOptions.map((person) => ({ value: String(person.id), label: person.name }))
+      : (condition.field === "category" ? categoryOptions : tagOptions).map((name) => ({
+          value: name,
+          label: name,
+        }));
   const isBoolean = isBooleanField(condition.field);
 
   function changeField(field: JournalFilterField) {
@@ -164,9 +189,9 @@ function ConditionRow({
               aria-label="Values"
               className={`${INPUT_CLASS} h-24`}
             >
-              {names.map((name) => (
-                <option key={name} value={name}>
-                  {name}
+              {choices.map((choice) => (
+                <option key={choice.value} value={choice.value}>
+                  {choice.label}
                 </option>
               ))}
             </select>
@@ -262,6 +287,7 @@ export function JournalFilterBuilder({
   existing,
   categoryOptions,
   tagOptions,
+  personOptions = [],
   filterCategoryOptions,
   onClose,
   onSave,
@@ -270,6 +296,8 @@ export function JournalFilterBuilder({
   existing?: SavedJournalFilter;
   categoryOptions: string[];
   tagOptions: string[];
+  /** Every person, for the Person field's picker. */
+  personOptions?: JournalFilterPersonOption[];
   /**
    * The categories other saved filters already use — the datalist's suggestions.
    * Distinct from `categoryOptions`, which is the *entry* category list: a filter's
@@ -290,6 +318,7 @@ export function JournalFilterBuilder({
   const [filter, setFilter] = useState<JournalFilter>(existing?.filter ?? emptyFilter());
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | undefined>(undefined);
+  const personNames = personNameMap(personOptions);
 
   function updateGroup(groupIndex: number, next: JournalFilter["groups"][number]) {
     setFilter((current) => ({
@@ -471,6 +500,7 @@ export function JournalFilterBuilder({
                   condition={condition}
                   categoryOptions={categoryOptions}
                   tagOptions={tagOptions}
+                  personOptions={personOptions}
                   onChange={(next) =>
                     updateGroup(groupIndex, {
                       ...group,
@@ -647,7 +677,7 @@ export function JournalFilterBuilder({
           <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-muted">
             Reads as
           </span>
-          <p className="text-sm text-ink">{describeFilter(filter)}</p>
+          <p className="text-sm text-ink">{describeFilter(filter, { personNames })}</p>
         </div>
       </div>
     </Modal>

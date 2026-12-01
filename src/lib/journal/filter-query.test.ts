@@ -228,3 +228,28 @@ describe("parseFilterQuery — feeds the same engine as the builder", () => {
     expect(Object.values(compiled.params).join()).toContain("DROP TABLE");
   });
 });
+
+describe("parseFilterQuery — person", () => {
+  it("parses person = id as hasAny, with persons/people as aliases", () => {
+    for (const spelling of ["person", "persons", "people"]) {
+      expect(parseFilterQuery(`${spelling} = 17`).groups[0].conditions[0]).toEqual({
+        field: "person",
+        operator: "hasAny",
+        values: ["17"],
+      });
+    }
+  });
+
+  it("accepts a name and a != list", () => {
+    expect(parseFilterQuery("person != Alice, 4").groups[0].conditions[0]).toEqual({
+      field: "person",
+      operator: "hasNone",
+      values: ["Alice", "4"],
+    });
+  });
+
+  it("rejects a comparison a person can't take, and an empty value", () => {
+    expect(() => parseFilterQuery("person > 3")).toThrow(FilterQueryError);
+    expect(() => parseFilterQuery("person = ")).toThrow(/needs at least one value/);
+  });
+});

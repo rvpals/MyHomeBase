@@ -14,18 +14,14 @@
 
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/button";
 import { Comments } from "@/components/comments";
 import { FullscreenStage } from "@/components/fullscreen-stage";
-import type { TintColor } from "@/lib/shared/tint";
-import { Modal } from "@/components/modal";
 import { PhotoOfTheDayButton } from "@/components/photo-of-the-day";
 import { SlotIcon } from "@/components/slot-icon";
 import { useIsCompact } from "@/components/viewport-context";
-import { getIconSlot } from "@/lib/icons";
 import {
   CALENDAR_CELL_TITLE_LIMIT,
   CALENDAR_CELL_TITLE_LIMIT_COMPACT,
@@ -35,11 +31,6 @@ import {
   JOURNAL_DATE_FORMATS,
   WEEKDAY_LABELS,
   calendarHeatLevel,
-  buildMonthGrid,
-  buildRollingGrid,
-  buildWeekGrid,
-  buildYearGrid,
-  emptyFilter,
   endOfMonth,
   formatCalendarDayHeading,
   formatJumpDate,
@@ -48,79 +39,31 @@ import {
   parseJumpDate,
   shiftCalendarAnchor,
   startOfMonth,
-  type CalendarCategoryColors,
   type CalendarDay,
   type CalendarWeek,
   type JournalCalendarScope,
   type AdjacentEntryDirection,
   type JournalDateFormat,
   type JournalEntry,
-  type JournalTaxonomyCombo,
 } from "@/lib/journal";
-import { BulkConfirm } from "@/components/bulk-confirm";
-import { adjacentEntryDateAction, recycleJournalEntryAction } from "./journal-actions";
+import type { MergeFormOptions } from "./journal-merge-flow";
 import {
-  deleteJournalEntriesAction,
-  bulkLockJournalEntriesAction,
-  type BulkRefreshScope,
-} from "./journal-bulk-actions";
-import {
-  JournalMergeDialogs,
-  useJournalMerge,
-  type MergeFormOptions,
-} from "./journal-merge-flow";
-import { JournalDayExpenses } from "./journal-day-expenses";
-import { JournalPhotosHost } from "./journal-photos-host";
-import { JournalOnThisDayDialog } from "./journal-on-this-day-dialog";
+  DAY_EXPENSES_SLOT,
+  DOT_CLASS,
+  HEAT_SHADES,
+  JUMP_FORMAT_STORAGE_KEY,
+  JournalCalendarOverlays,
+  JournalDaySelectionDialogs,
+  useJournalDaySelection,
+  type JournalCalendarViewProps,
+} from "./journal-calendar-parts";
+import { useJournalCalendar } from "./use-journal-calendar";
 import { TaxonomyChipRow } from "@/components/taxonomy-icon";
 import { TreeIcon } from "@/components/tree-icons";
 
-/**
- * What the photo dialog is currently showing — one day, or a whole period.
- *
- * One piece of state for both buttons rather than two, so the two can never be open at
- * once. Cleared to `undefined` when the dialog closes, which is what returns the reader
- * to the calendar.
- */
-type PhotoRequest = { kind: "day"; date: string } | { kind: "range"; from: string; to: string };
-
-/** Remembers the reader's Jump format between visits — a habit, not domain data. */
-const JUMP_FORMAT_STORAGE_KEY = "myhomebase:journal-calendar-jump-format";
-
-// The $ on the open day's panel. Resolved once at module scope — `getIconSlot`
-// is a lookup over a frozen table, not a hook.
-const DAY_EXPENSES_SLOT = getIconSlot("journal_calendar_day_expenses")!;
-
-export interface JournalCalendarViewProps {
-  scope: JournalCalendarScope;
-  /** Any day inside the period being shown, "YYYY-MM-DD". */
-  anchor: string;
-  /** Today, resolved on the server so the highlight matches the server's day. */
-  today: string;
-  /** The clicked day, if the URL carries one. */
-  selectedDate?: string;
-  /** Every entry in the visible range, from listEntriesInDateRange. */
-  entries: JournalEntry[];
-  /** Category/tag name → icon URL, for the viewer dialog. */
-  categoryIcons: Record<string, string>;
-  tagIcons: Record<string, string>;
-  /**
-   * Whether this reader has been granted the Expense module. False hides the
-   * open day's $ button. Decided on the server by `JournalCalendarPanel`; the
-   * guard that matters is `requireModuleAccess` inside the action behind it.
-   */
-  canSeeExpense?: boolean;
-  /** Category → tint key, for the entry dots (migration 0172). */
-  categoryColors?: CalendarCategoryColors;
-  /** What the Merge bulk action's entry form needs, read on the server. */
-  mergeFormOptions: MergeFormOptions;
-  /**
-   * Saved taxonomy combos, for the edit form inside the Today in history
-   * dialog. Not used by the calendar itself — threaded through because that
-   * dialog opens a full, editable entry.
-   */
-  taxonomyCombos?: JournalTaxonomyCombo[];
-}
+// The props type, the tint and heat lookups, the open day's selection and the
+// dialogs live in journal-calendar-parts.tsx, shared with the phone layout.
+export type { JournalCalendarViewProps } from "./journal-calendar-parts";
 
 /**
  * How often Display mode re-reads the period from the server. A wall display is
@@ -142,60 +85,26 @@ export function JournalCalendarView({
   mergeFormOptions,
   taxonomyCombos = [],
 }: JournalCalendarViewProps) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
+  const calendar = useJournalCalendar({ scope, anchor, today, selectedDate, entries, categoryColors });
+  const {
+    router,
+    setPhotoRequest,
+    setExpensesDate,
+    setHistoryDate,
+    exhausted,
+    jumping,
+    monthOrWeekGrid,
+    yearGrid,
+    title,
+    entryCount,
+    selectedEntries,
+    navigate,
+    selectDay,
+    jumpToAdjacentEntry,
+    openEntry,
+  } = calendar;
   const isCompact = useIsCompact();
 
-  /** Which photos the Photo of the Day dialog is showing, if it is open. */
-  const [photoRequest, setPhotoRequest] = useState<PhotoRequest | undefined>(undefined);
-  /**
-   * Which day the expenses dialog is showing, if it is open.
-   *
-   * The date rather than a boolean, so the dialog cannot outlive the day it was
-   * opened from: closing the day panel clears it, and a reader who opens a
-   * different day gets a dialog keyed to that day rather than a stale total.
-   */
-  const [expensesDate, setExpensesDate] = useState<string | undefined>(undefined);
-  /**
-   * Which cell's "Today in history" dialog is open, if any.
-   *
-   * The date rather than a boolean, for the reason `expensesDate` is one: the
-   * dialog must not outlive the cell it was raised from. Only the month and day
-   * are used — the year is along for the ride so the dialog can name the date
-   * the reader actually pressed.
-   *
-   * Independent of `selectedDate` on purpose. The question is about a month and
-   * a day across every year, not about the open day, so pressing it does not
-   * select the cell and closing the day panel does not close it.
-   */
-  const [historyDate, setHistoryDate] = useState<string | undefined>(undefined);
-  /**
-   * Which direction has already been found to have nothing left, so its button
-   * can go dead rather than re-asking on every press. Cleared by any navigation,
-   * because from a new day the answer may well be different.
-   */
-  const [exhausted, setExhausted] = useState<Partial<Record<AdjacentEntryDirection, boolean>>>({});
-  /** The jump in flight, if any — both buttons wait while one is running. */
-  const [jumping, setJumping] = useState<AdjacentEntryDirection | undefined>(undefined);
-
-  // The three grids come straight from the library; this component never walks a
-  // calendar itself. Memoized because the year scope builds 12 × 42 cells and the
-  // inputs only change on a navigation.
-  const monthOrWeekGrid = useMemo(() => {
-    const options = { anchor, entries, today, selectedDate, categoryColors };
-    if (scope === "week") return buildWeekGrid(options);
-    if (scope === "weeks") return buildRollingGrid(options);
-    if (scope === "month") return buildMonthGrid(options);
-    return undefined;
-  }, [scope, anchor, entries, today, selectedDate, categoryColors]);
-  const yearGrid = useMemo(
-    () =>
-      scope === "year"
-        ? buildYearGrid({ anchor, entries, today, selectedDate, categoryColors })
-        : undefined,
-    [scope, anchor, entries, today, selectedDate, categoryColors],
-  );
 
   /** Whether the grid is on the fullscreen Display stage. */
   const [isDisplay, setIsDisplay] = useState(false);
@@ -209,90 +118,7 @@ export function JournalCalendarView({
     return () => window.clearInterval(timer);
   }, [isDisplay, router]);
 
-  const title = monthOrWeekGrid?.title ?? yearGrid?.title ?? "";
-  const entryCount = monthOrWeekGrid?.entryCount ?? yearGrid?.entryCount ?? 0;
-
-  const selectedEntries = useMemo(
-    () =>
-      selectedDate === undefined
-        ? []
-        : entries
-            .filter((entry) => entry.date === selectedDate)
-            .sort((a, b) => {
-              // Same ordering the cells use: timed first, then by id.
-              if (a.time === "" && b.time === "") return a.id - b.id;
-              if (a.time === "") return 1;
-              if (b.time === "") return -1;
-              return a.time === b.time ? a.id - b.id : a.time.localeCompare(b.time);
-            }),
-    [entries, selectedDate],
-  );
-
-  /** Rewrites the URL's calendar params, dropping the ones left undefined. */
-  function navigate(next: {
-    scope?: JournalCalendarScope;
-    anchor?: string;
-    date?: string | null;
-  }) {
-    const params = new URLSearchParams(searchParams.toString());
-    if (next.scope !== undefined) params.set("scope", next.scope);
-    if (next.anchor !== undefined) params.set("anchor", next.anchor);
-    if (next.date === null) params.delete("date");
-    else if (next.date !== undefined) params.set("date", next.date);
-    // Any move resets the « » buttons: "no earlier entry" was an answer about the
-    // day we were on, and from a different day it may not hold.
-    setExhausted({});
-    router.push(`${pathname}?${params.toString()}`);
-  }
-
-  /**
-   * Clicking a day selects it; clicking the selected day again clears it. A
-   * padding day also moves the anchor, so clicking into next month's tail takes
-   * you there rather than selecting a day you can't see in context.
-   */
-  function selectDay(day: CalendarDay) {
-    if (day.isSelected) {
-      navigate({ date: null });
-      return;
-    }
-    navigate({ date: day.date, ...(day.isCurrentPeriod ? {} : { anchor: day.date }) });
-  }
-
-  /**
-   * Walks to the previous/next day that actually has an entry.
-   *
-   * Starts from the open day when there is one, otherwise the anchor: with
-   * nothing clicked, "next" sensibly means "the next entry after the period I'm
-   * looking at the start of". The search itself is a server round-trip because
-   * the grid only holds this period's entries and the answer may be months away.
-   */
-  async function jumpToAdjacentEntry(direction: AdjacentEntryDirection) {
-    if (jumping !== undefined) return;
-    setJumping(direction);
-    try {
-      const result = await adjacentEntryDateAction(selectedDate ?? anchor, direction);
-      if (result.ok && result.date !== undefined) {
-        // Same move the Jump box makes: land on the day AND open it, because
-        // "go to the next entry" is a request to read it, not just to see its month.
-        navigate({ anchor: result.date, date: result.date });
-        return;
-      }
-      // No entry that way (or the read failed): mark the direction spent so the
-      // button greys out and says why, rather than silently doing nothing.
-      setExhausted((current) => ({ ...current, [direction]: true }));
-    } finally {
-      setJumping(undefined);
-    }
-  }
-
   const cellTitleLimit = isCompact ? CALENDAR_CELL_TITLE_LIMIT_COMPACT : CALENDAR_CELL_TITLE_LIMIT;
-  /**
-   * Opens an entry on its own screen. Not a dialog: the calendar is for finding an
-   * entry, and the full screen is where it is read, edited and linked from.
-   */
-  function openEntry(id: number) {
-    router.push(`/modules/journal/entries/${id}`);
-  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -431,55 +257,14 @@ export function JournalCalendarView({
         />
       ) : null}
 
-      {expensesDate ? (
-        // Keyed by the day, for the reason the photo dialog above is: pressing a
-        // different day's button while one is open must remount rather than
-        // leave the first day's figures under a new heading.
-        <JournalDayExpenses
-          key={expensesDate}
-          date={expensesDate}
-          onClose={() => setExpensesDate(undefined)}
-        />
-      ) : null}
-
-      {historyDate ? (
-        // Keyed by the date, like the two dialogs around it: pressing another
-        // cell's button while one is open must remount rather than leave the
-        // first date's list sitting under a new heading.
-        //
-        // Not drawn from the Display stage — that grid renders no controls at
-        // all, because a dialog raised there would open *behind* the fullscreened
-        // element and be invisible.
-        <JournalOnThisDayDialog
-          key={historyDate}
-          date={historyDate}
-          categoryIcons={categoryIcons}
-          tagIcons={tagIcons}
-          formOptions={mergeFormOptions}
-          taxonomyCombos={taxonomyCombos}
-          canSeeExpense={canSeeExpense}
-          onClose={() => setHistoryDate(undefined)}
-        />
-      ) : null}
-
-      {photoRequest ? (
-        // Keyed by what it is showing, so pressing a different day's button while one
-        // is open remounts the dialog rather than leaving the first scan's results in
-        // place under a new title.
-        <JournalPhotosHost
-          key={photoRequest.kind === "day" ? photoRequest.date : `${photoRequest.from}..${photoRequest.to}`}
-          date={photoRequest.kind === "day" ? photoRequest.date : undefined}
-          range={
-            photoRequest.kind === "range"
-              ? { from: photoRequest.from, to: photoRequest.to }
-              : undefined
-          }
-          // The button press WAS the "go and look" instruction here, unlike the entry
-          // card where the card renders whether or not anyone wants photos.
-          autoLookup
-          onClose={() => setPhotoRequest(undefined)}
-        />
-      ) : null}
+      <JournalCalendarOverlays
+        calendar={calendar}
+        categoryIcons={categoryIcons}
+        tagIcons={tagIcons}
+        mergeFormOptions={mergeFormOptions}
+        taxonomyCombos={taxonomyCombos}
+        canSeeExpense={canSeeExpense}
+      />
     </div>
   );
 }
@@ -940,20 +725,6 @@ function JumpIcon() {
 /** Which grid shape a MonthGrid is drawing — decides cell height and day labels. */
 type GridVariant = "month" | "week" | "weeks";
 
-/**
- * The dot class for each tint key. Spelled out, not interpolated: Tailwind and the
- * CSS bundle are scanned as source text, so `clip-tint-${key}` would never be
- * emitted. `""` is the default dot, which `.tint-dot` draws in the theme accent.
- */
-const DOT_CLASS = {
-  "": "tint-dot",
-  rose: "tint-dot clip-tint-rose",
-  amber: "tint-dot clip-tint-amber",
-  sage: "tint-dot clip-tint-sage",
-  ocean: "tint-dot clip-tint-ocean",
-  indigo: "tint-dot clip-tint-indigo",
-  slate: "tint-dot clip-tint-slate",
-} satisfies Record<TintColor | "", string>;
 
 function MonthGrid({
   weeks,
@@ -1251,18 +1022,6 @@ function DayCell({
 
 // --- Year grid ---------------------------------------------------------------
 
-/**
- * The colour for each heat level, indexed 0–CALENDAR_HEAT_LEVELS (so one more
- * entry than there are levels). Shared by the day squares and the legend, so the
- * two can't show different scales.
- */
-const HEAT_SHADES: readonly string[] = [
-  "bg-paper",
-  "bg-brass-soft",
-  "bg-brass/40",
-  "bg-brass/70",
-  "bg-brass",
-];
 
 /**
  * "Less ▢▢▢▢▢ More" under the year grid. Because the scale is relative to the
@@ -1413,124 +1172,24 @@ function DayEntriesPanel({
   /** Raises "In history on …" for this day's month and day, across every year. */
   onOpenHistory: () => void;
 }) {
-  const router = useRouter();
-  /** The row whose Delete was pressed, if the confirmation is open. */
-  const [deleting, setDeleting] = useState<JournalEntry | undefined>(undefined);
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [error, setError] = useState<string | undefined>(undefined);
-  const [notice, setNotice] = useState("");
-
-  // Bulk selection. Ids, not rows: the rows are props that change on every
-  // refresh, and `selectedRows` below re-derives from them so an entry that was
-  // just deleted drops out of the selection by itself.
-  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  // The target state, not a toggle — Lock and Unlock are two buttons.
-  const [confirmLock, setConfirmLock] = useState<{ isLocked: boolean } | undefined>(undefined);
-  const [isBulkBusy, setIsBulkBusy] = useState(false);
-  const selectedRows = entries.filter((entry) => selectedIds.has(entry.id));
-  const allSelected = entries.length > 0 && selectedRows.length === entries.length;
-  const clearSelection = () => setSelectedIds(new Set());
-  // The `keepSelectionAfterBulkAction` preference: with it on, a finished bulk
-  // action leaves the ticks. Deleted rows still drop out — `selectedRows` is
-  // derived from the current `entries`. The Clear button always clears.
-  const keepSelection = mergeFormOptions.preferences.keepSelectionAfterBulkAction;
-  const clearAfterBulk = () => {
-    if (!keepSelection) clearSelection();
-  };
-
-  // The bulk actions hand back a re-read of a grid's rows for a scope. The
-  // calendar has no such grid — its rows are props — so the scope is only the
-  // cheapest valid one and the result is ignored in favour of router.refresh().
-  const refreshScope = (): BulkRefreshScope => ({ tab: "main", filter: emptyFilter() });
-
-  const merging = useJournalMerge({
-    scope: refreshScope,
-    applyRows: (_rows, message) => {
-      setNotice(message);
-      router.refresh();
-    },
+  const selection = useJournalDaySelection({ entries, mergeFormOptions });
+  const {
+    isDeleting,
+    error,
     setError,
-    setNotice,
-    setBusy: setIsBulkBusy,
-    keepSelection,
-  });
-
-  function toggleEntry(id: number) {
-    setSelectedIds((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }
-
-  async function runBulkDelete() {
-    setIsBulkBusy(true);
-    setError(undefined);
-    try {
-      const result = await deleteJournalEntriesAction(
-        selectedRows.map((entry) => entry.id),
-        refreshScope(),
-      );
-      setConfirmDelete(false);
-      if (!result.ok) {
-        setError(result.error ?? "Failed to delete the selected entries.");
-        return;
-      }
-      clearAfterBulk();
-      setNotice(result.message ?? "Entries deleted.");
-      router.refresh();
-    } finally {
-      setIsBulkBusy(false);
-    }
-  }
-
-  async function runBulkLock(isLocked: boolean) {
-    setIsBulkBusy(true);
-    setError(undefined);
-    try {
-      const result = await bulkLockJournalEntriesAction(
-        selectedRows.map((entry) => entry.id),
-        isLocked,
-        refreshScope(),
-      );
-      setConfirmLock(undefined);
-      if (!result.ok) {
-        setError(result.error ?? "Failed to update the selected entries.");
-        return;
-      }
-      clearAfterBulk();
-      setNotice(result.message ?? "Entries updated.");
-      router.refresh();
-    } finally {
-      setIsBulkBusy(false);
-    }
-  }
-
-  /**
-   * Recycles the entry, then re-reads the period from the server.
-   *
-   * `router.refresh()` rather than dropping the row from a local copy: this
-   * view holds no entry state of its own — the grid cells, the counts in the
-   * toolbar and this list are all derived from the `entries` prop — so patching
-   * one list would leave the deleted entry's title sitting in its calendar cell.
-   */
-  async function handleDelete(entry: JournalEntry) {
-    setIsDeleting(true);
-    setError(undefined);
-    try {
-      const result = await recycleJournalEntryAction(entry.id);
-      if (!result.ok) {
-        setError(result.error);
-        return;
-      }
-      setDeleting(undefined);
-      router.refresh();
-    } finally {
-      setIsDeleting(false);
-    }
-  }
+    notice,
+    selectedIds,
+    setSelectedIds,
+    isBulkBusy,
+    setDeleting,
+    setConfirmDelete,
+    setConfirmLock,
+    selectedRows,
+    allSelected,
+    clearSelection,
+    merging,
+    toggleEntry,
+  } = selection;
 
   return (
     <div className="rounded-xl border border-line bg-paper-raised p-4">
@@ -1782,119 +1441,7 @@ function DayEntriesPanel({
         </ul>
       ) : null}
 
-      <JournalMergeDialogs
-        merge={merging.merge}
-        cleanup={merging.cleanup}
-        formOptions={mergeFormOptions}
-        isBusy={isBulkBusy}
-        onMergeClose={merging.close}
-        onSavingChange={setIsBulkBusy}
-        onMergeSaved={(saved) => void merging.handleSaved(saved)}
-        onCleanupKeep={merging.keep}
-        onCleanupDelete={(sourceIds) => void merging.runCleanup(sourceIds)}
-      />
-
-      {confirmDelete && (
-        <BulkConfirm
-          title="Delete these entries?"
-          description="They move to the recycle bin under Data Management, and can be restored from there."
-          count={selectedRows.length}
-          noun={{ one: "entry", many: "entries" }}
-          caveat={
-            selectedRows.some((entry) => entry.isLocked) ? (
-              <>
-                Some of these are <span className="text-ink">locked</span>. They move to the bin
-                too, still locked — restoring one brings it back locked.
-              </>
-            ) : undefined
-          }
-          confirmLabel="Delete"
-          isBusy={isBulkBusy}
-          onCancel={() => setConfirmDelete(false)}
-          onConfirm={() => void runBulkDelete()}
-        />
-      )}
-
-      {confirmLock && (
-        <BulkConfirm
-          title={confirmLock.isLocked ? "Lock these entries?" : "Unlock these entries?"}
-          description={
-            confirmLock.isLocked
-              ? "A locked entry can't be edited or deleted on its own screen until it is unlocked."
-              : "Unlocking makes these entries editable again."
-          }
-          count={selectedRows.length}
-          noun={{ one: "entry", many: "entries" }}
-          caveat={(() => {
-            const unchanged = selectedRows.filter(
-              (entry) => entry.isLocked === confirmLock.isLocked,
-            ).length;
-            if (unchanged === 0) return undefined;
-            return (
-              <>
-                {unchanged === 1 ? "1 is" : `${unchanged} are`} already{" "}
-                {confirmLock.isLocked ? "locked" : "unlocked"} and will be left alone.
-              </>
-            );
-          })()}
-          confirmLabel={confirmLock.isLocked ? "Lock" : "Unlock"}
-          tone="primary"
-          isBusy={isBulkBusy}
-          onCancel={() => setConfirmLock(undefined)}
-          onConfirm={() => void runBulkLock(confirmLock.isLocked)}
-        />
-      )}
-
-      {deleting && (
-        <Modal
-          title="Delete this entry?"
-          // The title an encrypted entry can't show is replaced by the
-          // placeholder: naming the row is the point of this dialog, and a
-          // blank description would leave the reader guessing which one.
-          description={
-            deleting.isEncrypted
-              ? ENCRYPTED_TITLE_PLACEHOLDER
-              : deleting.title.trim() === ""
-                ? "(untitled)"
-                : deleting.title
-          }
-          isBusy={isDeleting}
-          onClose={() => setDeleting(undefined)}
-          footer={
-            <>
-              <Button
-                variant="secondary"
-                disabled={isDeleting}
-                onClick={() => setDeleting(undefined)}
-              >
-                Cancel
-              </Button>
-              <Button
-                variant="danger"
-                disabled={isDeleting}
-                onClick={() => void handleDelete(deleting)}
-              >
-                {isDeleting ? "Deleting…" : "Delete"}
-              </Button>
-            </>
-          }
-        >
-          <p className="text-sm text-ink">
-            {formatCalendarDayHeading(deleting.date)}
-            {deleting.time === "" ? "" : ` at ${deleting.time.slice(0, 5)}`}
-          </p>
-          <p className="mt-2 text-sm text-muted">
-            It moves to the recycle bin and can be restored from Data Management → Recycle
-            Bin.
-          </p>
-          {deleting.isLocked && (
-            <p className="mt-2 text-sm text-muted">
-              This entry is <span className="text-ink">locked</span>. It moves to the bin with the
-              lock intact, so restoring it brings it back locked.
-            </p>
-          )}
-        </Modal>
-      )}
+      <JournalDaySelectionDialogs selection={selection} mergeFormOptions={mergeFormOptions} />
     </div>
   );
 }
