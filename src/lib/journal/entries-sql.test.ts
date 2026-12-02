@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildEntriesSql, describeEntriesSql, inlineSqlParams } from "./entries-sql";
-import { SUBSTANTIAL_MIN_WORDS } from "./body-length";
+import { DEFAULT_SUBSTANTIAL_MIN_WORDS } from "./body-length";
 import type { JournalFilter } from "./types";
 
 const EMPTY: JournalFilter = { join: "AND", groups: [] };
@@ -36,7 +36,11 @@ describe("buildEntriesSql", () => {
     const substantial = buildEntriesSql(EMPTY, 500, "substantial");
     expect(substantial.sql).toContain("WHERE (length(trim(e.content)) > 0");
     expect(substantial.sql).toContain("e.is_encrypted = 0");
-    expect(substantial.params.__minSpaces).toBe(SUBSTANTIAL_MIN_WORDS);
+    expect(substantial.params.__minSpaces).toBe(DEFAULT_SUBSTANTIAL_MIN_WORDS);
+  });
+
+  it("binds the Preferences threshold when one is passed", () => {
+    expect(buildEntriesSql(EMPTY, 500, "substantial", 30).params.__minSpaces).toBe(30);
   });
 
   it("ANDs the body-length term onto the filter rather than merging it", () => {

@@ -37,6 +37,7 @@ import { journalPersonsCommand } from "./journal-persons";
 import { journalCloneCommand } from "./journal-clone";
 import { journalBulkEditCommand } from "./journal-bulk-edit";
 import { journalSameDateCommand } from "./journal-same-date";
+import { journalRandomCommand } from "./journal-random";
 import { journalTaxonomyCommand } from "./journal-taxonomy";
 import { journalTopicsCommand } from "./journal-topics";
 import { journalReportsCommand } from "./journal-reports";
@@ -121,6 +122,7 @@ const commands: Record<string, Command> = {
   "journal-combos": journalCombosCommand,
   "journal-persons": journalPersonsCommand,
   "journal-same-date": journalSameDateCommand,
+  "journal-random": journalRandomCommand,
   "journal-taxonomy": journalTaxonomyCommand,
   "journal-topics": journalTopicsCommand,
   "journal-reports": journalReportsCommand,

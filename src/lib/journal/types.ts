@@ -587,6 +587,12 @@ export interface JournalPreferences {
    * are shown.
    */
   topWordLimit: number;
+  /**
+   * How many words an entry's body must **exceed** to count as substantial —
+   * the rule behind both the Entries browser's Substantial Entries tab and the
+   * home screen's Random Journal card. Whole, 1..1000; ten when never set.
+   */
+  substantialMinWords: number;
 }
 
 // --- Prefill templates -------------------------------------------------------

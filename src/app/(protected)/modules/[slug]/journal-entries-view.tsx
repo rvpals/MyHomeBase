@@ -70,7 +70,6 @@ import type { JournalPreferences, JournalPrefillTemplate } from "@/lib/journal";
 import {
   // The threshold is read from lib rather than written as "10" in the copy, so
   // the sentence can't drift from the condition the SQL actually applies.
-  SUBSTANTIAL_MIN_WORDS,
   describeFilter,
   emptyFilter,
   type JournalBodyScope,
@@ -1012,7 +1011,8 @@ function EntriesTab({
             on screen to say it was considered. */}
         {bodyScope === "substantial" && (
           <p className="mb-3 text-xs text-muted">
-            Entries whose body runs to more than {SUBSTANTIAL_MIN_WORDS} words. Encrypted
+            Entries whose body runs to more than {preferences.substantialMinWords} words (set in
+            Journal → Preferences). Encrypted
             entries are never listed here — a sealed body can&rsquo;t be measured.
           </p>
         )}

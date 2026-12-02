@@ -35,9 +35,10 @@ export function buildEntriesSql(
   filter: JournalFilter,
   limit: number,
   bodyScope: JournalBodyScope = "all",
+  minWords?: number,
 ): EntriesSql {
   const compiled = buildFilterSql(filter);
-  const body = buildBodyLengthSql(bodyScope);
+  const body = buildBodyLengthSql(bodyScope, minWords);
 
   // No WHERE at all when nothing narrows, rather than a synthetic `1=1` — an
   // empty filter is a real state ("All entries") and this keeps the query the
@@ -102,7 +103,8 @@ export function describeEntriesSql(
   filter: JournalFilter,
   limit: number,
   bodyScope: JournalBodyScope = "all",
+  minWords?: number,
 ): string {
-  const { sql, params } = buildEntriesSql(filter, limit, bodyScope);
+  const { sql, params } = buildEntriesSql(filter, limit, bodyScope, minWords);
   return inlineSqlParams(sql, params);
 }

@@ -54,6 +54,7 @@ alongside its row here.
 | [`journal-calendar`](#journal-calendar) | read | no |
 | [`journal-clone`](#journal-clone) | read (writes with `new`) | no |
 | [`journal-same-date`](#journal-same-date) | read (writes with `--delete`, `--lock`, or `--merge --save`) | no |
+| [`journal-random`](#journal-random) | read | no |
 | [`browse-sqlite`](#browse-sqlite) | read + write | no |
 | [`browse-csv`](#browse-csv) | read + write | no |
 | [`journal-taxonomy`](#journal-taxonomy) | read (writes with `--unused --delete`, or `--merge --apply`) | no |
@@ -589,6 +590,30 @@ the graph the Topics screen opens on, and the way to check the edges without dra
 them. `show` prints a summary line, then the episodes with their entries, then what the
 topic travels with. When body matching is off and would have found more, it says how
 many.
+
+---
+
+## `journal-random`
+
+The home screen's Random Journal card from the terminal: one substantial entry picked at
+random by the same library call (`pickRandomSubstantialEntry`) the card and its reroll
+make. Log and encrypted entries are never picked.
+
+```
+npm run cli -- journal-random
+npm run cli -- journal-random --min-words 40
+npm run cli -- journal-random --exclude 123
+```
+
+**Input**
+
+| Flag | Type | Required | Notes |
+|---|---|---|---|
+| `--min-words` | number | no | an entry must have **more than** this many words. Defaults to Journal → Preferences → Substantial entry (10 if unset). Not saved |
+| `--exclude` | entry id | no | don't pick this entry unless it is the only one — the card's "pick another" |
+
+**Output:** the entry's id, date, title, categories and full body, or
+`No entries longer than N words.`
 
 ---
 

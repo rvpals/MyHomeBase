@@ -285,14 +285,20 @@ export {
   type JournalLockScope,
 } from "./journal";
 // The Entries browser's "Substantial Entries" tab — entries whose body runs to
-// more than ten words. Not a filter-language field; see body-length.ts on why.
+// more than the Preferences threshold (default ten words). Not a filter-language
+// field; see body-length.ts on why.
 export {
-  SUBSTANTIAL_MIN_WORDS,
+  DEFAULT_SUBSTANTIAL_MIN_WORDS,
+  MAX_SUBSTANTIAL_MIN_WORDS,
+  MIN_SUBSTANTIAL_MIN_WORDS,
   buildBodyLengthSql,
+  clampSubstantialMinWords,
   countBodyWords,
   isSubstantialBody,
   type JournalBodyScope,
 } from "./body-length";
+// The home screen's Random Journal card — one substantial entry at random.
+export { pickRandomSubstantialEntry, type RandomJournalEntryReader } from "./random-entry";
 // The Entries grid's "Show SQL": the statement findEntries runs, rendered for a
 // reader. Display only — see entries-sql.ts.
 export { buildEntriesSql, describeEntriesSql, inlineSqlParams } from "./entries-sql";

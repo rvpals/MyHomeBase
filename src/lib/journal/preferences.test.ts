@@ -39,6 +39,7 @@ describe("resolveJournalPreferences", () => {
       topicEpisodeGapDays: 14,
       excludedWords: [],
       topWordLimit: 10,
+      substantialMinWords: 10,
       contentTextureId: null,
       contentTextureOpacity: 0.1,
       contentTextColor: null,
@@ -65,6 +66,7 @@ describe("resolveJournalPreferences", () => {
       topicEpisodeGapDays: 14,
       excludedWords: [],
       topWordLimit: 10,
+      substantialMinWords: 10,
       contentTextureId: null,
       contentTextureOpacity: 0.1,
       contentTextColor: null,
@@ -100,6 +102,7 @@ describe("journalPreferencesToEntries", () => {
       topicEpisodeGapDays: 14,
       excludedWords: ["Beach", "picnic"],
       topWordLimit: 10,
+      substantialMinWords: 10,
       contentTextureId: null,
       contentTextureOpacity: 0.1,
       contentTextColor: null,
@@ -122,6 +125,7 @@ describe("journalPreferencesToEntries", () => {
       topicEpisodeGapDays: 14,
       excludedWords: [],
       topWordLimit: 10,
+      substantialMinWords: 10,
       contentTextureId: null,
       contentTextureOpacity: 0.1,
       contentTextColor: null,
@@ -146,6 +150,7 @@ describe("journalPreferencesToEntries", () => {
       topicEpisodeGapDays: 14,
       excludedWords: [],
       topWordLimit: 10,
+      substantialMinWords: 10,
       contentTextureId: null,
       contentTextureOpacity: 0.1,
       contentTextColor: null,
@@ -176,6 +181,7 @@ describe("journalPreferencesToEntries", () => {
       // separator handling is exercised as well.
       excludedWords: ["the", "and"],
       topWordLimit: 10,
+      substantialMinWords: 10,
       // Non-default for the same reason as the three above: a round-trip
       // through `null` would also pass if the field were dropped entirely.
       contentTextureId: 7,
@@ -216,6 +222,7 @@ describe("journalPreferencesToEntries", () => {
         topicEpisodeGapDays: 14,
         excludedWords: [],
         topWordLimit: 10,
+        substantialMinWords: 10,
         contentTextureId: null,
         contentTextureOpacity: 0.1,
         contentTextColor: null,
@@ -237,6 +244,7 @@ describe("journalPreferencesToEntries", () => {
       topicEpisodeGapDays: 14,
       excludedWords: [],
       topWordLimit: 10,
+      substantialMinWords: 10,
       contentTextureId: null,
       contentTextureOpacity: 0.1,
       contentTextColor: null,
@@ -310,6 +318,7 @@ describe("handwriting size", () => {
       topicEpisodeGapDays: 14,
       excludedWords: [],
       topWordLimit: 10,
+      substantialMinWords: 10,
       contentTextureId: null,
       contentTextureOpacity: 0.1,
       contentTextColor: null,
@@ -395,6 +404,7 @@ describe("topic episode gap days", () => {
       topicEpisodeGapDays: 30,
       excludedWords: [],
       topWordLimit: 10,
+      substantialMinWords: 10,
       contentTextureId: null,
       contentTextureOpacity: 0.1,
       contentTextColor: null,
@@ -459,6 +469,7 @@ describe("top word limit", () => {
         topicEpisodeGapDays: 14,
         excludedWords: [],
         topWordLimit: limit,
+        substantialMinWords: 10,
         contentTextureId: null,
         contentTextureOpacity: 0.1,
         contentTextColor: null,
@@ -488,6 +499,7 @@ describe("top word limit", () => {
         topicEpisodeGapDays: 14,
         excludedWords: [],
         topWordLimit: limit,
+        substantialMinWords: 10,
         contentTextureId: null,
         contentTextureOpacity: 0.1,
         contentTextColor: null,
@@ -514,6 +526,7 @@ describe("top word limit", () => {
       topicEpisodeGapDays: 14,
       excludedWords: [],
       topWordLimit: 42,
+      substantialMinWords: 10,
       contentTextureId: null,
       contentTextureOpacity: 0.1,
       contentTextColor: null,
@@ -522,6 +535,41 @@ describe("top word limit", () => {
     });
     const settings = entries.map((entry) => setting(entry.key, entry.value));
     expect(resolveJournalPreferences(settings).topWordLimit).toBe(42);
+  });
+});
+
+describe("substantial min words", () => {
+  const key = JOURNAL_SETTING_KEYS.substantialMinWords;
+
+  it("defaults to ten when no row is stored, or the row is blank or junk", () => {
+    expect(resolveJournalPreferences([]).substantialMinWords).toBe(10);
+    for (const stored of ["", "  ", "lots", "7.5"]) {
+      expect(
+        resolveJournalPreferences([setting(key, stored)]).substantialMinWords,
+        `stored ${JSON.stringify(stored)}`,
+      ).toBe(10);
+    }
+  });
+
+  it("reads a stored whole number and clamps a hand-edited one", () => {
+    expect(resolveJournalPreferences([setting(key, "40")]).substantialMinWords).toBe(40);
+    expect(resolveJournalPreferences([setting(key, "0")]).substantialMinWords).toBe(1);
+    expect(resolveJournalPreferences([setting(key, "50000")]).substantialMinWords).toBe(1000);
+  });
+
+  it("always writes the row, clamped, and round-trips", () => {
+    const base = resolveJournalPreferences([]);
+    const written = (value: number) =>
+      journalPreferencesToEntries({ ...base, substantialMinWords: value }).find(
+        (entry) => entry.key === key,
+      )?.value;
+    expect(written(10)).toBe("10");
+    expect(written(0)).toBe("1");
+    expect(written(25.7)).toBe("25");
+
+    const entries = journalPreferencesToEntries({ ...base, substantialMinWords: 33 });
+    const settings = entries.map((entry) => setting(entry.key, entry.value));
+    expect(resolveJournalPreferences(settings).substantialMinWords).toBe(33);
   });
 });
 
@@ -589,6 +637,7 @@ describe("review before calendar import", () => {
         // non-empty value here would only add noise to what it asserts.
         excludedWords: [],
         topWordLimit: 10,
+        substantialMinWords: 10,
         contentTextureId: null,
         contentTextureOpacity: 0.1,
         contentTextColor: null,
@@ -692,6 +741,7 @@ describe("content background texture", () => {
       topicEpisodeGapDays: 14,
       excludedWords: [],
       topWordLimit: 10,
+      substantialMinWords: 10,
       contentTextureId: null,
       contentTextureOpacity: 0.1,
       contentTextColor: null,
@@ -785,6 +835,7 @@ describe("content text color", () => {
       topicEpisodeGapDays: 14,
       excludedWords: [],
       topWordLimit: 10,
+      substantialMinWords: 10,
       contentTextureId: null,
       contentTextureOpacity: 0.1,
       contentTextColor: null,
@@ -841,6 +892,7 @@ describe("content texture strength", () => {
       topicEpisodeGapDays: 14,
       excludedWords: [],
       topWordLimit: 10,
+      substantialMinWords: 10,
       contentTextureId: null,
       contentTextureOpacity: 2.5,
       contentTextColor: null,
@@ -899,6 +951,7 @@ describe("content font and size", () => {
       topicEpisodeGapDays: 14,
       excludedWords: [],
       topWordLimit: 10,
+      substantialMinWords: 10,
       contentTextureId: null,
       contentTextureOpacity: 0.1,
       contentTextColor: null,

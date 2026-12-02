@@ -44,6 +44,9 @@ describe("resolveHomeWidgets", () => {
     // catalogue position — immediately before `dailyQuote`, the first card that
     // follows it in the catalogue and is present here.
     expect(widgets.map((widget) => widget.id)).toEqual([
+      // `randomJournal` is absent and its catalogue successor `stockGlance` was
+      // stored first, so it is anchored immediately before it — at the front.
+      "randomJournal",
       "stockGlance",
       "carousel",
       "systems",
@@ -95,6 +98,7 @@ describe("resolveHomeWidgets", () => {
       "myShortcuts",
       "dailyQuote",
       "todayInHistory",
+      "randomJournal",
       "stockGlance",
       "todo",
       "photoAlbums",
@@ -131,7 +135,7 @@ describe("homeWidgetsToValue", () => {
 
   it("marks hidden cards with a hyphen and leaves visible ones bare", () => {
     expect(homeWidgetsToValue(toggleHomeWidget(defaultHomeWidgets(), "dailyQuote"))).toBe(
-      "carousel,systems,myShortcuts,-dailyQuote,todayInHistory,stockGlance,todo,photoAlbums",
+      "carousel,systems,myShortcuts,-dailyQuote,todayInHistory,randomJournal,stockGlance,todo,photoAlbums",
     );
   });
 
@@ -226,8 +230,9 @@ describe("visibleHomeWidgets", () => {
       "carousel",
       "systems",
       "myShortcuts",
-      "stockGlance",
       "todayInHistory",
+      "stockGlance",
+      "randomJournal",
       "todo",
       "photoAlbums",
     ]);

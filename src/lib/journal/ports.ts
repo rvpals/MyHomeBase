@@ -164,9 +164,15 @@ export interface JournalRepository {
    * the Entries browser's "Substantial Entries" tab. It is a separate argument
    * rather than a condition inside `filter` because the filter schema drops
    * fields outside its allowlist; see the note at the top of body-length.ts.
-   * Omitted or `"all"` adds nothing.
+   * Omitted or `"all"` adds nothing. `minWords` is the Preferences threshold
+   * (`substantial_min_words`); omitted means the shipped default of ten.
    */
-  findEntries(filter: JournalFilter, limit: number, bodyScope?: JournalBodyScope): JournalEntry[];
+  findEntries(
+    filter: JournalFilter,
+    limit: number,
+    bodyScope?: JournalBodyScope,
+    minWords?: number,
+  ): JournalEntry[];
   /**
    * The statement `findEntries` would run for these arguments, with its
    * parameters inlined for display. Backs the Entries grid's "Show SQL" dialog.
@@ -174,7 +180,12 @@ export interface JournalRepository {
    * **Never prepare the result** — it is a rendering of the query, not a
    * parameterised one. Both come from the same builder, so they cannot drift.
    */
-  findEntriesSql(filter: JournalFilter, limit: number, bodyScope?: JournalBodyScope): string;
+  findEntriesSql(
+    filter: JournalFilter,
+    limit: number,
+    bodyScope?: JournalBodyScope,
+    minWords?: number,
+  ): string;
   getEntryById(id: number): JournalEntry | undefined;
   /**
    * The entries immediately older and newer than `entryId` in (entry_date,

@@ -54,6 +54,7 @@ import { deps } from "@/lib/wiring";
 // categories/tags above.
 import { listLocationCategories, listLocationTags } from "@/lib/sys-locations";
 import { JournalEntriesView } from "./journal-entries-view";
+import { configuredSubstantialMinWords } from "./journal-substantial";
 
 /** Matches ENTRIES_RESULT_LIMIT in journal-actions.ts, so the first render and a
  *  later filtered re-query are capped the same way. */
@@ -173,9 +174,13 @@ export function JournalEntriesPanel({
   // subset of the first 500 rather than the first 500 substantial. The
   // body-length condition rides beside the filter rather than inside it,
   // because the filter schema would drop it; see src/lib/journal/body-length.ts.
+  // The threshold is Journal → Preferences → Substantial entry, read here on the
+  // server like the scopes, so the tab and the home screen's Random Journal card
+  // agree on what counts.
+  const substantialMinWords = configuredSubstantialMinWords();
   const substantialEntries = queryError
     ? []
-    : findEntries(deps.journalRepo, scopedFilter, ENTRIES_LIMIT, "substantial");
+    : findEntries(deps.journalRepo, scopedFilter, ENTRIES_LIMIT, "substantial", substantialMinWords);
 
   // The Log tab's first page. It used to be `listLogEntries` — the whole
   // unfiltered Log list — because that tab was the old /modules/journal/log
@@ -201,7 +206,13 @@ export function JournalEntriesPanel({
   // here." Trailing comments keep it runnable.
   const sqlFor = (filterForTab: JournalFilter, bodyScope: "all" | "substantial" = "all") => {
     if (!canRunSql) return undefined;
-    const statement = entriesSql(deps.journalRepo, filterForTab, ENTRIES_LIMIT, bodyScope);
+    const statement = entriesSql(
+      deps.journalRepo,
+      filterForTab,
+      ENTRIES_LIMIT,
+      bodyScope,
+      substantialMinWords,
+    );
     if (!queryError) return statement;
     return [
       statement,

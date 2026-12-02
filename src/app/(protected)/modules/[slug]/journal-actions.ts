@@ -86,6 +86,7 @@ import { deps } from "@/lib/wiring";
 import { requireModuleAccess } from "../../require-access";
 import { diagnosePhotoArchive, type PhotoArchiveDiagnosis } from "@/lib/journal-photos";
 import { configuredPhotoRoot, isPhotoRootFromSetting } from "./journal-photo-root";
+import { configuredSubstantialMinWords } from "./journal-substantial";
 
 
 const JOURNAL_MODULE_PATH = "/modules/journal";
@@ -810,6 +811,9 @@ export async function findJournalEntriesAction(
     // Built once and used for both the read and the display, so the statement
     // the reader is shown is the one their rows came from.
     const scoped = withLockedCondition(withLogCondition(filter, scope), lockScope);
+    // Read on the server from Preferences, never taken from the client, for the
+    // reason the scopes above are applied here.
+    const minWords = configuredSubstantialMinWords();
     return {
       ok: true,
       entries: findEntries(
@@ -819,9 +823,10 @@ export async function findJournalEntriesAction(
         // Not a filter condition — it rides alongside, because the filter schema
         // would drop it. See body-length.ts.
         bodyScope,
+        minWords,
       ),
       sql: (await canShowJournalSql())
-        ? entriesSql(deps.journalRepo, scoped, ENTRIES_RESULT_LIMIT, bodyScope)
+        ? entriesSql(deps.journalRepo, scoped, ENTRIES_RESULT_LIMIT, bodyScope, minWords)
         : undefined,
     };
   } catch (error) {

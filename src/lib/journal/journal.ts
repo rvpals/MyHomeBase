@@ -136,6 +136,7 @@ export function findEntries(
   filter: JournalFilter,
   limit = 200,
   bodyScope: JournalBodyScope = "all",
+  minWords?: number,
 ): JournalEntry[] {
   if (!Number.isInteger(limit) || limit <= 0) {
     throw new Error(`findEntries: limit must be a positive integer, got ${limit}.`);
@@ -144,7 +145,7 @@ export function findEntries(
   // the parse below drops any condition outside the schema's allowlist, so a
   // body-length condition inside the filter would vanish here without a word.
   // See the note at the top of body-length.ts.
-  return repo.findEntries(journalFilterSchema.parse(filter), limit, bodyScope);
+  return repo.findEntries(journalFilterSchema.parse(filter), limit, bodyScope, minWords);
 }
 
 /**
@@ -161,11 +162,12 @@ export function entriesSql(
   filter: JournalFilter,
   limit = 200,
   bodyScope: JournalBodyScope = "all",
+  minWords?: number,
 ): string {
   if (!Number.isInteger(limit) || limit <= 0) {
     throw new Error(`entriesSql: limit must be a positive integer, got ${limit}.`);
   }
-  return repo.findEntriesSql(journalFilterSchema.parse(filter), limit, bodyScope);
+  return repo.findEntriesSql(journalFilterSchema.parse(filter), limit, bodyScope, minWords);
 }
 
 /**

@@ -21,7 +21,7 @@ import { listClasses, pickTopClasses } from "@/lib/attendance";
 import { DEFAULT_HOME_COLUMNS } from "@/lib/home-layout";
 import { groupModulesBySystem, type HomeSystemId } from "@/lib/home-systems";
 import { pickRandomRecipes } from "@/lib/household";
-import { listRecentEntries, listTodayInHistory } from "@/lib/journal";
+import { listRecentEntries, listTodayInHistory, pickRandomSubstantialEntry } from "@/lib/journal";
 import { listTopPlayedTracks } from "@/lib/music";
 import { listPendingPopupMessages } from "@/lib/messages";
 import { listModules } from "@/lib/modules";
@@ -61,6 +61,9 @@ import { PAGE_CONTAINER } from "./page-container";
 import { MonitorPopup } from "./monitor-popup";
 import { StartupMessage } from "./startup-message";
 import { SuspiciousVisitAlert } from "./suspicious-visit-alert";
+import { RandomJournalWidget } from "./random-journal-widget";
+import { toRandomJournalCard } from "./random-journal-card";
+import { configuredSubstantialMinWords } from "./modules/[slug]/journal-substantial";
 import { TodayInHistoryWidget } from "./today-in-history-widget";
 import { TodoWidget } from "./todo-widget";
 
@@ -203,6 +206,17 @@ export default async function Home({
   // a glance which module the numbers belong to. Undefined when the module is
   // hidden or not granted, in which case the card simply shows no glyph.
   const journalModule = modules.find((appModule) => appModule.slug === JOURNAL_MODULE_SLUG);
+
+  // The Random Journal card, on the TODO card's rule: only for someone who can open the
+  // Journal (it shows whole entry text), and read only once that's true. A fresh pick on
+  // every landing, like Daily Quote. The threshold is Journal → Preferences, the same
+  // number the Entries browser's Substantial Entries tab uses.
+  const randomJournalMinWords =
+    journalModule && shows("randomJournal") ? configuredSubstantialMinWords() : undefined;
+  const randomJournalEntry =
+    randomJournalMinWords !== undefined
+      ? pickRandomSubstantialEntry(deps.journalRepo, randomJournalMinWords)
+      : undefined;
 
   // The TODO card, on the same rule as Daily Glance: shown only to someone who can open
   // the module that owns these rows. `modules` is already access-filtered, so testing it
@@ -415,6 +429,9 @@ export default async function Home({
     myShortcuts: Boolean(currentUser),
     dailyQuote: Boolean(quote),
     todayInHistory: true,
+    // True once the Journal is granted, even with nothing substantial yet: the card's
+    // empty state names the threshold, which is the one thing to change.
+    randomJournal: randomJournalMinWords !== undefined,
     stockGlance: positions.length > 0,
     // Always true once the module is granted, like My Shortcuts and unlike Daily
     // Quote: a household with no lists yet gets the card's empty state pointing at
@@ -622,6 +639,24 @@ export default async function Home({
                     node: (
                       <TodayInHistoryWidget
                         todayInHistory={todayInHistory}
+                        icon={journalModule?.icon}
+                      />
+                    ),
+                  },
+                ];
+              case "randomJournal":
+                // Re-tested for the same reason as TODO above.
+                if (randomJournalMinWords === undefined) return [];
+                return [
+                  {
+                    id,
+                    label: "Random Journal",
+                    node: (
+                      <RandomJournalWidget
+                        initialCard={
+                          randomJournalEntry ? toRandomJournalCard(randomJournalEntry) : null
+                        }
+                        minWords={randomJournalMinWords}
                         icon={journalModule?.icon}
                       />
                     ),

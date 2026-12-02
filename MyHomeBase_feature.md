@@ -37,7 +37,9 @@ The shell, the chrome and the services every module sits on.
   Cards are closable, and a card's title launches its module.
 - **Built-in cards** — Random Photo (drawn from the archive, captioned with the photo's
   age), Clock with local weather, a handwritten Daily Quote, My Shortcuts, Daily Glance,
-  journal search, Pinned and Recently Edited entries, TODO lists, and per-module cards.
+  journal search, Pinned and Recently Edited entries, Random Journal (one substantial entry
+  at random, with a pick-another button; "substantial" is the word count set in Journal →
+  Preferences), TODO lists, and per-module cards.
 - **Module carousel**: a grid on desktop, coverflow on phones, with per-module artwork.
 - **MyHomeBase Control Center card**: every module you can open, grouped by what it is for — Money, Journal & Notes, Household, Media, Classroom, Workbench — as tinted panels, with Everything else catching any module no grouping claims. Money shows today’s portfolio move with its top gainers and losers and a **T-Bill** row beside Investments and Expenses, Household the TODO completion bar and random **Recipes to try** (each opens its recipe; a button draws a fresh set), Media your **Most played** songs (click to play) and a random photo from the archive (click to open it in the photo viewer, with its own re-draw button), Journal & Notes the latest entries, and Classroom a **Take attendance** and a **Report** button plus classes (today’s first) that each open straight into taking attendance. How many rows each panel lists, and whether Media draws a photo at all, are set in Admin → Display Settings → Dashboard Widgets → **Dashboard Widget Configuration**. A card added after you rearranged your home screen lands beside its neighbours rather than at the end. Panel icons are replaceable icon slots; the card can be hidden from Dashboard Widgets or closed per reader.
 - **Deployment announcements** and one-shot startup notices.
@@ -189,7 +191,7 @@ The largest module — fifteen sections.
 
 ### Entries
 
-Tabs for **Unlocked Entries**, **Substantial Entries** (body past ten words),
+Tabs for **Unlocked Entries**, **Substantial Entries** (body past the Preferences "Substantial entry" word count, ten by default — the same number the home screen's Random Journal card uses),
 **All Entries** and **Log**, with a **Filtering card** of saved filters that carry a category and
 a description. **Bulk tools** — Bulk edit (add, remove or replace categories, tags, place and
 locations), **Bulk overwrite** (replace those fields outright, with a confirmation when a field would be

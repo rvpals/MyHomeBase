@@ -17,7 +17,7 @@ import {
 import type { DecodedImage } from "@/lib/shared/image-upload";
 import { toTintColor, type TintColor } from "@/lib/shared/tint";
 import { displayTitle } from "@/lib/shared/encryption";
-import type { JournalBodyScope } from "./body-length";
+import { buildBodyLengthSql, type JournalBodyScope } from "./body-length";
 import { buildEntriesSql, describeEntriesSql } from "./entries-sql";
 import { LOG_CATEGORY_NAME } from "./journal";
 import {
@@ -475,11 +475,12 @@ export class SqliteJournalRepository implements JournalRepository {
     filter: JournalFilter,
     limit: number,
     bodyScope: JournalBodyScope = "all",
+    minWords?: number,
   ): JournalEntry[] {
     // Assembled by buildEntriesSql rather than inline, so the statement the
     // "Show SQL" dialog displays is literally the one that ran. See
     // entries-sql.ts.
-    const { sql, params } = buildEntriesSql(filter, limit, bodyScope);
+    const { sql, params } = buildEntriesSql(filter, limit, bodyScope, minWords);
     // Named params throughout: buildFilterSql generates its own keys, and
     // `__limit` and the body-length threshold are prefixed so they can't
     // collide with one of them.
@@ -492,10 +493,42 @@ export class SqliteJournalRepository implements JournalRepository {
     filter: JournalFilter,
     limit: number,
     bodyScope: JournalBodyScope = "all",
+    minWords?: number,
   ): string {
     // Display only — the parameters are inlined here, never prepared. findEntries
     // above runs the same statement with them bound.
-    return describeEntriesSql(filter, limit, bodyScope);
+    return describeEntriesSql(filter, limit, bodyScope, minWords);
+  }
+
+  pickRandomSubstantialEntry(minWords: number, excludeId?: number): JournalEntry | undefined {
+    // The same length term the Substantial Entries tab ANDs in (body-length.ts),
+    // so the card can only ever show an entry that tab would list. Log entries
+    // are dropped with the loose TRIM/LOWER match `countLogEntries` uses, for the
+    // reason `listTodayInHistory` drops them: routine imported events would crowd
+    // out the written memories the card exists to resurface.
+    //
+    // ORDER BY RANDOM() scans every matching row, which Daily Quote also accepts:
+    // one indexed-table scan per home-screen landing on a household-sized journal.
+    const body = buildBodyLengthSql("substantial", minWords)!;
+    const row = this.db
+      .prepare(
+        `SELECT e.* FROM jrn_entries e
+         WHERE ${body.sql}
+           AND NOT EXISTS (
+             SELECT 1 FROM jrn_entry_categories c
+             WHERE c.entry_id = e.id AND LOWER(TRIM(c.category_name)) = LOWER(@__logCategory)
+           )
+           AND e.id <> @__excludeId
+         ORDER BY RANDOM()
+         LIMIT 1`,
+      )
+      // 0 when nothing is excluded: ids are AUTOINCREMENT rowids from 1, so it
+      // matches no row and the statement stays one fixed string.
+      .get({ ...body.params, __logCategory: LOG_CATEGORY_NAME, __excludeId: excludeId ?? 0 }) as
+      | EntryRow
+      | undefined;
+
+    return row ? this.hydrateEntries([row])[0] : undefined;
   }
 
   listFilters(): SavedJournalFilter[] {

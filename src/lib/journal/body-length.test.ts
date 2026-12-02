@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  SUBSTANTIAL_MIN_WORDS,
+  DEFAULT_SUBSTANTIAL_MIN_WORDS,
   buildBodyLengthSql,
+  clampSubstantialMinWords,
   countBodyWords,
   isSubstantialBody,
 } from "./body-length";
@@ -22,12 +23,19 @@ describe("buildBodyLengthSql", () => {
     const compiled = buildBodyLengthSql("substantial");
     expect(compiled).toBeDefined();
     // The allowlist rule from filters.ts: no value reaches the SQL text.
-    expect(compiled!.sql).not.toContain(String(SUBSTANTIAL_MIN_WORDS));
-    expect(Object.values(compiled!.params)).toEqual([SUBSTANTIAL_MIN_WORDS]);
+    expect(compiled!.sql).not.toContain(String(DEFAULT_SUBSTANTIAL_MIN_WORDS));
+    expect(Object.values(compiled!.params)).toEqual([DEFAULT_SUBSTANTIAL_MIN_WORDS]);
     // Every parameter the fragment names must be one it supplies, or the
     // statement throws at bind time.
     const named = [...compiled!.sql.matchAll(/@(\w+)/g)].map((match) => match[1]);
     expect(named.sort()).toEqual(Object.keys(compiled!.params).sort());
+  });
+
+  it("binds a configured threshold, clamped into range", () => {
+    expect(Object.values(buildBodyLengthSql("substantial", 25)!.params)).toEqual([25]);
+    // Zero would make every body substantial; it clamps to the floor instead.
+    expect(Object.values(buildBodyLengthSql("substantial", 0)!.params)).toEqual([1]);
+    expect(Object.values(buildBodyLengthSql("substantial", 5000)!.params)).toEqual([1000]);
   });
 
   it("excludes encrypted entries and empty bodies in the SQL itself", () => {
@@ -67,7 +75,7 @@ describe("countBodyWords", () => {
     for (const n of [9, 10, 11, 12]) {
       const content = words(n);
       expect(countBodyWords(content)).toBe(n);
-      expect(isSubstantialBody({ content, isEncrypted: false })).toBe(n > SUBSTANTIAL_MIN_WORDS);
+      expect(isSubstantialBody({ content, isEncrypted: false })).toBe(n > DEFAULT_SUBSTANTIAL_MIN_WORDS);
     }
   });
 });
@@ -120,5 +128,21 @@ describe("isSubstantialBody", () => {
     // Twenty words, one per line, counts as one. Documented in body-length.ts.
     const perLine = Array.from({ length: 20 }, () => "x").join("\n");
     expect(isSubstantialBody(body(perLine))).toBe(false);
+  });
+});
+
+describe("configurable threshold", () => {
+  it("uses the threshold it is given, still strictly greater than", () => {
+    const entry = { content: words(25), isEncrypted: false };
+    expect(isSubstantialBody(entry, 24)).toBe(true);
+    expect(isSubstantialBody(entry, 25)).toBe(false);
+  });
+
+  it("clamps to whole numbers in 1..1000 and falls back on junk", () => {
+    expect(clampSubstantialMinWords(12.9)).toBe(12);
+    expect(clampSubstantialMinWords(0)).toBe(1);
+    expect(clampSubstantialMinWords(-4)).toBe(1);
+    expect(clampSubstantialMinWords(99999)).toBe(1000);
+    expect(clampSubstantialMinWords(Number.NaN)).toBe(DEFAULT_SUBSTANTIAL_MIN_WORDS);
   });
 });

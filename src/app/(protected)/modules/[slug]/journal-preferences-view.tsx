@@ -12,6 +12,9 @@ import {
   MIN_TOP_WORD_LIMIT,
   MAX_TOP_WORD_LIMIT,
   clampTopWordLimit,
+  MIN_SUBSTANTIAL_MIN_WORDS,
+  MAX_SUBSTANTIAL_MIN_WORDS,
+  clampSubstantialMinWords,
   type JournalContentSize,
   type JournalHandwritingSize,
   type JournalPreferences,
@@ -105,6 +108,10 @@ export function JournalPreferencesView({
   // state turns a box cleared mid-edit into NaN, or snaps it back to the value
   // the typist is replacing. Parsed and clamped on save.
   const [topWordLimit, setTopWordLimit] = useState(String(preferences.topWordLimit));
+  // A string for the same reason as the word limit above.
+  const [substantialMinWords, setSubstantialMinWords] = useState(
+    String(preferences.substantialMinWords),
+  );
   const [restoring, setRestoring] = useState<string | undefined>(undefined);
   const [restoreError, setRestoreError] = useState<string | undefined>(undefined);
   const [isBusy, setIsBusy] = useState(false);
@@ -182,6 +189,11 @@ export function JournalPreferencesView({
           topWordLimit.trim() === "" || !Number.isFinite(Number(topWordLimit))
             ? preferences.topWordLimit
             : clampTopWordLimit(Number(topWordLimit)),
+        // Same shape as the word limit: a cleared box keeps what is stored.
+        substantialMinWords:
+          substantialMinWords.trim() === "" || !Number.isFinite(Number(substantialMinWords))
+            ? preferences.substantialMinWords
+            : clampSubstantialMinWords(Number(substantialMinWords)),
         contentTextureId,
         contentTextureOpacity,
         // Narrowed back to the typed union on the way out; `""` is the
@@ -409,6 +421,28 @@ export function JournalPreferencesView({
 
           {checkError && <p className="text-sm text-red-400">{checkError}</p>}
           {report && <AccessReportPanel report={report} />}
+        </div>
+
+        {/* One number shared by the Entries browser's Substantial Entries tab and
+            the home screen's Random Journal card, so the two always agree. */}
+        <div className="flex flex-col gap-2 border-t border-line pt-4">
+          <label className="block text-sm">
+            <span className="mb-1 block font-medium text-ink">Substantial entry</span>
+            <input
+              type="number"
+              min={MIN_SUBSTANTIAL_MIN_WORDS}
+              max={MAX_SUBSTANTIAL_MIN_WORDS}
+              value={substantialMinWords}
+              onChange={(event) => setSubstantialMinWords(event.target.value)}
+              className={INPUT_CLASS}
+            />
+            <span className="mt-0.5 block text-xs text-muted">
+              An entry counts as substantial when its body has more than this many words. Used by
+              the Substantial Entries tab and the home screen&apos;s Random Journal card. Between{" "}
+              {MIN_SUBSTANTIAL_MIN_WORDS} and {MAX_SUBSTANTIAL_MIN_WORDS}; 10 by default.
+              Encrypted entries never count.
+            </span>
+          </label>
         </div>
 
         {/* One group for the home screen's Top Words card, holding both knobs

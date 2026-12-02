@@ -1,5 +1,33 @@
 # Change History
 
+## 2026-12-01 — Random Journal home card; configurable "substantial entry"
+
+No migration, no `DEFAULT_MODULES` change, no dependency changes, no paid or outside service.
+
+### Random Journal card on the home screen
+
+- **A new home card shows one journal entry at random**, picked fresh on every visit: the
+  date, categories, title, the body cut to 8 lines, and an **Open entry →** link.
+- **A refresh button picks another** without reloading the page. It never repeats the
+  entry on screen unless that's the only one.
+- **Only substantial entries are picked**: longer than the word count set in Journal →
+  Preferences. Log entries and encrypted entries never appear.
+- **Only people who can open the Journal see it.** The page checks this, and the
+  pick-another action checks it again with `requireModuleAccess("journal")`.
+- It's listed in Admin → Display Settings → Dashboard Widgets as **Random Journal**, after
+  Today in History. On a phone it fills the single home column.
+- The pick is `pickRandomSubstantialEntry` (`src/lib/journal/random-entry.ts`), one
+  `ORDER BY RANDOM()` query, tested against an in-memory database.
+- CLI: `journal-random`, with `--min-words` and `--exclude`.
+
+### "Substantial entry" is now a Journal preference
+
+- **Journal → Preferences → Substantial entry** sets how many words a body must exceed
+  (1–1000, default 10). It's stored as the module setting `substantial_min_words`.
+- **The Entries browser's Substantial Entries tab uses the same number**, so the tab and
+  the home card always agree. The tab's help text shows the current value. At the default
+  of 10 the tab lists the same entries as before.
+
 ## 2026-12-01 — Public sign-up off by default; module checks on data routes
 
 **Migration 0190** (`0190_seed_allow_public_signup`, data-only: seeds `allow_public_signup = false`).

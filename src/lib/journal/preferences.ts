@@ -11,6 +11,7 @@ import type {
   JournalTemperatureUnit,
 } from "./types";
 import { parseExcludedWords, serializeExcludedWords } from "./word-stats";
+import { DEFAULT_SUBSTANTIAL_MIN_WORDS, clampSubstantialMinWords } from "./body-length";
 
 // Module-settings keys the journal preferences are stored under.
 export const JOURNAL_SETTING_KEYS = {
@@ -26,6 +27,7 @@ export const JOURNAL_SETTING_KEYS = {
   topicEpisodeGapDays: "topic_episode_gap_days",
   excludedWords: "excluded_words",
   topWordLimit: "top_word_limit",
+  substantialMinWords: "substantial_min_words",
   contentTextureId: "content_texture_id",
   contentTextureOpacity: "content_texture_opacity",
   contentTextColor: "content_text_color",
@@ -332,6 +334,15 @@ export function resolveJournalPreferences(settings: ModuleSetting[]): JournalPre
       ? Math.min(Math.max(storedWordLimit, MIN_TOP_WORD_LIMIT), MAX_TOP_WORD_LIMIT)
       : DEFAULT_TOP_WORD_LIMIT;
 
+  // Same blank-before-integer rule as the word limit above: `Number("")` is 0,
+  // which would clamp to a one-word threshold rather than reading as "unset".
+  const rawSubstantial = byKey.get(JOURNAL_SETTING_KEYS.substantialMinWords) ?? "";
+  const storedSubstantial = Number(rawSubstantial);
+  const substantialMinWords =
+    rawSubstantial.trim() !== "" && Number.isInteger(storedSubstantial)
+      ? clampSubstantialMinWords(storedSubstantial)
+      : DEFAULT_SUBSTANTIAL_MIN_WORDS;
+
   // Only a whole number >= 1 is a real library id. `"0"` is the "no texture"
   // sentinel, and a blank, a word or a negative is what a hand-edited row looks
   // like — all of them mean "draw the plain sheet" rather than erroring. Note
@@ -382,6 +393,7 @@ export function resolveJournalPreferences(settings: ModuleSetting[]): JournalPre
     keepSelectionAfterBulkAction,
     excludedWords,
     topWordLimit,
+    substantialMinWords,
     contentTextureId,
     contentTextureOpacity,
     contentTextColor,
@@ -496,6 +508,11 @@ export function journalPreferencesToEntries(
     {
       key: JOURNAL_SETTING_KEYS.topWordLimit,
       value: String(clampTopWordLimit(preferences.topWordLimit)),
+    },
+    // Always written and clamped, for the reason the word limit above is.
+    {
+      key: JOURNAL_SETTING_KEYS.substantialMinWords,
+      value: String(clampSubstantialMinWords(preferences.substantialMinWords)),
     },
     // Always written, including the "none" case, as the sentinel rather than a
     // missing row — the same call `handwritingSize` and

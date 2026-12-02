@@ -34,6 +34,7 @@ export const HOME_WIDGET_IDS = [
   "myShortcuts",
   "dailyQuote",
   "todayInHistory",
+  "randomJournal",
   "stockGlance",
   "todo",
   "photoAlbums",
@@ -78,6 +79,12 @@ export const HOME_WIDGET_INFO: Record<HomeWidgetId, HomeWidgetInfo> = {
     label: "Today in History",
     description:
       "Journal entries written on this day in earlier years. Draws an empty state rather than nothing when there are none.",
+  },
+  randomJournal: {
+    id: "randomJournal",
+    label: "Random Journal",
+    description:
+      "One journal entry picked at random on every landing, with a button to pick another. Only substantial entries are drawn — longer than the word count set in Journal → Preferences — and logged activities and encrypted entries never appear. Shown only to someone who can open the Journal.",
   },
   stockGlance: {
     id: "stockGlance",

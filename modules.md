@@ -694,7 +694,9 @@ Five choices worth knowing:
 **Entries** is four tabs. **Unlocked Entries** comes first — the filter dropdown and the
 entries it narrows, with a server-side `isLocked is false` condition (`withLockedCondition`,
 its own AND group so an OR-joined filter can't leak a locked row); **Substantial Entries**
-narrows the same screen to bodies over ten words (`body-length.ts`, which also excludes
+narrows the same screen to bodies over the Preferences "Substantial entry" word count
+(`substantial_min_words`, default ten — shared with the home Random Journal card;
+`body-length.ts`, which also excludes
 encrypted entries — a sealed body can't be measured); **All Entries** is the same screen
 with no narrowing, and sits last of the grids; **Log** lists every entry carrying the
 `Log` category — logged activities rather than written entries, which is where calendar
