@@ -30,6 +30,8 @@ export {
   listAllMessages,
   listMessages,
   listPendingPopupMessages,
+  pendingPopupIdsAmong,
+  dismissPopupMessages,
   markAllMessagesRead,
   markMessagesRead,
   pruneMessages,

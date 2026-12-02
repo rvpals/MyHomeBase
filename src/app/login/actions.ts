@@ -3,7 +3,13 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { SESSION_COOKIE_NAME, getCurrentUser, login, logout } from "@/lib/auth";
-import { DuplicateUsernameError, InvalidAdminSecretError, registerUser } from "@/lib/user";
+import {
+  DuplicateUsernameError,
+  InvalidAdminSecretError,
+  PublicSignupDisabledError,
+  registerUser,
+  resolveSignupMode,
+} from "@/lib/user";
 import { deps } from "@/lib/wiring";
 import { readAuthEventContext } from "./request-context";
 
@@ -20,10 +26,20 @@ export interface RegisterInput {
 }
 
 export async function registerAction(input: RegisterInput): Promise<LoginResult> {
+  // No session to check — this is the one action a stranger is meant to reach. The
+  // `allow_public_signup` switch is the gate, and `registerUser` enforces it before
+  // it reads anything else; hiding the page is only the courtesy half.
   try {
-    registerUser(input, deps.userRepo, deps.adminSignupSecret);
+    registerUser(input, deps.userRepo, {
+      signupMode: resolveSignupMode(deps.settingsRepo.listSettings(), deps.adminOnlySignupOverride),
+      adminSignupSecret: deps.adminSignupSecret,
+    });
   } catch (error) {
-    if (error instanceof DuplicateUsernameError || error instanceof InvalidAdminSecretError) {
+    if (
+      error instanceof PublicSignupDisabledError ||
+      error instanceof DuplicateUsernameError ||
+      error instanceof InvalidAdminSecretError
+    ) {
       return { ok: false, error: error.message };
     }
     return { ok: false, error: "Could not create the account. Check your details and try again." };

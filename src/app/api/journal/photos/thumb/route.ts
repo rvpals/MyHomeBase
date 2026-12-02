@@ -1,6 +1,5 @@
-import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { SESSION_COOKIE_NAME, getCurrentUser } from "@/lib/auth";
+import { routeModuleAccess } from "@/app/api/route-access";
 import {
   photoRelativePathSchema,
   photoThumbnailSizeSchema,
@@ -18,9 +17,9 @@ import { photoStore } from "@/app/(protected)/modules/[slug]/journal-photo-root"
 // switch (migrations/0185) -- off, a photo with no embedded preview falls back to its
 // original rather than being shrunk here.
 export async function GET(request: Request) {
-  const sessionId = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
-  const currentUser = getCurrentUser(sessionId, deps.sessionRepo, deps.userRepo);
-  if (!currentUser) return new NextResponse(null, { status: 401 });
+  // Journal or Picture Gallery: the archive serves both, so either grant gets the bytes (audit C1).
+  const access = await routeModuleAccess("journal", "picture-gallery");
+  if (access instanceof NextResponse) return access;
 
   const params = new URL(request.url).searchParams;
   const parsed = photoRelativePathSchema.safeParse(params.get("path") ?? "");

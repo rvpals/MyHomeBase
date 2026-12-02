@@ -7,6 +7,7 @@ import { UploadCapControl } from "./upload-cap-control";
 import { DocumentLimitsControl } from "./document-limits-control";
 import { SystemLogControl } from "./system-log-control";
 import { PhotoResizeControl } from "./photo-resize-control";
+import { PublicSignupControl } from "./signup-control";
 
 export default function ApplicationConfigurationPage() {
   const { applicationName, setApplicationName } = useAdminSettings();
@@ -36,6 +37,7 @@ export default function ApplicationConfigurationPage() {
         <DocumentLimitsControl />
         <SystemLogControl />
         <PhotoResizeControl />
+        <PublicSignupControl />
       </div>
     </div>
   );

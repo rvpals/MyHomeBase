@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { SESSION_COOKIE_NAME, completeGoogleLogin } from "@/lib/auth";
+import { resolveSignupMode } from "@/lib/user";
 import { deps } from "@/lib/wiring";
 import { STATE_COOKIE_NAME } from "../state-cookie";
 
@@ -28,16 +29,23 @@ export async function GET(request: NextRequest) {
 
   let result;
   try {
-    result = await completeGoogleLogin(code, deps.googleOAuthClient, deps.userRepo, deps.sessionRepo);
+    result = await completeGoogleLogin(code, deps.googleOAuthClient, deps.userRepo, deps.sessionRepo, {
+      // Only `open`: the .env admin-recovery override never creates Google accounts.
+      allowNewAccounts:
+        resolveSignupMode(deps.settingsRepo.listSettings(), deps.adminOnlySignupOverride) === "open",
+    });
   } catch {
     return redirectToLogin(request, "google_failed");
   }
 
   if (!result.ok) {
-    return redirectToLogin(
-      request,
-      result.reason === "account_disabled" ? "google_account_disabled" : "google_failed",
-    );
+    const errorCode =
+      result.reason === "account_disabled"
+        ? "google_account_disabled"
+        : result.reason === "signup_closed"
+          ? "google_signup_closed"
+          : "google_failed";
+    return redirectToLogin(request, errorCode);
   }
 
   const response = NextResponse.redirect(new URL("/", request.url));

@@ -8,16 +8,25 @@ import { loginAction } from "./actions";
 const GOOGLE_ERROR_MESSAGES: Record<string, string> = {
   google_account_disabled: "This account has been disabled. Contact an admin.",
   google_failed: "Google sign-in failed. Please try again.",
+  google_signup_closed: "There's no account for this Google address. Ask an admin to link it.",
 };
 
 export interface LoginViewProps {
   appName: string;
   googleLoginEnabled: boolean;
+  /** `allow_public_signup` — hides "Create account" when off. */
+  signupEnabled: boolean;
   errorCode?: string;
   justRegistered?: boolean;
 }
 
-export function LoginView({ appName, googleLoginEnabled, errorCode, justRegistered }: LoginViewProps) {
+export function LoginView({
+  appName,
+  googleLoginEnabled,
+  signupEnabled,
+  errorCode,
+  justRegistered,
+}: LoginViewProps) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | undefined>(
@@ -93,12 +102,14 @@ export function LoginView({ appName, googleLoginEnabled, errorCode, justRegister
           </>
         )}
 
-        <div className="mt-6 border-t border-line pt-4">
-          <p className="mb-2 text-center text-sm text-muted">Don&apos;t have an account?</p>
-          <Button href="/login/register" variant="secondary" className="w-full">
-            Create account
-          </Button>
-        </div>
+        {signupEnabled && (
+          <div className="mt-6 border-t border-line pt-4">
+            <p className="mb-2 text-center text-sm text-muted">Don&apos;t have an account?</p>
+            <Button href="/login/register" variant="secondary" className="w-full">
+              Create account
+            </Button>
+          </div>
+        )}
       </form>
     </div>
   );

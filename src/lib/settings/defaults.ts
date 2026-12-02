@@ -43,6 +43,11 @@ import {
   NAV_TEXTURE_OPACITY_KEY,
   NO_NAV_TEXTURE,
 } from "@/lib/nav-texture";
+import {
+  DEFAULT_ALLOW_PUBLIC_SIGNUP,
+  PUBLIC_SIGNUP_SETTING_KEY,
+  publicSignupValue,
+} from "@/lib/user/signup-settings";
 import { DEFAULT_BORDER_WIDTHS, borderWidthsToValue } from "./border-widths";
 import { DEFAULT_SCRIPT_FONT, SCRIPT_FONT_SETTING_KEYS } from "./script-fonts";
 import { DEFAULT_CHROME_STYLE } from "./chrome-style";
@@ -263,6 +268,17 @@ export const DEFAULT_APP_SETTINGS: Setting[] = [
     value: photoThumbnailResizeValue(DEFAULT_RESIZE_ORIGINALS),
     description:
       "Whether the server shrinks a photo with sharp to make a strip thumbnail. Only affects photos with no embedded EXIF preview; with it off those fall back to the original as-is.",
+  },
+  {
+    // The public-signup switch — see migrations/0190.
+    //
+    // OFF, and "Reset to Default" must put it back off: a reset that reopened the
+    // register form to the internet would be a security change hiding inside a
+    // cosmetic button.
+    key: PUBLIC_SIGNUP_SETTING_KEY,
+    value: publicSignupValue(DEFAULT_ALLOW_PUBLIC_SIGNUP),
+    description:
+      "Whether visitors can create their own account from the sign-in page, and whether an unknown Google account gets one on first sign-in. Off: only an admin (or the create-user CLI) makes accounts.",
   },
   {
     // Blank means "nothing to show" — see migrations/0041.

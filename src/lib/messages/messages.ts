@@ -43,6 +43,35 @@ export function listPendingPopupMessages(repo: MessageRepository): SystemMessage
   return repo.listPendingPopups();
 }
 
+/**
+ * Which of `messageIds` are still pending popups (unread, popup flag set), in the
+ * order given. Anything else — an ordinary queue message, a read popup, an id that
+ * doesn't exist — is dropped.
+ */
+export function pendingPopupIdsAmong(repo: MessageRepository, messageIds: number[]): number[] {
+  const pending = new Set(repo.listPendingPopups().map((message) => message.id));
+  return messageIds.filter((id) => pending.has(id));
+}
+
+/**
+ * Dismisses popups by marking them read — and ONLY popups.
+ *
+ * The ids come from a browser, so they are intersected with the pending popups
+ * first: a caller cannot use the popup's OK button to mark an ordinary queue
+ * message (a backup failure, a security alert) read. Before the 2026-12-01 audit
+ * the web action passed its ids straight to `markMessagesRead`, which let any
+ * signed-in reader clear the admin-only queue.
+ *
+ * Returns how many were marked. Nothing left to dismiss (someone else already
+ * clicked OK, or the bell cleared them) is `0`, not an error — the empty list never
+ * reaches `markMessagesRead`, whose schema rejects one.
+ */
+export function dismissPopupMessages(repo: MessageRepository, messageIds: number[]): number {
+  const popupIds = pendingPopupIdsAmong(repo, messageIds);
+  if (popupIds.length === 0) return 0;
+  return markMessagesRead(repo, popupIds);
+}
+
 /** Unread and read together — the header badge and the tab labels in one read. */
 export function countMessages(repo: MessageRepository): MessageCounts {
   return repo.countMessages();

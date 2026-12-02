@@ -15,15 +15,21 @@ const ADMIN_UNLOCK_SEQUENCE = "adm";
 
 export interface RegisterViewProps {
   appName: string;
+  /**
+   * The `.env` admin-recovery override is on and public signup is off: only an
+   * admin-secret signup is accepted, so the secret field shows up front and is
+   * required. The server enforces this regardless (`registerUser`).
+   */
+  adminOnly?: boolean;
 }
 
-export function RegisterView({ appName }: RegisterViewProps) {
+export function RegisterView({ appName, adminOnly = false }: RegisterViewProps) {
   const [username, setUsername] = useState("");
   const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [adminSecretKey, setAdminSecretKey] = useState("");
-  const [adminUnlocked, setAdminUnlocked] = useState(false);
+  const [adminUnlocked, setAdminUnlocked] = useState(adminOnly);
   const [error, setError] = useState<string | undefined>();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const recentKeys = useRef("");
@@ -75,7 +81,15 @@ export function RegisterView({ appName }: RegisterViewProps) {
           <AppIcon className="h-8 w-8 shrink-0" />
           <span className="font-display text-lg font-semibold text-ink">{appName}</span>
         </div>
-        <p className="mt-2 text-center text-sm text-muted">Create an account</p>
+        <p className="mt-2 text-center text-sm text-muted">
+          {adminOnly ? "Admin recovery" : "Create an account"}
+        </p>
+        {adminOnly && (
+          <p className="mt-4 rounded-md border border-line bg-paper px-3 py-2 text-sm text-muted">
+            Public sign-up is off. Recovery mode is on in the server&apos;s .env, so this form
+            creates an admin account only, and needs the admin secret key.
+          </p>
+        )}
 
         <label className="mt-6 block text-sm">
           <span className="mb-1 block font-medium text-ink">Username</span>
@@ -118,6 +132,7 @@ export function RegisterView({ appName }: RegisterViewProps) {
             <span className="mb-1 block font-medium text-ink">Admin secret key</span>
             <input
               type="password"
+              required={adminOnly}
               value={adminSecretKey}
               onChange={(event) => setAdminSecretKey(event.target.value)}
               className={inputClassName}

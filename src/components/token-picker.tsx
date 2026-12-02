@@ -28,9 +28,19 @@ export interface TokenPickerProps {
   createPlaceholder?: string;
   /** Hint under the control, e.g. what the names are for. */
   hint?: string;
+  /**
+   * How many rows the open list shows before it scrolls. Omit for the default
+   * cap (`max-h-60`, about seven rows).
+   */
+  visibleRows?: number;
   /** Caller-supplied classes, merged last so they win. */
   className?: string;
 }
+
+// One row is `py-1.5` (0.75rem) + a `text-sm` line (1.25rem) = 2rem; the list's
+// own `py-1` adds 0.5rem. Keep in step with the row and list classes below.
+const ROW_HEIGHT_REM = 2;
+const LIST_PADDING_REM = 0.5;
 
 const CONTROL_CLASS =
   "w-full rounded-md border border-line bg-paper px-3 py-1.5 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass";
@@ -56,10 +66,12 @@ export function TokenPicker({
   allowCreate = false,
   createPlaceholder = "Add a new one…",
   hint,
+  visibleRows,
   className = "",
 }: TokenPickerProps) {
   const listboxId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
   const [draft, setDraft] = useState("");
   const [isOpen, setIsOpen] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(0);
@@ -119,6 +131,18 @@ export function TokenPicker({
       document.removeEventListener("touchstart", handlePointerDown);
     };
   }, [isOpen]);
+
+  // Arrow keys can move the highlight past the visible rows; keep it on screen.
+  useEffect(() => {
+    if (!isOpen) return;
+    const item = listRef.current?.children[highlightedIndex] as HTMLElement | undefined;
+    item?.scrollIntoView({ block: "nearest" });
+  }, [isOpen, highlightedIndex]);
+
+  const listMaxHeight =
+    visibleRows && visibleRows > 0
+      ? `${visibleRows * ROW_HEIGHT_REM + LIST_PADDING_REM}rem`
+      : undefined;
 
   const singular = label.toLowerCase().replace(/s$/, "");
 
@@ -206,9 +230,11 @@ export function TokenPicker({
 
         {isOpen && (
           <ul
+            ref={listRef}
             id={listboxId}
             role="listbox"
             aria-label={label}
+            style={listMaxHeight ? { maxHeight: listMaxHeight } : undefined}
             className="absolute z-30 mt-1 max-h-60 w-full overflow-auto rounded-md border border-line bg-paper-raised py-1 shadow-[0_6px_16px_rgba(0,0,0,0.35)]"
           >
             {rows.length === 0 ? (

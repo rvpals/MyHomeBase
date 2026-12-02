@@ -4,6 +4,7 @@ import { toSqliteTimestampUtc } from "@/lib/shared/date";
 import { hashPassword, verifyPassword } from "@/lib/shared/password";
 import { secureCompare } from "@/lib/shared/secret";
 import type { NewUserRecord, UserRepository } from "./ports";
+import type { SignupMode } from "./signup-settings";
 import {
   createUserSchema,
   moduleAccessSchema,
@@ -37,6 +38,13 @@ export class SelfLockoutError extends Error {
 export class InvalidAdminSecretError extends Error {
   constructor() {
     super("Invalid admin secret key.");
+  }
+}
+
+/** Public signup is switched off (`allow_public_signup`, see `./signup-settings.ts`). */
+export class PublicSignupDisabledError extends Error {
+  constructor() {
+    super("Sign-up is closed.");
   }
 }
 
@@ -86,13 +94,30 @@ export function createUser(input: CreateUserInput, repo: UserRepository): User {
  * A supplied key that doesn't match (or a key supplied when no secret is
  * configured at all) is a hard failure, not a silent downgrade: the visitor
  * asked for admin, so we don't quietly hand them a lesser account.
+ *
+ * `signupMode` (see `./signup-settings.ts`) gates everything:
+ *
+ * - `closed` is checked FIRST — before the input is parsed or the secret is
+ *   compared — and closes the admin-secret path too, so a closed form can neither
+ *   create an account nor be used to probe the secret.
+ * - `admin_only` (the `.env` recovery override) accepts only a signup that carries
+ *   an admin secret key; a plain one is refused as closed. The key must still match.
+ * - `open` behaves as signup always did.
+ *
+ * It is a required field so a caller cannot open signup by forgetting it.
  */
 export function registerUser(
   input: RegisterUserInput,
   repo: UserRepository,
-  adminSignupSecret?: string,
+  options: { signupMode: SignupMode; adminSignupSecret?: string },
 ): User {
+  if (options.signupMode === "closed") throw new PublicSignupDisabledError();
+  const { adminSignupSecret } = options;
+
   const parsed = registerUserSchema.parse(input);
+  if (options.signupMode === "admin_only" && parsed.adminSecretKey === undefined) {
+    throw new PublicSignupDisabledError();
+  }
 
   let role: UserRole = "user";
   if (parsed.adminSecretKey !== undefined) {
@@ -272,6 +297,23 @@ export function getAccessibleModules(user: User, allModules: Module[], repo: Use
 export function userHasModuleAccess(user: User, moduleId: number, repo: UserRepository): boolean {
   if (isAdmin(user)) return true;
   return repo.getAccessibleModuleIds(user.id).includes(moduleId);
+}
+
+/**
+ * Whether the user holds AT LEAST ONE of the given modules. Admins always pass.
+ *
+ * For a resource two modules share — the photo archive is served to both the Journal
+ * and the Picture Gallery, so a reader holding either must get the bytes. An empty
+ * list is `false` for a non-admin: "no module named" must never mean "anyone".
+ */
+export function userHasAnyModuleAccess(
+  user: User,
+  moduleIds: number[],
+  repo: UserRepository,
+): boolean {
+  if (isAdmin(user)) return true;
+  const granted = new Set(repo.getAccessibleModuleIds(user.id));
+  return moduleIds.some((moduleId) => granted.has(moduleId));
 }
 
 /** The raw grant list for a user, independent of the admin-bypass rule — used to edit grants in the admin UI. */

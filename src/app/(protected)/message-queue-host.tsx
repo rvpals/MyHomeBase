@@ -10,8 +10,11 @@
 // must not import from `src/app/`, which is why `MessageQueue` takes them as a
 // prop at all.
 
+import { cookies } from "next/headers";
 import { MessageQueue, type MessageQueueActions } from "@/components/message-queue";
+import { SESSION_COOKIE_NAME, getCurrentUser } from "@/lib/auth";
 import { countMessages } from "@/lib/messages";
+import { isAdmin } from "@/lib/user";
 import { deps } from "@/lib/wiring";
 import {
   loadMessageQueueAction,
@@ -29,7 +32,15 @@ const messageQueueActions: MessageQueueActions = {
   markAllRead: markAllMessagesReadAction,
 };
 
-export function MessageQueueHost() {
+export async function MessageQueueHost() {
+  // Admins only (security audit 2026-12-01). The queue is one household-wide list —
+  // job failures, backup results, security alerts — and every action behind it now
+  // requires an admin, so a regular reader gets no bell rather than a bell that errors.
+  // Async is safe: every call site is a server component.
+  const sessionId = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
+  const currentUser = getCurrentUser(sessionId, deps.sessionRepo, deps.userRepo);
+  if (!currentUser || !isAdmin(currentUser)) return null;
+
   // Counted rather than listed: the header needs one number, and reading both
   // halves of a year-old queue to render a badge would be the expensive way to
   // get it. The lists load when the window actually opens.

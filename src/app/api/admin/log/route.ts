@@ -1,7 +1,5 @@
-import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { SESSION_COOKIE_NAME, getCurrentUser } from "@/lib/auth";
-import { deps } from "@/lib/wiring";
+import { routeAdminAccess } from "@/app/api/route-access";
 import path from "node:path";
 
 /**
@@ -9,9 +7,9 @@ import path from "node:path";
  * The log file is written to $APP/app.log by start.sh.
  */
 export async function GET() {
-  const sessionId = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
-  const currentUser = getCurrentUser(sessionId, deps.sessionRepo, deps.userRepo);
-  if (!currentUser) return new NextResponse(null, { status: 401 });
+  // Admins only: the server log carries paths, stack traces and migration output (audit H3).
+  const access = await routeAdminAccess();
+  if (access instanceof NextResponse) return access;
 
   // app.log sits in the app root, which is the process working directory --
   // start.sh cd's into $APP before launching server.js. There is no "app"

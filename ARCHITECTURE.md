@@ -103,7 +103,11 @@ lines that translate between the framework and `lib/`:
   view. No fetching logic, no branching business rules in the component body.
 - **Route Handlers (`api/*/route.ts`)**: parse and validate the request with a `lib`
   schema, call a `lib` function, serialize the return value. If a handler is longer
-  than ~15 lines, logic has leaked into it.
+  than ~15 lines, logic has leaked into it. A handler serving module data **authorises
+  first** with `routeModuleAccess(<SLUG>, …)` or `routeAdminAccess()` from
+  [src/app/api/route-access.ts](src/app/api/route-access.ts) — the route half of
+  `require-access.ts`; it returns the 401/403 rather than throwing. A session alone is
+  not enough: an account can be signed in with zero grants.
 - **Server Actions (`actions.ts`)**: **authorise first**, then validate input with a
   `lib` schema, call a `lib` use-case, and return its result. The action does not
   implement the use-case. Authorising means one call on the first line —

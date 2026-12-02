@@ -7,6 +7,7 @@ import {
   DuplicateGoogleEmailError,
   DuplicateUsernameError,
   InvalidAdminSecretError,
+  PublicSignupDisabledError,
   SelfLockoutError,
   clearUserAvatar,
   createUser,
@@ -24,9 +25,18 @@ import {
   setUserModuleAccess,
   setUserPassword,
   setUserRole,
+  userHasAnyModuleAccess,
   userHasModuleAccess,
   verifyCredentials,
 } from "./user";
+import {
+  parseAdminOnlySignupOverride,
+  resolveAllowPublicSignup,
+  resolveSignupMode,
+} from "./signup-settings";
+
+/** Signup switched on, as every pre-0190 `registerUser` test assumed. */
+const OPEN = { signupMode: "open" } as const;
 
 class FakeUserRepository implements UserRepository {
   private users: (User & { passwordHash: string })[] = [];
@@ -223,7 +233,7 @@ describe("registerUser", () => {
     const user = registerUser(
       { username: "carol", fullName: "Carol", password: "supersecret" },
       repo,
-      "the-secret",
+      { ...OPEN, adminSignupSecret: "the-secret" },
     );
     expect(user.role).toBe("user");
     expect(repo.getAccessibleModuleIds(user.id)).toEqual([]);
@@ -234,7 +244,7 @@ describe("registerUser", () => {
     const user = registerUser(
       { username: "dave", fullName: "Dave", password: "supersecret", adminSecretKey: "the-secret" },
       repo,
-      "the-secret",
+      { ...OPEN, adminSignupSecret: "the-secret" },
     );
     expect(user.role).toBe("admin");
   });
@@ -245,7 +255,7 @@ describe("registerUser", () => {
       registerUser(
         { username: "eve", fullName: "Eve", password: "supersecret", adminSecretKey: "wrong" },
         repo,
-        "the-secret",
+        { ...OPEN, adminSignupSecret: "the-secret" },
       ),
     ).toThrow(InvalidAdminSecretError);
     expect(repo.getUserByUsername("eve")).toBeUndefined();
@@ -257,22 +267,144 @@ describe("registerUser", () => {
       registerUser(
         { username: "frank", fullName: "Frank", password: "supersecret", adminSecretKey: "anything" },
         repo,
-        undefined,
+        OPEN,
       ),
     ).toThrow(InvalidAdminSecretError);
   });
 
   it("rejects a duplicate username", () => {
     const repo = new FakeUserRepository();
-    registerUser({ username: "grace", fullName: "Grace", password: "supersecret" }, repo);
+    registerUser({ username: "grace", fullName: "Grace", password: "supersecret" }, repo, OPEN);
     expect(() =>
-      registerUser({ username: "grace", fullName: "Grace 2", password: "supersecret" }, repo),
+      registerUser({ username: "grace", fullName: "Grace 2", password: "supersecret" }, repo, OPEN),
     ).toThrow(DuplicateUsernameError);
   });
 
   it("rejects a password shorter than 8 characters", () => {
     const repo = new FakeUserRepository();
-    expect(() => registerUser({ username: "heidi", fullName: "Heidi", password: "short" }, repo)).toThrow();
+    expect(() =>
+      registerUser({ username: "heidi", fullName: "Heidi", password: "short" }, repo, OPEN),
+    ).toThrow();
+  });
+
+  it("refuses every signup when signup is closed, creating nothing", () => {
+    const repo = new FakeUserRepository();
+    expect(() =>
+      registerUser({ username: "ivan", fullName: "Ivan", password: "supersecret" }, repo, {
+        signupMode: "closed",
+      }),
+    ).toThrow(PublicSignupDisabledError);
+    expect(repo.getUserByUsername("ivan")).toBeUndefined();
+  });
+
+  it("closes the admin-secret path too when signup is closed, even with the right secret", () => {
+    const repo = new FakeUserRepository();
+    expect(() =>
+      registerUser(
+        { username: "judy", fullName: "Judy", password: "supersecret", adminSecretKey: "the-secret" },
+        repo,
+        { signupMode: "closed", adminSignupSecret: "the-secret" },
+      ),
+    ).toThrow(PublicSignupDisabledError);
+    expect(repo.getUserByUsername("judy")).toBeUndefined();
+  });
+
+  it("checks a closed mode before validating input, so a closed form reveals nothing", () => {
+    const repo = new FakeUserRepository();
+    // A blank username would fail the schema — but the closed mode must answer first.
+    expect(() =>
+      registerUser({ username: "", fullName: "", password: "" }, repo, { signupMode: "closed" }),
+    ).toThrow(PublicSignupDisabledError);
+  });
+
+  it("admin_only creates an admin when the secret matches", () => {
+    const repo = new FakeUserRepository();
+    const user = registerUser(
+      { username: "kate", fullName: "Kate", password: "supersecret", adminSecretKey: "the-secret" },
+      repo,
+      { signupMode: "admin_only", adminSignupSecret: "the-secret" },
+    );
+    expect(user.role).toBe("admin");
+  });
+
+  it("admin_only refuses a plain signup with no secret, creating nothing", () => {
+    const repo = new FakeUserRepository();
+    expect(() =>
+      registerUser({ username: "leo", fullName: "Leo", password: "supersecret" }, repo, {
+        signupMode: "admin_only",
+        adminSignupSecret: "the-secret",
+      }),
+    ).toThrow(PublicSignupDisabledError);
+    expect(repo.getUserByUsername("leo")).toBeUndefined();
+  });
+
+  it("admin_only still rejects a wrong secret", () => {
+    const repo = new FakeUserRepository();
+    expect(() =>
+      registerUser(
+        { username: "mia", fullName: "Mia", password: "supersecret", adminSecretKey: "wrong" },
+        repo,
+        { signupMode: "admin_only", adminSignupSecret: "the-secret" },
+      ),
+    ).toThrow(InvalidAdminSecretError);
+    expect(repo.getUserByUsername("mia")).toBeUndefined();
+  });
+
+  it("admin_only rejects any secret when ADMIN_SIGNUP_SECRET is not configured", () => {
+    const repo = new FakeUserRepository();
+    expect(() =>
+      registerUser(
+        { username: "ned", fullName: "Ned", password: "supersecret", adminSecretKey: "anything" },
+        repo,
+        { signupMode: "admin_only" },
+      ),
+    ).toThrow(InvalidAdminSecretError);
+  });
+});
+
+describe("resolveSignupMode / parseAdminOnlySignupOverride", () => {
+  const on = [{ key: "allow_public_signup", value: "true" }];
+  const off = [{ key: "allow_public_signup", value: "false" }];
+
+  it("is open whenever the setting is on, override or not", () => {
+    expect(resolveSignupMode(on, false)).toBe("open");
+    expect(resolveSignupMode(on, true)).toBe("open");
+  });
+
+  it("is admin_only when the setting is off and the override is on", () => {
+    expect(resolveSignupMode(off, true)).toBe("admin_only");
+    expect(resolveSignupMode([], true)).toBe("admin_only");
+  });
+
+  it("is closed when both are off", () => {
+    expect(resolveSignupMode(off, false)).toBe("closed");
+  });
+
+  it("reads the override as on only for `true`, any case", () => {
+    expect(parseAdminOnlySignupOverride("TRUE")).toBe(true);
+    expect(parseAdminOnlySignupOverride(" true ")).toBe(true);
+    for (const raw of [undefined, "", "false", "1", "yes"]) {
+      expect(parseAdminOnlySignupOverride(raw)).toBe(false);
+    }
+  });
+});
+
+describe("resolveAllowPublicSignup", () => {
+  const row = (value: string) => [{ key: "allow_public_signup", value }];
+
+  it("is off when the row is missing", () => {
+    expect(resolveAllowPublicSignup([])).toBe(false);
+  });
+
+  it("is on only for `true`, in any case and with surrounding space", () => {
+    expect(resolveAllowPublicSignup(row("true"))).toBe(true);
+    expect(resolveAllowPublicSignup(row("  TRUE "))).toBe(true);
+  });
+
+  it("fails closed on `false`, a blank, `1` or garbage", () => {
+    for (const value of ["false", "", "1", "yes", "ture"]) {
+      expect(resolveAllowPublicSignup(row(value))).toBe(false);
+    }
   });
 });
 
@@ -371,6 +503,48 @@ describe("getAccessibleModules / userHasModuleAccess", () => {
     expect(accessible.map((module) => module.slug)).toEqual(["real-estate"]);
     expect(userHasModuleAccess(user, 1, repo)).toBe(true);
     expect(userHasModuleAccess(user, 2, repo)).toBe(false);
+  });
+});
+
+describe("userHasAnyModuleAccess", () => {
+  it("passes a user holding any one of the modules", () => {
+    const repo = new FakeUserRepository();
+    const user = repo.seed(
+      { username: "gail", fullName: "Gail", role: "user", isDisabled: false },
+      hashPassword("x"),
+    );
+    setUserModuleAccess(user.id, [2], repo);
+    expect(userHasAnyModuleAccess(user, [1, 2], repo)).toBe(true);
+  });
+
+  it("refuses a user holding none of them, including a zero-grant account", () => {
+    const repo = new FakeUserRepository();
+    const user = repo.seed(
+      { username: "hank", fullName: "Hank", role: "user", isDisabled: false },
+      hashPassword("x"),
+    );
+    expect(userHasAnyModuleAccess(user, [1, 2], repo)).toBe(false);
+    setUserModuleAccess(user.id, [3], repo);
+    expect(userHasAnyModuleAccess(user, [1, 2], repo)).toBe(false);
+  });
+
+  it("refuses a non-admin when no module is named", () => {
+    const repo = new FakeUserRepository();
+    const user = repo.seed(
+      { username: "iris", fullName: "Iris", role: "user", isDisabled: false },
+      hashPassword("x"),
+    );
+    setUserModuleAccess(user.id, [1], repo);
+    expect(userHasAnyModuleAccess(user, [], repo)).toBe(false);
+  });
+
+  it("passes an admin with no grants at all", () => {
+    const repo = new FakeUserRepository();
+    const admin = repo.seed(
+      { username: "root", fullName: "Root", role: "admin", isDisabled: false },
+      hashPassword("x"),
+    );
+    expect(userHasAnyModuleAccess(admin, [1], repo)).toBe(true);
   });
 });
 

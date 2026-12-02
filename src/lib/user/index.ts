@@ -38,6 +38,7 @@ export {
   isAdmin,
   getAccessibleModules,
   userHasModuleAccess,
+  userHasAnyModuleAccess,
   getUserModuleAccess,
   setUserModuleAccess,
   getUserAvatar,
@@ -47,4 +48,14 @@ export {
   DuplicateGoogleEmailError,
   SelfLockoutError,
   InvalidAdminSecretError,
+  PublicSignupDisabledError,
 } from "./user";
+export {
+  PUBLIC_SIGNUP_SETTING_KEY,
+  DEFAULT_ALLOW_PUBLIC_SIGNUP,
+  resolveAllowPublicSignup,
+  publicSignupValue,
+  parseAdminOnlySignupOverride,
+  resolveSignupMode,
+  type SignupMode,
+} from "./signup-settings";

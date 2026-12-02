@@ -4,6 +4,7 @@
 import path from "node:path";
 import Database from "better-sqlite3";
 import { SqliteAttendanceRepository } from "./attendance/repository";
+import { parseAdminOnlySignupOverride } from "./user/signup-settings";
 import { SqliteExamRepository } from "./exam/repository";
 import { LibraryQrIdentity } from "./exam/qr-adapter";
 import { SharpSheetImageProcessor } from "./exam/sheet-image-processor";
@@ -198,6 +199,13 @@ const googleOAuthClient: GoogleOAuthClient | undefined =
 // secret configured here. Unset (or empty) means "no admin signups possible" —
 // `registerUser` rejects any admin-secret attempt when this is undefined.
 const adminSignupSecret: string | undefined = process.env.ADMIN_SIGNUP_SECRET || undefined;
+
+// The admin-recovery override (see `src/lib/user/signup-settings.ts`). When `TRUE`,
+// the register form opens for an admin-secret signup only, even with the
+// `allow_public_signup` setting off. Read once at boot — changing it needs a restart.
+const adminOnlySignupOverride: boolean = parseAdminOnlySignupOverride(
+  process.env.OVERRIDE_TO_ALLOW_SIGNUP_ADMIN_ONLY,
+);
 
 // Hoisted out of `deps` because two entries share it: the Yahoo client is both
 // the market-data source and the quoteSummary source the sector lookup reads.
@@ -585,4 +593,5 @@ export const deps = {
   weatherClient: new OpenMeteoWeatherClient(),
   googleOAuthClient,
   adminSignupSecret,
+  adminOnlySignupOverride,
 };

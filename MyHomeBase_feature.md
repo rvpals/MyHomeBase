@@ -83,7 +83,9 @@ their own spot and can reset it from the Account screen.
 
 ### Accounts and security
 
-- Sign-in with **Google**, self-signup with hidden admin elevation, user avatars.
+- Sign-in with **Google**, user avatars. **Public sign-up** (the register form and new
+  Google accounts) is an Admin switch, off by default; an `.env` override reopens it for an
+  admin-only recovery signup.
 - **Every exported server action authorises on its first line.**
 - **Sign-in audit log**, visit signals with a stated reason for each flag, and an
   **IP blacklist**.

@@ -1,8 +1,6 @@
-import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { SESSION_COOKIE_NAME, getCurrentUser } from "@/lib/auth";
+import { routeModuleAccess } from "@/app/api/route-access";
 import { photoRelativePathSchema } from "@/lib/journal-photos";
-import { deps } from "@/lib/wiring";
 import { photoStore } from "@/app/(protected)/modules/[slug]/journal-photo-root";
 
 // Serves one photo's bytes from the archive to the journal entry's picture card.
@@ -18,9 +16,9 @@ import { photoStore } from "@/app/(protected)/modules/[slug]/journal-photo-root"
 // touching the filesystem. Belt and braces on the one route that turns a request
 // parameter into a file read.
 export async function GET(request: Request) {
-  const sessionId = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
-  const currentUser = getCurrentUser(sessionId, deps.sessionRepo, deps.userRepo);
-  if (!currentUser) return new NextResponse(null, { status: 401 });
+  // Journal or Picture Gallery: the archive serves both, so either grant gets the bytes (audit C1).
+  const access = await routeModuleAccess("journal", "picture-gallery");
+  if (access instanceof NextResponse) return access;
 
   const rawPath = new URL(request.url).searchParams.get("path");
   const parsed = photoRelativePathSchema.safeParse(rawPath ?? "");

@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { SESSION_COOKIE_NAME, getCurrentUser } from "@/lib/auth";
 import { getModuleBySlug } from "@/lib/modules";
-import { isAdmin, userHasModuleAccess } from "@/lib/user";
+import { isAdmin, userHasAnyModuleAccess, userHasModuleAccess } from "@/lib/user";
 import type { User } from "@/lib/user";
 import { deps } from "@/lib/wiring";
 
@@ -66,3 +66,31 @@ export async function requireModuleAccess(slug: string): Promise<User> {
   }
   return currentUser;
 }
+
+/**
+ * Rejects a caller who holds NONE of the modules named by `slugs`.
+ *
+ * For an action two modules share. The photo archive is the case that needs it: the
+ * Journal's picture viewer and every Picture Gallery screen open the same
+ * `PhotoViewer`, so its album, favourite and culling actions must accept a reader
+ * holding either grant, and nothing less. Same exact-slug rule as
+ * `requireModuleAccess`; the route-handler twin is `routeModuleAccess` in
+ * `src/app/api/route-access.ts`.
+ */
+export async function requireAnyModuleAccess(...slugs: string[]): Promise<User> {
+  const currentUser = await requireUser();
+
+  const moduleIds = slugs.map((slug) => {
+    const appModule = getModuleBySlug(deps.moduleRepo, slug);
+    if (!appModule) throw new Error(`No module with the slug "${slug}".`);
+    return appModule.id;
+  });
+
+  if (!userHasAnyModuleAccess(currentUser, moduleIds, deps.userRepo)) {
+    throw new Error("You don't have access to this module.");
+  }
+  return currentUser;
+}
+
+/** The two modules that show the photo archive. Either grant opens it. */
+export const PHOTO_ARCHIVE_MODULE_SLUGS = ["journal", "picture-gallery"] as const;

@@ -9,6 +9,8 @@ import {
   listAllMessages,
   listMessages,
   listPendingPopupMessages,
+  pendingPopupIdsAmong,
+  dismissPopupMessages,
   markAllMessagesRead,
   markMessagesRead,
   pruneMessages,
@@ -536,5 +538,49 @@ describe("listPendingPopupMessages", () => {
 
   it("returns nothing on an empty queue", () => {
     expect(listPendingPopupMessages(new FakeMessageRepository())).toEqual([]);
+  });
+});
+
+describe("pendingPopupIdsAmong", () => {
+  it("keeps only unread popups, in the order given", () => {
+    const repo = new FakeMessageRepository();
+    const first = createMessage(repo, { title: "NVDA hit $150", isPopup: true });
+    const plain = createMessage(repo, { title: "Backup failed" });
+    const second = createMessage(repo, { title: "BMY back at $45", isPopup: true });
+    const read = createMessage(repo, { title: "Old alert", isPopup: true });
+    markMessagesRead(repo, [read.id]);
+
+    expect(pendingPopupIdsAmong(repo, [second.id, plain.id, read.id, 999, first.id])).toEqual([
+      second.id,
+      first.id,
+    ]);
+  });
+});
+
+describe("dismissPopupMessages", () => {
+  it("marks the given popups read", () => {
+    const repo = new FakeMessageRepository();
+    const popup = createMessage(repo, { title: "NVDA hit $150", isPopup: true });
+
+    expect(dismissPopupMessages(repo, [popup.id])).toBe(1);
+    expect(listPendingPopupMessages(repo)).toHaveLength(0);
+  });
+
+  it("refuses to mark an ordinary queue message read, even when its id is sent", () => {
+    const repo = new FakeMessageRepository();
+    const popup = createMessage(repo, { title: "NVDA hit $150", isPopup: true });
+    const alert = createMessage(repo, { title: "5 failed sign-ins" });
+
+    expect(dismissPopupMessages(repo, [popup.id, alert.id])).toBe(1);
+    expect(listMessages(repo, "unread").map((m) => m.title)).toEqual(["5 failed sign-ins"]);
+  });
+
+  it("is a no-op, not an error, when nothing sent is a pending popup", () => {
+    const repo = new FakeMessageRepository();
+    const alert = createMessage(repo, { title: "5 failed sign-ins" });
+
+    expect(dismissPopupMessages(repo, [alert.id, 999])).toBe(0);
+    expect(dismissPopupMessages(repo, [])).toBe(0);
+    expect(listMessages(repo, "unread")).toHaveLength(1);
   });
 });

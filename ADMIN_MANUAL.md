@@ -346,6 +346,55 @@ Exit codes, should you want to script them: 0 success, 1 bad input, 2 means the
 username already exists (`create_user.bat`) or doesn't exist
 (`update_password.bat`).
 
+### Public sign-up is off by default
+
+**Admin → Configuration → Application → Public sign-up** decides whether a stranger
+can make an account (migration 0190, setting `allow_public_signup`). It is **off** on
+a fresh install, after "Reset to Default", and on the NAS from the release that
+shipped it. Off means:
+
+- The sign-in page has no "Create account" button, and `/login/register` sends you
+  back to sign-in. The register action refuses on its own too, so hiding the page
+  is not the protection.
+- The hidden admin-secret sign-up (`ADMIN_SIGNUP_SECRET`) is closed as well.
+- A Google address that isn't linked to a user is refused ("There's no account for
+  this Google address") instead of getting a new account. Link it first in User
+  Management. Already-linked Google accounts sign in as before.
+
+Existing accounts sign in normally either way. Accounts made in User Management or
+with `create_user.bat` are never affected.
+
+### Locked out of the NAS: the admin-recovery override
+
+If nobody can sign in as an admin on the NAS (the password is lost), the scripts
+above can't help, because they can't run there. With public sign-up off, the
+register form is closed too. Use the `.env` override instead:
+
+1. In the NAS `.env` (`/volume1/app/myhomebase/.env`), make sure both lines are set:
+   ```
+   ADMIN_SIGNUP_SECRET=<a long random value>
+   OVERRIDE_TO_ALLOW_SIGNUP_ADMIN_ONLY=TRUE
+   ```
+2. Restart the app (see *Stopping the app*). The variable is read only at startup.
+3. Browse to `/login/register` and type it in; the sign-in page doesn't show the
+   button in this mode. The form says **Admin recovery**. Create a new account,
+   entering the secret in **Admin secret key**. It's created as an admin.
+4. Sign in with it and reset the old admin's password in User Management.
+5. **Remove the `OVERRIDE_TO_ALLOW_SIGNUP_ADMIN_ONLY` line and restart again.**
+   Until you do, anyone who can reach the site can make an admin by guessing
+   the secret.
+
+While the override is on:
+- Only an admin signup with the correct secret is accepted. A plain signup is
+  refused, a wrong secret is refused, and an unknown Google account is still
+  refused.
+- Nothing is written to the database. The Public sign-up switch in Admin keeps its
+  own value, and removing the line closes the form again. If the switch itself is
+  on, the override changes nothing.
+- Only `TRUE` (any case) turns it on. Anything else, or a missing line, means off.
+- Without `ADMIN_SIGNUP_SECRET` the override can't create anything, because every
+  secret is rejected.
+
 ## What a publish never overwrites
 
 Both batch files mirror with robocopy `/MIR`, which deletes files that vanished

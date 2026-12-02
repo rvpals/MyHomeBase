@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { SESSION_COOKIE_NAME, getCurrentUser } from "@/lib/auth";
 import { getSetting } from "@/lib/settings";
+import { resolveSignupMode } from "@/lib/user";
 import { deps } from "@/lib/wiring";
 import { LoginView } from "./view";
 
@@ -21,6 +22,11 @@ export default async function LoginPage({
     <LoginView
       appName={appName}
       googleLoginEnabled={deps.googleOAuthClient !== undefined}
+      // `admin_only` (the .env recovery override) deliberately keeps the button hidden:
+      // recovery means typing /login/register, not advertising it.
+      signupEnabled={
+        resolveSignupMode(deps.settingsRepo.listSettings(), deps.adminOnlySignupOverride) === "open"
+      }
       errorCode={error}
       justRegistered={registered === "1"}
     />

@@ -1,6 +1,5 @@
-import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { SESSION_COOKIE_NAME, getCurrentUser } from "@/lib/auth";
+import { routeModuleAccess } from "@/app/api/route-access";
 import {
   buildMetadataBundle,
   metadataExportFileName,
@@ -30,9 +29,9 @@ import { deps } from "@/lib/wiring";
 const JOURNAL_MODULE_SLUG = "journal";
 
 export async function GET() {
-  const sessionId = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
-  const currentUser = getCurrentUser(sessionId, deps.sessionRepo, deps.userRepo);
-  if (!currentUser) return new NextResponse(null, { status: 401 });
+  // Journal grant, not merely a session (audit C1).
+  const access = await routeModuleAccess("journal");
+  if (access instanceof NextResponse) return access;
 
   // Preferences live in sys_module_settings, not the jrn_ tables, so they're
   // resolved here and handed in — `buildMetadataBundle` has no business knowing

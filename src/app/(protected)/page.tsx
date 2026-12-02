@@ -162,7 +162,14 @@ export default async function Home({
   //
   // Cheap: `read_at IS NULL` rides the partial index from 0109, so this reads
   // the small half of the queue even after a year of messages.
-  const popupNotices = listPendingPopupMessages(deps.messageRepo);
+  //
+  // Investments readers only (security audit 2026-12-01): these are stock alerts, and
+  // `monitor-popup-actions.ts` refuses everyone else, so showing the dialog to a reader
+  // without the grant would leak the alerts and hand them an OK button that errors.
+  // `modules` is this reader's accessible list, so admins pass.
+  const popupNotices = modules.some((appModule) => appModule.slug === INVESTMENTS_MODULE_SLUG)
+    ? listPendingPopupMessages(deps.messageRepo)
+    : [];
 
   // Admins only: a non-admin can't reach the sign-in log, so warning them would be a
   // message they can't act on. Counted rather than read as a stored message, so it

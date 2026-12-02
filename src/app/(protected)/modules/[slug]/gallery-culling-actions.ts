@@ -14,7 +14,7 @@ import {
 } from "@/lib/culling";
 import { photoRelativePathSchema } from "@/lib/journal-photos";
 import { z } from "zod";
-import { requireUser } from "../../require-access";
+import { PHOTO_ARCHIVE_MODULE_SLUGS, requireAnyModuleAccess } from "../../require-access";
 
 // A thin adapter over the cross-folder culling use-case: authorise, validate, call,
 // return. No logic.
@@ -94,17 +94,12 @@ export async function cullGalleryPhotosAction(
   relativePaths: string[],
   keepCount?: number,
 ): Promise<GalleryCullResult> {
-  // A SESSION rather than this module's grant, for the reason `gallery-photo-actions.ts`
-  // records about the favourite writes: `/api/journal/photos` already serves the BYTES
-  // of any archive photo to any signed-in reader, so a gallery grant would buy nothing
-  // here — a reader who can already see these pictures gains only a ranking of paths
-  // they were handed. It also has to be a session check rather than a module one
-  // because the JOURNAL's photo viewer calls this too, and a journal reader need not
-  // hold a Picture Gallery grant.
-  //
-  // This reads the archive but writes nothing, which is what makes the weaker check
-  // safe: there is no capability here that the image route does not already grant.
-  if (!(await hasSession())) return { ok: false, error: "Not signed in." };
+  // Journal OR Picture Gallery — the same rule `/api/journal/photos` applies to the
+  // bytes. Not the gallery grant alone, because the JOURNAL's photo viewer calls this
+  // too and a journal reader need not hold a Picture Gallery grant. Not a bare session
+  // either: since the 2026-12-01 audit (C1) the image route refuses a reader without
+  // one of these grants, and this must not hand such a reader what the route won't.
+  if (!(await hasPhotoArchiveAccess())) return { ok: false, error: "Not signed in." };
 
   const parsed = gallerycullSchema.safeParse({ relativePaths, keepCount });
   if (!parsed.success) {
@@ -198,12 +193,8 @@ export interface GalleryInspectResult {
 export async function inspectGalleryPhotoAction(
   relativePath: string,
 ): Promise<GalleryInspectResult> {
-  // A SESSION rather than this module's grant, for exactly the reason
-  // `cullGalleryPhotosAction` above records: `/api/journal/photos` already serves the
-  // BYTES of any archive photo to any signed-in reader, so a reader who can already
-  // see this picture gains only measurements of it. Nothing is written, which is what
-  // makes the weaker check safe.
-  if (!(await hasSession())) return { ok: false, error: "Not signed in." };
+  // Journal OR Picture Gallery, for the reason `cullGalleryPhotosAction` above records.
+  if (!(await hasPhotoArchiveAccess())) return { ok: false, error: "Not signed in." };
 
   const parsed = photoRelativePathSchema.safeParse(relativePath);
   if (!parsed.success) {
@@ -238,14 +229,14 @@ export async function inspectGalleryPhotoAction(
 }
 
 /**
- * A session *and* a grant for Picture Gallery.
+ * A session *and* a grant for Journal or Picture Gallery — the photo archive's rule.
  *
  * Returns a boolean rather than throwing, because the caller reports the refusal
- * through its own `{ ok: false }` result. The slug is matched exactly.
+ * through its own `{ ok: false }` result. Slugs are matched exactly.
  */
-async function hasSession(): Promise<boolean> {
+async function hasPhotoArchiveAccess(): Promise<boolean> {
   try {
-    await requireUser();
+    await requireAnyModuleAccess(...PHOTO_ARCHIVE_MODULE_SLUGS);
     return true;
   } catch {
     return false;

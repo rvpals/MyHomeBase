@@ -135,7 +135,7 @@ export function invalidateSessionsForUser(userId: number, sessionRepo: SessionRe
   sessionRepo.deleteSessionsForUser(userId);
 }
 
-export type GoogleLoginFailureReason = "unverified_email" | "account_disabled";
+export type GoogleLoginFailureReason = "unverified_email" | "account_disabled" | "signup_closed";
 
 export type GoogleLoginResult =
   | { ok: true; session: Session; user: User }
@@ -145,7 +145,14 @@ export type GoogleLoginResult =
  * Completes a Google sign-in: exchanges the authorization code, requires a
  * verified email, then either signs in the user already linked to that
  * email or — if no account is linked yet — auto-creates a fresh `user`-role
- * account for it (any Google account may sign in; there's no allow-list).
+ * account for it.
+ *
+ * The auto-create happens only when `allowNewAccounts` is true — the
+ * `allow_public_signup` setting (`@/lib/user` → `signup-settings.ts`). With it
+ * off, an unlinked email is refused with `signup_closed` and nothing is written;
+ * an already-linked email still signs in. Required, not optional, so a caller
+ * cannot reopen signup by leaving it out.
+ *
  * A linked-but-disabled account is rejected rather than re-enabled.
  */
 export async function completeGoogleLogin(
@@ -153,6 +160,7 @@ export async function completeGoogleLogin(
   googleClient: GoogleOAuthClient,
   userRepo: UserRepository,
   sessionRepo: SessionRepository,
+  options: { allowNewAccounts: boolean },
 ): Promise<GoogleLoginResult> {
   const info = await googleClient.exchangeCodeForUserInfo(code);
   if (!info.emailVerified) return { ok: false, reason: "unverified_email" };
@@ -161,6 +169,7 @@ export async function completeGoogleLogin(
   if (user) {
     if (user.isDisabled) return { ok: false, reason: "account_disabled" };
   } else {
+    if (!options.allowNewAccounts) return { ok: false, reason: "signup_closed" };
     user = createUserFromGoogle({ googleEmail: info.email, fullName: info.name }, userRepo);
   }
 

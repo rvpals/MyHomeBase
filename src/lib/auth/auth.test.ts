@@ -413,7 +413,35 @@ describe("logout / invalidateSessionsForUser", () => {
   });
 });
 
+/** New Google accounts allowed — the behaviour every pre-0190 test here assumed. */
+const OPEN = { allowNewAccounts: true } as const;
+const CLOSED = { allowNewAccounts: false } as const;
+
 describe("completeGoogleLogin", () => {
+  it("refuses an unlinked email when signup is closed, creating no account and no session", async () => {
+    const userRepo = new FakeUserRepository();
+    const sessionRepo = new FakeSessionRepository();
+    const googleClient = new FakeGoogleOAuthClient({ email: "stranger@example.com", emailVerified: true });
+
+    const result = await completeGoogleLogin("some-code", googleClient, userRepo, sessionRepo, CLOSED);
+    expect(result).toEqual({ ok: false, reason: "signup_closed" });
+    expect(userRepo.listUsers()).toHaveLength(0);
+  });
+
+  it("still signs a linked email in when signup is closed", async () => {
+    const userRepo = new FakeUserRepository();
+    const sessionRepo = new FakeSessionRepository();
+    const user = userRepo.seed(
+      { username: "bob", fullName: "Bob", role: "user", isDisabled: false, googleEmail: "bob@example.com" },
+      hashPassword("x"),
+    );
+    const googleClient = new FakeGoogleOAuthClient({ email: "bob@example.com", emailVerified: true });
+
+    const result = await completeGoogleLogin("some-code", googleClient, userRepo, sessionRepo, CLOSED);
+    if (!result.ok) throw new Error("expected success");
+    expect(result.user.id).toBe(user.id);
+  });
+
   it("creates a session when the verified email is linked to an enabled user", async () => {
     const userRepo = new FakeUserRepository();
     const sessionRepo = new FakeSessionRepository();
@@ -423,7 +451,7 @@ describe("completeGoogleLogin", () => {
     );
     const googleClient = new FakeGoogleOAuthClient({ email: "bob@example.com", emailVerified: true });
 
-    const result = await completeGoogleLogin("some-code", googleClient, userRepo, sessionRepo);
+    const result = await completeGoogleLogin("some-code", googleClient, userRepo, sessionRepo, OPEN);
     if (!result.ok) throw new Error("expected success");
     expect(result.user.id).toBe(user.id);
     expect(sessionRepo.getSessionById(result.session.id)).toBeDefined();
@@ -438,7 +466,7 @@ describe("completeGoogleLogin", () => {
       name: "Stranger Person",
     });
 
-    const result = await completeGoogleLogin("some-code", googleClient, userRepo, sessionRepo);
+    const result = await completeGoogleLogin("some-code", googleClient, userRepo, sessionRepo, OPEN);
     if (!result.ok) throw new Error("expected success");
     expect(result.user.role).toBe("user");
     expect(result.user.fullName).toBe("Stranger Person");
@@ -451,8 +479,8 @@ describe("completeGoogleLogin", () => {
     const sessionRepo = new FakeSessionRepository();
     const googleClient = new FakeGoogleOAuthClient({ email: "stranger@example.com", emailVerified: true });
 
-    const first = await completeGoogleLogin("code-1", googleClient, userRepo, sessionRepo);
-    const second = await completeGoogleLogin("code-2", googleClient, userRepo, sessionRepo);
+    const first = await completeGoogleLogin("code-1", googleClient, userRepo, sessionRepo, OPEN);
+    const second = await completeGoogleLogin("code-2", googleClient, userRepo, sessionRepo, OPEN);
     if (!first.ok || !second.ok) throw new Error("expected success");
     expect(second.user.id).toBe(first.user.id);
     expect(userRepo.listUsers()).toHaveLength(1);
@@ -467,7 +495,7 @@ describe("completeGoogleLogin", () => {
     );
     const googleClient = new FakeGoogleOAuthClient({ email: "bob@example.com", emailVerified: false });
 
-    const result = await completeGoogleLogin("some-code", googleClient, userRepo, sessionRepo);
+    const result = await completeGoogleLogin("some-code", googleClient, userRepo, sessionRepo, OPEN);
     expect(result).toEqual({ ok: false, reason: "unverified_email" });
   });
 
@@ -480,7 +508,7 @@ describe("completeGoogleLogin", () => {
     );
     const googleClient = new FakeGoogleOAuthClient({ email: "bob@example.com", emailVerified: true });
 
-    const result = await completeGoogleLogin("some-code", googleClient, userRepo, sessionRepo);
+    const result = await completeGoogleLogin("some-code", googleClient, userRepo, sessionRepo, OPEN);
     expect(result).toEqual({ ok: false, reason: "account_disabled" });
   });
 });

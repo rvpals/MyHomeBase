@@ -1,5 +1,50 @@
 # Change History
 
+## 2026-12-01 — Public sign-up off by default; module checks on data routes
+
+**Migration 0190** (`0190_seed_allow_public_signup`, data-only: seeds `allow_public_signup = false`).
+No `DEFAULT_MODULES` change, no dependency changes, no paid or outside service.
+
+These come from the 2026-12-01 security audit (finding C1): an account could be signed in
+with no module grants, and a session alone was enough to reach several data routes.
+
+### Public sign-up is an Admin switch, off by default
+
+- **Admin → Configuration → Application → Public sign-up** decides whether a stranger can
+  make an account. It is **off** after this release.
+- **Off:** the sign-in page has no "Create account" button, `/login/register` sends you
+  back to sign-in, and the register action refuses on its own (including the hidden
+  admin-secret path). An unlinked Google address is refused with "There's no account for
+  this Google address" instead of getting a new account. Linked Google accounts and
+  existing users sign in as before.
+- **Accounts made in User Management or with `create-user` are never affected.**
+- The setting is read with `resolveAllowPublicSignup` (`src/lib/user/signup-settings.ts`),
+  which **fails closed**: only `true` turns it on.
+- **Admin recovery:** `OVERRIDE_TO_ALLOW_SIGNUP_ADMIN_ONLY=TRUE` in `.env` (plus
+  `ADMIN_SIGNUP_SECRET`) reopens the register form for an **admin** signup only, without
+  touching the database. Steps are in `ADMIN_MANUAL.md` → *Locked out of the NAS*. Remove
+  the line and restart once you're back in.
+
+### Data routes and actions now check the module, not just the session
+
+- New `src/app/api/route-access.ts`: `routeModuleAccess(...slugs)` and `routeAdminAccess()`,
+  the route-handler half of `require-access.ts`. They return 401/403 instead of throwing.
+- **Photo archive** (`/api/journal/photos`, thumbnails, zip) and the gallery's favourite,
+  culling and album actions need **Journal or Picture Gallery** (`PHOTO_ARCHIVE_MODULE_SLUGS`,
+  `requireAnyModuleAccess`).
+- **Journal** metadata export and person photos need Journal; **Music** album covers and
+  track streams need Music Library; **the server log** needs an admin.
+- **The message queue is admin-only.** Its actions use `requireAdmin`, and the bell is
+  hidden from everyone else.
+- **Monitor popups** on the home screen show only to Investments readers, and their OK
+  button can only dismiss pending popups (`pendingPopupIdsAmong`), never an ordinary queue
+  message.
+
+### Smaller
+
+- `TokenPicker` takes `visibleRows` to cap how many rows the open list shows; the journal
+  entry forms (desktop and phone) use 4.
+
 ## 2026-12-01 — Journal Calendar on the phone; filter entries by person
 
 No migration, no `DEFAULT_MODULES` change, no dependency changes, no paid or outside service.

@@ -202,6 +202,7 @@ function JournalEntryEditorFull(props: JournalEntryEditorProps) {
               options={categoryOptions}
               allowCreate
               createPlaceholder="Filter or add a category…"
+              visibleRows={4}
             />
             <TokenPicker
               label="Tags"
@@ -210,6 +211,7 @@ function JournalEntryEditorFull(props: JournalEntryEditorProps) {
               options={tagOptions}
               allowCreate
               createPlaceholder="Filter or add a tag…"
+              visibleRows={4}
             />
           </div>
         </div>

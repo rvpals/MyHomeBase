@@ -16,7 +16,11 @@ import {
   type AlbumWithPhotos,
 } from "@/lib/albums";
 import { deps } from "@/lib/wiring";
-import { requireModuleAccess, requireUser } from "../../require-access";
+import {
+  PHOTO_ARCHIVE_MODULE_SLUGS,
+  requireAnyModuleAccess,
+  requireModuleAccess,
+} from "../../require-access";
 
 // Thin adapters over the album use-cases. Each one authorises, validates through the
 // module's own zod schema (inside the use-case), and returns the result — no logic
@@ -30,9 +34,10 @@ const ACCESS_MODULE_SLUG = "picture-gallery";
 // FILING a photo into an album is reachable from anywhere a photograph is shown — the
 // gallery's own screens and the Journal entry's picture viewer, which both open the same
 // `PhotoViewer` and so want the same `+` menu. Those four actions (list, which albums
-// hold this path, add, create) authorise on a SESSION: a reader who can already see the
-// picture through `/api/journal/photos` — session-checked, no module grant — gains only
-// the ability to record a path they were already handed.
+// hold this path, add, create) authorise on Journal OR Picture Gallery — the rule
+// `/api/journal/photos` applies to the bytes, so a reader can file exactly the pictures
+// they can see. (A bare session until the 2026-12-01 audit, C1, when the image route
+// stopped serving readers who hold neither grant.)
 //
 // MANAGING albums stays the Picture Gallery module's own work: renaming, reordering,
 // deleting, pulling photos out, and reading one album's full contents. Those keep
@@ -46,7 +51,7 @@ const ACCESS_MODULE_SLUG = "picture-gallery";
  * opens onto.
  */
 export async function listAlbumsAction(): Promise<AlbumSummary[]> {
-  await requireUser();
+  await requireAnyModuleAccess(...PHOTO_ARCHIVE_MODULE_SLUGS);
   return listAlbums(deps.albumRepo);
 }
 
@@ -68,7 +73,7 @@ export async function createAlbumAction(
   name: string,
   description: string,
 ): Promise<AlbumResult<Album>> {
-  await requireUser();
+  await requireAnyModuleAccess(...PHOTO_ARCHIVE_MODULE_SLUGS);
   return createAlbum(deps.albumRepo, { name, description });
 }
 
@@ -104,7 +109,7 @@ export async function addPhotosToAlbumAction(
   albumId: number,
   relativePaths: string[],
 ): Promise<AlbumResult<{ added: number; alreadyPresent: number }>> {
-  await requireUser();
+  await requireAnyModuleAccess(...PHOTO_ARCHIVE_MODULE_SLUGS);
   return addPhotosToAlbum(deps.albumRepo, { albumId, relativePaths });
 }
 
@@ -133,6 +138,6 @@ export async function reorderAlbumPhotosAction(
  * so returning records would be a second copy that can disagree with the first.
  */
 export async function albumIdsContainingAction(relativePath: string): Promise<number[]> {
-  await requireUser();
+  await requireAnyModuleAccess(...PHOTO_ARCHIVE_MODULE_SLUGS);
   return albumIdsContaining(deps.albumRepo, relativePath);
 }

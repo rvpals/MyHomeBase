@@ -1,9 +1,23 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { listPendingPopupMessages, markMessagesRead } from "@/lib/messages";
+import { dismissPopupMessages, pendingPopupIdsAmong } from "@/lib/messages";
 import { deps } from "@/lib/wiring";
-import { requireUser } from "./require-access";
+import { requireModuleAccess } from "./require-access";
+
+/**
+ * The popups are ticker-monitor alerts, so they belong to Investments: only a reader
+ * holding that grant sees them (`page.tsx` gates the render on the same slug) and only
+ * such a reader may call these actions. Each action is its own POST endpoint, so the
+ * page's gate does not protect it — hence the guard here too. Exact slug, per CLAUDE.md.
+ *
+ * Until the 2026-12-01 security audit these took a bare session, and the home page
+ * showed the popups to every reader: any signed-in account saw the stock alerts, and
+ * the dismiss action marked ANY message id read — so a regular reader could clear the
+ * admin-only queue through it. Dismiss now only ever touches pending popups
+ * (`dismissPopupMessages`).
+ */
+const INVESTMENTS_MODULE_SLUG = "investments";
 
 export interface DismissMonitorPopupsResult {
   ok: boolean;
@@ -26,11 +40,8 @@ export interface DismissMonitorPopupsResult {
 export async function pendingMonitorPopupIdsAction(
   messageIds: number[],
 ): Promise<number[]> {
-  await requireUser();
-  const stillPending = new Set(
-    listPendingPopupMessages(deps.messageRepo).map((message) => message.id),
-  );
-  return messageIds.filter((id) => stillPending.has(id));
+  await requireModuleAccess(INVESTMENTS_MODULE_SLUG);
+  return pendingPopupIdsAmong(deps.messageRepo, messageIds);
 }
 
 /**
@@ -43,11 +54,9 @@ export async function pendingMonitorPopupIdsAction(
  * one record, and a notice you have just read on screen should not still be
  * counted as unread behind the bell.
  *
- * `requireUser`, not `requireModuleAccess("investments")`: the popups are
- * rendered on the home screen, which no module owns, and the ids were produced
- * by a server render that already filtered to what this reader may see. The
- * action is its own POST endpoint, so the page's own read does not guard it —
- * hence a guard here regardless.
+ * Only ids that are still pending popups are marked; anything else in the list is
+ * ignored (see `dismissPopupMessages`). Nothing left to dismiss is still `ok` — the
+ * notice is gone either way.
  *
  * Dismissing is household-wide, like the monitors (0110) and the queue (0109):
  * whoever clicks OK clears it for everyone.
@@ -56,10 +65,8 @@ export async function dismissMonitorPopupsAction(
   messageIds: number[],
 ): Promise<DismissMonitorPopupsResult> {
   try {
-    await requireUser();
-    // An empty list is a caller bug, and `markMessagesReadSchema` rejects it
-    // rather than silently succeeding — the dialog never renders without ids.
-    markMessagesRead(deps.messageRepo, messageIds);
+    await requireModuleAccess(INVESTMENTS_MODULE_SLUG);
+    dismissPopupMessages(deps.messageRepo, messageIds);
     // Without this, navigating back to the home screen can replay a cached RSC
     // payload that still carries the dismissed popups — the same trap
     // `dismissStartupMessageAction` documents.

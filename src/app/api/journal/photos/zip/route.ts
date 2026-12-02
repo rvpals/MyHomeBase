@@ -1,7 +1,6 @@
-import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { routeModuleAccess } from "@/app/api/route-access";
 import { z } from "zod";
-import { SESSION_COOKIE_NAME, getCurrentUser } from "@/lib/auth";
 import { getAlbum } from "@/lib/albums";
 import {
   MAX_DOWNLOAD_BYTES,
@@ -56,9 +55,9 @@ const requestSchema = z.union([
 ]);
 
 export async function POST(request: Request) {
-  const sessionId = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
-  const currentUser = getCurrentUser(sessionId, deps.sessionRepo, deps.userRepo);
-  if (!currentUser) return new NextResponse(null, { status: 401 });
+  // Journal or Picture Gallery: the archive serves both, so either grant gets the bytes (audit C1).
+  const access = await routeModuleAccess("journal", "picture-gallery");
+  if (access instanceof NextResponse) return access;
 
   let body: unknown;
   try {

@@ -10,7 +10,11 @@ import {
 } from "@/lib/fav-photos";
 import { pickRandomPhoto, type RandomPhotoPick } from "@/lib/journal-photos";
 import { deps } from "@/lib/wiring";
-import { requireModuleAccess, requireUser } from "../../require-access";
+import {
+  PHOTO_ARCHIVE_MODULE_SLUGS,
+  requireAnyModuleAccess,
+  requireModuleAccess,
+} from "../../require-access";
 import { photoStore } from "./journal-photo-root";
 
 /** The module these actions belong to, matched exactly by `requireModuleAccess`. */
@@ -65,22 +69,22 @@ export async function drawRandomPhotoAction(): Promise<RandomPhotoPick> {
  * says of its first two sections. The kept-photo list is archive-wide data that the
  * gallery presents rather than owns.
  *
- * And the grant would buy nothing if it were here. `/api/journal/photos` serves the
- * BYTES of any archive photo to any signed-in reader — a session check and a path
- * schema, no `requireModuleAccess`. A reader who can already see the picture gains
- * only the ability to record a path they were handed; the write now matches the read.
+ * So the rule is Journal OR Picture Gallery — the same one `/api/journal/photos` applies
+ * to the bytes. Before the 2026-12-01 audit (C1) both this and the image route took a
+ * bare session; the image route now refuses a reader without either grant, and the
+ * write must match the read.
  *
  * The rest of this file keeps the module slug: a random DRAW is the gallery's own card,
  * and removing or annotating a favourite is its "My favorites" screen.
  */
 export async function toggleFavPhotoAction(relativePath: string): Promise<boolean> {
-  await requireUser();
+  await requireAnyModuleAccess(...PHOTO_ARCHIVE_MODULE_SLUGS);
   return toggleFavPhoto(deps.favPhotoRepo, relativePath);
 }
 
 /** Every favourite, newest first — what the "My favorites" dialog opens onto. */
 export async function listFavPhotosAction(): Promise<FavPhoto[]> {
-  await requireUser();
+  await requireAnyModuleAccess(...PHOTO_ARCHIVE_MODULE_SLUGS);
   return listFavPhotos(deps.favPhotoRepo);
 }
 

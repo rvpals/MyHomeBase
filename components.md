@@ -4207,6 +4207,7 @@ value lives in the chips.
 | `allowCreate?` | `boolean` | Default `false`. Offers a `+ Create "…"` row for a name that isn't in `options` yet. Leave it off for a closed vocabulary — the field then only filters. |
 | `createPlaceholder?` | `string` | The combobox's placeholder. Word it for both jobs, e.g. `"Filter or add a tag…"`. |
 | `hint?` | `string` | Small muted line under the control. |
+| `visibleRows?` | `number` | How many rows the open list shows before it scrolls. Omit for the default cap (`max-h-60`, about seven rows). The journal entry editor uses `4`. |
 | `className?` | `string` | Merged last, e.g. `"sm:col-span-2"` to span a two-column form grid. |
 
 ```tsx
