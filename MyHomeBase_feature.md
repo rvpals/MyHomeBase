@@ -1,7 +1,7 @@
 # MyHomeBase — Features
 
 A catalogue of what this application does, organised by module, compiled from the
-project's git history (258 commits, 2026-07-12 to 2026-11-23) and `CHANGE_HISTORY.md`.
+project's git history (293 commits, 2026-07-12 to 2026-12-02) and `CHANGE_HISTORY.md`.
 
 Sections below follow each module's live navigation. For the dated record of *when*
 something shipped, read **Admin → About → Change History**; this document answers
@@ -30,6 +30,9 @@ The shell, the chrome and the services every module sits on.
   section panel that reads as cards.
 - Per-user **compact navigation styles** — the reader picks which one they get — and a
   per-user **desktop navigation style** that never affects a phone.
+- **Phone-only screens where a restyle isn't enough.** Most screens adapt with `max-lg:`
+  variants; the Journal entry form and the Journal Calendar get a layout of their own on a
+  phone (see Journal).
 
 ### Home screen
 
@@ -37,7 +40,8 @@ The shell, the chrome and the services every module sits on.
   Cards are closable, and a card's title launches its module.
 - **Built-in cards** — Random Photo (drawn from the archive, captioned with the photo's
   age), Clock with local weather, a handwritten Daily Quote, My Shortcuts, Daily Glance,
-  journal search, Pinned and Recently Edited entries, Random Journal (one substantial entry
+  journal search, Pinned and Recently Edited entries, **Today in History** (entries from
+  this date in earlier years, with how many years ago and an excerpt), Random Journal (one substantial entry
   at random, with a pick-another button; "substantial" is the word count set in Journal →
   Preferences), TODO lists, and per-module cards.
 - **Module carousel**: a grid on desktop, coverflow on phones, with per-module artwork.
@@ -82,13 +86,23 @@ their own spot and can reset it from the Account screen.
 - **DataGrid** — search, filter expressions, column aggregates, sticky headers, column
   control, row selection, record view, export, and a compact one-card-per-row layout
   for reading rather than scanning.
+- **The two-line phone list** (`compactLayout="list"`) — on a phone a grid can become one
+  two-line row per record (about eight to a screen) with sort, per-column filters in a
+  bottom sheet, totals and group subtotals, sticky group headers, removable chips for the
+  active sort and filters, and a select mode. Journal, Investments (all but the
+  correlation matrix), Expense, Household, Documents, Clips' bin, Games scores and
+  Favourite photos use it; Admin and Attendance keep cards.
 
 ### Accounts and security
 
 - Sign-in with **Google**, user avatars. **Public sign-up** (the register form and new
   Google accounts) is an Admin switch, off by default; an `.env` override reopens it for an
   admin-only recovery signup.
-- **Every exported server action authorises on its first line.**
+- **Every exported server action authorises on its first line**, and the data routes
+  (photo archive, thumbnails and zips, music streams and covers, journal exports and
+  person photos, the server log) check the module — not just that you are signed in.
+  An account with no module grants reaches nothing. The message queue and its bell are
+  admin-only.
 - **Sign-in audit log**, visit signals with a stated reason for each flag, and an
   **IP blacklist**.
 - Per-user preferences, including a favourite module to open on startup.
@@ -187,7 +201,38 @@ The largest module — fifteen sections.
   (set per category in Categories → Edit), and pinned and locked entries are marked. On a
   wide screen a **+** on each day starts an entry for it, the photo button appears on
   hover, and **Display** shows the calendar full screen as a self-refreshing wall display.
-  The Year view has a legend for its shading.
+  The Year view has a legend for its shading. A day's entry count is a badge on its
+  number, and each day has a **Today in history** button listing every entry filed on that
+  month and day in any year, with the bulk actions working inside the dialog.
+- **The Calendar on a phone** is its own layout: a month of day numbers with up to three
+  category dots each (then a `+`), foldable to a single week strip, with the open day's
+  entries as a two-line list underneath. Swipe sideways to change period; Week, Month and
+  Year are offered (not 5 Weeks).
+- **The entry form on a phone** puts the writing first — Date and Time pills, the Title
+  (focused on a new entry, so the keyboard opens there) and Content filling the screen —
+  and turns everything else into **chips**: Categories, Tags, Location, Weather and People,
+  plus Clips and Entry details when editing. An empty chip is dashed; a filled one
+  summarises ("beach · winter +1", "7°C Clear", "3 people") and opens a bottom sheet.
+  Weather is fetched only when asked. Close, Pin, More (Save locked, Save encrypted) and
+  Save sit in a bottom bar.
+
+### Persons
+
+- **The people who turn up in the journal**, kept under Configuration → Meta Data →
+  Person: first, last and display name, date of birth, a description and a headshot (the
+  browser shrinks the picture before upload).
+- **Map an existing tag to a person** — preview, then link every entry carrying that tag in
+  one step.
+- A **People** field on the entry form and a People row in the viewer, each person with
+  their headshot; a clone carries its source's people. Clicking a person in the viewer
+  opens Entries filtered to them.
+- **Show interesting person info** — a button in the entry viewer lists everyone with
+  their age on that entry's date ("7 years 3 months 12 days"), oldest first, with a
+  *Birthday* badge on the day itself.
+- **Filter by person** in the filter builder and in typed queries (`person = Alice` or an
+  id). Saved filters store ids, so renaming someone doesn't break one.
+- Persons and their entry links travel in the metadata backup (headshots don't). A
+  `journal-persons` CLI lists, adds, deletes and maps.
 
 ### Entries
 
@@ -196,7 +241,9 @@ Tabs for **Unlocked Entries**, **Substantial Entries** (body past the Preference
 a description. **Bulk tools** — Bulk edit (add, remove or replace categories, tags, place and
 locations), **Bulk overwrite** (replace those fields outright, with a confirmation when a field would be
 cleared, and an **Ignore locked** box that overwrites locked entries too, then locks them again), Lock / Unlock / Encrypt, delete, merge — and a grid
-status bar. An entry that has **clips** attached shows a paperclip, with a count, on its Title
+status bar. A Preferences switch, **Keep check box state after bulk actions**, leaves the
+ticks in place so a second action can run on the same rows. On a phone the Entries tabs
+use the two-line list. An entry that has **clips** attached shows a paperclip, with a count, on its Title
 cell; it opens those clips. Administrators get **Show SQL** on each grid: the real statement behind the
 rows, which can be edited and re-run.
 
@@ -207,7 +254,8 @@ rows, which can be edited and re-run.
 - A **location library built out of the journal you already wrote**, with real-distance
   duplicate detection.
 - Categories and tags that carry icons — shown in the entry form's saved-place picker too,
-  whose places list in two columns on a desktop.
+  whose places list in two columns on a desktop. A pin linked to a saved place shows that
+  place's categories and tags as chips in the entry viewer's Locations card.
 - **Saved Locations is read-only and hands off to the Location Manager**: each place's
   **Open** button lands on that place's editor (disabled, with a reason, for anyone who
   is not an administrator).
@@ -297,6 +345,13 @@ Credit-card spending by category.
 - **Transaction Rules** grouped by type, re-runnable over transactions already imported,
   each saying *why* it matched (the wildcard is `%`). A rule is created and edited in a
   dialog.
+- **Analysis** — plain-English **findings** ranked as alert, warning or info, each linking
+  to the transactions behind it: a category spiking against its own last twelve months, a
+  steady rise over six, **recurring charges and subscriptions** (and a price increase on
+  one), biggest merchants and unusually large single charges. Timeframe chips (1M, 3M, 6M,
+  12M, YTD) and a month picker live in the address, and it opens on the last complete
+  month. Fixed rules over your own rows — no outside service — and an `expense-analysis`
+  CLI prints the same.
 - **Automatic CSV import** from a folder, with post-import processing. A statement
   import is covered by a progress overlay and reports how many transactions landed,
   alongside what was skipped as already imported and what was auto-categorised.
@@ -394,6 +449,11 @@ against three bots), **Pac-Man**, **Bridge**, **Pictionary**, **Word Wizard**,
 - **Home screen** browsing of the photo archive, which is read-only by design.
 - **One photo viewer everywhere**, with capture timestamp, location, a favourite heart
   and a `+` menu on every photograph.
+  - **Browse** opens the archive as a folder tree, already open at the current photo's
+    folder; pick any photo and its folder becomes the set being viewed. Folders are read
+    only when opened, and a `browse-photos` CLI lists one level.
+  - **Zoom and pan** from 100% to 800% — buttons, keys, Ctrl+wheel or pinch, double-click
+    to toggle — and drag to move around a zoomed photo. The next photo opens at fit.
 - **Albums**, **Favorite photos** with their own screen, a slideshow and a zip download.
 - **Magic List** — photographs conjured from a description.
 - **Culling** — rank a folder's photographs by sharpness, exposure and contrast, collapse
@@ -410,6 +470,18 @@ against three bots), **Pac-Man**, **Bridge**, **Pictionary**, **Word Wizard**,
 - **TODO Lists**, with a home-screen card.
 - **SQLite File Browser** and **CSV File Browser**, with a configurable upload cap
   (default 1 GB).
+- **Camera Roll Sorter** — sorts a folder copied off a camera into `PHOTO`, `VIDEO` and
+  `MISC`, renaming photos and videos by when they were taken (EXIF, or the video's own
+  header, else the file date) in a configurable format, `YYYYMMDD_HHMMSS` by default.
+  - **Nothing is overwritten**: names are planned before a file is touched, so two shots
+    from the same second become `_2`, `_3`. HEIC and RAW are sorted but keep their names.
+  - **Keep the original files intact** (on by default) copies rather than moves, and
+    **Verify** then checks each copy against its original by size and SHA-256.
+  - **Dry Run** logs every name a real run would give and changes nothing.
+  - A Log card records each step, and random photos from the roll play while it works and
+    stay on the page afterwards. Folders can be saved as shared favourites.
+  - Confined to a root folder an administrator sets; while that is blank the tool is off.
+    A `camera-roll-sort` CLI runs the same thing.
 
 ## Household
 
@@ -431,6 +503,11 @@ down.
   lists, links and **tables** from a paste and drops the sender's fonts and colours so a clip
   reads in the app's theme, telling you what it removed. Pasted images are stored separately
   and resized. Tables are preserved but their rows and columns cannot be edited.
+- **Drawings** — a drawing pad (finger, pen or mouse; inks, pen sizes, eraser, Undo,
+  Clear) whose picture sits in the clip and stays editable, because the strokes are kept
+  beside it. A **Take a note…** bar on the home screen starts a clip as text, as a
+  checklist or straight on the drawing pad. A card shows a clip's first drawing; a sealed
+  clip never does.
 - **Categories & Tags** — two managed lists, as the Journal has, creatable inline while
   writing, each with an uploadable icon.
 - **Recycled Clips** — deleting a clip moves it to a bin with its categories, tags, images,
@@ -490,10 +567,29 @@ on a folder on the NAS.
 - Shared among everyone granted the module, and not encrypted. A `list-documents` CLI:
   list, filter, show one in full and `--zip` it.
 
+## Code Library
+
+A shelf of reusable code snippets, kept as plain text so a snippet comes back byte for byte.
+
+- **Home screen** of cards (or a list, remembered per reader), each a syntax-highlighted
+  block with a **Copy** button that copies the whole snippet, its language, search and
+  category/tag filters.
+- **Highlighting follows the theme** — token colours are drawn from the running theme and
+  held to readable contrast against its paper, so light, dark and home-made themes all
+  work.
+- **Categories and tags**, **pinning**, a **card tint**, a **source URL** and **notes** on
+  each snippet, and per-snippet **encryption** using the same scheme as the Journal and
+  Clips.
+- **Recycle Bin** — delete only moves a snippet to the bin; restore, delete for good or
+  empty it there. An **Instructions** panel explains the module.
+- A `code-library` CLI lists, shows (verbatim), adds, edits, pins, colours, labels, bins,
+  restores and purges. Sealing is deliberately web-only.
+
 ## Admin
 
 - **Configuration** — module and application configuration (including the photo-culling
-  ceiling and a switch for resizing photos on the server to make strip thumbnails), **Backup Data** (database, attachment and Document Library folders, all required).
+  ceiling, a switch for resizing photos on the server to make strip thumbnails, the
+  **Public sign-up** switch and the Camera Roll Sorter's root folder), **Backup Data** (database, attachment and Document Library folders, all required).
 - **Display Settings** — Color Themes, Icons (tabbed), Script Fonts, App Texture,
   Dashboard Widgets, Floating Components, Personal Toolbars (a shortcut can **open in a
   new tab**), Menu Items, Card Frames, Border Weight, Chrome Style, Scratchpad Categories.

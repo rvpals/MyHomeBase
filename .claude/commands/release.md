@@ -17,7 +17,7 @@ step below uses Node or plain `cp`. SMB itself works fine via `ls`/`cp` — if a
 fails, it's not the share.
 
 **Mechanical alternative:** `manual_release.bat` (→ `scripts/manual-release.ps1`) does
-steps 2, 5 and 6 without a session, but writes a placeholder changelog entry. Prefer
+steps 1, 3 and 4 without a session, but writes a placeholder changelog entry. Prefer
 this command when the changes deserve a real one. Keep the two in step — a change here
 belongs in the script, and vice versa. Same for
 [scripts/backup-nas-db.mjs](scripts/backup-nas-db.mjs), which mirrors the script's backup.
@@ -52,8 +52,8 @@ END REM -->
 Bring any stale root `.md` file into line with the app. Base this on `git status` /
 `git diff` against `HEAD`, plus the conversation for the *why*.
 
-- `CHANGE_HISTORY.md` — **write the new dated entry first**, newest at top; step 5 ships
-  this file and step 6 commits it. Date via `node -e "console.log(new Date().toLocaleString())"`.
+- `CHANGE_HISTORY.md` — **write the new dated entry first**, newest at top; step 3 ships
+  this file and step 4 commits it. Date via `node -e "console.log(new Date().toLocaleString())"`.
 - `components.md` — new reusable components, props still accurate.
 - `design.md` — new themes, icon sets, styling rules, phone/desktop behaviour.
 - `coding-guide.md` — new tables or prefixes, migration conventions.
@@ -62,12 +62,12 @@ Bring any stale root `.md` file into line with the app. Base this on `git status
 
 Update what's actually out of date. Say which files were checked and what changed.
 
-<!-- REM Step 4 — Skipped. Use copy_change_history.bat to ship docs to NAS separately.
+<!-- REM Step 3 — Skipped. Use copy_change_history.bat to ship docs to NAS separately.
 
-## 4. Ship the changelog and the feature catalogue to NAS
+## 3. Ship the changelog and the feature catalogue to NAS
 
 The About page reads `CHANGE_HISTORY.md` from the running app's working directory, so the
-deployed copy needs refreshing after step 3. `REBUILD_PUBLISH_NAS.bat` includes it, so a
+deployed copy needs refreshing after step 2. `REBUILD_PUBLISH_NAS.bat` includes it, so a
 republish covers it; if the docs changed after that publish, copy the one file:
 
 ```bash
@@ -76,7 +76,7 @@ ls -la //NAS_DS223/app/myhomebase/CHANGE_HISTORY.md
 head -3 //NAS_DS223/app/myhomebase/CHANGE_HISTORY.md
 ```
 
-### 4a. Update `MyHomeBase_feature.md`, then copy it too
+### 3a. Update `MyHomeBase_feature.md`, then copy it too
 
 `MyHomeBase_feature.md` answers *what exists*, where `CHANGE_HISTORY.md` answers *what
 changed* — so it only needs touching when this release added, removed or reshaped a
@@ -102,12 +102,12 @@ ls -la //NAS_DS223/app/myhomebase/MyHomeBase_feature.md
 head -3 //NAS_DS223/app/myhomebase/MyHomeBase_feature.md
 ```
 
-Say whether the file needed changing, and what changed if so. It's committed in step 5
+Say whether the file needed changing, and what changed if so. It's committed in step 4
 along with everything else.
 
 END REM -->
 
-## 5. Commit and push
+## 4. Commit and push
 
 - Review `git status` / `git diff` once more so nothing unexpected (secrets, debug files,
   scratch scripts) is staged.
@@ -117,9 +117,14 @@ END REM -->
   the tree holds several unrelated bodies of work, ask whether to split them first.
 - Push to `origin/main` (`https://github.com/rvpals/MyHomeBase.git`).
 
+## 5. Summary
+
+End with a very brief bulleted list of what this release changed — one short line per
+change, no detail, no file lists.
+
 ## Notes
 
-- **Migrations are not run here.** Applying them is part of the publish in step 1. If
+- **Migrations are not run here.** Applying them is part of the publish (`REBUILD_PUBLISH_NAS.bat`). If
   this release adds a `migrations/*.sql`, confirm it was applied on the NAS
   (`node --env-file-if-exists=.env migrate.cjs`) — otherwise the affected screen fails
   with "no such column".

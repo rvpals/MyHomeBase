@@ -2,7 +2,7 @@
 
 Reference for driving MyHomeBase from a terminal.
 
-**Part 1** documents the 83 commands that work today.
+**Part 1** documents the 89 commands that work today.
 **Part 2** is the full inventory of library use-cases — what a command *could* call.
 **Part 3** summarises the coverage gap.
 
@@ -28,7 +28,7 @@ command list and exits 1. There is no `--help`.
 
 # Part 1 — Available commands
 
-Eighty-three commands, registered in [src/cli/index.ts](src/cli/index.ts).
+Eighty-nine commands, registered in [src/cli/index.ts](src/cli/index.ts).
 
 The table below is the index — every command links to its own section. Those sections
 are **not all contiguous**: the file grew by appending, so some sit after Part 2 and
@@ -55,6 +55,7 @@ alongside its row here.
 | [`journal-clone`](#journal-clone) | read (writes with `new`) | no |
 | [`journal-same-date`](#journal-same-date) | read (writes with `--delete`, `--lock`, or `--merge --save`) | no |
 | [`journal-random`](#journal-random) | read | no |
+| [`journal-persons`](#journal-persons) | read (writes with `add`/`delete`/`map --apply yes`) | no |
 | [`browse-sqlite`](#browse-sqlite) | read + write | no |
 | [`browse-csv`](#browse-csv) | read + write | no |
 | [`camera-roll-sort`](#camera-roll-sort) | read + write (copies/moves/renames files; read-only with `--dry-run true`) | no |
@@ -88,15 +89,22 @@ alongside its row here.
 | [`calculator`](#calculator) | read (writes with `--expression`/`--clear-history`) | no |
 | [`scratchpad`](#scratchpad) | read (writes with `--new`/`--save`/`--delete`/`--add-category`/`--rename-category`/`--delete-category`) | no |
 | [`magic-playlist`](#magic-playlist) | read (writes with `--save`/`--regenerate`/`--delete`) | no |
+| [`browse-photos`](#browse-photos) | read | no (reads the photo share) |
+| [`culling`](#culling) | read (writes one JSON file with `--out`) | no (reads the photo share) |
 | [`photo-magic`](#photo-magic) | read (writes with `--scan`/`--save`/`--regenerate`/`--delete`/`--clear-index`) | no |
 | [`play-queue`](#play-queue) | read (writes with every flag except none) | no |
 | [`color-themes`](#color-themes) | read (writes with `import`/`reset`/`delete`) | no |
 | [`fav-photos`](#fav-photos) | read (writes with `add`/`note`/`remove`) | no |
 | [`game-scores`](#game-scores) | read | no |
+| [`game-saves`](#game-saves) | read (writes with `--discard`) | no |
 | [`chess`](#chess) | read (writes with `--new`/`--move`/`--undo`/`--reply`/`--delete`) | no |
 | [`pictionary-words`](#pictionary-words) | read (writes with `add`/`clear`) | no |
 | [`deployments`](#deployments) | read (writes with `delete`/`prune`) | no |
 | [`ticker-monitors`](#ticker-monitors) | read (writes with `add`/`enable`/`disable`/`delete`/`run`) | no |
+| [`system-log`](#system-log) | read (writes with `clear`) | no |
+| [`ip-lists`](#ip-lists) | read (writes with `allow`/`block`/`unallow`/`unblock`) | no |
+| [`check-dependencies`](#check-dependencies) | read (touches no app data) | no |
+| [`table-usage`](#table-usage) | read | no |
 | [`messages`](#messages) | read (writes with `read`/`read-all`/`file`/`delete`/`prune`) | no |
 | [`watch-lists`](#watch-lists) | read (writes with `add`/`watch`/`run`) | no |
 | [`saved-sql`](#saved-sql) | read (writes with `save`/`delete`) | no |
@@ -114,6 +122,7 @@ alongside its row here.
 | [`list-documents`](#list-documents) | read (writes a file with `--zip`) | no |
 | [`documents-backfill-hashes`](#documents-backfill-hashes) | writes (fills `doc_attachments.content_hash`) | no |
 | [`documents-templates`](#documents-templates) | read (writes with `set`/`enable`/`disable`/`delete`) | no |
+| [`documents-duplicates`](#documents-duplicates) | read | no |
 | [`documents-index-text`](#documents-index-text) | read with `--search`; writes (fills `doc_attachment_text`) otherwise | no |
 | [`menu-items`](#menu-items) | read (writes with `set`/`reset`) | no |
 | [`toolbars`](#toolbars) | read (writes with `add`/`set`/`delete`/the item flags) | no |
@@ -2818,8 +2827,14 @@ There is no `src/lib/shared/index.ts`; import `@/lib/shared/<file>`.
 |---|---|
 | Exported use-cases across `src/lib/` | ~257 |
 | Reachable from the CLI | ~48 |
-| Registered commands | 51 |
-| **Coverage** | **~19%** |
+| Registered commands | 89 (51 when the use-case figures were counted) |
+| **Coverage** | **~19%** (at 51 commands) |
+
+The use-case figures above, the "zero CLI reach" list below and Part 2 were counted when
+51 commands existed and have not been recounted since. Part 2 inventories about 37 of
+the ~90 `src/lib` domains: household, exam, camera-roll, todo, vendor-logos, clips,
+documents, code-library and games, among others, have no Part 2 table yet, although most
+have a Part 1 command.
 
 **Modules with zero CLI reach (13):** `auth`, `change-history`, `daily-quote`,
 `dashboard-texture`, `geocoding`, `market-data`, `next-day-actions`,
@@ -4631,3 +4646,147 @@ Sealing is **not** reachable from the CLI. Encrypting a snippet means typing a
 password on a command line, where it lands in shell history — and this library is
 shared, so a forgotten or mistyped password loses that snippet for everyone with
 no recovery. That belongs behind a form field.
+
+## `journal-persons`
+
+The people in the journal (migration 0189) — the same use-cases as Journal →
+Configuration → Meta Data → Person.
+
+```
+npm run cli -- journal-persons list
+npm run cli -- journal-persons list   --search huang
+npm run cli -- journal-persons add    --first Ada --last Smith [--display "Ada"] [--born 1980-05-01] [--description "…"]
+npm run cli -- journal-persons delete --name "Ada Smith"
+npm run cli -- journal-persons map    --tag Ada --name "Ada Smith"
+npm run cli -- journal-persons map    --tag Ada --name "Ada Smith" --apply yes
+```
+
+**Input** — a subcommand, then `--key value` flags. `--name` matches a person's display
+name. **Calls** — `listPersons`, `searchPersons`, `createPerson`, `deletePerson`,
+`previewPersonTagMapping` and `linkPersonToEntries` from `lib/journal`, on
+`deps.journalPersonRepo`.
+
+**Output** — `list` prints `#id  name  (born …, N entries, has headshot)`. `delete`
+reports how many entries lost the link. `map` without `--apply yes` is the screen's
+*Map now* preview: it lists the entries carrying the tag and writes nothing; with it,
+every entry not already linked is linked. Headshots are web-only (an upload).
+
+## `browse-photos`
+
+One level of the photo archive — the same use-case as the photo viewer's **Browse** tree.
+
+```
+npm run cli -- browse-photos              the archive root
+npm run cli -- browse-photos "2019"       one folder, relative to the photo root
+```
+
+**Calls** — `listArchiveFolder` from `lib/journal-photos`, validated by
+`photoBrowseSchema` (the one boundary where a blank path, the root, is legal).
+**Read-only:** two directory listings, no file opened. Useful for checking the NAS
+photo root over SSH.
+
+## `culling`
+
+Ranks a folder of photographs by sharpness, exposure and contrast and collapses
+near-duplicates — the same use-case as the **Culling** button in the Gallery and the
+journal's photo dialog.
+
+```
+npm run cli -- culling "2019/2019-06"
+npm run cli -- culling "2019/2019-06" --out results.json
+npm run cli -- culling "2019/2019-06" --keep 20 --distance 6
+```
+
+**Input** — a folder relative to the Journal's `photo_root` (quote it; folder names
+contain spaces), then `--out <file.json>`, `--keep <n>` or `--fraction <0-1>` (keep the
+best N, or that share), `--distance <bits>` (duplicate threshold, default 10) and
+`--concurrency <n>` (images decoded at once, default 4). With neither `--keep` nor
+`--fraction`, every non-duplicate is a keeper.
+
+**Read-only.** It prints a ranking and, with `--out`, writes one JSON file to the path
+you name. It never deletes a reject, moves a keeper or writes into the archive
+(see `lib/culling/ports.ts`).
+
+## `game-saves`
+
+Saved Games runs (the Arrow Clearing resume saves) — list and discard.
+
+```
+npm run cli -- game-saves
+npm run cli -- game-saves --user 1
+npm run cli -- game-saves --discard --user 1 --game arrow-clearing-nightmare
+```
+
+**Calls** — `listSavedRuns` and `discardSavedRun` from `lib/games`, on
+`deps.savedRunsRepo`. **Output** — newest first: when, whose, which game, and progress
+(`n cleared, n left`), or *can't resume* for a run the game will throw away the next
+time that player opens the tier. `--discard` needs both `--user` and `--game`, since a
+player has at most one save per game key.
+
+## `ip-lists`
+
+The two IP judgement lists — the same use-cases as Admin → System Messages → Security →
+Visit.
+
+```
+npm run cli -- ip-lists allowed
+npm run cli -- ip-lists blocked
+npm run cli -- ip-lists allow   203.0.113.7 "my phone on 5G"
+npm run cli -- ip-lists block   203.0.113.7 "scanning /wp-admin all week"
+npm run cli -- ip-lists unallow 203.0.113.7
+npm run cli -- ip-lists unblock 203.0.113.7
+```
+
+**These mark; they do not block.** `block` changes the verdict stored on an address's
+visits and nothing else — no request is refused, here or downstream. Migration 0144
+explains why: a blocking gate on a forgeable `x-forwarded-for` header would stop nothing
+determined and could lock the household out. `block` exists so an address can be marked
+from a script or while reading the proxy's logs.
+
+## `check-dependencies`
+
+Tests the fragile native/WASM dependencies — the same use-case as Admin → Code Tester →
+**Dependency test**.
+
+```
+npm run cli -- check-dependencies                    all of them
+npm run cli -- check-dependencies tesseract sharp    just those
+```
+
+**Input** — optional ids: `sqlite`, `tesseract`, `sharp`, `canvas`, validated by
+`dependencyCheckSchema`. **Output** — each check's timed steps and the facts that
+explain a break (platform build, Node ABI, where the OCR model is read from).
+**Exit code 1 when any check fails** (a warning alone exits 0), so it can follow
+`install_dependencies_for_nas.bat` in a script. Touches no app data: SQLite uses an
+in-memory database and an OS temp file.
+
+## `table-usage`
+
+Which tables are taking up the database file — the same use-case and figures as
+SQL Explorer → **Table Usage**.
+
+```
+npm run cli -- table-usage
+npm run cli -- table-usage --limit 10
+```
+
+**Calls** — `listTableUsage` from `lib/sql-explorer`, on `deps.sqlExplorerRepo`.
+**Output** — tables ranked by size (indexes included), with a `#` bar each.
+`--limit` shows only the N largest. It reads SQLite's `dbstat`, which walks the whole
+file, so it takes a moment on a large database.
+
+## `documents-duplicates`
+
+Every file the Document Library holds more than once — the same report as Documents →
+Document Review → *Check for duplicate attachments*.
+
+```
+npm run cli -- documents-duplicates
+```
+
+**Calls** — `findDuplicateGroups` from `lib/documents`, on `deps.documentsRepo`.
+**Output** — one group per content hash: size, number of copies, the hash prefix, then
+each copy's document id, title, file name and attachment id. Files not yet hashed are
+counted at the end with a pointer to
+[`documents-backfill-hashes`](#documents-backfill-hashes). **Read-only:** cleaning up
+is a per-file decision, made on the screen.

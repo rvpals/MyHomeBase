@@ -1,5 +1,46 @@
 # Change History
 
+## 2026-12-03 — Docs: testing list retired, catalogue and CLI registry caught up, backlog added
+
+No code change, no migration, no `DEFAULT_MODULES` change, no dependency changes.
+
+### The testing checklist is gone
+
+- **`Testing_List.md` and the `/testing` command are removed.** The app is checked by eye
+  instead, and nothing reads the list any more.
+
+### A backlog of what to build next
+
+- **New `docs/new_enhancements.md`** — an evaluation of the codebase grouped by module,
+  with a top-ten list across the app. Every item cites the code it rests on, gives a size
+  (S/M/L), and is flagged when it will need a migration, icon slots, a plan or a check
+  that a service is free. `CLAUDE.md` now points to it ("to pick what's next") next to the
+  feature catalogue ("to know what exists").
+
+### Feature catalogue caught up
+
+- **`MyHomeBase_feature.md`** now covers what shipped since 2026-11-23: phone-only
+  screens, the Today in History card and calendar button, the two-line phone list,
+  module checks on data routes, the phone Calendar and entry form, Persons, Keep check
+  box state, the Expense Analysis findings, photo viewer Browse and Zoom, Camera Roll
+  Sorter, Clips drawings, the Code Library module and the new Admin switches. The commit
+  count and date range are updated.
+
+### CLI registry caught up
+
+- **`CLI_registry.md`** lists 89 commands, up from 83. It adds sections for
+  `journal-persons`, `browse-photos`, `culling`, `game-saves`, `ip-lists`,
+  `check-dependencies`, `table-usage` and `documents-duplicates`, and an index row for
+  the existing `system-log` section. A note says the coverage figures and Part 2 were counted at 51
+  commands and haven't been recounted.
+
+### Smaller doc fixes
+
+- `CLAUDE.md`: the `ModuleRail` note is corrected. It still has one JSX call site, but
+  that site never renders because all fifteen shells pass a `tree`.
+- `.claude/commands/release.md`: steps renumbered after the skipped ones, and a closing
+  Summary step added.
+
 ## 2026-12-02 — Camera Roll Sorter: verify the copies; the gallery stays
 
 No migration, no `DEFAULT_MODULES` change, no dependency changes (hashing uses Node's

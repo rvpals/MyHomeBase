@@ -4,6 +4,10 @@ Strict layering: **all logic lives in `src/lib/`; the presentation layers
 (`src/app/`, `src/cli/`, `src/components/`) only present.**
 
 ## Read the right doc before writing code
+- **To know what exists:** `./MyHomeBase_feature.md` is the feature catalogue, by module.
+  **To pick what's next:** `./docs/new_enhancements.md` is the evaluated backlog, by
+  module, each item citing its evidence. Re-check an item's evidence before building it;
+  the line numbers drift.
 - **Before scaffolding, or adding/changing any logic:** read `./ARCHITECTURE.md` and follow it.
 - **Before building any UI element:** read `./components.md` (the reusable-component registry) and reuse what already fits.
 - **Before styling any UI (colors, type, buttons, cards) or building a new module's view:** read `./design.md` and follow it — colors and fonts are theme tokens, not literal values.
@@ -13,8 +17,10 @@ Strict layering: **all logic lives in `src/lib/`; the presentation layers
   module and every section, above a filter box; compact keeps the **two-tier bottom bar**
   (`SectionPanel`). Put the control where it belongs and never hand-roll a new `fixed` bar.
   **The two layouts are deliberately different shapes — don't "fix" the inconsistency.**
-- **`ModuleRail` has no call site.** The tree replaced it. It is kept one release as a
-  cheap revert; restyling it will not change any screen. Same trap as `TreeNav`.
+- **`ModuleRail` is reached by no screen.** The tree replaced it. Its one JSX call site,
+  in `two-tier-shell.tsx`, renders it only when a shell passes no `tree` — and all
+  fifteen shells pass one. It is kept as a cheap revert; restyling it will not change any
+  screen. Same trap as `TreeNav`.
 - **A new module never builds its own navigation.** Declare `sections`, add one entry to
   `src/app/(protected)/module-sections.ts`, and pass `tree`/`expandedModules`/
   `onExpandedChange`/`adminTreeModule` from `getNavTreeData` to `TwoTierShell` — copy the
