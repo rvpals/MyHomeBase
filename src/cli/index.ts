@@ -64,6 +64,7 @@ import { setPasswordCommand } from "./set-password";
 import { setStartupMessageCommand } from "./set-startup-message";
 import { browseCsvCommand } from "./browse-csv";
 import { browseSqliteCommand } from "./browse-sqlite";
+import { cameraRollSortCommand } from "./camera-roll-sort";
 import { savedSqlCommand } from "./saved-sql";
 import { menuItemsCommand } from "./menu-items";
 import { toolbarsCommand } from "./toolbars";
@@ -176,6 +177,7 @@ const commands: Record<string, Command> = {
   "import-tbills-csv": importTbillsCsvCommand,
   "browse-sqlite": browseSqliteCommand,
   "browse-csv": browseCsvCommand,
+  "camera-roll-sort": cameraRollSortCommand,
   "saved-sql": savedSqlCommand,
   "table-usage": tableUsageCommand,
   "menu-items": menuItemsCommand,

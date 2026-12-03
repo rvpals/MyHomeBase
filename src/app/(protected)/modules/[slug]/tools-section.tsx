@@ -1,4 +1,6 @@
 import { CollapsibleCard } from "@/components/collapsible-card";
+import { cameraRollRuns, getCameraRollRoot, listFavorites } from "@/lib/camera-roll";
+import { ToolsCameraRollView } from "./tools-camera-roll-view";
 import { listUploadedCsvFiles } from "@/lib/csv-file-browser";
 import { getMaxUploadBytes, listUploadedDatabases } from "@/lib/sqlite-browser";
 import { buildTodoBoard } from "@/lib/todo";
@@ -69,6 +71,15 @@ export async function ToolsSection({ section }: { section: ToolsSectionName }) {
             <ToolsCsvBrowserView
               files={listUploadedCsvFiles(deps.uploadedCsvFileRepo)}
               maxUploadBytes={maxUploadBytes}
+            />
+          )}
+          {section === "camera-roll-sorter" && (
+            // The root is read per render so an admin's change shows on the next load,
+            // and a run already going is handed over so a reload resumes watching it.
+            <ToolsCameraRollView
+              root={getCameraRollRoot(deps.moduleRepo, deps.moduleSettingsRepo)}
+              favorites={listFavorites(deps.cameraRollFavoriteRepo)}
+              activeRunId={cameraRollRuns().activeRunId()}
             />
           )}
         </div>

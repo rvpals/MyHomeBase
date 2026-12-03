@@ -436,6 +436,7 @@ enough that a changed button label isn't enough — a bulk edit, a merge, a batc
 | `progress?` | `"indeterminate" \| { value, max }` | — | A [`Progress3D`](#progress3d) under the message. Use `"indeterminate"` when awaiting a server action — it returns once, so nothing can count the work. Pass a fraction only when something genuinely measures it. |
 | `tone?` | `"default" \| "subtle"` | `"default"` | `subtle` dims less, when a heavy scrim would jar for quick work. |
 | `className?` | `string` | — | Merged last. |
+| `children?` | `ReactNode` | — | Block content under `detail`, inside the card — `detail` is a `<p>` and cannot hold a grid. Widens the card to `max-w-lg`. Camera Roll Sorter puts its thumbnail gallery here. |
 
 ```tsx
 <BusyOverlay
@@ -1967,7 +1968,9 @@ reader's own filesystem is not the subject.
 ```
 
 **Call sites:** Household → Configuration (the HSA receipt root) and Administration →
-Configuration → Backup Data (both backup folders).
+Configuration → Backup Data (both backup folders), Administration → Configuration →
+Application (the Camera Roll Sorter root), and Tools → Camera Roll Sorter (source and
+target — its browse action is confined to that root and returns `parent: null` there).
 
 ## DesktopWidgetsConfig
 

@@ -23,7 +23,7 @@ function DashboardInstructions() {
     <>
       <p className="text-sm text-muted">
         A home for small standalone utilities — the things that don&apos;t belong to any
-        other module. Two so far.
+        other module.
       </p>
       <Section title="What is here">
         <ul className="flex list-disc flex-col gap-1 pl-5">
@@ -38,6 +38,11 @@ function DashboardInstructions() {
             <code className="font-mono text-xs">.txt</code> file and work on it as a table:
             browse, filter and sort it, edit cells one row or many at a time, delete rows,
             then export the result.
+          </li>
+          <li>
+            <strong className="text-ink">Camera Roll Sorter</strong> — sort a folder of files
+            copied from a camera into PHOTO, VIDEO and MISC folders, renaming the photos and
+            videos by when they were taken.
           </li>
         </ul>
       </Section>
@@ -214,6 +219,78 @@ function CsvBrowserInstructions({ maxUploadBytes }: { maxUploadBytes: number }) 
   );
 }
 
+function CameraRollInstructions() {
+  return (
+    <>
+      <p className="text-sm text-muted">
+        This tool allows you to do some batch processing for the photo and video files that
+        are copied from your camera.
+      </p>
+      <Section title="Choosing the folders">
+        <p>
+          Pick the <strong className="text-ink">camera roll folder</strong> (the files copied
+          from the camera) and a <strong className="text-ink">target folder</strong> with{" "}
+          <em>Browse…</em>. Both have to be inside the folder an administrator set up for this
+          tool. Only the top level of the camera roll folder is read — sub-folders are left
+          alone.
+        </p>
+        <p>
+          <em>☆ Save as favorite</em> remembers a folder. Favorites are{" "}
+          <strong className="text-ink">shared</strong> with everyone who can open Tools, and
+          both pickers offer the same list.
+        </p>
+      </Section>
+      <Section title="What Start Processing does">
+        <ol className="flex list-decimal flex-col gap-1 pl-5">
+          <li>
+            Sorts every file into <code className="font-mono text-xs">PHOTO</code>,{" "}
+            <code className="font-mono text-xs">VIDEO</code> or{" "}
+            <code className="font-mono text-xs">MISC</code> inside the target. With{" "}
+            <em>Keep the original files intact</em> on (the default) the files are copied;
+            off, they are moved.
+          </li>
+          <li>
+            Renames each photo after the moment it was taken, from its EXIF data. A photo
+            with no EXIF date (a PNG, a screenshot) is named from its file date instead.
+          </li>
+          <li>
+            Renames each video from the recording date stored inside MP4/MOV files, or from
+            its file date when there is none.
+          </li>
+        </ol>
+        <p>
+          Five files are worked on at a time. When two files would get the same name, the
+          later ones get <code className="font-mono text-xs">_2</code>,{" "}
+          <code className="font-mono text-xs">_3</code> and so on. Nothing already in the
+          target is ever overwritten, and only files this run placed are renamed.
+        </p>
+        <p>
+          <strong className="text-ink">HEIC and RAW photos</strong> (.heic, .dng, .cr2, .nef,
+          …) are sorted into PHOTO but keep their names. Files in MISC are never renamed.
+          Hidden and system files (.DS_Store, Thumbs.db) are not touched.
+        </p>
+      </Section>
+      <Section title="While it works">
+        <p>
+          The <em>Log</em> card records every step. A small gallery of random photos from
+          the roll is shown while you wait. It is made in memory and never written anywhere
+          (from the copies on a real run, read-only from the originals on a dry run).
+        </p>
+      </Section>
+      <Section title="Dry Run">
+        <p>
+          <em>Dry Run</em> does everything Start Processing does except change anything: it
+          reads every file&apos;s date and writes the full log — &ldquo;Would rename file
+          IMG_1.jpg to 20261006_135030.jpg&rdquo; — but creates no folder and copies, moves
+          and renames nothing. The names it shows, <code className="font-mono text-xs">_2</code>{" "}
+          suffixes included, are the ones a real run would give, so it is the safe way to
+          check a new format or a big roll first.
+        </p>
+      </Section>
+    </>
+  );
+}
+
 function TodoInstructions() {
   return (
     <>
@@ -284,6 +361,7 @@ export function ToolsInstructions({
         <SqliteBrowserInstructions maxUploadBytes={maxUploadBytes} />
       )}
       {section === "csv-browser" && <CsvBrowserInstructions maxUploadBytes={maxUploadBytes} />}
+      {section === "camera-roll-sorter" && <CameraRollInstructions />}
     </div>
   );
 }

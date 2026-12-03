@@ -1326,6 +1326,21 @@ export const ICON_SLOTS: IconSlot[] = [
     wired: true,
     namespace: "tree",
   },
+  {
+    // Derived by `sectionSlotId` from the section slug `camera-roll-sorter`. The slug
+    // and this id are locked together: renaming either without the other silently
+    // stops matching and orphans any uploaded override.
+    id: "tools_section_camera_roll_sorter",
+    label: "Camera Roll Sorter",
+    group: "Tools sections",
+    where: "Tools → section panel → Camera Roll Sorter, and its Dashboard card.",
+    // `photo-stack`, an existing concept: a pile of pictures is what a camera roll is.
+    // Not `photo-folder` — the tool takes folders in and out, but what it works on is
+    // the photographs.
+    defaultConcept: "photo-stack",
+    wired: true,
+    namespace: "tree",
+  },
 
   /* ---------------------------------------------------------------------------------
      Household — nav sections.

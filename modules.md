@@ -2551,6 +2551,28 @@ Narrow: sections in the shared bottom bar, nothing custom. The import options wr
 one control per line with `max-lg:flex-col`, and the grid goes compact at 1024px as
 above, carrying selection and both bulk actions with it.
 
+**Camera Roll Sorter** (migration 0191) sorts a NAS folder of files copied off a camera
+into `PHOTO`/`VIDEO`/`MISC` under a target folder, then renames photos (EXIF, else file
+date) and videos (MP4/MOV `mvhd`, else file date) to a format such as `YYYYMMDD_HHMMSS`.
+Backed by `src/lib/camera-roll`, one table (`tol_camera_roll_favorites`, shared like the
+TODO Lists) and one module setting, `tools_camera_roll_root`. CLI: `camera-roll-sort`.
+
+- **Confined to an admin-set root.** Any Tools user may run it, so every source, target,
+  favorite and browse is resolved inside `tools_camera_roll_root` (Configuration →
+  Application) in `lib`. Blank root = the tool is off.
+- **Names are planned, then executed.** Five async workers do the I/O; collisions
+  (`_2`, `_3`) are resolved up front by `planRenames`, so worker order can't overwrite.
+  Nothing is ever overwritten, and only files the run placed are renamed.
+- **Run state lives in memory** (`run-registry.ts`, pinned on `globalThis`), polled once a
+  second. One run at a time; a restart loses an in-flight log, not sorted files.
+- **HEIC/RAW are sorted but not renamed**, and MISC is never renamed (Min, 2026-12-02).
+- **Dry Run** (`dryRun` on the input, `--dry-run true` on the CLI) walks the same steps
+  and plans the same names, skipping only the writes (`ensureFolder`, `transfer`,
+  `rename`); it reads dates and thumbnails from the source files.
+
+Narrow: sections in the shared bottom bar. The picker controls wrap, the gallery inside
+the `BusyOverlay` drops to three columns.
+
 **TODO Lists** (migration 0123) is the third utility: the household's shared lists of
 things to do, as a section of Tools *and* as a home-screen card. Backed by
 `src/lib/todo` and two tables, `tol_todo_categories` and `tol_todo_items`.

@@ -1,5 +1,58 @@
 # Change History
 
+## 2026-12-02 — Tools: Camera Roll Sorter
+
+**Migration 0191** (`0191_create_camera_roll_favorites`, schema: new table
+`tol_camera_roll_favorites`). No `DEFAULT_MODULES` change, no dependency changes (EXIF dates
+use the existing reader, gallery thumbnails use the existing `sharp`), no paid or outside
+service.
+
+### A new Tools section: Camera Roll Sorter
+
+- **Sorts a folder of files copied off a camera** into `PHOTO`, `VIDEO` and `MISC` folders
+  under a target folder. Only the top level of the source is read. Hidden and system files
+  (`.DS_Store`, `Thumbs.db`) are left alone.
+- **Renames photos and videos by when they were taken**, using the photo's EXIF date or the
+  MP4/MOV `mvhd` header, and the file date when neither has one. The name format is
+  configurable (default `YYYYMMDD_HHMMSS`).
+- **Keep the original files intact** is on by default and copies the files. Turn it off to
+  move them instead.
+- **Nothing is ever overwritten.** Names are planned before any file is touched, so two
+  files with the same moment get `_2`, `_3` no matter which of the five workers finishes
+  first. Only files this run placed are renamed.
+- **HEIC and RAW photos are sorted but keep their names**, and MISC is never renamed.
+- **Dry Run** goes through every step and logs the names a real run would give ("Would
+  rename file IMG_1.jpg to 20261006_135030.jpg"), but creates, copies, moves and renames
+  nothing.
+- **While it runs**, a Log card records every step and the busy overlay shows a small
+  gallery of random photos from the roll, made in memory. A reload picks the running job
+  back up. One run at a time. Run state lives in memory, so a restart loses the log of a
+  run in progress but none of the files it already sorted.
+- **Shared favorites.** *☆ Save as favorite* remembers a folder for everyone with Tools
+  access, and both the source and target pickers offer it.
+- It has its own Dashboard card and section-panel entry (icon slot
+  `tools_section_camera_roll_sorter`, default `photo-stack`) and its own Instructions page.
+  On a phone the picker controls wrap and the gallery drops to three columns.
+
+### Confined to a folder an admin sets
+
+- **Administration → Configuration → Application → Camera Roll Sorter root folder** holds the module
+  setting `tools_camera_roll_root`. Every source, target, favorite and folder browse is
+  resolved inside it in `lib`, so a Tools user can't reach anything else on the NAS. While
+  it's blank the tool is off.
+- Every server action checks `requireModuleAccess` for Tools first.
+
+### Shared component change
+
+- `BusyOverlay` takes `children`: block content under the detail line, which widens the
+  card to `max-w-lg`. Callers that don't pass it look the same as before.
+
+### CLI
+
+- `camera-roll-sort --source … --target …` with `--keep`, `--format` and `--dry-run true`.
+  It runs the same use-case under the same root and prints a progress line every 10%. It
+  exits 1 if any file fails.
+
 ## 2026-12-01 — Random Journal home card; configurable "substantial entry"
 
 No migration, no `DEFAULT_MODULES` change, no dependency changes, no paid or outside service.

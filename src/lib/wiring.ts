@@ -96,6 +96,8 @@ import { BetterSqliteCsvTableStore } from "./csv-file-browser/csv-table-store";
 import { NodeCsvFileStore } from "./csv-file-browser/file-store";
 import { SqliteUploadedCsvFileRepository } from "./csv-file-browser/repository";
 import { SqliteTodoCategoryRepository, SqliteTodoItemRepository } from "./todo/repository";
+import { NodeCameraRollFileStore } from "./camera-roll/file-store";
+import { SqliteCameraRollFavoriteRepository } from "./camera-roll/favorites-repository";
 import { SqliteStockAnalyticsRepository } from "./stock-analytics/repository";
 import { SqliteDailySnapshotRepository } from "./stock-daily-snapshot/repository";
 import { SqliteStockPositionRepository } from "./stock-positions/repository";
@@ -513,6 +515,11 @@ export const deps = {
   // household's, and access to the Tools module is the only gate.
   todoCategoryRepo: new SqliteTodoCategoryRepository(db),
   todoItemRepo: new SqliteTodoItemRepository(db),
+  // The Tools module's Camera Roll Sorter (migration 0191). The file store holds no
+  // root of its own: every path it is handed has already been confined to the admin's
+  // `tools_camera_roll_root` by the use-case. Favorites are shared, like TODO Lists.
+  cameraRollFiles: new NodeCameraRollFileStore(),
+  cameraRollFavoriteRepo: new SqliteCameraRollFavoriteRepository(db),
   systemInfoRepo: new RealSystemInfoRepository(),
   changeHistoryRepo: new FileChangeHistoryRepository(),
   // The feature catalogue (MyHomeBase_feature.md) the About screen's Features tab

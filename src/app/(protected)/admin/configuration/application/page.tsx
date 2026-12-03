@@ -2,6 +2,7 @@
 
 import { useAdminSettings } from "../../admin-shell";
 import { PAGE_CONTAINER } from "../../../page-container";
+import { CameraRollRootControl } from "./camera-roll-root-control";
 import { CullCapControl } from "./cull-cap-control";
 import { UploadCapControl } from "./upload-cap-control";
 import { DocumentLimitsControl } from "./document-limits-control";
@@ -33,6 +34,7 @@ export default function ApplicationConfigurationPage() {
         </label>
 
         <UploadCapControl />
+        <CameraRollRootControl />
         <CullCapControl />
         <DocumentLimitsControl />
         <SystemLogControl />

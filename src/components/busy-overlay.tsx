@@ -64,6 +64,12 @@ export interface BusyOverlayProps {
   cancelLabel?: string;
   /** `subtle` dims less, when the work is quick enough that a heavy scrim jars. */
   tone?: Tone;
+  /**
+   * Block content under the detail line, inside the card — for a long job worth
+   * watching (the Camera Roll Sorter's live log line and thumbnail gallery). `detail`
+   * renders in a `<p>` and can't hold a grid. Given, the card widens to `max-w-lg`.
+   */
+  children?: ReactNode;
   /** Caller-supplied classes, merged last so they win. */
   className?: string;
 }
@@ -85,6 +91,7 @@ export function BusyOverlay({
   cancelLabel = "Cancel",
   tone = "default",
   className = "",
+  children,
 }: BusyOverlayProps) {
   if (!isBusy) return null;
 
@@ -104,7 +111,11 @@ export function BusyOverlay({
     >
       {/* The message sits on its own raised card: against a dimmed page, plain
           text reads as part of the scrim rather than as the thing to look at. */}
-      <div className="mx-4 flex max-w-sm flex-col items-center gap-3 rounded-xl border border-line bg-paper px-6 py-5 shadow-lg">
+      <div
+        className={`mx-4 flex flex-col items-center gap-3 rounded-xl border border-line bg-paper px-6 py-5 shadow-lg ${
+          children === undefined ? "max-w-sm" : "w-[calc(100%-2rem)] max-w-lg"
+        }`}
+      >
         <Spinner />
         <p className="text-center text-sm font-medium text-ink">{message}</p>
 
@@ -121,6 +132,8 @@ export function BusyOverlay({
         )}
 
         {detail && <p className="text-center text-xs text-muted">{detail}</p>}
+
+        {children !== undefined && <div className="w-full">{children}</div>}
 
         {onCancel !== undefined && (
           <button

@@ -57,6 +57,7 @@ alongside its row here.
 | [`journal-random`](#journal-random) | read | no |
 | [`browse-sqlite`](#browse-sqlite) | read + write | no |
 | [`browse-csv`](#browse-csv) | read + write | no |
+| [`camera-roll-sort`](#camera-roll-sort) | read + write (copies/moves/renames files; read-only with `--dry-run true`) | no |
 | [`journal-taxonomy`](#journal-taxonomy) | read (writes with `--unused --delete`, or `--merge --apply`) | no |
 | [`journal-topics`](#journal-topics) | read | no |
 | [`journal-templates`](#journal-templates) | read (writes with `set`/`enable`/`disable`/`delete`/`set-icon`/`clear-icon`) | no |
@@ -3963,6 +3964,34 @@ one over the configured upload cap. The cap is the admin-set value under Configu
 Application, the same one the web upload enforces.
 Source: [src/cli/browse-csv.ts](src/cli/browse-csv.ts)
 
+
+## `camera-roll-sort`
+
+Tools → *Camera Roll Sorter* from a terminal — the same `sortCameraRoll` use-case the screen
+runs, confined to the same admin-set root (`tools_camera_roll_root`, Configuration →
+Application). Sorts the top level of `--source` into `PHOTO`/`VIDEO`/`MISC` under `--target`,
+then renames photos (EXIF, else file date) and videos (MP4/MOV header, else file date).
+
+```
+npm run cli -- camera-roll-sort --source /volume1/photo/inbox --target /volume1/photo/2026
+npm run cli -- camera-roll-sort --source … --target … --keep false --format "YYYY-MM-DD HH.mm.SS"
+npm run cli -- camera-roll-sort --source … --target … --dry-run true
+```
+
+| Flag | Type | Notes |
+|---|---|---|
+| `--source` | path | Required. The camera roll folder; must be inside the root |
+| `--target` | path | Required. Where PHOTO/VIDEO/MISC are created; must be inside the root |
+| `--keep` | `true`/`false` | Default `true`: copy, originals untouched. `false` moves |
+| `--format` | text | Default `YYYYMMDD_HHMMSS`. `MM` after `HH` (or `mm`) is minutes |
+| `--dry-run` | `true`/`false` | Default `false`. `true` logs what would happen and writes nothing — no folders, copies, moves or renames. Give it a value: a bare `--dry-run` swallows the next flag |
+
+**Output** — the run log, one line per step, with a progress line every 10%, then a
+one-line tally. No thumbnails.
+
+**Exit** — 0 when every file was processed; 1 for a schema rejection, no root configured, a
+folder outside the root or missing, or when any file failed to copy/move or rename.
+Source: [src/cli/camera-roll-sort.ts](src/cli/camera-roll-sort.ts)
 ---
 
 ## Known inconsistencies

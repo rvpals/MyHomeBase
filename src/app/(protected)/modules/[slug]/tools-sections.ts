@@ -6,7 +6,13 @@
 // objects, so a lookup like TOOLS_SECTION_INFO[section] would come back undefined.
 // Same reasoning as csv-sections.ts and music-sections.ts.
 
-export const TOOLS_SECTIONS = ["main", "todo", "sqlite-browser", "csv-browser"] as const;
+export const TOOLS_SECTIONS = [
+  "main",
+  "todo",
+  "sqlite-browser",
+  "csv-browser",
+  "camera-roll-sorter",
+] as const;
 
 export type ToolsSection = (typeof TOOLS_SECTIONS)[number];
 
@@ -32,12 +38,16 @@ export const TOOLS_SECTION_INFO: Record<ToolsSection, { label: string; descripti
     label: "CSV File Browser",
     description: "Upload a CSV or text file and browse, filter, edit and delete the rows in it.",
   },
+  "camera-roll-sorter": {
+    label: "Camera Roll Sorter",
+    description: "Sort a folder of camera files into photos and videos, renamed by when they were taken.",
+  },
 };
 
 /**
  * Section -> nav icon key, resolved by TreeIcon.
  *
- * All four are real TREE_ICONS concepts — an invented key renders NOTHING rather
+ * All five are real TREE_ICONS concepts — an invented key renders NOTHING rather
  * than falling back to a default.
  */
 export const TOOLS_SECTION_ICONS: Record<ToolsSection, string> = {
@@ -49,6 +59,7 @@ export const TOOLS_SECTION_ICONS: Record<ToolsSection, string> = {
   todo: "clipboard",
   "sqlite-browser": "database",
   "csv-browser": "csv-file",
+  "camera-roll-sorter": "photo-stack",
 };
 
 const BASE_PATH = "/modules/tools";
