@@ -58,6 +58,7 @@ export function ToolsCameraRollView({ root, favorites: initialFavorites, activeR
   const [sourcePath, setSourcePath] = useState("");
   const [targetPath, setTargetPath] = useState("");
   const [keepOriginals, setKeepOriginals] = useState(true);
+  const [verifyAfter, setVerifyAfter] = useState(false);
   const [nameFormat, setNameFormat] = useState(DEFAULT_NAME_FORMAT);
   const [favorites, setFavorites] = useState(initialFavorites);
   const [browsing, setBrowsing] = useState<"source" | "target">();
@@ -99,6 +100,12 @@ export function ToolsCameraRollView({ root, favorites: initialFavorites, activeR
           (summary?.dryRun ? "Dry run: " : "") +
             `Processing total ${total} files completed.` +
             (summary && summary.failed > 0 ? ` ${summary.failed} could not be processed — see the Log.` : "") +
+            (summary && summary.verified + summary.mismatched > 0
+              ? summary.mismatched > 0
+                ? ` Verification: ${summary.mismatched} copies DO NOT match their original — see the MISMATCH lines in the Log.` +
+                  ` ${summary.verified} verified.`
+                : ` Verification: all ${summary.verified} renamed files match their original.`
+              : "") +
             (summary?.dryRun ? " Nothing was changed — the Log shows what would happen." : ""),
         );
       } else if (snapshot.status === "failed") {
@@ -125,9 +132,18 @@ export function ToolsCameraRollView({ root, favorites: initialFavorites, activeR
   async function handleStart(dryRun: boolean) {
     setError(undefined);
     setIsDryRun(dryRun);
+    setRun(undefined); // a new run clears the last run's gallery
     setIsStarting(true);
     try {
-      const result = await startCameraRollSortAction({ sourcePath, targetPath, keepOriginals, nameFormat, dryRun });
+      const result = await startCameraRollSortAction({
+        sourcePath,
+        targetPath,
+        keepOriginals,
+        // Only usable with the originals kept; the schema refuses the pair anyway.
+        verifyAfter: keepOriginals && verifyAfter,
+        nameFormat,
+        dryRun,
+      });
       if (!result.ok || result.runId === undefined) {
         setError(result.error ?? "Could not start the sort.");
         return;
@@ -152,6 +168,18 @@ export function ToolsCameraRollView({ root, favorites: initialFavorites, activeR
     }
     setFavorites(result.favorites);
   }
+
+  const gallery =
+    run && run.thumbnails.length > 0 ? (
+      <ul className="grid grid-cols-4 gap-2 max-lg:grid-cols-3" aria-label="Photos from this camera roll">
+        {run.thumbnails.map((thumbnail) => (
+          <li key={thumbnail.name} className="aspect-square overflow-hidden rounded-md border border-line">
+            {/* eslint-disable-next-line @next/next/no-img-element -- an in-memory data: URL, not a routable image */}
+            <img src={thumbnail.dataUrl} alt={thumbnail.name} className="h-full w-full object-cover" />
+          </li>
+        ))}
+      </ul>
+    ) : undefined;
 
   if (!isConfigured) {
     return (
@@ -186,13 +214,28 @@ export function ToolsCameraRollView({ root, favorites: initialFavorites, activeR
           disabled={isRunning}
         />
 
-        <ToggleSwitch
-          label="Keep the original files intact"
-          description="Keeps every input file intact and works only on copies. Off: the files are moved out of the camera roll folder."
-          checked={keepOriginals}
-          onChange={setKeepOriginals}
-          disabled={isRunning}
-        />
+        {/* Side by side on a desktop, stacked on a phone. Verify is only usable with the
+            originals kept — a move leaves nothing to compare against. */}
+        <div className="grid grid-cols-2 gap-4 max-lg:grid-cols-1">
+          <ToggleSwitch
+            label="Keep the original files intact"
+            description="Keeps every input file intact and works only on copies. Off: the files are moved out of the camera roll folder."
+            checked={keepOriginals}
+            onChange={setKeepOriginals}
+            disabled={isRunning}
+          />
+          <ToggleSwitch
+            label="Verify the files after processing"
+            description={
+              keepOriginals
+                ? "Verify by comparing files after processing: each renamed photo and video against its original (size, then SHA-256)."
+                : "Verify by comparing files after processing. Needs Keep the original files intact on."
+            }
+            checked={keepOriginals && verifyAfter}
+            onChange={setVerifyAfter}
+            disabled={isRunning || !keepOriginals}
+          />
+        </div>
 
         <label className="block text-sm">
           <span className="mb-1 block font-medium text-ink">The processed file name format:</span>
@@ -266,22 +309,21 @@ export function ToolsCameraRollView({ root, favorites: initialFavorites, activeR
         />
       )}
 
+      {/* The gallery outlives the run: once the overlay closes it stays here, from the
+          last snapshot, until the next Start Processing / Dry Run clears it. */}
+      {!isRunning && !isStarting && gallery && (
+        <CollapsibleCard title="Photos from this run" defaultOpen>
+          {gallery}
+        </CollapsibleCard>
+      )}
+
       <BusyOverlay
         isBusy={isRunning || isStarting}
         message={isDryRun ? "Dry run — simulating the sort…" : "Sorting the camera roll…"}
         progress={run && run.total > 0 ? { value: run.done, max: run.total } : "indeterminate"}
         detail={logs[logs.length - 1]?.text ?? "Starting…"}
       >
-        {run && run.thumbnails.length > 0 && (
-          <ul className="grid grid-cols-4 gap-2 max-lg:grid-cols-3" aria-label="Photos from this camera roll">
-            {run.thumbnails.map((thumbnail) => (
-              <li key={thumbnail.name} className="aspect-square overflow-hidden rounded-md border border-line">
-                {/* eslint-disable-next-line @next/next/no-img-element -- an in-memory data: URL, not a routable image */}
-                <img src={thumbnail.dataUrl} alt={thumbnail.name} className="h-full w-full object-cover" />
-              </li>
-            ))}
-          </ul>
-        )}
+        {gallery}
       </BusyOverlay>
 
       {finishedMessage !== undefined && (

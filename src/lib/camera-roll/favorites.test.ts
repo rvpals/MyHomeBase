@@ -67,7 +67,16 @@ describe("cameraRollRunSchema", () => {
       keepOriginals: true,
       nameFormat: "YYYYMMDD_HHMMSS",
       dryRun: false,
+      verifyAfter: false,
     });
+  });
+
+  it("refuses verifying without keeping the originals", () => {
+    const base = { sourcePath: "/a", targetPath: "/b", verifyAfter: true };
+    expect(cameraRollRunSchema.safeParse({ ...base, keepOriginals: true }).success).toBe(true);
+    const refused = cameraRollRunSchema.safeParse({ ...base, keepOriginals: false });
+    expect(refused.success).toBe(false);
+    expect(refused.error?.issues[0]?.message).toContain("needs the original files kept");
   });
 
   it("rejects blank folders and a bad format", () => {

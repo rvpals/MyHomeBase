@@ -273,8 +273,27 @@ function CameraRollInstructions() {
       <Section title="While it works">
         <p>
           The <em>Log</em> card records every step. A small gallery of random photos from
-          the roll is shown while you wait. It is made in memory and never written anywhere
+          the roll is shown while you wait, and stays on the page under{" "}
+          <em>Photos from this run</em> when the run is done, until you start the next one.
+          It is made in memory and never written anywhere
           (from the copies on a real run, read-only from the originals on a dry run).
+        </p>
+      </Section>
+      <Section title="Verify the files after processing">
+        <p>
+          With <em>Verify the files after processing</em> on, the tool checks its own work
+          once the renaming is done. Each renamed photo and video is compared with the
+          original it was copied from: first the sizes, then a SHA-256 hash of each file.
+          It only works with <em>Keep the original files intact</em> on, because a move
+          leaves no original to compare against. Files in MISC and photos that keep their
+          name (HEIC, RAW) are not checked.
+        </p>
+        <p>
+          A copy that doesn&apos;t match shows up as a{" "}
+          <strong className="text-ink">MISMATCH</strong> line in the Log and in the message
+          at the end. It stays where it is, so you can look at it, and the original is still
+          in the camera roll folder. Verifying reads every file twice, so a big roll takes
+          noticeably longer. A Dry Run skips it.
         </p>
       </Section>
       <Section title="Dry Run">

@@ -22,8 +22,10 @@ import type {
   CameraRollSummary,
   MediaKind,
   SourceFile,
+  VerifyPair,
   WallClock,
 } from "./types";
+import { verifyCopies } from "./verify";
 
 // The Camera Roll Sorter's one use-case. Called by the Tools screen (through the run
 // registry, so it can be polled) and by the `camera-roll-sort` CLI command, with the
@@ -35,6 +37,9 @@ import type {
 //   2. Photos: read each one's date (EXIF, else file date), plan every new name at once,
 //      then rename — five at a time.
 //   3. Videos: the same, dated from the MP4/MOV header, else the file date.
+//   4. Optional ("Verify the files after processing", copies only, never on a dry run):
+//      every renamed photo and video is compared with its original — size, then
+//      SHA-256. See verify.ts.
 //
 // "Five at a time" is the screen's "five threads": the work is waiting on the NAS, not
 // on the CPU, so five concurrent async workers do what five threads would, without
@@ -105,6 +110,11 @@ export async function checkCameraRollRun(
   }
   const format = parseNameFormat(input.nameFormat);
   if (!format.ok) throw new CameraRollError(format.error);
+  if (input.verifyAfter && !input.keepOriginals) {
+    throw new CameraRollError(
+      "Verifying needs the original files kept — turn on Keep the original files intact.",
+    );
+  }
 
   if (!(await files.isFolder(sourcePath))) {
     throw new CameraRollError(`There is no folder at ${sourcePath}.`);
@@ -133,6 +143,8 @@ export async function sortCameraRoll(
   // A dry run walks exactly the same steps and plans exactly the same names; it only
   // skips the four writes (ensureFolder, transfer, rename) and says "would".
   const dryRun = input.dryRun;
+  // A dry run copies nothing, so there is nothing to compare: verification is skipped.
+  const verify = input.verifyAfter === true && input.keepOriginals && !dryRun;
 
   const listed = await files.listFiles(sourcePath);
   const work = listed.filter((file) => !isIgnoredFile(file.name));
@@ -148,6 +160,8 @@ export async function sortCameraRoll(
     leftAsIs: 0,
     failed: 0,
     ignored: listed.length - work.length,
+    verified: 0,
+    mismatched: 0,
   };
 
   if (dryRun) {
@@ -166,8 +180,12 @@ export async function sortCameraRoll(
     return summary;
   }
 
-  // One step per file placed, plus one per photo and video renamed (or left as is).
-  const total = work.length + summary.photos + summary.videos;
+  // One step per file placed, plus one per photo and video renamed (or left as is), plus
+  // — when verifying — one more per photo and video. Not every one will be verified
+  // (only the renamed are), so the rest are counted off once verification ends; that
+  // keeps the bar's total fixed instead of jumping when verifying starts.
+  const verifySteps = verify ? summary.photos + summary.videos : 0;
+  const total = work.length + summary.photos + summary.videos + verifySteps;
   let done = 0;
   const step = () => {
     done += 1;
@@ -228,11 +246,14 @@ export async function sortCameraRoll(
 
   // ---- 2 & 3. Date and rename ------------------------------------------------------
   const gallery = pickGallery(placedOf("photo"), deps);
+  // Original vs renamed copy, for step 4. Filled only when verifying.
+  const verifyPairs: VerifyPair[] = [];
   for (const kind of ["photo", "video"] as const) {
     const batch = placedOf(kind);
     if (batch.length === 0) continue;
     reporter.log("info", `Starting to process the ${batch.length} ${kind === "photo" ? "photos" : "videos"}...`);
     const folder = path.join(targetPath, KIND_FOLDERS[kind]);
+    const sourceNameOf = new Map(batch.map((file) => [file.name, file.sourceName]));
 
     const requests: RenameRequest[] = [];
     await Promise.all(
@@ -279,6 +300,12 @@ export async function sortCameraRoll(
             reporter.log("info", `${dryRun ? "Would rename" : "Renaming"} file ${currentName} to ${newName}`);
             if (!dryRun) await files.rename(path.join(folder, currentName), path.join(folder, newName));
             summary.renamed += 1;
+            if (verify) {
+              verifyPairs.push({
+                originalPath: path.join(sourcePath, sourceNameOf.get(currentName) ?? currentName),
+                copyPath: path.join(folder, newName),
+              });
+            }
           } catch (error) {
             summary.failed += 1;
             reporter.log("error", `Could not rename ${currentName}: ${messageOf(error)}`);
@@ -289,11 +316,20 @@ export async function sortCameraRoll(
     );
   }
 
+  // ---- 4. Verify the renamed copies against their originals -------------------------
+  if (verify) {
+    const result = await verifyCopies(verifyPairs, files, limit, reporter, step);
+    summary.verified = result.verified;
+    summary.mismatched = result.mismatched;
+    for (let index = verifyPairs.length; index < verifySteps; index += 1) step();
+  }
+
   reporter.log(
-    summary.failed > 0 ? "warn" : "info",
+    summary.failed > 0 || summary.mismatched > 0 ? "warn" : "info",
     (dryRun ? "Dry run: " : "") +
       `Processing total ${work.length} files completed.` +
       (summary.failed > 0 ? ` ${summary.failed} could not be processed — see the errors above.` : "") +
+      (summary.mismatched > 0 ? ` ${summary.mismatched} copies DO NOT match their original.` : "") +
       (dryRun ? " Nothing was changed." : ""),
   );
   return summary;

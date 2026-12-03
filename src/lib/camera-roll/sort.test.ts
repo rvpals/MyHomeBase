@@ -169,7 +169,53 @@ describe("sortCameraRoll", () => {
     expect(run.thumbnails).toEqual(["a.png"]);
   });
 
+  it("verifies every renamed photo and video against its original, not MISC or HEIC", async () => {
+    const files = setup();
+    files.addFile(path.join(SOURCE, "IMG_1.JPG"), buildJpegWithExif({ dateTimeOriginal: "2026:10:06 13:50:30" }));
+    files.addFile(path.join(SOURCE, "VID_1.avi"), new Uint8Array(10), new Date(2026, 9, 6, 13, 4, 30));
+    files.addFile(path.join(SOURCE, "IMG_3.HEIC"), new Uint8Array([7]));
+    files.addFile(path.join(SOURCE, "notes.txt"), new Uint8Array([8]));
+    const run = recorder();
+
+    const summary = await sortCameraRoll(input({ verifyAfter: true }), ROOT, { files }, run.reporter);
+
+    expect(summary).toMatchObject({ renamed: 2, verified: 2, mismatched: 0, failed: 0 });
+    expect(run.text()).toContain("Starting verification of the files after processing...");
+    expect(run.text()).toContain("Verified IMG_1.JPG = PHOTO/20261006_135030.JPG");
+    expect(run.text()).toContain("Verified VID_1.avi = VIDEO/20261006_130430.avi");
+    expect(run.text()).not.toContain("IMG_3.HEIC =");
+    expect(run.text()).not.toContain("notes.txt =");
+    // 4 placed + 3 photos/videos renamed or left + 3 verify steps (one counted off for the HEIC).
+    expect(run.progress.at(-1)).toEqual([10, 10]);
+  });
+
+  it("reports a damaged copy as a mismatch and leaves it in place", async () => {
+    const files = setup();
+    files.addFile(path.join(SOURCE, "a.png"), new Uint8Array([1, 2, 3]));
+    files.addFile(path.join(SOURCE, "b.png"), new Uint8Array([4, 5]), new Date(2026, 9, 6, 13, 50, 31));
+    files.corruptTransfer.add("b.png");
+    const run = recorder();
+
+    const summary = await sortCameraRoll(input({ verifyAfter: true }), ROOT, { files }, run.reporter);
+
+    expect(summary).toMatchObject({ renamed: 2, verified: 1, mismatched: 1 });
+    expect(run.logs.some((line) => line.level === "error" && line.text.startsWith("MISMATCH: PHOTO/20261006_135031.png"))).toBe(true);
+    expect(run.text()).toContain("1 copies DO NOT match their original.");
+    expect(files.namesIn(path.join(TARGET, "PHOTO"))).toEqual(["20261006_135030.png", "20261006_135031.png"]);
+  });
+
+  it("skips verification on a dry run", async () => {
+    const files = setup();
+    files.addFile(path.join(SOURCE, "a.png"));
+    const run = recorder();
+    const summary = await sortCameraRoll(input({ verifyAfter: true, dryRun: true }), ROOT, { files }, run.reporter);
+    expect(summary).toMatchObject({ verified: 0, mismatched: 0 });
+    expect(run.text()).not.toContain("verification");
+    expect(run.progress.at(-1)).toEqual([2, 2]);
+  });
+
   it.each([
+    ["verify is asked for without keeping the originals", ROOT, input({ verifyAfter: true, keepOriginals: false }), "needs the original files kept"],
     ["no root is configured", "", input(), "not set up"],
     ["the source is outside the root", ROOT, input({ sourcePath: path.resolve("/etc") }), "has to be inside"],
     ["the target is outside the root", ROOT, input({ targetPath: path.join(ROOT, "..", "x") }), "has to be inside"],

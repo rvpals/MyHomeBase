@@ -2569,6 +2569,11 @@ TODO Lists) and one module setting, `tools_camera_roll_root`. CLI: `camera-roll-
 - **Dry Run** (`dryRun` on the input, `--dry-run true` on the CLI) walks the same steps
   and plans the same names, skipping only the writes (`ensureFolder`, `transfer`,
   `rename`); it reads dates and thumbnails from the source files.
+- **Verify** (`verifyAfter`, `--verify true`) runs after the renames: each renamed photo
+  and video is compared with its original, size first and then SHA-256 (`verify.ts`,
+  streamed by `hashFile`). Needs `keepOriginals` (refused in the schema and in
+  `checkCameraRollRun`), and is skipped on a dry run. MISC and left-as-is files are not
+  verified. A mismatch is logged and counted in `summary.mismatched`; the copy is left alone.
 
 Narrow: sections in the shared bottom bar. The picker controls wrap, the gallery inside
 the `BusyOverlay` drops to three columns.

@@ -10,7 +10,7 @@ describe("CameraRollRunRegistry", () => {
     const first = registry.create();
     expect(first).toBe(1);
     expect(registry.create()).toBeUndefined();
-    registry.complete(first!, { dryRun: false, photos: 0, videos: 0, misc: 0, renamed: 0, leftAsIs: 0, failed: 0, ignored: 0 });
+    registry.complete(first!, { dryRun: false, photos: 0, videos: 0, misc: 0, renamed: 0, leftAsIs: 0, failed: 0, ignored: 0, verified: 0, mismatched: 0 });
     expect(registry.create()).toBe(2);
   });
 

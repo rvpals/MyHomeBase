@@ -1,5 +1,36 @@
 # Change History
 
+## 2026-12-02 — Camera Roll Sorter: verify the copies; the gallery stays
+
+No migration, no `DEFAULT_MODULES` change, no dependency changes (hashing uses Node's
+built-in `crypto`), no paid or outside service.
+
+### Verify the files after processing
+
+- **A new switch next to *Keep the original files intact*.** Once the renaming is done,
+  each renamed photo and video is compared with the original it was copied from: the
+  sizes first, then a SHA-256 hash of each file, read in streamed chunks so a big video is
+  never held in memory whole.
+- **It only works when the originals are kept.** With *Keep* off the switch is greyed out,
+  and both the schema and `checkCameraRollRun` refuse the combination. A Dry Run skips it.
+  MISC files and photos that keep their name (HEIC, RAW) aren't checked.
+- **A copy that doesn't match** gets a MISMATCH error line in the Log and is counted in the
+  end-of-run message. The copy is left in place, and the original is still in the camera
+  roll folder.
+- The progress bar's total includes the verification steps from the start, so it doesn't
+  jump when verification begins.
+- Desktop shows the two switches side by side. On a phone they stack.
+
+### The gallery stays after the run
+
+- The random photos shown while a run works now stay on the page in a **Photos from this
+  run** card once the overlay closes. Starting the next run or Dry Run clears them.
+
+### CLI
+
+- `camera-roll-sort … --verify true` does the same check, prints `Verified n, MISMATCHED n`,
+  and exits 1 on any mismatch. `--verify true` with `--keep false` is refused.
+
 ## 2026-12-02 — Tools: Camera Roll Sorter
 
 **Migration 0191** (`0191_create_camera_roll_favorites`, schema: new table

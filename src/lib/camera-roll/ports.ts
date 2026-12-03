@@ -32,6 +32,8 @@ export interface CameraRollFileStore {
   readRange(file: string, offset: number, length: number): Promise<Uint8Array>;
   /** The whole file — for a gallery thumbnail only. */
   readAll(file: string): Promise<Uint8Array>;
+  /** SHA-256 of the whole file, lower-case hex. Streamed: a big video is never held whole. */
+  hashFile(file: string): Promise<string>;
   /** Size in bytes and last-modified time. */
   stat(file: string): Promise<{ size: number; modifiedAt: Date }>;
 }

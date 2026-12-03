@@ -54,6 +54,13 @@ export interface CameraRollRunInput {
    * read straight from the source files, which is read-only.
    */
   dryRun: boolean;
+  /**
+   * After renaming, compare every renamed photo and video with the original it was
+   * copied from: size, then a SHA-256 of each. Needs `keepOriginals` (a move leaves no
+   * original). Skipped on a dry run, which copies nothing. MISC is never renamed and is
+   * not verified. Default false.
+   */
+  verifyAfter?: boolean;
 }
 
 /** The tally a finished run reports. */
@@ -71,6 +78,21 @@ export interface CameraRollSummary {
   failed: number;
   /** Hidden and system files at the source (`.DS_Store`, `Thumbs.db`), not touched. */
   ignored: number;
+  /** Renamed copies proven identical to their original. 0 when verification was off. */
+  verified: number;
+  /**
+   * Renamed copies that differ from their original, or could not be read to compare.
+   * Each one is an error line in the log. The copy is left where it is.
+   */
+  mismatched: number;
+}
+
+/** One renamed copy and the original it came from, for the verification pass. */
+export interface VerifyPair {
+  /** Absolute path of the original, in the camera roll folder. */
+  originalPath: string;
+  /** Absolute path of the renamed copy, in PHOTO or VIDEO. */
+  copyPath: string;
 }
 
 export type LogLevel = "info" | "warn" | "error";

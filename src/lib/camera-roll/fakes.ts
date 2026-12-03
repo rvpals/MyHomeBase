@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import path from "node:path";
 import type { CameraRollFavoriteRepository, CameraRollFileStore } from "./ports";
 import type { CameraRollFavorite, SourceFile } from "./types";
@@ -15,6 +16,8 @@ export class FakeCameraRollFileStore implements CameraRollFileStore {
   readonly folders = new Set<string>();
   /** File names (base names) whose transfer should throw. */
   readonly failTransfer = new Set<string>();
+  /** File names (base names) whose copy lands with its last byte flipped — same size, different content. */
+  readonly corruptTransfer = new Set<string>();
   readonly transfers: { from: string; to: string; mode: string }[] = [];
 
   addFolder(folder: string): void {
@@ -68,7 +71,9 @@ export class FakeCameraRollFileStore implements CameraRollFileStore {
     if (!source) throw new Error(`no such file ${from}`);
     if (this.files.has(path.resolve(to))) throw new Error("exists");
     this.transfers.push({ from: path.resolve(from), to: path.resolve(to), mode });
-    this.files.set(path.resolve(to), { ...source });
+    const bytes = source.bytes.slice();
+    if (this.corruptTransfer.has(path.basename(from)) && bytes.length > 0) bytes[bytes.length - 1] ^= 0xff;
+    this.files.set(path.resolve(to), { ...source, bytes });
     if (mode === "move") this.files.delete(path.resolve(from));
   }
 
@@ -92,6 +97,12 @@ export class FakeCameraRollFileStore implements CameraRollFileStore {
 
   async readAll(file: string): Promise<Uint8Array> {
     return this.readRange(file, 0, Number.MAX_SAFE_INTEGER);
+  }
+
+  async hashFile(file: string): Promise<string> {
+    const data = this.files.get(path.resolve(file));
+    if (!data) throw new Error(`no such file ${file}`);
+    return createHash("sha256").update(data.bytes).digest("hex");
   }
 
   async stat(file: string): Promise<{ size: number; modifiedAt: Date }> {

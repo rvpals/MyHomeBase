@@ -15,6 +15,7 @@ import { parseFlags } from "./parse-flags";
  *   camera-roll-sort --source /volume1/photo/inbox --target /volume1/photo/2026
  *   camera-roll-sort --source … --target … --keep false --format "YYYY-MM-DD HH.mm.SS"
  *   camera-roll-sort --source … --target … --dry-run true     log only, change nothing
+ *   camera-roll-sort --source … --target … --verify true      compare renamed copies to originals
  *
  * `--keep` defaults to true (copy, originals untouched); `--keep false` moves. The
  * gallery is skipped here — there is no screen to show it on.
@@ -28,11 +29,12 @@ export async function cameraRollSortCommand(args: string[]): Promise<void> {
     // `--dry-run true`, with a value: `parseFlags` reads the next argument as the value,
     // so a bare `--dry-run` would swallow the flag after it.
     dryRun: flags["dry-run"] !== undefined && flags["dry-run"].toLowerCase() !== "false",
+    verifyAfter: flags.verify !== undefined && flags.verify.toLowerCase() !== "false",
     ...(flags.format ? { nameFormat: flags.format } : {}),
   });
   if (!parsed.success) {
     console.error(parsed.error.issues[0]?.message ?? "Check the flags.");
-    console.error("Usage: camera-roll-sort --source <folder> --target <folder> [--keep true|false] [--dry-run true] [--format YYYYMMDD_HHMMSS]");
+    console.error("Usage: camera-roll-sort --source <folder> --target <folder> [--keep true|false] [--verify true] [--dry-run true] [--format YYYYMMDD_HHMMSS]");
     process.exitCode = 1;
     return;
   }
@@ -55,9 +57,12 @@ export async function cameraRollSortCommand(args: string[]): Promise<void> {
     const summary = await sortCameraRoll(parsed.data, root, { files: deps.cameraRollFiles }, reporter);
     console.log(
       `${summary.dryRun ? "DRY RUN — would rename" : "Renamed"} ${summary.renamed}, left as is ${summary.leftAsIs}, failed ${summary.failed}` +
-        ` (${summary.photos} photos, ${summary.videos} videos, ${summary.misc} other).`,
+        ` (${summary.photos} photos, ${summary.videos} videos, ${summary.misc} other).` +
+        (parsed.data.verifyAfter && !summary.dryRun
+          ? ` Verified ${summary.verified}, MISMATCHED ${summary.mismatched}.`
+          : ""),
     );
-    if (summary.failed > 0) process.exitCode = 1;
+    if (summary.failed > 0 || summary.mismatched > 0) process.exitCode = 1;
   } catch (error) {
     console.error(error instanceof CameraRollError ? error.message : `Sort failed: ${String(error)}`);
     process.exitCode = 1;

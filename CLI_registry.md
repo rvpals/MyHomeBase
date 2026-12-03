@@ -3984,13 +3984,15 @@ npm run cli -- camera-roll-sort --source … --target … --dry-run true
 | `--target` | path | Required. Where PHOTO/VIDEO/MISC are created; must be inside the root |
 | `--keep` | `true`/`false` | Default `true`: copy, originals untouched. `false` moves |
 | `--format` | text | Default `YYYYMMDD_HHMMSS`. `MM` after `HH` (or `mm`) is minutes |
+| `--verify` | `true`/`false` | Default `false`. After renaming, compares each renamed photo/video with its original (size, then SHA-256). Refused with `--keep false`; skipped on a dry run |
 | `--dry-run` | `true`/`false` | Default `false`. `true` logs what would happen and writes nothing — no folders, copies, moves or renames. Give it a value: a bare `--dry-run` swallows the next flag |
 
 **Output** — the run log, one line per step, with a progress line every 10%, then a
 one-line tally. No thumbnails.
 
 **Exit** — 0 when every file was processed; 1 for a schema rejection, no root configured, a
-folder outside the root or missing, or when any file failed to copy/move or rename.
+folder outside the root or missing, when any file failed to copy/move or rename, or (with
+`--verify true`) when any renamed copy does not match its original.
 Source: [src/cli/camera-roll-sort.ts](src/cli/camera-roll-sort.ts)
 ---
 

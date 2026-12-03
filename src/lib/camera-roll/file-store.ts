@@ -1,4 +1,5 @@
-import { constants } from "node:fs";
+import { createHash } from "node:crypto";
+import { constants, createReadStream } from "node:fs";
 import { access, copyFile, mkdir, open, readFile, readdir, rename, stat, unlink, utimes } from "node:fs/promises";
 import path from "node:path";
 import { createConcurrencyLimit } from "../shared/concurrency";
@@ -136,6 +137,15 @@ export class NodeCameraRollFileStore implements CameraRollFileStore {
 
   async readAll(file: string): Promise<Uint8Array> {
     return new Uint8Array(await readFile(file));
+  }
+
+  async hashFile(file: string): Promise<string> {
+    // Streamed in 1 MiB chunks, so a multi-gigabyte video costs a buffer, not its size.
+    const hash = createHash("sha256");
+    for await (const chunk of createReadStream(file, { highWaterMark: 1024 * 1024 })) {
+      hash.update(chunk as Buffer);
+    }
+    return hash.digest("hex");
   }
 
   async stat(file: string): Promise<{ size: number; modifiedAt: Date }> {
