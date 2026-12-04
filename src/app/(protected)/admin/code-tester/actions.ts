@@ -8,7 +8,14 @@ import {
   formatDependencyReport,
   runDependencyChecks,
   runServerResizeSuite,
+  browseVrVideoFolder,
+  inspectVrVideo,
+  vrVideoPathSchema,
   type DependencyReport,
+  type Mp4Facts,
+  type VrVideoFile,
+  type VrVideoFolderListing,
+  type VrVideoFormatId,
 } from "@/lib/code-test";
 import {
   listAllPhotosInFolder,
@@ -70,6 +77,52 @@ export async function runDependencyCheckAction(ids: string[]): Promise<Dependenc
   } catch (error) {
     log.debug(DEPENDENCY_LOG_SOURCE, "action threw", () => describeErrorFully(error));
     return { ok: false, error: error instanceof Error ? error.message : "The checks didn't run." };
+  }
+}
+
+export interface VrVideoBrowseActionResult {
+  ok: boolean;
+  error?: string;
+  /** The FolderBrowser's shape: this action is passed straight to its `onBrowse`. */
+  listing?: VrVideoFolderListing;
+  files?: VrVideoFile[];
+}
+
+export interface VrVideoInspectActionResult {
+  ok: boolean;
+  error?: string;
+  facts?: Mp4Facts;
+  metadataFormat?: VrVideoFormatId;
+}
+
+/**
+ * One level of the VR video folder: sub-folders for the FolderBrowser, .mp4 files for
+ * the card's picker. Confined to MYHOMEBASE_VR_VIDEO_ROOT; `parent` is null at its top.
+ */
+export async function browseVrVideoFolderAction(path: string): Promise<VrVideoBrowseActionResult> {
+  await requireAdmin();
+  const parsed = vrVideoPathSchema.safeParse(path);
+  if (!parsed.success) return { ok: false, error: "Not a valid path." };
+  try {
+    const result = await browseVrVideoFolder(deps.codeTestVrVideos, parsed.data);
+    if (!result.ok) return { ok: false, error: result.error };
+    return { ok: true, listing: result.listing, files: result.files };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : "Could not open that folder." };
+  }
+}
+
+/** Reads one file's header and index (never its media data) for the pre-flight checks. */
+export async function inspectVrVideoAction(path: string): Promise<VrVideoInspectActionResult> {
+  await requireAdmin();
+  const parsed = vrVideoPathSchema.safeParse(path);
+  if (!parsed.success) return { ok: false, error: "Not a valid path." };
+  try {
+    const result = await inspectVrVideo(deps.codeTestVrVideos, parsed.data);
+    if (!result.ok) return { ok: false, error: result.error };
+    return { ok: true, facts: result.facts, metadataFormat: result.metadataFormat };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : "Could not read that file." };
   }
 }
 

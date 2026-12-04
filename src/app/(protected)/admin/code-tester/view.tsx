@@ -18,8 +18,33 @@ import type {
   DependencyReport,
   DependencyStatus,
 } from "@/lib/code-test";
+import type { Mp4Facts } from "@/lib/code-test";
+// Values straight from the file, not the index: the index re-exports Node-only probes and
+// the VR store, and this file is pure (it imports only the music module's pure helpers).
+import {
+  DEFAULT_VR_VIDEO_FORMAT,
+  VR_VIDEO_FORMATS,
+  describeMp4Facts,
+  formatVrVideoReport,
+  judgeVrPlayback,
+  vrVideoFormatOf,
+  type VrCheck,
+  type VrVideoFile,
+  type VrVideoFormatId,
+} from "@/lib/code-test/vr-video";
+import { FolderBrowser } from "@/components/folder-browser";
+import {
+  VrVideoPlayer,
+  beginVrPlayback,
+  readVrBrowserCapabilities,
+  type VrPlaybackEvent,
+  type VrPlaybackStart,
+  type VrPlaybackSummary,
+} from "@/components/vr-video-player";
 import { PAGE_CONTAINER } from "../../page-container";
 import {
+  browseVrVideoFolderAction,
+  inspectVrVideoAction,
   listCodeTestFoldersAction,
   runDependencyCheckAction,
   runServerResizeSuiteAction,
@@ -41,6 +66,7 @@ export function CodeTesterView({ dependencies }: { dependencies: DependencyCheck
       <div className="mt-6 space-y-6">
         <ServerResizeCard />
         <DependencyTestCard dependencies={dependencies} />
+        <VrVideoCard />
         {/* Next experiment: its own card component, added here. */}
       </div>
     </div>
@@ -450,5 +476,326 @@ function DependencyRow({
         </details>
       )}
     </li>
+  );
+}
+
+const VR_CHECK_MARK: Record<VrCheck["status"], { mark: string; className: string }> = {
+  pass: { mark: "✓", className: STATUS_TEXT.pass.className },
+  warn: { mark: "!", className: STATUS_TEXT.warn.className },
+  fail: { mark: "✗", className: STATUS_TEXT.fail.className },
+};
+
+const EVENT_CLASS: Record<VrPlaybackEvent["status"], string> = {
+  info: "text-ink",
+  warn: STATUS_TEXT.warn.className,
+  fail: STATUS_TEXT.fail.className,
+};
+
+function formatMegabytes(bytes: number): string {
+  return bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(2)} GB` : `${Math.round(bytes / 1024 ** 2)} MB`;
+}
+
+/**
+ * Experiment 3: can a VR .mp4 on the NAS be streamed and played in VR on this device?
+ *
+ * Browse to a folder (confined to MYHOMEBASE_VR_VIDEO_ROOT), pick an .mp4. The server
+ * reads its header and index -- codec, size, frame rate, VR metadata -- and this device's
+ * browser is asked whether it can decode exactly that, which is what separates a 4K file
+ * that plays from an 8K one that would show a black sphere. Play in VR then streams it
+ * (HTTP Range) into a WebXR headset session, or a drag/tilt-to-look window without one,
+ * and logs what happened: time to first frame, buffering, dropped frames.
+ */
+function VrVideoCard() {
+  const [folder, setFolder] = useState("/");
+  const [isBrowsing, setIsBrowsing] = useState(false);
+  const [files, setFiles] = useState<VrVideoFile[]>();
+  const [filePath, setFilePath] = useState("");
+  const [formatId, setFormatId] = useState<VrVideoFormatId>(DEFAULT_VR_VIDEO_FORMAT);
+  const [formatSource, setFormatSource] = useState<"metadata" | "name" | "default">("default");
+  const [facts, setFacts] = useState<Mp4Facts>();
+  const [checks, setChecks] = useState<VrCheck[]>([]);
+  const [canImmersive, setCanImmersive] = useState(false);
+  const [busy, setBusy] = useState<"files" | "inspect" | undefined>();
+  const [error, setError] = useState<string>();
+  const [playback, setPlayback] = useState<VrPlaybackStart>();
+  const [events, setEvents] = useState<VrPlaybackEvent[]>([]);
+  const [summary, setSummary] = useState<VrPlaybackSummary>();
+  const [isCopied, setIsCopied] = useState(false);
+
+  async function loadFolder(path: string) {
+    setBusy("files");
+    setError(undefined);
+    setFiles(undefined);
+    resetFile("");
+    try {
+      const result = await browseVrVideoFolderAction(path);
+      if (!result.ok || result.listing === undefined) {
+        setError(result.error ?? "Couldn't read that folder.");
+        return;
+      }
+      setFolder(result.listing.path);
+      setFiles(result.files ?? []);
+    } catch (thrown) {
+      setError(messageOf(thrown, "Couldn't read that folder."));
+    } finally {
+      setBusy(undefined);
+    }
+  }
+
+  function resetFile(path: string) {
+    setFilePath(path);
+    setFacts(undefined);
+    setChecks([]);
+    setEvents([]);
+    setSummary(undefined);
+  }
+
+  async function chooseFile(path: string) {
+    resetFile(path);
+    setError(undefined);
+    if (path === "") return;
+    const file = files?.find((candidate) => candidate.path === path);
+    setBusy("inspect");
+    try {
+      const result = await inspectVrVideoAction(path);
+      if (!result.ok || result.facts === undefined) {
+        setError(result.error ?? "Couldn't read that file.");
+        return;
+      }
+      const inspected = result.facts;
+      setFacts(inspected);
+      if (result.metadataFormat !== undefined) {
+        setFormatId(result.metadataFormat);
+        setFormatSource("metadata");
+      } else {
+        setFormatId(file?.suggestedFormat ?? DEFAULT_VR_VIDEO_FORMAT);
+        setFormatSource(file !== undefined && file.suggestedFormat !== DEFAULT_VR_VIDEO_FORMAT ? "name" : "default");
+      }
+      if (inspected.video !== undefined) {
+        const caps = await readVrBrowserCapabilities({ ...inspected.video, bitrateMbps: inspected.bitrateMbps });
+        setCanImmersive(caps.isSecureContext && caps.isImmersiveVrSupported === true);
+        setChecks(judgeVrPlayback(inspected, caps));
+      } else {
+        setChecks(judgeVrPlayback(inspected, { isSecureContext: window.isSecureContext, canPlayType: "" }));
+      }
+    } catch (thrown) {
+      setError(messageOf(thrown, "Couldn't read that file."));
+    } finally {
+      setBusy(undefined);
+    }
+  }
+
+  /** Synchronous on purpose: the headset session and play() both need this click. */
+  function playInVr() {
+    setEvents([]);
+    setSummary(undefined);
+    setIsCopied(false);
+    const src = `/api/admin/code-test/vr-video?path=${encodeURIComponent(filePath)}`;
+    setPlayback(beginVrPlayback(src, canImmersive));
+  }
+
+  async function copyReport() {
+    const text = formatVrVideoReport({
+      path: filePath,
+      formatId,
+      facts,
+      checks,
+      events,
+      summary,
+      userAgent: navigator.userAgent,
+    });
+    try {
+      await navigator.clipboard.writeText(text);
+      setIsCopied(true);
+    } catch {
+      setIsCopied(false);
+    }
+  }
+
+  const format = vrVideoFormatOf(formatId);
+  const selectedFile = files?.find((file) => file.path === filePath);
+
+  return (
+    <>
+      <CollapsibleCard title="VR Video" defaultOpen>
+        <p className="text-sm text-muted">
+          Picks a VR .mp4 from the NAS&rsquo;s VR video folder and tries to play it in VR on
+          this device. Before playing it reads the file&rsquo;s header (codec, resolution,
+          frame rate, VR metadata) and asks this browser whether it can decode exactly
+          that, so a 4K file and an 8K one get a straight answer. With a headset browser it
+          opens a VR session; otherwise it plays full-window, drag or tilt to look around.
+          Read-only.
+        </p>
+
+        {/* Folder and file side by side on a desktop; stacked on a phone. */}
+        <div className="mt-4 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-end gap-3 max-lg:grid-cols-1">
+          <div className="block text-sm">
+            <span className="mb-1 block text-muted">1. Folder</span>
+            <div className="flex gap-2">
+              <input readOnly aria-label="Folder" value={folder} className={`${INPUT_CLASS} font-mono`} />
+              <Button size="sm" variant="secondary" onClick={() => setIsBrowsing(true)} disabled={busy !== undefined}>
+                Browse…
+              </Button>
+            </div>
+          </div>
+
+          <label className="block text-sm">
+            <span className="mb-1 block text-muted">2. Video</span>
+            <select
+              value={filePath}
+              onChange={(event) => void chooseFile(event.target.value)}
+              disabled={files === undefined || files.length === 0 || busy !== undefined}
+              className={INPUT_CLASS}
+            >
+              <option value="">
+                {busy === "files"
+                  ? "Reading the folder…"
+                  : files === undefined
+                    ? "Browse to a folder first"
+                    : files.length === 0
+                      ? "No .mp4 files in this folder"
+                      : "Choose a video…"}
+              </option>
+              {files?.map((file) => (
+                <option key={file.path} value={file.path}>
+                  {file.name} ({formatMegabytes(file.bytes)})
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        <label className="mt-3 block max-w-md text-sm max-lg:max-w-none">
+          <span className="mb-1 block text-muted">
+            3. Format{" "}
+            {filePath !== "" && busy === undefined && (
+              <span className="text-xs">
+                ({formatSource === "metadata" ? "from the file's VR metadata" : formatSource === "name" ? "guessed from the name" : "the usual default"})
+              </span>
+            )}
+          </span>
+          <select
+            value={formatId}
+            onChange={(event) => setFormatId(event.target.value as VrVideoFormatId)}
+            disabled={busy !== undefined}
+            className={INPUT_CLASS}
+          >
+            {VR_VIDEO_FORMATS.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        {error !== undefined && (
+          <p role="alert" className="mt-3 text-sm text-red-400">
+            {error}
+          </p>
+        )}
+
+        {busy === "inspect" && <p className="mt-3 text-sm text-muted">Reading the file&rsquo;s header…</p>}
+
+        {facts !== undefined && busy === undefined && (
+          <div className="mt-4 grid grid-cols-2 gap-4 max-lg:grid-cols-1">
+            <section>
+              <h3 className="mb-1 text-xs font-semibold tracking-wide text-muted uppercase">File</h3>
+              <dl className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
+                {describeMp4Facts(facts).map((row) => (
+                  <div key={row.label} className="contents">
+                    <dt className="text-muted">{row.label}</dt>
+                    <dd className="font-mono break-all text-ink">{row.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+            <section>
+              <h3 className="mb-1 text-xs font-semibold tracking-wide text-muted uppercase">On this device</h3>
+              <ul className="space-y-1">
+                {checks.map((check) => (
+                  <li key={check.label} className="grid grid-cols-[1rem_minmax(0,1fr)] gap-x-2 text-xs">
+                    <span aria-hidden className={VR_CHECK_MARK[check.status].className}>
+                      {VR_CHECK_MARK[check.status].mark}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="text-ink">{check.label}</span>
+                      <span className="sr-only"> ({check.status})</span>
+                      <span className={`block break-words ${check.status === "pass" ? "text-muted" : VR_CHECK_MARK[check.status].className}`}>
+                        {check.detail}
+                      </span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </div>
+        )}
+
+        <div className="mt-4 flex flex-wrap items-center gap-3 max-lg:[&>button]:flex-1">
+          <Button onClick={playInVr} disabled={selectedFile === undefined || busy !== undefined || playback !== undefined}>
+            Play in VR
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => void copyReport()}
+            disabled={facts === undefined}
+          >
+            {isCopied ? "Copied" : "Copy report"}
+          </Button>
+        </div>
+
+        {(events.length > 0 || summary !== undefined) && playback === undefined && (
+          <section className="mt-4">
+            <h3 className="mb-1 text-xs font-semibold tracking-wide text-muted uppercase">Last playback</h3>
+            {summary !== undefined && (
+              <p className="mb-2 text-sm text-ink">
+                {summary.mode === "headset" ? "In the headset" : "In the window"} ·{" "}
+                {summary.timeToFirstFrameMs === undefined
+                  ? "never played"
+                  : `first frame after ${formatDuration(summary.timeToFirstFrameMs)}`}{" "}
+                · watched {summary.watchedSeconds} s · buffered {summary.bufferingCount}×
+                {summary.framesShown !== undefined && summary.framesDropped !== undefined && (
+                  <> · {summary.framesDropped} of {summary.framesShown} frames dropped</>
+                )}
+              </p>
+            )}
+            <ol className="space-y-0.5 font-mono text-xs">
+              {events.map((event, index) => (
+                <li key={index} className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-2">
+                  <span className="text-right text-muted">{formatDuration(event.at)}</span>
+                  <span className={`break-words ${EVENT_CLASS[event.status]}`}>{event.text}</span>
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
+      </CollapsibleCard>
+
+      {isBrowsing && (
+        <FolderBrowser
+          startPath={folder}
+          onBrowse={browseVrVideoFolderAction}
+          onCancel={() => setIsBrowsing(false)}
+          onPick={(picked) => {
+            setIsBrowsing(false);
+            void loadFolder(picked);
+          }}
+          hint="Inside the VR video folder (MYHOMEBASE_VR_VIDEO_ROOT). Its .mp4 files are listed after you choose."
+        />
+      )}
+
+      {playback !== undefined && (
+        <VrVideoPlayer
+          start={playback}
+          fieldOfView={format.fieldOfView}
+          stereo={format.stereo}
+          onEvent={(event) => setEvents((previous) => [...previous, event])}
+          onExit={(result) => {
+            setSummary(result);
+            setPlayback(undefined);
+          }}
+        />
+      )}
+    </>
   );
 }

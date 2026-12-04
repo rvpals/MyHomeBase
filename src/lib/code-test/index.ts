@@ -64,3 +64,41 @@ export {
 export { testThumbnailPaths } from "./test-thumbnail-paths";
 export { CONCURRENCY_BATCH, runServerResizeSuite } from "./run-server-resize-suite";
 export { SharpImageLibProbe, createTimedPhotoReader } from "./image-lib-probe";
+export { vrVideoPathSchema } from "./schema";
+export {
+  MAX_MOOV_BYTES,
+  inspectMp4,
+  type ByteReader,
+  type Mp4Facts,
+  type Mp4VideoTrack,
+  type StereoLayout,
+} from "./mp4-inspect";
+export {
+  DEFAULT_VR_VIDEO_FORMAT,
+  VR_VIDEO_FORMATS,
+  VR_VIDEO_NOT_CONFIGURED,
+  browseVrVideoFolder,
+  describeMp4Facts,
+  formatFromMetadata,
+  formatVrVideoReport,
+  guessVrFormatFromName,
+  inspectVrVideo,
+  isMp4FileName,
+  judgeVrPlayback,
+  resolveVrVideoStream,
+  toVrRelativePath,
+  toVrScreenPath,
+  vrVideoFormatOf,
+  type VrBrowserCapabilities,
+  type VrCheck,
+  type VrCheckStatus,
+  type VrVideoFile,
+  type VrVideoFileStore,
+  type VrVideoFolderListing,
+  type VrVideoFormat,
+  type VrVideoFormatId,
+  type VrVideoReportInput,
+  type VrVideoResult,
+  type VrVideoStream,
+} from "./vr-video";
+export { NodeVrVideoFileStore } from "./vr-video-store";

@@ -67,6 +67,7 @@ import { NodePhotoFileStore } from "./journal-photos/file-store";
 import { SharpPhotoThumbnailRenderer } from "./journal-photos/thumbnail-renderer";
 import { SharpImageLibProbe } from "./code-test/image-lib-probe";
 import { createDependencyProbes, describeRuntime } from "./code-test/dependency-probes";
+import { NodeVrVideoFileStore } from "./code-test/vr-video-store";
 import { createConcurrencyLimit } from "./shared/concurrency";
 import { YahooFinanceClient } from "./market-data/yahoo-finance-client";
 import { SqliteMenuItemOverrideRepository } from "./menu-items/repository";
@@ -343,6 +344,12 @@ export const deps = {
    * "first use" load time is reported once and later runs say it was already loaded.
    */
   codeTestImageLib: new SharpImageLibProbe(),
+  /**
+   * Admin → Code Tester → VR Video. Read-only, confined to MYHOMEBASE_VR_VIDEO_ROOT
+   * (`//NAS_DS223/...` from Windows in dev, `/volume1/...` on the NAS). Unset means the
+   * card says "not configured" rather than failing.
+   */
+  codeTestVrVideos: new NodeVrVideoFileStore(process.env.MYHOMEBASE_VR_VIDEO_ROOT ?? ""),
   /**
    * Admin → Code Tester → Dependency test, and `npm run cli -- check-dependencies`.
    * Building the probes loads nothing; each imports its library when it runs.

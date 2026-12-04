@@ -1,5 +1,39 @@
 # Change History
 
+## 2026-12-04 — Code Tester: VR Video
+
+No migration, no `DEFAULT_MODULES` change. New dependency: `three` (and `@types/three`),
+free and open source. New optional env var: `MYHOMEBASE_VR_VIDEO_ROOT`.
+
+### Administration → Code Tester → VR Video
+
+- **Browse the VR video folder on the NAS** and pick an `.mp4`. Confined to
+  `MYHOMEBASE_VR_VIDEO_ROOT` (read-only; `..`, drive letters and NUL bytes are refused);
+  unset, the card says "not configured".
+- **Reads the file's header, never its media data** — codec, resolution, frame rate,
+  bitrate, whether it is stream-optimised (`moov` before `mdat`), and any spherical /
+  stereo metadata, which pre-selects the layout (otherwise guessed from the file name).
+- **Asks this device whether it can play exactly that file** — `decodingInfo`,
+  `canPlayType`, WebGL's maximum texture size and WebXR support — and lists pass / warn /
+  fail checks: the 4K-vs-8K answer.
+- **Play in VR** streams it into a WebXR headset session, or a full-window drag/tilt-to-look
+  view without one, in 180°/360° mono, side-by-side or top-bottom. The playback log (time
+  to first frame, buffering, dropped frames) copies as a text report.
+
+### Under the hood
+
+- New stream route `/api/admin/code-test/vr-video`, admin-only, honouring HTTP Range
+  (206/416, and HEAD) so multi-GB files seek and play on iOS.
+- New reusable component `VrVideoPlayer` (registered in `components.md`); `three` is
+  imported by that file only.
+- Library: `mp4-inspect.ts` (box parser), `vr-video.ts` (paths, browse, inspect, stream,
+  verdicts, report) and `vr-video-store.ts` (the node:fs store), with Vitest tests.
+
+### Docs
+
+- `MyHomeBase_feature.md`, `components.md`, `.env.example` and
+  `INSTRUCTION_SETUP_SYNOLOGY.md` (the NAS `.env`) cover the new card and env var.
+
 ## 2026-12-03 — Investments: faster, sturdier price refresh
 
 No migration, no `DEFAULT_MODULES` change, no dependency changes.

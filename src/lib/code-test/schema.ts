@@ -23,3 +23,10 @@ export const dependencyCheckSchema = z.object({
 });
 
 export type DependencyCheckInput = z.infer<typeof dependencyCheckSchema>;
+
+/**
+ * A "/"-rooted path inside the VR video folder, from the VR Video card or its stream
+ * route. Only the shape is checked here; `toVrRelativePath` refuses anything that
+ * would leave the folder.
+ */
+export const vrVideoPathSchema = z.string().max(2048).refine((value) => !value.includes("\0"), "Not a valid path.");

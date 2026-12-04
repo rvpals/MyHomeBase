@@ -621,7 +621,13 @@ A shelf of reusable code snippets, kept as plain text so a snippet comes back by
   button plus Test all. Every result lists its timed steps and the facts that explain a
   break (platform build installed, Node ABI, where the OCR model is read from), and the
   whole report copies as text. The same checks run from the terminal as
-  `check-dependencies`, exiting non-zero on a failure.
+  `check-dependencies`, exiting non-zero on a failure. **VR Video** browses the VR video
+  folder on the NAS (`MYHOMEBASE_VR_VIDEO_ROOT`, nothing outside it), picks an .mp4, reads
+  its header (codec, resolution, frame rate, stream-optimised or not, spherical metadata)
+  and asks this device whether it can decode exactly that — the 4K-vs-8K answer — then
+  **Play in VR** streams it into a WebXR headset session, or a drag/tilt-to-look window
+  without one, in 180°/360° mono, side-by-side or top-bottom. The playback log (time to
+  first frame, buffering, dropped frames) copies as a report.
 - **About** — application and system info, memory meters, database files, environment
   variables, deployment history with build logs, Change History, this feature list, and a
   **Code** tab listing the app's registered reusable components — each with what it is for,

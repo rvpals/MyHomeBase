@@ -88,6 +88,7 @@ belongs in `src/components/` as usual.
 | [`CullControls`](#cullcontrols) | **Photo culling controls** — the Cull button, keep-best-N, the keeper/set-aside counts and the dim toggle | [src/components/cull-controls.tsx](src/components/cull-controls.tsx) | yes |
 | [`DesktopWidgetsConfig`](#desktopwidgetsconfig) | **Choosing which cards a screen shows, and their order** — a row per widget with a drag handle and a visibility checkbox | [src/components/desktop-widgets-config.tsx](src/components/desktop-widgets-config.tsx) | yes |
 | [`FolderBrowser`](#folderbrowser) | **Picks a folder on the server** — modal, one level at a time | [src/components/folder-browser.tsx](src/components/folder-browser.tsx) | yes |
+| [`VrVideoPlayer`](#vrvideoplayer) | **Plays a 180°/360° VR video** — WebXR headset session, or drag/tilt-to-look full-window | [src/components/vr-video-player.tsx](src/components/vr-video-player.tsx) | yes |
 | [`CustomizableCard`](#customizablecard) | **Redesign sandbox** — a clone of `CollapsibleCard`, free to restyle | [src/components/customizable-card.tsx](src/components/customizable-card.tsx) | yes |
 | [`Tabs`](#tabs) | One-of-N panels in the same space | [src/components/tabs.tsx](src/components/tabs.tsx) | yes |
 | [`TreeNav`](#treenav) | **Two-level tree** — expandable groups, selectable leaves | [src/components/tree-nav.tsx](src/components/tree-nav.tsx) | yes |
@@ -1970,7 +1971,41 @@ reader's own filesystem is not the subject.
 **Call sites:** Household → Configuration (the HSA receipt root) and Administration →
 Configuration → Backup Data (both backup folders), Administration → Configuration →
 Application (the Camera Roll Sorter root), and Tools → Camera Roll Sorter (source and
-target — its browse action is confined to that root and returns `parent: null` there).
+target — its browse action is confined to that root and returns `parent: null` there),
+and Administration → Code Tester → VR Video (confined to `MYHOMEBASE_VR_VIDEO_ROOT`; its
+action also returns the folder's `.mp4` files, which the dialog ignores and the card lists).
+
+## VrVideoPlayer
+
+Plays an equirectangular VR video (180° or 360°, mono, side-by-side or top-bottom) on a
+sphere: inside a **WebXR `immersive-vr` session** when one was granted, otherwise
+**full-window with drag / tilt to look** (scroll zooms, Space pauses, Escape exits).
+Built on `three`, which is imported by this file only.
+
+**The click must call `beginVrPlayback` first, synchronously.** `requestSession()` and a
+`play()` with sound both need the user's gesture, which an `await` or a render can spend.
+`beginVrPlayback(src, immersive)` starts both inside the handler and returns a
+`VrPlaybackStart`; render `<VrVideoPlayer start={…}>` with it. The player reads `start`
+once, at mount.
+
+- **Source:** [src/components/vr-video-player.tsx](src/components/vr-video-player.tsx)
+- **Import:** `import { VrVideoPlayer, beginVrPlayback, readVrBrowserCapabilities } from "@/components/vr-video-player";`
+- **Client component:** yes
+
+| Prop | Type | Notes |
+|------|------|-------|
+| `start` | `VrPlaybackStart` | What `beginVrPlayback` returned in the click. |
+| `fieldOfView` | `180 \| 360` | 180 maps onto the front hemisphere only. |
+| `stereo` | `"mono" \| "side-by-side" \| "top-bottom"` | Left eye on the left / on top. A window shows the left eye. |
+| `onEvent?` | `(event: VrPlaybackEvent) => void` | One log line: metadata loaded, first frame (ms after the click), buffering, a video error with its code, the session starting or ending. |
+| `onExit` | `(summary: VrPlaybackSummary) => void` | Exit, Escape or the headset's own exit. **Stop rendering the player** in response. The summary carries time to first frame, buffering count and dropped/total frames. |
+
+`readVrBrowserCapabilities({ codecString, width, height, frameRate, bitrateMbps })` asks
+the browser what it can do (`decodingInfo`, `canPlayType`, WebGL's max texture size,
+`isSessionSupported`); feed it to `judgeVrPlayback` in `src/lib/code-test` for the verdict.
+
+Covers the whole viewport at `z-[100]`, like `BusyOverlay`: a player, not a floating
+surface. **Call site:** Administration → Code Tester → VR Video.
 
 ## DesktopWidgetsConfig
 
