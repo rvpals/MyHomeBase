@@ -1,5 +1,21 @@
 # Change History
 
+## 2026-12-03 — Home: two-column cards stack without gaps
+
+No migration, no `DEFAULT_MODULES` change, no dependency changes.
+
+- **Two-column home screen: no more holes beside short cards.** The wide layout was a
+  grid of rows, and a row is as tall as its tallest card, so a short card (the Daily
+  Quote) beside a tall one (Today in History) left empty space under it. The two columns
+  are now two independent stacks, so each card sits directly under the one above it in
+  its own column.
+- **Saved arrangements stay put.** Cards alternate left and right in the same order the
+  grid used, and a full-width card (the module carousel) still spans both columns and
+  starts a fresh pair below it. Drag-to-rearrange and the close `✕` are unchanged.
+- **Below 1280px nothing changes:** one stack, in the reader's order.
+- `design.md` → *Two columns on a wide screen* describes the stacks and how they collapse
+  to one column.
+
 ## 2026-12-03 — Docs: testing list retired, catalogue and CLI registry caught up, backlog added
 
 No code change, no migration, no `DEFAULT_MODULES` change, no dependency changes.

@@ -739,17 +739,29 @@ inconsistency to fix. 1024px is the *compact-versus-full* line: which components
 tree or bottom bar. This is a refinement **within** the full layout — "this screen is wider
 than the content needs" — and 1024px is a small laptop where two columns of cards are
 cramped. `stock-daily-glance.tsx` already used `xl:grid-cols-2` for the same reason.
+(The home screen's own columns are two stacks rather than a grid, for the reason in the
+first rule below; a plain `xl:grid-cols-2` is still right when the cells are similar
+heights.)
 When you add a second column somewhere, `xl:` is the default; `lg:` needs a reason.
 
-**Three things make it work, and all three are easy to miss:**
+**Four things make it work, and all four are easy to miss:**
 
-- `items-start` on the grid. Without it a cell stretches its card to the row's tallest,
-  so a **collapsed** `CollapsibleCard` beside an expanded one grows a tall empty body.
-- The gap moves to the grid (`gap-8`). Spacing that used to live on each card as `mt-8`
-  is wrong the moment two cards sit side by side — "the gap above card N" stops being a
-  property of card N.
-- A full-bleed card opts out with `xl:col-span-2`. The module carousel scrolls
+- **Two independent stacks, not a grid of rows.** A grid row is as tall as its tallest
+  card, so a short card (the quote) beside a tall one (Today in History) left a hole under
+  the short one until the next row began. Each run of half-width cards is split into a
+  left and a right `flex-col`: even positions left, odd right, which are the columns the
+  old row-major grid gave them, so a saved arrangement still lands where it was dragged.
+- The gap moves to the container (`gap-8`). Spacing that used to live on each card as
+  `mt-8` is wrong the moment two cards sit side by side — "the gap above card N" stops
+  being a property of card N. Inside a run, `items-start` keeps the two stacks from
+  stretching to each other's height.
+- A full-bleed card opts out by **ending the run**: it renders on its own, full width,
+  and the cards after it start a fresh pair of stacks. The module carousel scrolls
   horizontally; half the width defeats it.
+- **Below `xl:` the stacks collapse with `display: contents`,** so every card becomes a
+  direct child of one `flex-col`, and each card's CSS `order` (its position in the list)
+  restores the single stack in the reader's order. That is how one tree serves both
+  widths without `useIsCompact()`.
 
 **Closing a card is `xl:` too, and for a harder reason than taste.** Each card carries a
 `✕` in its top-right corner that hides it **for that reader only**, confirmed through a

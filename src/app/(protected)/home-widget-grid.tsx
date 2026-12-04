@@ -251,109 +251,46 @@ export function HomeWidgetGrid({
         `gap-8` replaces the per-card `mt-8` the page used to apply — spacing belongs
         to the layout now that cards sit side by side, not to each card.
       */}
-      <div
-        className={`mt-4 grid grid-cols-1 items-start gap-8 ${
-          isTwoColumn ? "xl:grid-cols-2" : ""
-        }`}
-      >
-        {ordered.map((item) => {
-          const canDrag = isTwoColumn && !item.spansBothColumns;
-          const isDragging = draggingId === item.id;
-          const isDropTarget = dropTargetId === item.id && draggingId !== item.id;
+      {isTwoColumn ? (
+        /*
+          Two columns are two independent stacks, not one grid of rows. A grid row is
+          as tall as its tallest card, so a short card (the quote) beside a tall one
+          (Today in History) left a hole under the short one until the next row began.
 
-          return (
-            <div
-              key={item.id}
-              // The padding does double duty. For a draggable card it is what makes
-              // the border grabbable — without it the draggable element would be
-              // exactly the card, whose every pixel is already a toggle, a link or a
-              // chart. For every card it is what keeps the ✕ off the card's own
-              // top-right corner, which on a `CollapsibleCard` is its toggle.
-              //
-              // `relative` and `group` are unconditional for the same reason: the ✕ is
-              // positioned against this wrapper and revealed by its hover, on a
-              // draggable card and a spanning one alike.
-              className={`group relative p-1.5 ${item.spansBothColumns ? "xl:col-span-2" : ""} ${
-                canDrag
-                  ? "cursor-grab rounded-xl transition-shadow active:cursor-grabbing motion-reduce:transition-none"
-                  : ""
-              } ${isDragging ? "opacity-40" : ""} ${
-                // The two rings are written as one choice rather than two classes:
-                // `ring-1` and `ring-2` set the same property, so leaving both in
-                // the string would let whichever Tailwind happens to emit later win.
-                isDropTarget
-                  ? "ring-2 ring-brass"
-                  : canDrag
-                    ? "ring-1 ring-transparent hover:ring-brass-dark/40"
-                    : ""
-              }`}
-              draggable={canDrag}
-              onDragStart={() => canDrag && setDraggingId(item.id)}
-              // Without `preventDefault` the browser treats this as an invalid drop
-              // target and `onDrop` never fires at all.
-              onDragOver={(event) => {
-                if (!canDrag || !draggingId) return;
-                event.preventDefault();
-                setDropTargetId(item.id);
-              }}
-              // Fires on the way out of *child* elements too, so it is guarded on the
-              // card actually being the current target — otherwise moving across the
-              // cards inside makes the indicator flicker.
-              onDragLeave={() => setDropTargetId((current) => (current === item.id ? undefined : current))}
-              onDrop={(event) => {
-                if (!canDrag) return;
-                event.preventDefault();
-                handleDrop(item.id);
-              }}
-              onDragEnd={() => {
-                setDraggingId(undefined);
-                setDropTargetId(undefined);
-              }}
-            >
-              {/*
-                The close affordance.
+          Each run of single-column cards between full-width ones becomes a "segment":
+          even positions in the left stack, odd in the right — the same columns the
+          old row-major grid put them in, so a saved arrangement still lands where the
+          reader dragged it. A full-width card ends the run, like a new grid row.
 
-                `hidden xl:block` with the control strip, deliberately: Reset layout is
-                the only route back for a closed card and it only renders at 1280px, so
-                offering the ✕ on a phone would be a one-way door. See design.md.
-
-                Revealed on hover or keyboard focus rather than drawn permanently —
-                a visible ✕ on every card is standing chrome paid for an action taken
-                once, the same argument the drag handle lost. `focus-within` keeps it
-                reachable by Tab, where hover alone would make it keyboard-only-invisible.
-
-                `draggable={false}` so a press on the ✕ starts a click, not a drag of
-                the card underneath it.
-              */}
-              {!item.ownsClose && (
-                <button
-                  type="button"
-                  draggable={false}
-                  onClick={() => setConfirmClose(item)}
-                  aria-label={`Close ${item.label}`}
-                  title={`Close ${item.label}`}
-                  className="absolute right-3 top-3 z-10 hidden rounded-md bg-paper-raised/90 p-1 text-muted opacity-0 transition-opacity hover:bg-brass-soft hover:text-brass-dark focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass group-focus-within:opacity-100 group-hover:opacity-100 motion-reduce:transition-none xl:block"
-                >
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                    className="h-4 w-4"
-                    aria-hidden="true"
-                  >
-                    <path d="M6 6l12 12M18 6L6 18" />
-                  </svg>
-                </button>
-              )}
-              <HomeWidgetCloseContext.Provider value={() => setConfirmClose(item)}>
-                {item.node}
-              </HomeWidgetCloseContext.Provider>
-            </div>
-          );
-        })}
-      </div>
+          Below xl the segment and its stacks are `display: contents`, so every card
+          becomes a direct flex child of the outer list and `order` (its position in
+          `ordered`) restores the plain single stack — no `useIsCompact()`.
+        */
+        <div className="mt-4 flex flex-col gap-8">
+          {segmentForColumns(ordered).map((segment) =>
+            segment.kind === "span" ? (
+              renderItem(segment.item, segment.index)
+            ) : (
+              <div
+                key={`seg-${segment.left[0]?.index ?? segment.right[0]?.index}`}
+                className="contents xl:grid xl:grid-cols-2 xl:items-start xl:gap-8"
+                style={{ order: segment.left[0]?.index ?? 0 }}
+              >
+                <div className="contents xl:flex xl:flex-col xl:gap-8">
+                  {segment.left.map(({ item, index }) => renderItem(item, index))}
+                </div>
+                <div className="contents xl:flex xl:flex-col xl:gap-8">
+                  {segment.right.map(({ item, index }) => renderItem(item, index))}
+                </div>
+              </div>
+            ),
+          )}
+        </div>
+      ) : (
+        <div className="mt-4 grid grid-cols-1 items-start gap-8">
+          {ordered.map((item, index) => renderItem(item, index))}
+        </div>
+      )}
 
       {/* Said once, under the grid, rather than as a tooltip on every card. Only in
           two-column mode, which is the only place dragging is possible. */}
@@ -398,4 +335,141 @@ export function HomeWidgetGrid({
       )}
     </div>
   );
+
+  function renderItem(item: HomeWidgetItem, index: number) {
+    const canDrag = isTwoColumn && !item.spansBothColumns;
+    const isDragging = draggingId === item.id;
+    const isDropTarget = dropTargetId === item.id && draggingId !== item.id;
+
+    return (
+      <div
+        key={item.id}
+        // The padding does double duty. For a draggable card it is what makes
+        // the border grabbable — without it the draggable element would be
+        // exactly the card, whose every pixel is already a toggle, a link or a
+        // chart. For every card it is what keeps the ✕ off the card's own
+        // top-right corner, which on a `CollapsibleCard` is its toggle.
+        //
+        // `relative` and `group` are unconditional for the same reason: the ✕ is
+        // positioned against this wrapper and revealed by its hover, on a
+        // draggable card and a spanning one alike.
+        className={`group relative p-1.5 ${item.spansBothColumns ? "xl:col-span-2" : ""} ${
+          canDrag
+            ? "cursor-grab rounded-xl transition-shadow active:cursor-grabbing motion-reduce:transition-none"
+            : ""
+        } ${isDragging ? "opacity-40" : ""} ${
+          // The two rings are written as one choice rather than two classes:
+          // `ring-1` and `ring-2` set the same property, so leaving both in
+          // the string would let whichever Tailwind happens to emit later win.
+          isDropTarget
+            ? "ring-2 ring-brass"
+            : canDrag
+              ? "ring-1 ring-transparent hover:ring-brass-dark/40"
+              : ""
+        }`}
+        // Its position in `ordered`: restores the plain stack below xl, where the
+        // two-column segments collapse to `display: contents`.
+        style={{ order: index }}
+        draggable={canDrag}
+        onDragStart={() => canDrag && setDraggingId(item.id)}
+        // Without `preventDefault` the browser treats this as an invalid drop
+        // target and `onDrop` never fires at all.
+        onDragOver={(event) => {
+          if (!canDrag || !draggingId) return;
+          event.preventDefault();
+          setDropTargetId(item.id);
+        }}
+        // Fires on the way out of *child* elements too, so it is guarded on the
+        // card actually being the current target — otherwise moving across the
+        // cards inside makes the indicator flicker.
+        onDragLeave={() => setDropTargetId((current) => (current === item.id ? undefined : current))}
+        onDrop={(event) => {
+          if (!canDrag) return;
+          event.preventDefault();
+          handleDrop(item.id);
+        }}
+        onDragEnd={() => {
+          setDraggingId(undefined);
+          setDropTargetId(undefined);
+        }}
+      >
+        {/*
+          The close affordance.
+
+          `hidden xl:block` with the control strip, deliberately: Reset layout is
+          the only route back for a closed card and it only renders at 1280px, so
+          offering the ✕ on a phone would be a one-way door. See design.md.
+
+          Revealed on hover or keyboard focus rather than drawn permanently —
+          a visible ✕ on every card is standing chrome paid for an action taken
+          once, the same argument the drag handle lost. `focus-within` keeps it
+          reachable by Tab, where hover alone would make it keyboard-only-invisible.
+
+          `draggable={false}` so a press on the ✕ starts a click, not a drag of
+          the card underneath it.
+        */}
+        {!item.ownsClose && (
+          <button
+            type="button"
+            draggable={false}
+            onClick={() => setConfirmClose(item)}
+            aria-label={`Close ${item.label}`}
+            title={`Close ${item.label}`}
+            className="absolute right-3 top-3 z-10 hidden rounded-md bg-paper-raised/90 p-1 text-muted opacity-0 transition-opacity hover:bg-brass-soft hover:text-brass-dark focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass group-focus-within:opacity-100 group-hover:opacity-100 motion-reduce:transition-none xl:block"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              className="h-4 w-4"
+              aria-hidden="true"
+            >
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        )}
+        <HomeWidgetCloseContext.Provider value={() => setConfirmClose(item)}>
+          {item.node}
+        </HomeWidgetCloseContext.Provider>
+      </div>
+    );
+  }
+}
+
+/** One stretch of the two-column layout: a full-width card, or a run of cards split into two stacks. */
+type ColumnSegment =
+  | { kind: "span"; item: HomeWidgetItem; index: number }
+  | {
+      kind: "pair";
+      left: { item: HomeWidgetItem; index: number }[];
+      right: { item: HomeWidgetItem; index: number }[];
+    };
+
+/**
+ * Splits the drawn cards into the stacks the two-column layout renders. Within a run,
+ * cards alternate left/right from the run's start — the column a row-major grid would
+ * have given them — and a full-width card closes the run. `index` is the card's
+ * position in `ordered`, used as its CSS `order` for the single-stack fallback.
+ */
+function segmentForColumns(ordered: HomeWidgetItem[]): ColumnSegment[] {
+  const segments: ColumnSegment[] = [];
+  let run: Extract<ColumnSegment, { kind: "pair" }> | undefined;
+  let runLength = 0;
+  ordered.forEach((item, index) => {
+    if (item.spansBothColumns) {
+      segments.push({ kind: "span", item, index });
+      run = undefined;
+      return;
+    }
+    if (!run) {
+      run = { kind: "pair", left: [], right: [] };
+      runLength = 0;
+      segments.push(run);
+    }
+    (runLength % 2 === 0 ? run.left : run.right).push({ item, index });
+    runLength += 1;
+  });
+  return segments;
 }
