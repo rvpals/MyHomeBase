@@ -183,6 +183,13 @@ export class SqliteStockPositionRepository implements StockPositionRepository {
     return rows.map(transactionToDomain);
   }
 
+  countTransactions(): number {
+    const row = this.db.prepare("SELECT COUNT(*) AS count FROM inv_stock_transactions").get() as {
+      count: number;
+    };
+    return row.count;
+  }
+
   getTransactionById(id: number): StockTransaction | undefined {
     const row = this.db.prepare("SELECT * FROM inv_stock_transactions WHERE id = ?").get(id) as
       | StockTransactionRow

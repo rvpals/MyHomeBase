@@ -144,3 +144,109 @@ describe("YahooFinanceClient crumb handshake", () => {
     await expect(new YahooFinanceClient().getEvents("AAPL", "1y")).resolves.toEqual([]);
   });
 });
+
+describe("YahooFinanceClient getQuote", () => {
+  /** Stub the chart endpoint with the given meta; count quoteSummary calls. */
+  function stubChart(meta: Record<string, unknown>): { quoteSummary: number } {
+    const counts = { quoteSummary: 0 };
+    vi.unstubAllGlobals();
+    vi.stubGlobal("fetch", async (input: string | URL) => {
+      const url = String(input);
+      if (url.includes("/v8/finance/chart")) {
+        return Response.json({ chart: { result: [{ meta, indicators: {} }] } });
+      }
+      if (url.includes("/v10/finance/quoteSummary")) {
+        counts.quoteSummary += 1;
+        return Response.json({
+          quoteSummary: { result: [{ summaryDetail: { trailingAnnualDividendRate: { raw: 1.04 } } }] },
+        });
+      }
+      if (url.includes("/v1/test/getcrumb")) return new Response(CRUMB, { status: 200 });
+      return new Response("", { status: 404, headers: { "set-cookie": COOKIE } });
+    });
+    return counts;
+  }
+
+  it("throws rather than returning a NaN price when the meta has no price", async () => {
+    const counts = stubChart({ shortName: "Delisted Co" });
+
+    await expect(new YahooFinanceClient().getQuote("GONE")).rejects.toThrow("No quote price for GONE.");
+    // A dead ticker shouldn't also spend the dividend lookup.
+    expect(counts.quoteSummary).toBe(0);
+  });
+
+  it("treats a dividend rate of 0 as an answer and makes no second request", async () => {
+    const counts = stubChart({ regularMarketPrice: 424.76, trailingAnnualDividendRate: 0 });
+
+    const quote = await new YahooFinanceClient().getQuote("TSLA");
+
+    expect(quote.priceCents).toBe(42476);
+    expect(quote.dividendRateCents).toBe(0);
+    expect(counts.quoteSummary).toBe(0);
+  });
+
+  it("falls back to quoteSummary when the meta omits the dividend rate", async () => {
+    const counts = stubChart({ regularMarketPrice: 346.85 });
+
+    const quote = await new YahooFinanceClient().getQuote("AAPL");
+
+    expect(quote.priceCents).toBe(34685);
+    expect(quote.dividendRateCents).toBe(104);
+    expect(counts.quoteSummary).toBe(1);
+  });
+
+  it("gives up on a request that never answers, with a readable error", async () => {
+    vi.unstubAllGlobals();
+    // Hangs until the timeout's signal aborts it, the way a stalled socket does.
+    vi.stubGlobal(
+      "fetch",
+      (_input: string | URL, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+        }),
+    );
+
+    await expect(new YahooFinanceClient({ timeoutMs: 20 }).getQuote("AAPL")).rejects.toThrow(
+      "Yahoo didn't answer within 0.02s.",
+    );
+  });
+
+  it("waits and retries once after a 429", async () => {
+    vi.unstubAllGlobals();
+    let chartCalls = 0;
+    vi.stubGlobal("fetch", async (input: string | URL) => {
+      if (!String(input).includes("/v8/finance/chart")) return new Response("", { status: 404 });
+      chartCalls += 1;
+      if (chartCalls === 1) return new Response("Too Many Requests", { status: 429 });
+      return Response.json({
+        chart: { result: [{ meta: { regularMarketPrice: 10, trailingAnnualDividendRate: 0 } }] },
+      });
+    });
+
+    const quote = await new YahooFinanceClient({ backoffMs: 0 }).getQuote("AAPL");
+
+    expect(chartCalls).toBe(2);
+    expect(quote.priceCents).toBe(1000);
+  });
+
+  it("retries a 429 only once, then reports it", async () => {
+    vi.unstubAllGlobals();
+    let chartCalls = 0;
+    vi.stubGlobal("fetch", async () => {
+      chartCalls += 1;
+      return new Response("Too Many Requests", { status: 429 });
+    });
+
+    await expect(new YahooFinanceClient({ backoffMs: 0 }).getQuote("AAPL")).rejects.toThrow(
+      "Yahoo quote AAPL: HTTP 429",
+    );
+    expect(chartCalls).toBe(2);
+  });
+
+  it("fails the quote on a malformed body instead of returning junk", async () => {
+    vi.unstubAllGlobals();
+    vi.stubGlobal("fetch", async () => new Response("<html>not json</html>", { status: 200 }));
+
+    await expect(new YahooFinanceClient().getQuote("AAPL")).rejects.toThrow();
+  });
+});

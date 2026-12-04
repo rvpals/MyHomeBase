@@ -1,5 +1,41 @@
 # Change History
 
+## 2026-12-03 — Investments: faster, sturdier price refresh
+
+No migration, no `DEFAULT_MODULES` change, no dependency changes.
+
+### Refresh All
+
+- **One quote per ticker, a few at a time.** A ticker held in several accounts is fetched
+  once and applied to every account's row, and up to four tickers are fetched at once
+  instead of one after another. The Refresh All button, the `refresh-positions` CLI and
+  the scheduled refresh all use it.
+- **A failing ticker is reported once**, not once per account that holds it.
+
+### Yahoo requests
+
+- **A 10-second limit on every request.** A stalled Yahoo request used to hold the
+  refresh for about five minutes; it now fails that ticker with "Yahoo didn't answer
+  within 10s." and the refresh moves on.
+- **One polite retry on "too many requests" (HTTP 429)**, after a 2-second pause.
+- **A quote with no price is a failed quote.** It used to come back as `NaN` and
+  overwrite the last good price; now the position keeps its old price and the ticker is
+  listed as failed.
+- **A dividend rate of 0 is accepted as an answer** (`??` instead of `||`). Yahoo's price
+  endpoint turned out not to send the rate at all, so the second lookup still runs on
+  most quotes; fetching it less often is listed as a follow-up in
+  `docs/new_enhancements.md`.
+
+### Dashboard
+
+- The dashboard reads positions and snapshots once per page load instead of twice, and
+  counts transactions with a single `COUNT(*)` instead of loading every one.
+
+### Docs
+
+- `docs/new_enhancements.md`: the five items above are marked done, with what building
+  them showed (the dividend-rate premise, and the overstated `listPositions` count).
+
 ## 2026-12-03 — Home: two-column cards stack without gaps
 
 No migration, no `DEFAULT_MODULES` change, no dependency changes.

@@ -10,7 +10,8 @@ import {
   summarizeImportResults,
 } from "@/lib/csv-import";
 import type { FieldOptionsMap, ImportRowResult, ImportSummary } from "@/lib/csv-import";
-import type { MarketDataClient } from "@/lib/market-data";
+import type { MarketDataClient, Quote } from "@/lib/market-data";
+import { createConcurrencyLimit } from "../shared/concurrency";
 import {
   applyTransactionToPosition,
   describeMatchFailure,
@@ -94,7 +95,15 @@ export async function refreshPosition(
   if (!existing)
     throw new Error(`No position with ticker ${key.ticker} in account ${key.accountId}.`);
 
-  const quote = await client.getQuote(existing.ticker);
+  return applyQuote(repo, existing, await client.getQuote(existing.ticker));
+}
+
+/** Writes one quote onto one position row. Shared by the single and the bulk refresh. */
+function applyQuote(
+  repo: StockPositionRepository,
+  existing: StockPosition,
+  quote: Quote,
+): StockPosition {
   const dayGainLossCents = Math.round(
     (quote.priceCents - quote.previousCloseCents) * existing.quantity,
   );
@@ -117,9 +126,19 @@ export async function refreshPosition(
 }
 
 /**
+ * How many quotes `refreshAllPositions` fetches at once. Small on purpose: Yahoo
+ * is unofficial and rate-limits, and each quote can be two requests (the price,
+ * then the dividend-rate lookup).
+ */
+const QUOTE_CONCURRENCY = 4;
+
+/**
  * Refreshes every position, tolerating individual failures (e.g. a delisted
- * ticker) so one bad quote doesn't block the rest — same behavior as the
- * source app's refresh-all loop.
+ * ticker) so one bad quote doesn't block the rest.
+ *
+ * One quote per **unique ticker**, a few at a time, then applied to every row
+ * holding it: a ticker held in three accounts costs one fetch, not three.
+ * `refreshed` lists position rows; `failed` lists each failing ticker once.
  */
 export async function refreshAllPositions(
   repo: StockPositionRepository,
@@ -128,26 +147,40 @@ export async function refreshAllPositions(
   refreshed: StockPosition[];
   failed: { ticker: string; error: string }[];
 }> {
-  const refreshed: StockPosition[] = [];
-  const failed: { ticker: string; error: string }[] = [];
+  const positions = repo.listPositions();
+  const tickers = [...new Set(positions.map((position) => position.ticker))];
+  const limit = createConcurrencyLimit(QUOTE_CONCURRENCY);
 
-  for (const position of repo.listPositions()) {
+  const quotes = new Map<string, Quote>();
+  const failed: { ticker: string; error: string }[] = [];
+  await Promise.all(
+    tickers.map((ticker) =>
+      limit(async () => {
+        try {
+          quotes.set(ticker, await client.getQuote(ticker));
+        } catch (error) {
+          failed.push({ ticker, error: errorMessage(error) });
+        }
+      }),
+    ),
+  );
+
+  const refreshed: StockPosition[] = [];
+  for (const position of positions) {
+    const quote = quotes.get(position.ticker);
+    if (!quote) continue;
     try {
-      refreshed.push(
-        await refreshPosition(repo, client, {
-          accountId: position.accountId,
-          ticker: position.ticker,
-        }),
-      );
+      refreshed.push(applyQuote(repo, position, quote));
     } catch (error) {
-      failed.push({
-        ticker: position.ticker,
-        error: error instanceof Error ? error.message : String(error),
-      });
+      failed.push({ ticker: position.ticker, error: errorMessage(error) });
     }
   }
 
   return { refreshed, failed };
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 export function listTransactions(
@@ -155,6 +188,11 @@ export function listTransactions(
   ticker?: string,
 ): StockTransaction[] {
   return repo.listTransactions(ticker);
+}
+
+/** The number of transactions, for a count on screen without loading every row. */
+export function countTransactions(repo: StockPositionRepository): number {
+  return repo.countTransactions();
 }
 
 export function createTransaction(

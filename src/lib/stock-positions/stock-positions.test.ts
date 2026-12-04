@@ -111,6 +111,9 @@ function fakeRepo(
     deletePosition({ accountId, ticker }) {
       positions = positions.filter((position) => !samePosition(position, accountId, ticker));
     },
+    countTransactions() {
+      return transactions.length;
+    },
     listTransactions(ticker) {
       return ticker === undefined
         ? [...transactions]
@@ -427,6 +430,74 @@ describe("refreshAllPositions", () => {
     const result = await refreshAllPositions(repo, client);
     expect(result.refreshed).toHaveLength(2);
     expect(result.refreshed.map((position) => position.valueCents)).toEqual([155000, 46500]);
+  });
+
+  it("fetches a ticker held in several accounts once", async () => {
+    const repo = fakeRepo([
+      makePosition({ accountId: 0 }),
+      makePosition({ accountId: 7 }),
+      makePosition({ accountId: 9 }),
+    ]);
+    const calls: string[] = [];
+    const client: MarketDataClient = {
+      async getQuote(ticker) {
+        calls.push(ticker);
+        return {
+          ticker,
+          priceCents: 15500,
+          previousCloseCents: 15000,
+          dayHighCents: 0,
+          dayLowCents: 0,
+          dividendRateCents: 0,
+        };
+      },
+      async getHistory() {
+        return [];
+      },
+    };
+
+    const result = await refreshAllPositions(repo, client);
+    expect(calls).toEqual(["AAPL"]);
+    expect(result.refreshed).toHaveLength(3);
+  });
+
+  it("reports a failing ticker once, however many accounts hold it", async () => {
+    const repo = fakeRepo([makePosition({ accountId: 0 }), makePosition({ accountId: 7 })]);
+    const client = fakeMarketDataClient({ AAPL: new Error("No quote price for AAPL.") });
+
+    const result = await refreshAllPositions(repo, client);
+    expect(result.refreshed).toEqual([]);
+    expect(result.failed).toEqual([{ ticker: "AAPL", error: "No quote price for AAPL." }]);
+  });
+
+  it("fetches at most four quotes at once", async () => {
+    const tickers = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"];
+    const repo = fakeRepo(tickers.map((ticker) => makePosition({ ticker })));
+    let inFlight = 0;
+    let peak = 0;
+    const client: MarketDataClient = {
+      async getQuote(ticker) {
+        inFlight += 1;
+        peak = Math.max(peak, inFlight);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        inFlight -= 1;
+        return {
+          ticker,
+          priceCents: 100,
+          previousCloseCents: 100,
+          dayHighCents: 0,
+          dayLowCents: 0,
+          dividendRateCents: 0,
+        };
+      },
+      async getHistory() {
+        return [];
+      },
+    };
+
+    const result = await refreshAllPositions(repo, client);
+    expect(result.refreshed).toHaveLength(10);
+    expect(peak).toBe(4);
   });
 });
 

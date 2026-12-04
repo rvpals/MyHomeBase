@@ -29,7 +29,7 @@ The items that buy the most for the least, in suggested order.
 | 2 | Backup **verify** and a documented, tested **restore** | Platform | M | Backups are taken and pruned, but nothing proves one can be restored. |
 | 3 | Check encrypted journal entries on screen | Journal | S–M | Built 2026-10-06/07 and still "not yet verified on screen"; encryption that loses data is the costliest bug the app could have. |
 | 4 | Fix Clips search (matches HTML markup; `%`/`_` unescaped) | Clips | S | A real bug that a user meets on a plain search. |
-| 5 | Refresh quotes per **unique ticker**, with timeouts | Investments | S | Cuts the Yahoo calls and stops a hung request stalling the scheduled job. |
+| 5 | ~~Refresh quotes per **unique ticker**, with timeouts~~ *done 2026-12-03* | Investments | S | Cuts the Yahoo calls and stops a hung request stalling the scheduled job. |
 | 6 | Persistent photo thumbnail cache | Gallery | M | Every thumbnail miss re-reads the original over SMB. |
 | 7 | Journal full-text search (FTS5) | Journal | M [mig] | Every journal search is a full scan; Documents already has the pattern to copy. |
 | 8 | Use `mus_play_events` (history) + MediaSession (lock-screen controls) | Music | M | The data is already collected and never read; phone controls are the most visible gap. |
@@ -185,22 +185,24 @@ The items that buy the most for the least, in suggested order.
   default to "not adjusted", so a missing split silently skews cost basis.
   - **Suggestion:** compare against market-data split events and flag lots where the two
     disagree, instead of trying to keep the table complete. (M)
-- **A missing quote price becomes `NaN`.** With no `regularMarketPrice`,
-  `yahoo-finance-client.ts:118` quietly stores `NaN`. Reject it as a failed quote instead. (S)
-- **Non-dividend tickers cost two calls.** `yahoo-finance-client.ts:114`
-  (`trailingAnnualDividendRate || fallback`) treats a rate of `0` as missing and makes a
-  second quoteSummary call. Use `??`. *(inferred from reading the code)* (S)
+- ~~**A missing quote price becomes `NaN`.**~~ *Done 2026-12-03:* `getQuote` throws
+  `No quote price for <ticker>.` instead, before the dividend lookup.
+- ~~**Non-dividend tickers cost two calls.**~~ *Done 2026-12-03, but the premise was
+  wrong.* `||` is now `??`, yet the live v8 chart meta omits `trailingAnnualDividendRate`
+  for payers and non-payers alike, so the quoteSummary fallback still runs on almost every
+  quote. **Follow-up:** fetch the dividend rate less often than the price, since it
+  changes at most quarterly. (S–M)
 
 ### Performance & resilience
 
-- **`refreshAllPositions`** (`stock-positions.ts:134-148`) fetches one quote per position
-  row, one at a time. Dedupe to unique tickers and fan out with a small concurrency cap. (S)
-- **No timeout, retry or back-off** on any Yahoo `fetch` (`yahoo-finance-client.ts:102`
-  and the others). Add `AbortSignal.timeout` plus a back-off on 429. Tests already cover
-  429/503 (lines 42, 139); add timeout and malformed-JSON cases. (S)
-- **`stock-section.tsx`** loads every transaction just to show `.length` (line 418), passes
-  the unpaged list on (line 442) and calls `listPositions` about 8 times. Load once per
-  request; add a count query. (S)
+- ~~**`refreshAllPositions`** one quote per row, one at a time.~~ *Done 2026-12-03:* one
+  quote per unique ticker, four at a time; a failing ticker is reported once.
+- ~~**No timeout, retry or back-off** on any Yahoo `fetch`.~~ *Done 2026-12-03:* every
+  Yahoo request has a 10s timeout and one retry after a 2s pause on 429.
+- ~~**`stock-section.tsx`** over-loading.~~ *Done 2026-12-03.* The "about 8 times" was
+  overstated (most calls are in different `case`s); the dashboard did load positions and
+  snapshots twice and every transaction for a count. Now once each, plus a `COUNT(*)`.
+  The Transactions section still ships the full list; server-side paging is separate.
 - **Analytics Recalculate** refetches every ticker (correlation is N+1, Sharpe one call
   per ticker). Reuse the daily snapshot history where it covers the range. (M)
 - **A stale-price badge.** `last-refreshed.ts` already knows when prices landed; show it

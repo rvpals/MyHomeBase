@@ -55,6 +55,7 @@ export {
   upsertPosition,
   deletePosition,
   listTransactions,
+  countTransactions,
   createTransaction,
   createTransactionAndApply,
   updateTransaction,

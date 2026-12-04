@@ -65,6 +65,7 @@ function fakeRepo(positions: StockPosition[], transactionsByTicker: Record<strin
     },
     deletePosition: () => {},
     listTransactions: (ticker) => (ticker ? transactionsByTicker[ticker] ?? [] : []),
+    countTransactions: () => Object.values(transactionsByTicker).flat().length,
     getTransactionById: () => undefined,
     createTransaction: () => {
       throw new Error("not used in this test");

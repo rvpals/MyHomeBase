@@ -23,6 +23,7 @@ import { listSnapshots, summarizeToDate } from "@/lib/stock-daily-snapshot";
 import {
   computeAllocation,
   computePortfolioSummary,
+  countTransactions,
   listPositions,
   listTransactions,
   UNASSIGNED_ACCOUNT_ID,
@@ -383,14 +384,23 @@ function loadTaxLotsData(
   };
 }
 
+/** What the dashboard's heading and body both read, loaded once per request. */
+interface DashboardData {
+  positions: ReturnType<typeof listPositions>;
+  snapshots: ReturnType<typeof loadSnapshots>;
+}
+
 function SectionBody({
   section,
+  dashboard,
   requestedTicker,
   requestedLots,
   requestedTickerLots,
   requestedSeedTickers,
 }: {
   section: StockSection;
+  /** Set only on the dashboard ("main"). */
+  dashboard: DashboardData | undefined;
   requestedTicker: string | undefined;
   requestedLots: string | undefined;
   requestedTickerLots: string | undefined;
@@ -398,9 +408,11 @@ function SectionBody({
 }) {
   switch (section) {
     case "main": {
-      const positions = listPositions(deps.stockPositionRepo);
+      const { positions, snapshots } = dashboard ?? {
+        positions: listPositions(deps.stockPositionRepo),
+        snapshots: loadSnapshots(),
+      };
       const today = todayIsoLocal();
-      const snapshots = loadSnapshots();
 
       // One read of the profile cache for the whole roll-up, rather than a query
       // per position. Nothing is fetched here — a page render never calls out.
@@ -415,7 +427,7 @@ function SectionBody({
             resolveSector(sectors.get(position.ticker)),
           )}
           sectorsPending={positions.length > 0 && sectors.size === 0}
-          transactionCount={listTransactions(deps.stockPositionRepo).length}
+          transactionCount={countTransactions(deps.stockPositionRepo)}
           accountCount={listAccounts(deps.investmentAccountRepo).length}
           unassignedCount={
             positions.filter((position) => position.accountId === UNASSIGNED_ACCOUNT_ID).length
@@ -618,15 +630,19 @@ export async function StockSection({
   // Dashboard only: Refresh All acts on the portfolio as a whole, and on
   // Configuration or CSV Import the same icon beside the heading would read as
   // "reload this screen". Positions keeps its own Refresh All in its toolbar.
-  const snapshots = section === "main" ? loadSnapshots() : [];
-  // The seed for the refresh's running total. Computed here as well as in
-  // `SectionBody` because the refresh icon and the summary card sit on opposite
-  // sides of that call — it's a reduce over already-loaded rows, not a second
-  // query, so the duplicate costs nothing.
-  const seedSummary =
+  //
+  // The dashboard's positions and snapshots are read here, once, and handed to
+  // `SectionBody`: the refresh icon (in the heading) and the summary card (in the
+  // body) both need them, and each used to run its own queries.
+  const dashboard: DashboardData | undefined =
     section === "main"
-      ? computePortfolioSummary(listPositions(deps.stockPositionRepo), snapshots)
+      ? { positions: listPositions(deps.stockPositionRepo), snapshots: loadSnapshots() }
       : undefined;
+  const snapshots = dashboard?.snapshots ?? [];
+  // The seed for the refresh's running total: a reduce over the rows above.
+  const seedSummary = dashboard
+    ? computePortfolioSummary(dashboard.positions, dashboard.snapshots)
+    : undefined;
 
   return (
     // The two-tier shell: a module rail, a section panel and a utility header,
@@ -682,6 +698,7 @@ export async function StockSection({
         <div className="mt-6">
           <SectionBody
             section={section}
+            dashboard={dashboard}
             requestedTicker={requestedTicker}
             requestedLots={requestedLots}
             requestedTickerLots={requestedTickerLots}

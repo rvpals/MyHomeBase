@@ -28,7 +28,7 @@ const DETAIL_MODULES = [
 
 interface ChartResult {
   meta: {
-    regularMarketPrice: number;
+    regularMarketPrice?: number;
     chartPreviousClose?: number;
     previousClose?: number;
     shortName?: string;
@@ -89,6 +89,23 @@ interface QuoteSummaryResponse {
 const USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
 
+/**
+ * How long one Yahoo request may take before it's abandoned. Without it Node's
+ * fetch waits about five minutes for headers, and the refresh loops behind a
+ * stalled request: the scheduled job and a user's Refresh All alike.
+ */
+const REQUEST_TIMEOUT_MS = 10_000;
+
+/** How long to wait after a 429 before the single retry. */
+const RATE_LIMIT_BACKOFF_MS = 2_000;
+
+export interface YahooFinanceClientOptions {
+  /** Overrides {@link REQUEST_TIMEOUT_MS}; tests use a few milliseconds. */
+  timeoutMs?: number;
+  /** Overrides {@link RATE_LIMIT_BACKOFF_MS}; tests use 0. */
+  backoffMs?: number;
+}
+
 export class YahooFinanceClient
   implements MarketDataClient, MarketEventsClient, QuoteSummaryClient, ExchangeRateClient
 {
@@ -96,10 +113,43 @@ export class YahooFinanceClient
   private cookie = "";
   /** In-flight crumb refresh, if any. See `refreshCrumb`. */
   private crumbRefresh: Promise<void> | null = null;
+  private readonly timeoutMs: number;
+  private readonly backoffMs: number;
+
+  constructor(options: YahooFinanceClientOptions = {}) {
+    this.timeoutMs = options.timeoutMs ?? REQUEST_TIMEOUT_MS;
+    this.backoffMs = options.backoffMs ?? RATE_LIMIT_BACKOFF_MS;
+  }
+
+  /**
+   * Every Yahoo request goes through here: a timeout on each attempt, and one
+   * retry after a pause when Yahoo answers 429. A second 429 is returned as-is,
+   * so each caller's existing `!response.ok` handling decides what it means.
+   * A timeout throws with a readable message instead of a bare AbortError.
+   */
+  private async request(url: string, init: RequestInit = {}): Promise<Response> {
+    const attempt = async (): Promise<Response> => {
+      try {
+        return await fetch(url, { ...init, signal: AbortSignal.timeout(this.timeoutMs) });
+      } catch (error) {
+        // By name, not `instanceof`: the abort reason is a DOMException, which
+        // isn't an Error subclass in every realm (vitest's vm pool, for one).
+        if ((error as { name?: unknown } | null)?.name === "TimeoutError") {
+          throw new Error(`Yahoo didn't answer within ${this.timeoutMs / 1000}s.`);
+        }
+        throw error;
+      }
+    };
+
+    const response = await attempt();
+    if (response.status !== 429) return response;
+    await new Promise((resolve) => setTimeout(resolve, this.backoffMs));
+    return attempt();
+  }
 
   async getQuote(ticker: string): Promise<Quote> {
     const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}?range=1d&interval=1m`;
-    const response = await fetch(url, { headers: { "User-Agent": USER_AGENT } });
+    const response = await this.request(url, { headers: { "User-Agent": USER_AGENT } });
     if (!response.ok) throw new Error(`Yahoo quote ${ticker}: HTTP ${response.status}`);
 
     const data = (await response.json()) as ChartResponse;
@@ -107,15 +157,26 @@ export class YahooFinanceClient
     if (!result) throw new Error(`No quote data for ${ticker}.`);
 
     const meta = result.meta;
+    // A result with no usable price is a failed quote, not a price of NaN: the
+    // caller keeps the last good price only if this throws. Checked before the
+    // dividend lookup so a dead ticker doesn't also cost a quoteSummary call.
+    const price = meta.regularMarketPrice;
+    if (typeof price !== "number" || !Number.isFinite(price) || price <= 0) {
+      throw new Error(`No quote price for ${ticker}.`);
+    }
+
     const rawQuote = result.indicators?.quote?.[0] ?? {};
     const highs = (rawQuote.high ?? []).filter((value): value is number => value != null && value > 0);
     const lows = (rawQuote.low ?? []).filter((value): value is number => value != null && value > 0);
 
-    const dividendRate = meta.trailingAnnualDividendRate || (await this.fetchDividendRateFallback(ticker));
+    // `??`, not `||`: a rate of 0 is a real answer (the ticker pays nothing) and
+    // needs no second request. In practice the v8 chart meta omits this field
+    // altogether (checked 2026-12-03), so the fallback still runs on most quotes.
+    const dividendRate = meta.trailingAnnualDividendRate ?? (await this.fetchDividendRateFallback(ticker));
 
     return {
       ticker,
-      priceCents: Math.round(meta.regularMarketPrice * 100),
+      priceCents: Math.round(price * 100),
       previousCloseCents: Math.round((meta.chartPreviousClose ?? meta.previousClose ?? 0) * 100),
       shortName: meta.shortName,
       dayHighCents: highs.length ? Math.round(Math.max(...highs) * 100) : 0,
@@ -139,7 +200,7 @@ export class YahooFinanceClient
    */
   async getRate(symbol: string): Promise<FxQuote> {
     const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=5d&interval=1d`;
-    const response = await fetch(url, { headers: { "User-Agent": USER_AGENT } });
+    const response = await this.request(url, { headers: { "User-Agent": USER_AGENT } });
     if (!response.ok) throw new Error(`Yahoo rate ${symbol}: HTTP ${response.status}`);
 
     const data = (await response.json()) as ChartResponse;
@@ -165,7 +226,7 @@ export class YahooFinanceClient
 
   async getHistory(ticker: string, range: string, interval: string): Promise<PricePoint[]> {
     const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}?range=${range}&interval=${interval}`;
-    const response = await fetch(url, { headers: { "User-Agent": USER_AGENT } });
+    const response = await this.request(url, { headers: { "User-Agent": USER_AGENT } });
     if (!response.ok) throw new Error(`Yahoo history ${ticker}: HTTP ${response.status}`);
 
     const data = (await response.json()) as ChartResponse;
@@ -240,7 +301,7 @@ export class YahooFinanceClient
 
   private async fetchCorporateActions(ticker: string, range: string): Promise<MarketEvent[]> {
     const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}?range=${range}&interval=1d&events=div,split`;
-    const response = await fetch(url, { headers: { "User-Agent": USER_AGENT } });
+    const response = await this.request(url, { headers: { "User-Agent": USER_AGENT } });
     if (!response.ok) return [];
 
     const data = (await response.json()) as ChartResponse;
@@ -326,7 +387,7 @@ export class YahooFinanceClient
       ? `https://query2.finance.yahoo.com/v10/finance/quoteSummary/${encoded}?${query}&crumb=${encodeURIComponent(this.crumb ?? "")}`
       : `https://query2.finance.yahoo.com/v10/finance/quoteSummary/${encoded}?${query}`;
 
-    const response = await fetch(url, {
+    const response = await this.request(url, {
       headers: withCrumb
         ? { Cookie: this.cookie, "User-Agent": USER_AGENT }
         : { "User-Agent": USER_AGENT },
@@ -366,7 +427,7 @@ export class YahooFinanceClient
 
   private async performCrumbRefresh(): Promise<void> {
     try {
-      const cookieResponse = await fetch("https://fc.yahoo.com/cupcake", {
+      const cookieResponse = await this.request("https://fc.yahoo.com/cupcake", {
         redirect: "manual",
         headers: { "User-Agent": USER_AGENT },
       });
@@ -375,7 +436,7 @@ export class YahooFinanceClient
       const headers = cookieResponse.headers as Headers & { getSetCookie?: () => string[] };
       this.cookie = headers.getSetCookie ? headers.getSetCookie().join("; ") : headers.get("set-cookie") ?? "";
 
-      const crumbResponse = await fetch("https://query2.finance.yahoo.com/v1/test/getcrumb", {
+      const crumbResponse = await this.request("https://query2.finance.yahoo.com/v1/test/getcrumb", {
         headers: { Cookie: this.cookie, "User-Agent": USER_AGENT },
       });
       if (!crumbResponse.ok) {

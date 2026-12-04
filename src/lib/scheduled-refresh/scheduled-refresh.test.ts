@@ -77,6 +77,7 @@ function fakePositionRepo(seed: StockPosition[]): StockPositionRepository {
     // throw rather than returning empties so a future caller can't quietly rely
     // on a fake that pretends the ledger is empty.
     listTransactions: () => [],
+    countTransactions: () => 0,
     getTransactionById: () => undefined,
     createTransaction: () => {
       throw new Error("createTransaction is not part of a refresh pass.");

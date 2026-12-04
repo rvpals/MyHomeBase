@@ -19,6 +19,8 @@ export interface StockPositionRepository {
   deletePosition(key: PositionKey): void;
 
   listTransactions(ticker?: string): StockTransaction[];
+  /** How many transactions there are, without loading them. */
+  countTransactions(): number;
   getTransactionById(id: number): StockTransaction | undefined;
   createTransaction(input: CreateTransactionInput, totalAmountCents: number): StockTransaction;
   updateTransaction(
