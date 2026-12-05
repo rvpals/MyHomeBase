@@ -593,7 +593,9 @@ uploaded: videos are dropped into an **intake folder** and filing one **moves** 
 
 - **Intake** lists the .mp4 files at the top of the intake folder, with a **Preview** that
   plays a file where it sits and **File it**, which opens the form already filled with the
-  length (read from the mp4 header) and a guessed video ID, title and VR flag.
+  length (read from the mp4 header) and a guessed video ID, title and VR flag. The form
+  also takes the thumbnail and screenshots — uploaded, or grabbed from the intake file —
+  and saves them as soon as the video is filed.
 - **Filing** moves the file to `PREFIX/CODE.mp4` — grouped by the video ID's prefix
   (`3DVR/3DVR-344.mp4`) — or to `MISC/` under its own name when there is no clear prefix.
   A clash gets `-2`. The location is fixed once filed.

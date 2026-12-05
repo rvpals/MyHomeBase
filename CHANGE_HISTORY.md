@@ -1,5 +1,18 @@
 # Change History
 
+## 2026-12-04 — Video Library: pictures while filing
+
+No migration, no `DEFAULT_MODULES` change, no new dependency.
+
+### Video Library
+
+- **File it** now takes the **thumbnail** and up to **three screenshots** on the New form,
+  before the video is filed — uploaded, or grabbed from a frame of the intake file, which
+  plays in place. They are held in the browser and saved right after the file is moved and
+  the entry written, then Edit opens.
+- A picture that fails to save doesn't undo the filing: the video is in, and a warning
+  names what to add again on Edit.
+
 ## 2026-12-04 — Video Library module
 
 Migrations `0193_create_video_library` (schema: eleven new `vid_` tables) and
