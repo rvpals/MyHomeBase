@@ -24,6 +24,8 @@ import {
   SYSTEM_LOG_SETTING_KEYS,
 } from "@/lib/system-log/schema";
 import { systemLogBooleanValue } from "@/lib/system-log/settings";
+// The leaf, not `@/lib/code-test`: that index re-exports Node-only probes.
+import { VR_VIDEO_ROOT_DESCRIPTION, VR_VIDEO_ROOT_SETTING_KEY } from "@/lib/code-test/vr-video-settings";
 import {
   DEFAULT_RESIZE_ORIGINALS,
   PHOTO_THUMBNAIL_SETTING_KEYS,
@@ -279,6 +281,13 @@ export const DEFAULT_APP_SETTINGS: Setting[] = [
     value: publicSignupValue(DEFAULT_ALLOW_PUBLIC_SIGNUP),
     description:
       "Whether visitors can create their own account from the sign-in page, and whether an unknown Google account gets one on first sign-in. Off: only an admin (or the create-user CLI) makes accounts.",
+  },
+  {
+    // Code Tester → VR Video's folder — see migrations/0192. Blank = the card is off;
+    // a reset switches it off rather than guessing a folder on the server.
+    key: VR_VIDEO_ROOT_SETTING_KEY,
+    value: "",
+    description: VR_VIDEO_ROOT_DESCRIPTION,
   },
   {
     // Blank means "nothing to show" — see migrations/0041.

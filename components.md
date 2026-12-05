@@ -1970,9 +1970,9 @@ reader's own filesystem is not the subject.
 
 **Call sites:** Household → Configuration (the HSA receipt root) and Administration →
 Configuration → Backup Data (both backup folders), Administration → Configuration →
-Application (the Camera Roll Sorter root), and Tools → Camera Roll Sorter (source and
+Application (the Camera Roll Sorter root and the Code Tester's VR video folder), and Tools → Camera Roll Sorter (source and
 target — its browse action is confined to that root and returns `parent: null` there),
-and Administration → Code Tester → VR Video (confined to `MYHOMEBASE_VR_VIDEO_ROOT`; its
+and Administration → Code Tester → VR Video (confined to the VR video folder app setting; its
 action also returns the folder's `.mp4` files, which the dialog ignores and the card lists).
 
 ## VrVideoPlayer

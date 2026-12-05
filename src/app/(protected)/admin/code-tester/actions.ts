@@ -11,6 +11,7 @@ import {
   browseVrVideoFolder,
   inspectVrVideo,
   vrVideoPathSchema,
+  vrVideoStoreFrom,
   type DependencyReport,
   type Mp4Facts,
   type VrVideoFile,
@@ -34,6 +35,11 @@ import { requireAdmin } from "../../require-access";
 // `listAllPhotosInFolder`), but are their own ADMIN-gated endpoints: the Journal and
 // Gallery actions that make the same calls check module access, and an administrator
 // testing the server need not have either module.
+
+/** VR Video's store, over the folder set at Configuration -> Application right now. Not exported. */
+function vrVideoStore() {
+  return vrVideoStoreFrom({ settingsRepo: deps.settingsRepo, storeFor: deps.codeTestVrVideoStoreFor });
+}
 
 export interface CodeTestFoldersResult {
   ok: boolean;
@@ -97,14 +103,14 @@ export interface VrVideoInspectActionResult {
 
 /**
  * One level of the VR video folder: sub-folders for the FolderBrowser, .mp4 files for
- * the card's picker. Confined to MYHOMEBASE_VR_VIDEO_ROOT; `parent` is null at its top.
+ * the card's picker. Confined to the VR video folder setting; `parent` is null at its top.
  */
 export async function browseVrVideoFolderAction(path: string): Promise<VrVideoBrowseActionResult> {
   await requireAdmin();
   const parsed = vrVideoPathSchema.safeParse(path);
   if (!parsed.success) return { ok: false, error: "Not a valid path." };
   try {
-    const result = await browseVrVideoFolder(deps.codeTestVrVideos, parsed.data);
+    const result = await browseVrVideoFolder(vrVideoStore(), parsed.data);
     if (!result.ok) return { ok: false, error: result.error };
     return { ok: true, listing: result.listing, files: result.files };
   } catch (error) {
@@ -118,7 +124,7 @@ export async function inspectVrVideoAction(path: string): Promise<VrVideoInspect
   const parsed = vrVideoPathSchema.safeParse(path);
   if (!parsed.success) return { ok: false, error: "Not a valid path." };
   try {
-    const result = await inspectVrVideo(deps.codeTestVrVideos, parsed.data);
+    const result = await inspectVrVideo(vrVideoStore(), parsed.data);
     if (!result.ok) return { ok: false, error: result.error };
     return { ok: true, facts: result.facts, metadataFormat: result.metadataFormat };
   } catch (error) {

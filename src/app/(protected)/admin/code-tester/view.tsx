@@ -498,7 +498,7 @@ function formatMegabytes(bytes: number): string {
 /**
  * Experiment 3: can a VR .mp4 on the NAS be streamed and played in VR on this device?
  *
- * Browse to a folder (confined to MYHOMEBASE_VR_VIDEO_ROOT), pick an .mp4. The server
+ * Browse to a folder (confined to the VR video folder set at Configuration -> Application), pick an .mp4. The server
  * reads its header and index -- codec, size, frame rate, VR metadata -- and this device's
  * browser is asked whether it can decode exactly that, which is what separates a 4K file
  * that plays from an 8K one that would show a black sphere. Play in VR then streams it
@@ -780,7 +780,7 @@ function VrVideoCard() {
             setIsBrowsing(false);
             void loadFolder(picked);
           }}
-          hint="Inside the VR video folder (MYHOMEBASE_VR_VIDEO_ROOT). Its .mp4 files are listed after you choose."
+          hint="Inside the VR video folder set at Administration → Configuration → Application. Its .mp4 files are listed after you choose."
         />
       )}
 

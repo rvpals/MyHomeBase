@@ -301,7 +301,6 @@ ls -a /volume1/app/myhomebase
 cat > /volume1/app/myhomebase/.env <<'EOF'
 MYHOMEBASE_DB=/volume1/app/myhomebase/data/myhomebase.db
 MYHOMEBASE_MUSIC_ROOT=/volume1/MEDIA/AUDIO
-MYHOMEBASE_VR_VIDEO_ROOT=/volume1/MEDIA/VIDEO
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 GOOGLE_REDIRECT_URI=https://mhb.yourname.synology.me/login/google/callback
@@ -316,9 +315,11 @@ nothing in the app writes to that folder. Leaving it blank switches the Music Li
 scanning off; **it is read once at startup, so adding it to an existing install needs an
 app restart** (§ *Restart*), not just a page reload.
 
-**`MYHOMEBASE_VR_VIDEO_ROOT` follows the same rules** — a DSM path, read-only, read once
-at startup. It is the only folder Administration → Code Tester → VR Video can browse and
-stream from; blank makes that card say "not configured".
+**The VR video folder is not an env var** — Administration → Code Tester → VR Video
+reads it from Administration → Configuration → Application → *VR video folder*
+(`/volume1/MEDIA/VIDEO` on the NAS). It is read-only, applies without a restart, and
+Save refuses a folder the server can't open; blank switches the card off. A
+`MYHOMEBASE_VR_VIDEO_ROOT` line left in an older `.env` is ignored.
 
 **The Tools module's upload folder needs no entry either**, unless you want it
 somewhere other than the default. The SQLite File Browser stores uploaded `.db` files in

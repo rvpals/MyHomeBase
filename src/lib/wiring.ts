@@ -345,11 +345,11 @@ export const deps = {
    */
   codeTestImageLib: new SharpImageLibProbe(),
   /**
-   * Admin → Code Tester → VR Video. Read-only, confined to MYHOMEBASE_VR_VIDEO_ROOT
-   * (`//NAS_DS223/...` from Windows in dev, `/volume1/...` on the NAS). Unset means the
-   * card says "not configured" rather than failing.
+   * Admin → Code Tester → VR Video's read-only store, built per request over the
+   * `code_tester_vr_video_root` app setting (`vrVideoStoreFrom`), so a folder changed
+   * at Configuration → Application applies at once. Blank means the card is off.
    */
-  codeTestVrVideos: new NodeVrVideoFileStore(process.env.MYHOMEBASE_VR_VIDEO_ROOT ?? ""),
+  codeTestVrVideoStoreFor: (root: string) => new NodeVrVideoFileStore(root),
   /**
    * Admin → Code Tester → Dependency test, and `npm run cli -- check-dependencies`.
    * Building the probes loads nothing; each imports its library when it runs.

@@ -4,7 +4,7 @@ import { Readable } from "node:stream";
 import { resolveTrackPath } from "@/lib/music/paths";
 import type { VrVideoFileStore } from "./vr-video";
 
-// Real filesystem access for Code Tester -> VR Video, over MYHOMEBASE_VR_VIDEO_ROOT
+// Real filesystem access for Code Tester -> VR Video, over the configured VR video folder
 // (passed in by wiring.ts).
 //
 // READ-ONLY, AND MUST STAY THAT WAY: only reading functions are imported from node:fs.

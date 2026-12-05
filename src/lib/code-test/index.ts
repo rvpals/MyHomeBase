@@ -102,3 +102,13 @@ export {
   type VrVideoStream,
 } from "./vr-video";
 export { NodeVrVideoFileStore } from "./vr-video-store";
+export {
+  VR_VIDEO_ROOT_DESCRIPTION,
+  VR_VIDEO_ROOT_SETTING_KEY,
+  resolveVrVideoRoot,
+  saveVrVideoRoot,
+  vrVideoRootSchema,
+  vrVideoStoreFrom,
+  type SaveVrVideoRootResult,
+  type VrVideoRootDeps,
+} from "./vr-video-settings";

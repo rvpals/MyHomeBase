@@ -9,6 +9,7 @@ import { DocumentLimitsControl } from "./document-limits-control";
 import { SystemLogControl } from "./system-log-control";
 import { PhotoResizeControl } from "./photo-resize-control";
 import { PublicSignupControl } from "./signup-control";
+import { VrVideoRootControl } from "./vr-video-root-control";
 
 export default function ApplicationConfigurationPage() {
   const { applicationName, setApplicationName } = useAdminSettings();
@@ -35,6 +36,7 @@ export default function ApplicationConfigurationPage() {
 
         <UploadCapControl />
         <CameraRollRootControl />
+        <VrVideoRootControl />
         <CullCapControl />
         <DocumentLimitsControl />
         <SystemLogControl />

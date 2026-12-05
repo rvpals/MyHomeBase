@@ -7,8 +7,8 @@ import { inspectMp4, type Mp4Facts, type StereoLayout } from "./mp4-inspect";
 
 // Code Tester -> VR Video: can a VR .mp4 on the NAS be streamed and played in VR here?
 //
-// Everything is confined to ONE folder, `MYHOMEBASE_VR_VIDEO_ROOT` (read in wiring.ts,
-// never here). Paths the screen sees are "/"-rooted views of that folder -- "/" is the
+// Everything is confined to ONE folder, the `code_tester_vr_video_root` app setting
+// (see vr-video-settings.ts; the store arrives already built over it). Paths the screen sees are "/"-rooted views of that folder -- "/" is the
 // root itself, "/Trips/Alps.mp4" a file under it -- so the FolderBrowser can show them,
 // and none of them can name anything outside it: `..`, drive letters and NUL bytes are
 // refused by the music module's own traversal guard.
@@ -69,7 +69,7 @@ export interface VrVideoFolderListing {
 export type VrVideoResult<T> = { ok: true } & T | { ok: false; error: string };
 
 export const VR_VIDEO_NOT_CONFIGURED =
-  "No VR video folder is configured. Set MYHOMEBASE_VR_VIDEO_ROOT in the server's .env and restart.";
+  "No VR video folder is set, or the server can't open it. Choose one at Administration → Configuration → Application → VR video folder.";
 
 /**
  * A "/"-rooted screen path as a path relative to the root ("" for the root itself),

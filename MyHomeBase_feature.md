@@ -589,7 +589,8 @@ A shelf of reusable code snippets, kept as plain text so a snippet comes back by
 
 - **Configuration** — module and application configuration (including the photo-culling
   ceiling, a switch for resizing photos on the server to make strip thumbnails, the
-  **Public sign-up** switch and the Camera Roll Sorter's root folder), **Backup Data** (database, attachment and Document Library folders, all required).
+  **Public sign-up** switch, the Camera Roll Sorter's root folder and the Code Tester's **VR
+  video folder**, whose Save checks the server can open it), **Backup Data** (database, attachment and Document Library folders, all required).
 - **Display Settings** — Color Themes, Icons (tabbed), Script Fonts, App Texture,
   Dashboard Widgets, Floating Components, Personal Toolbars (a shortcut can **open in a
   new tab**), Menu Items, Card Frames, Border Weight, Chrome Style, Scratchpad Categories.
@@ -622,7 +623,7 @@ A shelf of reusable code snippets, kept as plain text so a snippet comes back by
   break (platform build installed, Node ABI, where the OCR model is read from), and the
   whole report copies as text. The same checks run from the terminal as
   `check-dependencies`, exiting non-zero on a failure. **VR Video** browses the VR video
-  folder on the NAS (`MYHOMEBASE_VR_VIDEO_ROOT`, nothing outside it), picks an .mp4, reads
+  folder (set at Configuration → Application, nothing outside it), picks an .mp4, reads
   its header (codec, resolution, frame rate, stream-optimised or not, spherical metadata)
   and asks this device whether it can decode exactly that — the 4K-vs-8K answer — then
   **Play in VR** streams it into a WebXR headset session, or a drag/tilt-to-look window

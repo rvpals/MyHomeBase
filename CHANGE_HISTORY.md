@@ -1,5 +1,29 @@
 # Change History
 
+## 2026-12-04 — Code Tester: VR video folder is an app setting
+
+Migration `0192_seed_code_tester_vr_video_root` (data-only: seeds the blank
+`code_tester_vr_video_root` row in `sys_app_settings`). No `DEFAULT_MODULES` change. The
+`MYHOMEBASE_VR_VIDEO_ROOT` env var is retired, with no fallback.
+
+### Administration → Configuration → Application
+
+- **New VR video folder field** with its own Save, which checks that the server can open
+  the folder and keeps the old value if it can't. Blank switches Code Tester → VR Video
+  off.
+
+### Administration → Code Tester → VR Video
+
+- Browsing, inspecting and streaming now read that setting on every request, so a
+  changed folder applies without a restart or an `.env` edit.
+
+### Under the hood
+
+- New `src/lib/code-test/vr-video-settings.ts` (`resolveVrVideoRoot`, `saveVrVideoRoot`,
+  `vrVideoStoreFrom`) with a Vitest test; `wiring.ts` now builds the store per request
+  (`codeTestVrVideoStoreFor`). The setting is mirrored in `DEFAULT_APP_SETTINGS`.
+- `.env.example` and `INSTRUCTION_SETUP_SYNOLOGY.md` no longer list the env var.
+
 ## 2026-12-04 — Code Tester: VR Video
 
 No migration, no `DEFAULT_MODULES` change. New dependency: `three` (and `@types/three`),

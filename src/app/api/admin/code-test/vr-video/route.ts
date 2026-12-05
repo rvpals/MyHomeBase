@@ -1,11 +1,15 @@
 import { NextResponse } from "next/server";
 import { routeAdminAccess } from "@/app/api/route-access";
-import { resolveVrVideoStream, vrVideoPathSchema } from "@/lib/code-test";
+import { resolveVrVideoStream, vrVideoPathSchema, vrVideoStoreFrom } from "@/lib/code-test";
 import { deps } from "@/lib/wiring";
 
 // Streams one .mp4 from the VR video folder for Admin -> Code Tester -> VR Video,
-// honouring HTTP Range. `?path=/Trips/Alps.mp4`, "/"-rooted inside
-// MYHOMEBASE_VR_VIDEO_ROOT; the lib refuses anything outside it, or not an .mp4, as 404.
+// honouring HTTP Range. `?path=/Trips/Alps.mp4`, "/"-rooted inside the folder set at
+// Configuration -> Application; the lib refuses anything outside it, or not an .mp4, as 404.
+
+function vrVideoStore() {
+  return vrVideoStoreFrom({ settingsRepo: deps.settingsRepo, storeFor: deps.codeTestVrVideoStoreFor });
+}
 //
 // Range is required, not optional: a multi-GB VR file cannot be fetched whole before it
 // plays, seeking needs it, and iOS refuses a video whose server does not answer 206.
@@ -27,7 +31,7 @@ async function serve(request: Request, method: "GET" | "HEAD"): Promise<Response
   const parsed = vrVideoPathSchema.safeParse(new URL(request.url).searchParams.get("path") ?? "");
   if (!parsed.success) return new NextResponse(null, { status: 400 });
 
-  const stream = await resolveVrVideoStream(deps.codeTestVrVideos, parsed.data, request.headers.get("range"));
+  const stream = await resolveVrVideoStream(vrVideoStore(), parsed.data, request.headers.get("range"));
   if (stream.kind === "missing") return new NextResponse(null, { status: 404 });
 
   const baseHeaders: Record<string, string> = {
