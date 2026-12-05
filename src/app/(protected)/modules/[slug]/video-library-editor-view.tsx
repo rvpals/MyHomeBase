@@ -6,7 +6,7 @@ import { BusyOverlay } from "@/components/busy-overlay";
 import { Button } from "@/components/button";
 import { CollapsibleCard } from "@/components/collapsible-card";
 import { FileDropzone } from "@/components/file-dropzone";
-import { notifyResult } from "@/components/toast-notify";
+import { notifyResult, notifySuccess, notifyWarning } from "@/components/toast-notify";
 import { TokenPicker } from "@/components/token-picker";
 import { IMAGE_UPLOAD_MIME_TYPES, type ImageUploadInput } from "@/lib/shared/image-upload";
 import { formatBytes } from "@/lib/system-info/format-bytes";
@@ -39,8 +39,10 @@ import { videoLibraryEditHref, videoLibrarySectionHref } from "./video-library-s
 //
 // - **New** (`new?file=<intake name>`): files one intake .mp4. Starts from what the
 //   server could work out (length from the header; code, title and VR from the name),
-//   shows where the file will land, and on save moves it and opens Edit — pictures
-//   need an entry to hang from, the order the Document Library's editor uses too.
+//   shows where the file will land, and takes the thumbnail and up to three
+//   screenshots (uploaded, or grabbed from the intake file). Those are held in the
+//   browser: on save the file is moved and the entry written first, then the pictures
+//   are saved to it — they need an entry to hang from — and Edit opens.
 // - **Edit** (`edit?edit=<id>`): the same fields, plus the thumbnail, up to three
 //   screenshots, and a frame grabber that turns the paused frame into either.
 //
@@ -55,6 +57,29 @@ const LABEL_CLASS = "text-xs font-medium uppercase tracking-wide text-muted";
  * it again (640 / 1280); this only keeps an 8K VR frame from becoming a 10 MB upload.
  */
 const FRAME_GRAB_MAX_EDGE = 1920;
+
+/**
+ * The paused frame of a `<video>`, drawn no larger than FRAME_GRAB_MAX_EDGE and encoded
+ * as JPEG — or the reason it could not be. Works because the stream route is this site's
+ * own, so the canvas is not tainted by a cross-origin source.
+ */
+function grabVideoFrame(element: HTMLVideoElement | null): ImageUploadInput | { error: string } {
+  if (!element || element.videoWidth === 0) return { error: "Play the video to the frame you want first." };
+  const scale = Math.min(1, FRAME_GRAB_MAX_EDGE / Math.max(element.videoWidth, element.videoHeight));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(element.videoWidth * scale);
+  canvas.height = Math.round(element.videoHeight * scale);
+  const context = canvas.getContext("2d");
+  if (!context) return { error: "This browser cannot capture a frame." };
+  context.drawImage(element, 0, 0, canvas.width, canvas.height);
+  const dataUrl = canvas.toDataURL("image/jpeg", 0.9);
+  return { mimeType: "image/jpeg", base64Data: dataUrl.slice(dataUrl.indexOf(",") + 1) };
+}
+
+/** A picture held in the browser until the video is filed, as a data URL for its preview. */
+function previewUrlOf(image: ImageUploadInput): string {
+  return `data:${image.mimeType};base64,${image.base64Data}`;
+}
 
 /** Reads a File as bare base64 (no data-URL prefix), which the actions want. */
 function readFileAsBase64(file: File): Promise<string> {
@@ -86,7 +111,10 @@ export function VideoLibraryEditorView({
   /** Edit mode: the filed video. */
   video?: Video;
   screenshots?: VideoScreenshot[];
-  /** Edit mode: the file's full server path, for the frame grabber. `""` when unplayable. */
+  /**
+   * The file's full server path, for the frame grabber: the library file on Edit, the
+   * intake file on New. `""` when unplayable.
+   */
   playPath?: string;
   libraryFolder: string;
   categories: VideoTaxonomyItem[];
@@ -111,6 +139,9 @@ export function VideoLibraryEditorView({
   const [busyMessage, setBusyMessage] = useState<string>();
 
   const [templateId, setTemplateId] = useState("");
+  // New mode: pictures chosen before the video exists, saved right after it is filed.
+  const [pendingThumbnail, setPendingThumbnail] = useState<ImageUploadInput>();
+  const [pendingScreenshots, setPendingScreenshots] = useState<ImageUploadInput[]>([]);
 
   const durationSeconds = parseDuration(durationText);
   const trimmedCode = videoCode.trim().toUpperCase();
@@ -169,13 +200,30 @@ export function VideoLibraryEditorView({
       // volumes is not, so the overlay says what is happening rather than freezing.
       setBusyMessage("Moving the file into the library…");
       const result = await fileVideoAction({ intakeFileName: prefill.fileName, ...fields });
-      setBusyMessage(undefined);
-      notifyResult(result, "Video filed", "file the video");
       if (!result.ok || result.id === undefined) {
+        setBusyMessage(undefined);
+        notifyResult(result, "Video filed", "file the video");
         setError(result.error ?? "Could not file that video.");
         return;
       }
-      router.push(videoLibraryEditHref(result.id));
+      const newId = result.id;
+      // The pictures go after the entry exists, one action each. A refused picture does
+      // not undo the filing: the video is in, and Edit (where this lands) can take it again.
+      const failed: string[] = [];
+      if (pendingThumbnail) {
+        setBusyMessage("Saving the thumbnail…");
+        const saved = await setThumbnailAction(newId, pendingThumbnail);
+        if (!saved.ok) failed.push(`thumbnail (${saved.error ?? "refused"})`);
+      }
+      for (const [index, shot] of pendingScreenshots.entries()) {
+        setBusyMessage(`Saving screenshot ${index + 1} of ${pendingScreenshots.length}…`);
+        const saved = await addScreenshotAction(newId, shot);
+        if (!saved.ok) failed.push(`screenshot ${index + 1} (${saved.error ?? "refused"})`);
+      }
+      setBusyMessage(undefined);
+      if (failed.length === 0) notifySuccess("Video filed");
+      else notifyWarning(`Video filed, but these pictures were not saved — add them again here: ${failed.join("; ")}`);
+      router.push(videoLibraryEditHref(newId));
     });
   }
 
@@ -304,6 +352,17 @@ export function VideoLibraryEditorView({
           {video && (
             <VideoImages video={video} screenshots={screenshots} playPath={playPath ?? ""} disabled={isPending} />
           )}
+          {!video && prefill && (
+            <PendingImages
+              thumbnail={pendingThumbnail}
+              screenshots={pendingScreenshots}
+              playPath={playPath ?? ""}
+              isVr={isVr}
+              disabled={isPending}
+              onThumbnailChange={setPendingThumbnail}
+              onScreenshotsChange={setPendingScreenshots}
+            />
+          )}
         </div>
       </div>
 
@@ -331,6 +390,185 @@ export function VideoLibraryEditorView({
       </div>
 
       <BusyOverlay isBusy={busyMessage !== undefined} message={busyMessage ?? ""} progress="indeterminate" />
+    </div>
+  );
+}
+
+/**
+ * New mode's pictures: a thumbnail and up to three screenshots, chosen before the video
+ * exists and held here in the browser until File video saves them. Uploaded files and
+ * frames grabbed from the intake file both land in the same two slots. The server
+ * shrinks them when they are saved, exactly as on Edit.
+ */
+function PendingImages({
+  thumbnail,
+  screenshots,
+  playPath,
+  isVr,
+  disabled,
+  onThumbnailChange,
+  onScreenshotsChange,
+}: {
+  thumbnail?: ImageUploadInput;
+  screenshots: ImageUploadInput[];
+  /** The intake file's full server path, for the frame grabber. `""` when unplayable. */
+  playPath: string;
+  isVr: boolean;
+  disabled: boolean;
+  onThumbnailChange: (image: ImageUploadInput | undefined) => void;
+  onScreenshotsChange: (images: ImageUploadInput[]) => void;
+}) {
+  const [error, setError] = useState<string>();
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const screenshotsFull = screenshots.length >= VIDEO_MAX_SCREENSHOTS;
+
+  async function fromFile(file: File): Promise<ImageUploadInput | undefined> {
+    setError(undefined);
+    try {
+      return { mimeType: file.type as ImageUploadInput["mimeType"], base64Data: await readFileAsBase64(file) };
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not read that image.");
+      return undefined;
+    }
+  }
+
+  function grab(): ImageUploadInput | undefined {
+    setError(undefined);
+    const grabbed = grabVideoFrame(videoRef.current);
+    if ("error" in grabbed) {
+      setError(grabbed.error);
+      return undefined;
+    }
+    return grabbed;
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <CollapsibleCard title="Thumbnail" defaultOpen>
+        <div className="flex flex-col gap-3">
+          {thumbnail ? (
+            <div className="flex items-start gap-3">
+              {/* eslint-disable-next-line @next/next/no-img-element -- a local data URL preview. */}
+              <img src={previewUrlOf(thumbnail)} alt="Chosen thumbnail" className="max-h-40 rounded border border-line object-contain" />
+              <button
+                type="button"
+                disabled={disabled}
+                onClick={() => onThumbnailChange(undefined)}
+                className="text-xs text-muted hover:text-red-400"
+              >
+                Remove
+              </button>
+            </div>
+          ) : (
+            <p className="text-sm text-muted">No thumbnail chosen.</p>
+          )}
+          <FileDropzone
+            accept={IMAGE_UPLOAD_MIME_TYPES.join(",")}
+            disabled={disabled}
+            label={thumbnail ? "Drop a different thumbnail, or click to browse" : "Drop a thumbnail, or click to browse"}
+            onFile={async (file) => {
+              const image = await fromFile(file);
+              if (image) onThumbnailChange(image);
+            }}
+          />
+          <span className="text-xs text-muted">PNG, JPEG, WebP or GIF up to 10 MB — shrunk to 640px when saved.</span>
+        </div>
+      </CollapsibleCard>
+
+      <CollapsibleCard title={`Screenshots (${screenshots.length} of ${VIDEO_MAX_SCREENSHOTS})`} defaultOpen>
+        <div className="flex flex-col gap-3">
+          {screenshots.length > 0 && (
+            <ul className="grid grid-cols-3 gap-2 max-lg:grid-cols-2">
+              {screenshots.map((shot, index) => (
+                <li key={`${index}-${shot.base64Data.length}`} className="flex flex-col gap-1">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- a local data URL preview. */}
+                  <img
+                    src={previewUrlOf(shot)}
+                    alt={`Screenshot ${index + 1}`}
+                    className="aspect-video w-full rounded border border-line object-cover"
+                  />
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => onScreenshotsChange(screenshots.filter((_, at) => at !== index))}
+                    className="self-start text-xs text-muted hover:text-red-400"
+                  >
+                    Remove
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {screenshotsFull ? (
+            <p className="text-xs text-muted">All three screenshots are chosen. Remove one to add another.</p>
+          ) : (
+            <>
+              <FileDropzone
+                accept={IMAGE_UPLOAD_MIME_TYPES.join(",")}
+                disabled={disabled}
+                label="Drop a screenshot, or click to browse"
+                onFile={async (file) => {
+                  const image = await fromFile(file);
+                  if (image) onScreenshotsChange([...screenshots, image]);
+                }}
+              />
+              <span className="text-xs text-muted">Up to 10 MB each — shrunk to 1280px when saved.</span>
+            </>
+          )}
+        </div>
+      </CollapsibleCard>
+
+      {playPath !== "" && (
+        <CollapsibleCard title="Use a frame from the video" defaultOpen>
+          <div className="flex flex-col gap-3">
+            <p className="text-xs text-muted">
+              Play or scrub to the frame you want, pause, then use it.
+              {isVr && " A VR video shows its raw frame here — both eyes, unwarped."}
+            </p>
+            <video
+              ref={videoRef}
+              src={videoStreamUrl(playPath)}
+              controls
+              preload="metadata"
+              playsInline
+              className="w-full rounded border border-line bg-black"
+            />
+            <div className="flex flex-wrap gap-2">
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={disabled}
+                onClick={() => {
+                  const image = grab();
+                  if (image) onThumbnailChange(image);
+                }}
+              >
+                Use frame as thumbnail
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={disabled || screenshotsFull}
+                onClick={() => {
+                  const image = grab();
+                  if (image) onScreenshotsChange([...screenshots, image]);
+                }}
+              >
+                Add frame as screenshot
+              </Button>
+            </div>
+          </div>
+        </CollapsibleCard>
+      )}
+
+      {(thumbnail || screenshots.length > 0) && (
+        <p className="text-xs text-muted">These are saved when you press File video, after the file is moved.</p>
+      )}
+      {error && (
+        <p role="alert" className="rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
@@ -435,25 +673,13 @@ function VideoImages({
     }
   }
 
-  /** The paused frame, drawn no larger than FRAME_GRAB_MAX_EDGE and encoded as JPEG. */
   function grabFrame(): ImageUploadInput | undefined {
-    const element = videoRef.current;
-    if (!element || element.videoWidth === 0) {
-      setError("Play the video to the frame you want first.");
+    const grabbed = grabVideoFrame(videoRef.current);
+    if ("error" in grabbed) {
+      setError(grabbed.error);
       return undefined;
     }
-    const scale = Math.min(1, FRAME_GRAB_MAX_EDGE / Math.max(element.videoWidth, element.videoHeight));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(element.videoWidth * scale);
-    canvas.height = Math.round(element.videoHeight * scale);
-    const context = canvas.getContext("2d");
-    if (!context) {
-      setError("This browser cannot capture a frame.");
-      return undefined;
-    }
-    context.drawImage(element, 0, 0, canvas.width, canvas.height);
-    const dataUrl = canvas.toDataURL("image/jpeg", 0.9);
-    return { mimeType: "image/jpeg", base64Data: dataUrl.slice(dataUrl.indexOf(",") + 1) };
+    return grabbed;
   }
 
   return (
@@ -551,7 +777,7 @@ function VideoImages({
       </CollapsibleCard>
 
       {playPath !== "" && (
-        <CollapsibleCard title="Use a frame from the video">
+        <CollapsibleCard title="Use a frame from the video" defaultOpen>
           <div className="flex flex-col gap-3">
             <p className="text-xs text-muted">
               Play or scrub to the frame you want, pause, then use it.

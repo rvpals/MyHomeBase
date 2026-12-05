@@ -254,6 +254,9 @@ export async function VideoLibrarySection({
               <VideoLibraryEditorView
                 prefill={prefill}
                 prefillTemplates={templates}
+                // The intake folder is a playable root (module-guarded), so the frame
+                // grabber can play the file before it is filed.
+                playPath={settings.intakeFolder === "" ? "" : joinVideoPath(settings.intakeFolder, prefill.fileName)}
                 libraryFolder={settings.libraryFolder}
                 categories={categories}
                 tags={tags}
