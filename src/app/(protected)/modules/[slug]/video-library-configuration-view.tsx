@@ -1,0 +1,201 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { Button } from "@/components/button";
+import { CollapsibleCard } from "@/components/collapsible-card";
+import { FolderBrowser } from "@/components/folder-browser";
+import { PAGE_CONTAINER } from "../../page-container";
+import { browseVideoFoldersAction, checkVideoFolderAction, saveVideoFolderAction } from "./video-library-actions";
+
+// Video Library → Configuration: the two NAS folders. Admin-only (the actions check; this
+// view only hides the controls). Each folder card is the Document Library's folder card
+// — a path box, Browse (the server's own folders), Save, Check access, Revert.
+//
+// Narrow: the cards stack, and each path box's Browse button drops under it.
+
+const INPUT_CLASS =
+  "rounded-md border border-line bg-paper px-3 py-1.5 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass";
+
+type FolderKind = "intakeFolder" | "libraryFolder";
+
+export function VideoLibraryConfigurationView({
+  intakeFolder,
+  libraryFolder,
+  canEdit,
+}: {
+  intakeFolder: string;
+  libraryFolder: string;
+  /** Whether this reader is an admin. The actions enforce it; this only hides. */
+  canEdit: boolean;
+}) {
+  return (
+    <div className={PAGE_CONTAINER}>
+      <div className="flex flex-col gap-4">
+        <FolderCard
+          kind="intakeFolder"
+          title="Intake folder (IN_TAKE_FOLDER)"
+          stored={intakeFolder}
+          canEdit={canEdit}
+          placeholder="//NAS_DS223/MEDIA/INTAKE"
+          explanation={
+            <>
+              Where new .mp4 files are dropped. The Intake screen lists the files at its <strong>top level</strong> —
+              sub-folders are not looked into. Filing a video <strong>moves</strong> it out of here, so the server needs
+              write access to this folder too.
+            </>
+          }
+          browseHint="Pick the folder new videos are dropped into."
+        />
+        <FolderCard
+          kind="libraryFolder"
+          title="Library folder (VIDEO_LIBRARY_FOLDER)"
+          stored={libraryFolder}
+          canEdit={canEdit}
+          placeholder="//NAS_DS223/MEDIA/VIDEO"
+          explanation={
+            <>
+              Where filed videos live. Each is moved into a folder named after its video ID&apos;s prefix —{" "}
+              <code className="text-ink">3DVR/3DVR-344.mp4</code> — or <code className="text-ink">MISC/</code> when it has
+              no clear prefix. Screenshots go in <code className="text-ink">images/</code> here. Keep it on the same
+              volume as the intake folder, so a move is instant whatever the file size.
+            </>
+          }
+          browseHint="Pick the folder filed videos should be moved into."
+        />
+        <p className="text-xs text-muted">
+          Changing a folder moves no file. Videos are recorded relative to the library folder, so pointing it at a copy
+          keeps every video playable, and pointing it somewhere empty leaves them unplayable until the files are copied
+          across. The two folders cannot be the same folder.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function FolderCard({
+  kind,
+  title,
+  stored,
+  canEdit,
+  placeholder,
+  explanation,
+  browseHint,
+}: {
+  kind: FolderKind;
+  title: string;
+  stored: string;
+  canEdit: boolean;
+  placeholder: string;
+  explanation: ReactNode;
+  browseHint: string;
+}) {
+  const router = useRouter();
+  const [path, setPath] = useState(stored);
+  const [isBusy, setIsBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const [notice, setNotice] = useState<string>();
+  const [isBrowsing, setIsBrowsing] = useState(false);
+  const isDirty = path.trim() !== stored;
+
+  async function save() {
+    setIsBusy(true);
+    setError(undefined);
+    setNotice(undefined);
+    const result = await saveVideoFolderAction(kind, path);
+    setIsBusy(false);
+    if (!result.ok) {
+      setError(result.error ?? "Could not save that folder.");
+      return;
+    }
+    setNotice(path.trim() === "" ? "The folder is cleared." : "Saved.");
+    router.refresh();
+  }
+
+  async function check() {
+    setIsBusy(true);
+    setError(undefined);
+    setNotice(undefined);
+    const result = await checkVideoFolderAction(path);
+    setIsBusy(false);
+    if (result.ok) setNotice(result.message);
+    else setError(result.error ?? "Could not check that folder.");
+  }
+
+  return (
+    <CollapsibleCard title={title} defaultOpen>
+      <div className="flex flex-col gap-3">
+        <p className="text-sm text-muted">{explanation}</p>
+
+        <label className="flex flex-col gap-1">
+          <span className="text-xs font-medium uppercase tracking-wide text-muted">Folder on the server</span>
+          <div className="flex gap-2 max-lg:flex-col">
+            <input
+              className={`${INPUT_CLASS} flex-1`}
+              value={path}
+              placeholder={placeholder}
+              disabled={!canEdit}
+              onChange={(event) => setPath(event.target.value)}
+            />
+            <Button variant="secondary" disabled={isBusy || !canEdit} onClick={() => setIsBrowsing(true)}>
+              Browse…
+            </Button>
+          </div>
+        </label>
+
+        <p className="text-xs text-muted">
+          A path on the machine running MyHomeBase, not on your phone or laptop — so Browse lists the server&apos;s own
+          folders.
+        </p>
+
+        {canEdit ? (
+          <div className="flex flex-wrap gap-2">
+            <Button variant="primary" disabled={isBusy || !isDirty} onClick={save}>
+              {isBusy ? "Working…" : "Save folder"}
+            </Button>
+            <Button variant="secondary" disabled={isBusy} onClick={check}>
+              Check access
+            </Button>
+            {isDirty && (
+              <Button
+                variant="secondary"
+                disabled={isBusy}
+                onClick={() => {
+                  setPath(stored);
+                  setError(undefined);
+                  setNotice(undefined);
+                }}
+              >
+                Revert
+              </Button>
+            )}
+          </div>
+        ) : (
+          <p className="text-xs text-muted">Only an administrator can change this folder.</p>
+        )}
+
+        {notice && <p className="rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink">{notice}</p>}
+        {error && (
+          <p role="alert" className="rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink">
+            {error}
+          </p>
+        )}
+      </div>
+
+      {isBrowsing && (
+        <FolderBrowser
+          startPath={path}
+          onBrowse={browseVideoFoldersAction}
+          onCancel={() => setIsBrowsing(false)}
+          onPick={(picked) => {
+            setPath(picked);
+            setIsBrowsing(false);
+            setNotice(undefined);
+            setError(undefined);
+          }}
+          hint={browseHint}
+        />
+      )}
+    </CollapsibleCard>
+  );
+}

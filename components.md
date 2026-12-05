@@ -88,7 +88,8 @@ belongs in `src/components/` as usual.
 | [`CullControls`](#cullcontrols) | **Photo culling controls** — the Cull button, keep-best-N, the keeper/set-aside counts and the dim toggle | [src/components/cull-controls.tsx](src/components/cull-controls.tsx) | yes |
 | [`DesktopWidgetsConfig`](#desktopwidgetsconfig) | **Choosing which cards a screen shows, and their order** — a row per widget with a drag handle and a visibility checkbox | [src/components/desktop-widgets-config.tsx](src/components/desktop-widgets-config.tsx) | yes |
 | [`FolderBrowser`](#folderbrowser) | **Picks a folder on the server** — modal, one level at a time | [src/components/folder-browser.tsx](src/components/folder-browser.tsx) | yes |
-| [`VrVideoPlayer`](#vrvideoplayer) | **Plays a 180°/360° VR video** — WebXR headset session, or drag/tilt-to-look full-window | [src/components/vr-video-player.tsx](src/components/vr-video-player.tsx) | yes |
+| [`FullModeOnlyNotice`](#fullmodeonlynotice) | What a Full-mode-only module shows in Compact. Rendered by `TwoTierShell`, **not called directly** | [src/components/full-mode-only-notice.tsx](src/components/full-mode-only-notice.tsx) | yes |
+| [`VideoPlayer`](#videoplayer) | **THE video player** — plays a server `.mp4`, flat or 180°/360° VR: WebXR headset session, or full-window | [src/components/video-player.tsx](src/components/video-player.tsx) | yes |
 | [`CustomizableCard`](#customizablecard) | **Redesign sandbox** — a clone of `CollapsibleCard`, free to restyle | [src/components/customizable-card.tsx](src/components/customizable-card.tsx) | yes |
 | [`Tabs`](#tabs) | One-of-N panels in the same space | [src/components/tabs.tsx](src/components/tabs.tsx) | yes |
 | [`TreeNav`](#treenav) | **Two-level tree** — expandable groups, selectable leaves | [src/components/tree-nav.tsx](src/components/tree-nav.tsx) | yes |
@@ -148,6 +149,7 @@ belongs in `src/components/` as usual.
 | [`RankBar`](#rankbar) | **One row of a ranked list** — magnitude relative to the biggest | [src/components/rank-bar.tsx](src/components/rank-bar.tsx) | no |
 | [`InsightCard`](#insightcard) | **One ranked plain-English finding** — info / warning / alert, with a drill-down link | [src/components/insight-card.tsx](src/components/insight-card.tsx) | yes |
 | [`TaxonomyIcon`](#taxonomyicon) | **A tag/category/vendor's uploaded icon** — plus `TaxonomyChip` and `TaxonomyChipRow` for the labelled forms | [src/components/taxonomy-icon.tsx](src/components/taxonomy-icon.tsx) | no |
+| [`TaxonomyManager`](#taxonomymanager) | **A module's managed category or tag list** — add, delete, and optionally rename, per-row icons and usage counts | [src/components/taxonomy-manager.tsx](src/components/taxonomy-manager.tsx) | yes |
 | [`JournalViewer`](#journalviewer) | Full detail sheet for one journal entry | [src/components/journal-viewer.tsx](src/components/journal-viewer.tsx) | yes |
 | [`EncryptionPrompt`](#encryptionprompt) | **Password prompt for an encrypted journal entry** — unlock, encrypt, or confirm-before-decrypting | [src/components/encryption-prompt.tsx](src/components/encryption-prompt.tsx) | yes |
 | [`EntryEncryptionExplainer`](#entryencryptionexplainer) | **The one account of how entry encryption works** — prose, rendered in three places | [src/components/entry-encryption-explainer.tsx](src/components/entry-encryption-explainer.tsx) | no |
@@ -1929,6 +1931,26 @@ rather than living in it, so they're available to `SectionPanel` and anything el
 
 ---
 
+## FullModeOnlyNotice
+
+**Source:** [src/components/full-mode-only-notice.tsx](src/components/full-mode-only-notice.tsx)
+· **Rendered by:** `TwoTierShell` only — no module calls it.
+
+What a module listed in `FULL_MODE_ONLY_MODULE_SLUGS` (`src/lib/modules/full-mode-only.ts`)
+shows in the **Compact** layout in place of its screen: "<Module> is available in Full mode
+only", and the app's own `ViewportSwitch` as the way out.
+
+| Prop | Type | Notes |
+|---|---|---|
+| `moduleName` | `string` | The module's short name, as the admin set it. |
+| `viewportPinned` | `boolean` | Passed through to the switch. |
+
+`TwoTierShell` decides when: in Compact, for a Full-mode-only module, it empties `sections`
+(so the bottom bar goes module-only) and swaps the page for this notice. `links` is filtered
+there too, and `ModuleCarousel` and the home Systems card filter their own lists — all on the
+client, because the layout can be pinned and only `useIsCompact()` knows. The Video Library
+is the one module listed today.
+
 ## FolderBrowser
 
 A modal that picks a folder **on the server**, walking one level at a time.
@@ -1975,37 +1997,66 @@ target — its browse action is confined to that root and returns `parent: null`
 and Administration → Code Tester → VR Video (confined to the VR video folder app setting; its
 action also returns the folder's `.mp4` files, which the dialog ignores and the card lists).
 
-## VrVideoPlayer
+## VideoPlayer
 
-Plays an equirectangular VR video (180° or 360°, mono, side-by-side or top-bottom) on a
-sphere: inside a **WebXR `immersive-vr` session** when one was granted, otherwise
-**full-window with drag / tilt to look** (scroll zooms, Space pauses, Escape exits).
-Built on `three`, which is imported by this file only.
+**THE video player.** A button that plays one `.mp4` from the server, regular or VR. Two
+inputs, the file's full server path and its mode:
 
-**The click must call `beginVrPlayback` first, synchronously.** `requestSession()` and a
-`play()` with sound both need the user's gesture, which an `await` or a render can spend.
-`beginVrPlayback(src, immersive)` starts both inside the handler and returns a
-`VrPlaybackStart`; render `<VrVideoPlayer start={…}>` with it. The player reads `start`
-once, at mount.
+```tsx
+<VideoPlayer file="/volume1/MEDIA/VIDEO/Trips/Alps_180_LR.mp4" mode="sbs-180" />
+```
 
-- **Source:** [src/components/vr-video-player.tsx](src/components/vr-video-player.tsx)
-- **Import:** `import { VrVideoPlayer, beginVrPlayback, readVrBrowserCapabilities } from "@/components/vr-video-player";`
-- **Client component:** yes
+Pressing it streams the file from `/api/video/stream` (HTTP Range, so multi-GB files start
+at once and seek) and plays it full-window:
+
+| `mode` | Headset browser on HTTPS | Anywhere else |
+|--------|--------------------------|---------------|
+| a VR layout (`sbs-180`, `tb-360`, `mono-360`, `sbs-360`, `mono-180`) | WebXR **immersive** session; the trigger pauses | drag or tilt to look, scroll to zoom |
+| `flat` | the video, full-window | the video, full-window |
+
+Space pauses, Escape exits; there is a play/pause button and a seek bar outside a headset.
+Modes are `VIDEO_MODES` in [src/lib/video/formats.ts](src/lib/video/formats.ts);
+`guessVrFormatFromName` reads the usual file-name markers.
+
+**The server decides what may play.** The file must sit inside a configured video root
+whose access the viewer passes ([src/lib/video/roots.ts](src/lib/video/roots.ts),
+`resolveVideoRoots`): today the Code Tester's folder, admins only. **A new feature that
+plays video adds its root there**, with `{ kind: "module", slug }` access, and needs no
+route of its own. A file outside every root plays as a video error (a 404) in the log.
+
+- **Source:** [src/components/video-player.tsx](src/components/video-player.tsx)
+- **Import:** `import { VideoPlayer } from "@/components/video-player";`
+- **Client component:** yes. Imports one value from lib, the pure `videoStreamUrl`, so
+  the route's address lives in one place.
 
 | Prop | Type | Notes |
 |------|------|-------|
-| `start` | `VrPlaybackStart` | What `beginVrPlayback` returned in the click. |
-| `fieldOfView` | `180 \| 360` | 180 maps onto the front hemisphere only. |
-| `stereo` | `"mono" \| "side-by-side" \| "top-bottom"` | Left eye on the left / on top. A window shows the left eye. |
-| `onEvent?` | `(event: VrPlaybackEvent) => void` | One log line: metadata loaded, first frame (ms after the click), buffering, a video error with its code, the session starting or ending. |
-| `onExit` | `(summary: VrPlaybackSummary) => void` | Exit, Escape or the headset's own exit. **Stop rendering the player** in response. The summary carries time to first frame, buffering count and dropped/total frames. |
+| `file` | `string` | The full server path. `""` disables the button. |
+| `mode` | `VideoModeId` | `flat` or a VR layout. |
+| `label?` | `string` | Defaults to "Play in VR" for a VR mode, "Play" for flat. |
+| `disabled?` | `boolean` | |
+| `onStart?` | `() => void` | Pressed; playback is starting. |
+| `onEvent?` | `(event) => void` | One log line: metadata loaded, first frame (ms after the click), buffering, a video error with its code, the headset session. |
+| `onFinished?` | `(summary) => void` | The viewer left. Time to first frame, buffering count, dropped/total frames. |
+| `className?` | `string` | On the button's wrapper. Full-width under `max-lg:`. |
 
-`readVrBrowserCapabilities({ codecString, width, height, frameRate, bitrateMbps })` asks
-the browser what it can do (`decodingInfo`, `canPlayType`, WebGL's max texture size,
-`isSessionSupported`); feed it to `judgeVrPlayback` in `src/lib/code-test` for the verdict.
+**Call site:** Administration → Code Tester → VR Video.
 
-Covers the whole viewport at `z-[100]`, like `BusyOverlay`: a player, not a floating
-surface. **Call site:** Administration → Code Tester → VR Video.
+### VrVideoPlayer (internal to VideoPlayer)
+
+The full-screen stage `VideoPlayer` opens: a three.js sphere, or the bare video for
+`layout="flat"`, at `z-[100]` like `BusyOverlay` (a player, not a floating surface). Built
+on `three`, imported by this file only. **Use `VideoPlayer` instead**; render this
+directly only when the click handling must be your own, because the click has to call
+`beginVrPlayback(src, immersive, lookAround)` first, synchronously: `requestSession()`
+and a `play()` with sound both need the gesture, which an `await` or a render can spend.
+
+It also exports `readVrBrowserCapabilities({ codecString, width, height, frameRate,
+bitrateMbps })`, which asks the browser what it can decode (`decodingInfo`,
+`canPlayType`, WebGL's max texture size, `isSessionSupported`); feed it to
+`judgeVrPlayback` in `src/lib/code-test` for the Code Tester's verdict.
+
+- **Source:** [src/components/vr-video-player.tsx](src/components/vr-video-player.tsx)
 
 ## DesktopWidgetsConfig
 
@@ -4693,6 +4744,34 @@ Explorer → **Table Usage**, where it ranks each table's size on disk against t
 drew one too until they became [`TaxonomyIcon`](#taxonomyicon) tile grids.
 
 ---
+
+## TaxonomyManager
+
+**Source:** [src/components/taxonomy-manager.tsx](src/components/taxonomy-manager.tsx)
+· **Used by:** Documents, Video Library, Clips and Code Library → Categories & Tags.
+
+One managed list of names — a module's categories, or its tags. An add row (name +
+optional description), then one row per name with Delete, and three features switched on
+by passing their props. Extracted on 2026-12-04 from four near-identical local copies.
+The module still lays out its own screen (two cards, a grid, headed sections) and renders
+this once per list.
+
+| Prop | Type | Notes |
+|---|---|---|
+| `items` | `T extends { name; description; hasIcon?; usageCount? }[]` | The list. Extra fields on `T` are fine. |
+| `noun` | `string` | `"category"` / `"tag"` — placeholders, toasts, confirmations. |
+| `recordNoun` | `{ one; many }` | What the records are called — `{ one: "clip", many: "clips" }`. |
+| `onSave` | `(name, description) => Promise<{ ok; error? }>` | The module's create action. |
+| `onDelete` | `(name) => Promise<{ ok; error? }>` | The module's delete action. |
+| `onRename?` | `(previousName, newName) => Promise<…>` | Turns on Rename, edited in place (Code Library). |
+| `icons?` | `{ urlFor; onSave; onClear; accept; hint }` | Turns on the per-row Icon button and drop zone (Documents, Video Library). `urlFor` should add a `?v=` cache-buster. |
+| `emptyText?` | `string` | Shown when the list is empty. |
+| `className?` | `string` | Merged onto the wrapper. |
+
+`usageCount` on the items is shown per row and quoted by the delete confirmation ("It is on
+3 clips, which will lose it"). Every action refreshes the route on success and toasts
+either way. **Not used by Journal**, whose `TaxonomyList` lives inside its statistics view
+and does a different job.
 
 ## TaxonomyIcon
 

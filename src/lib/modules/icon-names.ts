@@ -48,6 +48,8 @@ export const MODULE_ICON_NAMES = [
   // follow-up migration. Three sets have no schoolhouse and take the nearest civic
   // building or academic cap instead -- recorded at their entries in the candidate map.
   "classroom",
+  // The Video Library's own glyph (migration 0194): a film frame with a play mark.
+  "video",
 ] as const;
 
 export type ModuleIconName = (typeof MODULE_ICON_NAMES)[number];

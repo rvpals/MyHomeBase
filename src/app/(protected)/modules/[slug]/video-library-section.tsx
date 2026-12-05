@@ -1,0 +1,285 @@
+import { CollapsibleCard } from "@/components/collapsible-card";
+import { attachTagIcons, buildTaxonomyTree, isInTreeSelection, treeSelectionFilter } from "@/lib/shared/taxonomy-tree";
+import { joinVideoPath } from "@/lib/video";
+import {
+  getVideo,
+  listCategories,
+  listEnabledVideoPrefillTemplates,
+  listIntakeFiles,
+  listRecycledVideos,
+  listTags,
+  listVideoPrefillTemplates,
+  listVideos,
+  prefillFromIntake,
+  rankVideoKeywords,
+  reviewVideoLibrary,
+  videoFilterSchema,
+  videosForKeyword,
+  type IntakeFile,
+  type IntakePrefill,
+} from "@/lib/video-library";
+import { deps } from "@/lib/wiring";
+import { VideoLibraryConfigurationView } from "./video-library-configuration-view";
+import { VideoLibraryEditorView } from "./video-library-editor-view";
+import { VideoLibraryInstructions } from "./video-library-instructions";
+import { VideoLibraryIntakeView } from "./video-library-intake-view";
+import { VideoLibraryKeywordsView } from "./video-library-keywords-view";
+import { VideoLibraryReviewView } from "./video-library-review-view";
+import { VideoLibraryTemplatesView } from "./video-library-templates-view";
+import { VideoLibraryTreeView } from "./video-library-tree-view";
+import { VideoLibraryMainView } from "./video-library-main-view";
+import { VideoLibraryMetadataView } from "./video-library-metadata-view";
+import { VideoLibraryRecycleView } from "./video-library-recycle-view";
+import { videoLibraryFiles, videoLibrarySettings } from "./video-library-root";
+import { VIDEO_LIBRARY_SECTION_INFO, type VideoLibrarySection as VideoLibrarySectionName } from "./video-library-sections";
+import { VideoLibraryShell } from "./video-library-shell";
+
+// Composes one Video Library screen: the shell, a heading, and the body. A server
+// component, so it reads `deps` and the share and hands plain data to the client views.
+// Each screen loads only what it renders.
+
+export type VideoLibraryView = VideoLibrarySectionName | "new" | "edit";
+
+const EDITOR_INFO = {
+  new: { label: "File a video", description: "Catalogue one intake file and move it into the library." },
+  edit: { label: "Edit video", description: "Change the details, the thumbnail or the screenshots." },
+} as const;
+
+function errorText(error: unknown, fallback: string): string {
+  return error instanceof Error ? error.message : fallback;
+}
+
+export async function VideoLibrarySection({
+  view,
+  search,
+  category,
+  tag,
+  kind,
+  videoId,
+  intakeFileName,
+  treeVideoId,
+  keyword,
+  isAdmin = false,
+}: {
+  view: VideoLibraryView;
+  /** The list's filters, from search params so they survive a refresh and a bookmark. */
+  search?: string;
+  category?: string;
+  tag?: string;
+  /** `all` / `vr` / `flat`, raw — the filter schema reads anything else as `all`. */
+  kind?: string;
+  /** From `?edit=` on the edit route. */
+  videoId?: number;
+  /** From `?file=` on the new route. */
+  intakeFileName?: string;
+  /** From `?video=` on the tree screen — the video shown below its list. */
+  treeVideoId?: number;
+  /** From `?keyword=` on the Keywords screen — the picked word. */
+  keyword?: string;
+  isAdmin?: boolean;
+}) {
+  const info = view === "new" || view === "edit" ? EDITOR_INFO[view] : VIDEO_LIBRARY_SECTION_INFO[view];
+  const settings = videoLibrarySettings();
+  const files = videoLibraryFiles();
+  const isLibraryConfigured = settings.libraryFolder !== "";
+
+  /** A file's full server path, for the player, or `""` when the folder is unset. */
+  const libraryPathOf = (relativePath: string) =>
+    isLibraryConfigured ? joinVideoPath(settings.libraryFolder, relativePath) : "";
+
+  const filter = videoFilterSchema.parse({
+    search: search ?? "",
+    categories: category ? [category] : [],
+    tags: tag ? [tag] : [],
+    kind: kind ?? "all",
+  });
+  const videos = view === "main" ? listVideos(deps.videoLibraryRepo, filter) : [];
+  const playPaths = Object.fromEntries(videos.map((video) => [video.id, libraryPathOf(video.relativePath)]));
+
+  let intakeFiles: IntakeFile[] = [];
+  let intakeError: string | undefined;
+  if (view === "intake" && settings.intakeFolder !== "") {
+    try {
+      intakeFiles = await listIntakeFiles(files);
+    } catch (error) {
+      intakeError = errorText(error, "The intake folder could not be read.");
+    }
+  }
+  const previewPaths = Object.fromEntries(
+    intakeFiles.map((file) => [file.fileName, joinVideoPath(settings.intakeFolder, file.fileName)]),
+  );
+
+  let prefill: IntakePrefill | undefined;
+  let prefillError: string | undefined;
+  if (view === "new") {
+    if (!intakeFileName) {
+      prefillError = "Pick a file on the Intake screen first.";
+    } else {
+      try {
+        prefill = await prefillFromIntake(files, intakeFileName);
+      } catch (error) {
+        prefillError = errorText(error, "That intake file could not be read.");
+      }
+    }
+  }
+
+  const existing = view === "edit" && videoId !== undefined ? getVideo(deps.videoLibraryRepo, videoId) : undefined;
+
+  // The tree reads the library twice on purpose, as Documents' does: unfiltered for
+  // the tree (so its counts don't shrink as the reader narrows) and narrowed for the
+  // list beside it. Only the open video's screenshots are read.
+  const treeAll = view === "tree" ? listVideos(deps.videoLibraryRepo) : [];
+  const treeRows =
+    view === "tree"
+      ? listVideos(deps.videoLibraryRepo, treeSelectionFilter(category, tag)).filter((video) =>
+          isInTreeSelection(video, category),
+        )
+      : [];
+  const treeScreenshots =
+    view === "tree" && treeVideoId !== undefined ? (getVideo(deps.videoLibraryRepo, treeVideoId)?.screenshots ?? []) : [];
+  const treePlayPaths = Object.fromEntries(treeRows.map((video) => [video.id, libraryPathOf(video.relativePath)]));
+
+  // Keywords: one read of the library, ranked and searched in memory.
+  const keywordVideos = view === "keywords" ? listVideos(deps.videoLibraryRepo) : [];
+  const keywordRanking = rankVideoKeywords(keywordVideos, { excludedWords: settings.ignoredKeywords });
+  const keywordMatches = keyword ? videosForKeyword(keywordVideos, keyword) : [];
+
+  // Templates: all of them on their screen, the enabled ones for the File a video picker.
+  const templates =
+    view === "templates"
+      ? listVideoPrefillTemplates(deps.videoLibraryRepo)
+      : view === "new"
+        ? listEnabledVideoPrefillTemplates(deps.videoLibraryRepo)
+        : [];
+
+  // Review stats every file, so it runs only on its own screen.
+  const review =
+    view === "review"
+      ? await reviewVideoLibrary(listVideos(deps.videoLibraryRepo), files)
+      : { duplicateGroups: [], missingFiles: [], isLibraryConfigured };
+
+  const needsTaxonomy =
+    view === "main" || view === "tree" || view === "metadata" || view === "templates" || view === "new" || view === "edit";
+  const categories = needsTaxonomy ? listCategories(deps.videoLibraryRepo) : [];
+  const tags = needsTaxonomy ? listTags(deps.videoLibraryRepo) : [];
+  const recycled = view === "recycled" ? listRecycledVideos(deps.videoLibraryRepo) : [];
+
+  return (
+    // The two-tier shell: the navigation tree on a wide screen, the shared bottom bar on
+    // a narrow one. See design.md, "Navigation: the tree (desktop) and the two-tier bar".
+    <VideoLibraryShell>
+      <div>
+        <header className="mb-4">
+          <h1 className="font-display text-2xl text-ink">{info.label}</h1>
+          <p className="text-sm text-muted">{info.description}</p>
+        </header>
+
+        {view !== "new" && view !== "edit" && (
+          <CollapsibleCard title="Instruction">
+            <VideoLibraryInstructions section={view} />
+          </CollapsibleCard>
+        )}
+
+        <div className="mt-4">
+          {view === "main" && (
+            <VideoLibraryMainView
+              videos={videos}
+              playPaths={playPaths}
+              categories={categories}
+              tags={tags}
+              search={filter.search}
+              category={category ?? ""}
+              tag={tag ?? ""}
+              kind={filter.kind}
+              isLibraryConfigured={isLibraryConfigured}
+            />
+          )}
+          {view === "intake" && (
+            <VideoLibraryIntakeView
+              files={intakeFiles}
+              previewPaths={previewPaths}
+              intakeFolder={settings.intakeFolder}
+              isLibraryConfigured={isLibraryConfigured}
+              listError={intakeError}
+            />
+          )}
+          {view === "tree" && (
+            <VideoLibraryTreeView
+              tree={attachTagIcons(buildTaxonomyTree(categories, treeAll), tags)}
+              videos={treeRows}
+              categories={categories}
+              tags={tags}
+              selectedCategory={category ?? ""}
+              selectedTag={tag ?? ""}
+              selectedVideo={treeVideoId}
+              selectedScreenshots={treeScreenshots}
+              playPaths={treePlayPaths}
+            />
+          )}
+          {view === "keywords" && (
+            <VideoLibraryKeywordsView
+              keywords={keywordRanking.keywords}
+              totalWords={keywordRanking.totalWords}
+              videosScanned={keywordRanking.videosScanned}
+              selectedKeyword={keyword ?? ""}
+              matchingVideos={keywordMatches}
+              ignoredKeywords={settings.ignoredKeywords}
+            />
+          )}
+          {view === "metadata" && <VideoLibraryMetadataView categories={categories} tags={tags} />}
+          {view === "templates" && (
+            <VideoLibraryTemplatesView
+              templates={templates}
+              categoryNames={categories.map((item) => item.name)}
+              tagNames={tags.map((item) => item.name)}
+            />
+          )}
+          {view === "review" && (
+            <VideoLibraryReviewView
+              duplicateGroups={review.duplicateGroups}
+              missingFiles={review.missingFiles}
+              isLibraryConfigured={review.isLibraryConfigured}
+            />
+          )}
+          {view === "recycled" && <VideoLibraryRecycleView videos={recycled} />}
+          {view === "configuration" && (
+            <VideoLibraryConfigurationView
+              intakeFolder={settings.intakeFolder}
+              libraryFolder={settings.libraryFolder}
+              canEdit={isAdmin}
+            />
+          )}
+          {view === "new" &&
+            (prefill ? (
+              <VideoLibraryEditorView
+                prefill={prefill}
+                prefillTemplates={templates}
+                libraryFolder={settings.libraryFolder}
+                categories={categories}
+                tags={tags}
+              />
+            ) : (
+              <p role="alert" className="rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink">
+                {prefillError}
+              </p>
+            ))}
+          {view === "edit" &&
+            (existing ? (
+              <VideoLibraryEditorView
+                video={existing.video}
+                screenshots={existing.screenshots}
+                playPath={libraryPathOf(existing.video.relativePath)}
+                libraryFolder={settings.libraryFolder}
+                categories={categories}
+                tags={tags}
+              />
+            ) : (
+              <p role="alert" className="rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink">
+                That video does not exist — it may have been deleted.
+              </p>
+            ))}
+        </div>
+      </div>
+    </VideoLibraryShell>
+  );
+}

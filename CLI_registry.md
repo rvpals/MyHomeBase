@@ -120,6 +120,7 @@ alongside its row here.
 | [`clips`](#clips) | read (writes with `add`/`pin`/`colour`/`items`/`tick`/`link`/`delete`/`restore`; destroys with `delete --forever`/`purge`/`empty-bin`) | no |
 | [`code-library`](#code-library) | read (writes with `add`/`edit`/`pin`/`unpin`/`colour`/`delete`/`restore`; destroys with `purge`/`empty-bin`) | no |
 | [`list-documents`](#list-documents) | read (writes a file with `--zip`) | no |
+| [`video-library`](#video-library) | read (`file` moves an intake file and writes `vid_videos`) | no |
 | [`documents-backfill-hashes`](#documents-backfill-hashes) | writes (fills `doc_attachments.content_hash`) | no |
 | [`documents-templates`](#documents-templates) | read (writes with `set`/`enable`/`disable`/`delete`) | no |
 | [`documents-duplicates`](#documents-duplicates) | read | no |
@@ -1530,6 +1531,44 @@ before the folder exists, only attaching is refused.
 
 Adding this command required **no change to `src/lib/documents`**, which is the property
 `ARCHITECTURE.md` asks of every use-case.
+
+## `video-library`
+
+The Video Library from the terminal — the same use-cases the web app calls, through the
+same `index.ts` and the same `deps`.
+
+```
+npm run cli -- video-library list
+npm run cli -- video-library list --search beach --kind vr --tag Sea
+npm run cli -- video-library show --id 17
+npm run cli -- video-library intake
+npm run cli -- video-library file --name "drop.mp4" --title "Beach" --code 3DVR-344 --vr yes
+```
+
+`list` takes the home screen's filters (`--search`, `--category`, `--tag`, `--kind vr|flat`).
+`show` prints one video in full, including where its file and screenshots sit. `intake`
+lists the .mp4 files at the top of the intake folder.
+
+`file` **moves** an intake file into the library folder and writes its entry, exactly as
+the New Video form's **File video** button does. Any field not given takes what
+`prefillFromIntake` worked out — the guessed code, title and VR flag and the length from
+the mp4 header — the same starting point the form shows. Other flags: `--language
+japanese|chinese|english`, `--captions yes|no`, `--length 1:30:05`, `--description`,
+`--categories "A,B"`, `--tags "C,D"`.
+
+`keywords` prints the Keywords screen's ranking (ignored words left out); `--word beach`
+lists the videos using one word. `review` prints Video Review's two checks — possible
+duplicates (same size and length) and entries whose file is missing. `templates` lists the
+prefill templates; they are created and edited in the browser.
+
+```
+npm run cli -- video-library keywords
+npm run cli -- video-library keywords --word beach
+npm run cli -- video-library review
+npm run cli -- video-library templates
+```
+
+Thumbnails and screenshots are not offered here; they are pictures, chosen in the browser.
 
 ## `documents-backfill-hashes`
 

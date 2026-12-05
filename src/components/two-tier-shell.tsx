@@ -32,6 +32,9 @@ import { NavTree } from "./nav-tree";
 import { SectionStrip } from "./section-strip";
 import { SectionPanel, type SectionNode } from "./section-panel";
 import { findActiveModule, type NavigationTree, type TreeModule } from "@/lib/navigation";
+// The leaf, not the barrel: `@/lib/modules` re-exports the repository.
+import { isFullModeOnlyModule, modulesForLayout } from "@/lib/modules/full-mode-only";
+import { FullModeOnlyNotice } from "./full-mode-only-notice";
 import type { ResolvedNavTexture } from "@/lib/nav-texture";
 import { useCompactNavStyle, useDesktopNavStyle } from "./nav-style-context";
 import { useIsCompact } from "./viewport-context";
@@ -122,8 +125,8 @@ export interface TwoTierShellProps {
 }
 
 export function TwoTierShell({
-  links,
-  sections,
+  links: allLinks,
+  sections: moduleSections,
   iconNamespace,
   module,
   currentUser,
@@ -138,10 +141,23 @@ export function TwoTierShell({
   onExpandedChange,
   adminTreeModule,
   navTexture,
-  children,
+  children: pageContent,
 }: TwoTierShellProps) {
   const pathname = usePathname();
   const isCompact = useIsCompact();
+  // Full-mode-only modules (`@/lib/modules` → `isFullModeOnlyModule`). Applied here, on
+  // the client, for the toolbars' reason: the layout can be pinned, so only
+  // `useIsCompact()` knows. In Compact such a module drops out of the module list, and
+  // on its own screens the sections go and the page is replaced by the notice — one
+  // place, so no module has to remember to gate itself.
+  const isFullModeOnlyHere = isCompact && module.slug !== undefined && isFullModeOnlyModule(module.slug);
+  const links = modulesForLayout(allLinks, (link) => link.slug, isCompact);
+  const sections = isFullModeOnlyHere ? [] : moduleSections;
+  const children = isFullModeOnlyHere ? (
+    <FullModeOnlyNotice moduleName={module.name} viewportPinned={viewportPinned} />
+  ) : (
+    pageContent
+  );
   // The reader's compact bar arrangement, resolved server-side from their stored
   // preference so the first paint is already the bar they picked. Meaningless on
   // full, where both styles are the same 240px panel.

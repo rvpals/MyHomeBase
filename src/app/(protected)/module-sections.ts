@@ -68,6 +68,12 @@ import {
   codeLibrarySectionHref,
 } from "./modules/[slug]/code-library-sections";
 import {
+  VIDEO_LIBRARY_SECTIONS,
+  VIDEO_LIBRARY_SECTION_ICONS,
+  VIDEO_LIBRARY_SECTION_INFO,
+  videoLibrarySectionHref,
+} from "./modules/[slug]/video-library-sections";
+import {
   DOCUMENTS_SECTIONS,
   DOCUMENTS_SECTION_ICONS,
   DOCUMENTS_SECTION_INFO,
@@ -229,6 +235,14 @@ const SECTION_BUILDERS: Record<string, () => TreeSection[]> = {
       CODE_LIBRARY_SECTION_INFO,
       CODE_LIBRARY_SECTION_ICONS,
       codeLibrarySectionHref,
+    ),
+  // Flat. `new` and `edit` are editor routes, never offered by the tree.
+  "video-library": () =>
+    toSections(
+      VIDEO_LIBRARY_SECTIONS,
+      VIDEO_LIBRARY_SECTION_INFO,
+      VIDEO_LIBRARY_SECTION_ICONS,
+      videoLibrarySectionHref,
     ),
 };
 

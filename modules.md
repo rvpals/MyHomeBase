@@ -43,6 +43,7 @@ are the `snake_case` equivalents.
 | `clips` | Clips | Clips | Rich-text notes with tags and pasted images, linkable to a journal entry. | 12 | `folder` | `clp_` |
 | `documents` | Documents | Document Library | Filed documents with categories, tags and their attachment files. | 13 | `folder` | `doc_` |
 | `code-library` | Code Library | Code Library | Reusable code snippets, filed by language and kept as plain text. | 14 | `book` | `cod_` |
+| `video-library` | Video Library | My Video Library | Catalogue the videos on the NAS: file new ones from the intake folder, then browse and play. | 15 | `video` | `vid_` |
 
 Sequence 1 is deliberately vacant: it belonged to the Real Estate module, retired
 in `migrations/0026_drop_real_estate_module`. Its `rei_` prefix is retired with

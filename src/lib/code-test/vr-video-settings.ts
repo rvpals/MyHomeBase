@@ -2,7 +2,8 @@ import { z } from "zod";
 // Type-only: `defaults.ts` imports this file, and the settings index re-exports the
 // SQLite repository.
 import type { SettingsRepository } from "@/lib/settings/ports";
-import { isMp4FileName, type VrVideoFileStore } from "./vr-video";
+import { isMp4FileName } from "@/lib/video/formats";
+import type { VrVideoFileStore } from "./vr-video";
 
 // Code Tester -> VR Video's one setting: the folder it may browse and stream from.
 //

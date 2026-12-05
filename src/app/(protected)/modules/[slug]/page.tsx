@@ -16,6 +16,7 @@ import { StockSection } from "./stock-section";
 import { ClipsSection } from "./clips-section";
 import { CodeLibrarySection } from "./code-library-section";
 import { DocumentsSection } from "./documents-section";
+import { VideoLibrarySection } from "./video-library-section";
 import { HouseholdSection } from "./household-section";
 import { ToolsSection } from "./tools-section";
 
@@ -38,6 +39,7 @@ const HOUSEHOLD_MODULE_SLUG = "household";
 const CLIPS_MODULE_SLUG = "clips";
 const DOCUMENTS_MODULE_SLUG = "documents";
 const CODE_LIBRARY_MODULE_SLUG = "code-library";
+const VIDEO_LIBRARY_MODULE_SLUG = "video-library";
 
 function ModuleBody({
   slug,
@@ -49,6 +51,7 @@ function ModuleBody({
   clipsTab,
   documentsContents,
   codeLanguage,
+  videoKind,
 }: {
   slug: string;
   isCurrentUserAdmin: boolean;
@@ -68,6 +71,8 @@ function ModuleBody({
    * filters. The text search *is* shared — see the `clipsSearch` note above.
    */
   codeLanguage?: string;
+  /** The Video Library's VR/flat filter (`?kind=`), raw — its schema reads junk as "all". */
+  videoKind?: string;
 }) {
   // Investments, My Journal, and Expense all use a tree nav: the module root
   // is their home/dashboard, and every other section is its own route under
@@ -158,6 +163,21 @@ function ModuleBody({
     );
   }
 
+  if (slug === VIDEO_LIBRARY_MODULE_SLUG) {
+    // The home screen is the list, so its filters are this route's query string — the
+    // shared search/category/tag params plus the module's own `kind`.
+    return (
+      <VideoLibrarySection
+        view="main"
+        search={clipsSearch}
+        category={clipsCategory}
+        tag={clipsTag}
+        kind={videoKind}
+        isAdmin={isCurrentUserAdmin}
+      />
+    );
+  }
+
   return (
     <div className="rounded-xl border border-dashed border-line p-8 text-center">
       <p className="font-display text-lg text-ink">Coming soon</p>
@@ -185,10 +205,13 @@ export default async function ModulePage({
     tab?: string | string[];
     contents?: string | string[];
     language?: string | string[];
+    kind?: string | string[];
   }>;
 }) {
   const { slug } = await params;
-  const { classId, search, category, tag, tab, contents, language } = await searchParams;
+  const { classId, search, category, tag, tab, contents, language, kind } = await searchParams;
+  // The Video Library's VR/flat filter. First element, raw, like the others.
+  const videoKind = Array.isArray(kind) ? kind[0] : kind;
   // A repeated ?classId= yields an array; take the first rather than joining.
   const rawClassId = Array.isArray(classId) ? classId[0] : classId;
   const requestedClassId = Number(rawClassId) || undefined;
@@ -234,6 +257,7 @@ export default async function ModulePage({
         clipsTab={clipsTab}
         documentsContents={documentsContents}
         codeLanguage={codeLanguage}
+        videoKind={videoKind}
       />
     </div>
   );

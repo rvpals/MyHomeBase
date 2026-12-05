@@ -28,6 +28,8 @@ import { isClipsSection } from "../clips-sections";
 import { CodeLibrarySection } from "../code-library-section";
 import { isCodeLibrarySection } from "../code-library-sections";
 import { DocumentsSection } from "../documents-section";
+import { VideoLibrarySection } from "../video-library-section";
+import { isVideoLibraryEditorRoute, isVideoLibrarySection } from "../video-library-sections";
 import { isDocumentsEditorRoute, isDocumentsSection } from "../documents-sections";
 import { HouseholdSection } from "../household-section";
 import { isHouseholdSection } from "../household-sections";
@@ -50,6 +52,7 @@ const TOOLS_MODULE_SLUG = "tools";
 const HOUSEHOLD_MODULE_SLUG = "household";
 const CLIPS_MODULE_SLUG = "clips";
 const DOCUMENTS_MODULE_SLUG = "documents";
+const VIDEO_LIBRARY_MODULE_SLUG = "video-library";
 const CODE_LIBRARY_MODULE_SLUG = "code-library";
 
 /**
@@ -97,6 +100,9 @@ function renderSection(
   documentsKeyword: string | undefined,
   codeLanguage: string | undefined,
   requestedRecipeId: number | undefined,
+  videoKind: string | undefined,
+  videoIntakeFile: string | undefined,
+  videoTreeId: number | undefined,
 ) {
   if (slug === CLASSROOM_MODULE_SLUG && isClassroomSection(section)) {
     return (
@@ -249,6 +255,29 @@ function renderSection(
       />
     );
   }
+  // The Video Library: its sections plus the two editor routes. Gated on the slug AND
+  // the module's own guards, so its section names never resolve under another slug.
+  if (
+    slug === VIDEO_LIBRARY_MODULE_SLUG &&
+    (isVideoLibrarySection(section) || isVideoLibraryEditorRoute(section))
+  ) {
+    return (
+      <VideoLibrarySection
+        view={section}
+        search={recipeSearch}
+        category={recipeCategory}
+        tag={recipeTag}
+        kind={videoKind}
+        // The same ?edit= every editor route here uses.
+        videoId={Number(requestedReportEdit) || undefined}
+        intakeFileName={videoIntakeFile}
+        treeVideoId={videoTreeId}
+        // The same raw `?keyword=` Documents' Keywords screen reads.
+        keyword={documentsKeyword}
+        isAdmin={isAdmin}
+      />
+    );
+  }
   if (slug === INVESTMENTS_MODULE_SLUG && isStockSection(section)) {
     return (
       <StockSection
@@ -358,6 +387,13 @@ export default async function ModuleSectionPage({
     // Which recipe the Household Recipes screen opens its viewer on — set by the
     // home screen's Household panel. Only the id travels; the viewer re-reads it.
     recipe?: string | string[];
+    // The Video Library: `kind` is its VR/flat list filter, `file` the intake file the
+    // New Video form opens on. Both raw — the module validates them itself.
+    kind?: string | string[];
+    file?: string | string[];
+    // The Video Library's tree screen: the video shown below its list. Its own name
+    // rather than Documents' `doc`, so neither module's URL reads as the other's.
+    video?: string | string[];
   }>;
 }) {
   const { slug, section } = await params;
@@ -391,7 +427,16 @@ export default async function ModuleSectionPage({
     keyword,
     language,
     recipe,
+    kind,
+    file,
+    video,
   } = await searchParams;
+  // Same first-element rule for the Video Library's params. `video` is a row id, so
+  // anything but a positive integer is simply absent.
+  const videoKind = Array.isArray(kind) ? kind[0] : kind;
+  const videoIntakeFile = Array.isArray(file) ? file[0] : file;
+  const parsedTreeVideoId = Number(Array.isArray(video) ? video[0] : video);
+  const videoTreeId = Number.isInteger(parsedTreeVideoId) && parsedTreeVideoId > 0 ? parsedTreeVideoId : undefined;
   // A repeated ?filter= yields an array; take the first rather than joining, so a
   // crafted URL can't smuggle a second expression in.
   const filterQuery = Array.isArray(filter) ? filter[0] : filter;
@@ -552,6 +597,9 @@ export default async function ModuleSectionPage({
     documentsKeyword,
     codeLanguage,
     requestedRecipeId,
+    videoKind,
+    videoIntakeFile,
+    videoTreeId,
   );
   if (!body) notFound();
 

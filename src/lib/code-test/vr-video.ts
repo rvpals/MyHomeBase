@@ -1,42 +1,26 @@
-// The pure files, not "@/lib/music": the client imports this file, and the music index
-// re-exports its node:fs store.
+// The pure files, not "@/lib/music" / "@/lib/video": the client imports this file, and
+// those indexes re-export Node-only code.
 import { isSafeRelativePath, normaliseRelativePath } from "@/lib/music/paths";
-import { contentRangeHeader, parseRangeHeader } from "@/lib/music/range";
-import type { ByteRange } from "@/lib/music/range";
-import { inspectMp4, type Mp4Facts, type StereoLayout } from "./mp4-inspect";
+import {
+  VR_VIDEO_FORMATS,
+  guessVrFormatFromName,
+  isMp4FileName,
+  videoModeLabel,
+  type VrVideoFormatId,
+} from "@/lib/video/formats";
+import { joinVideoPath } from "@/lib/video/roots";
+import { inspectMp4, type Mp4Facts, type Mp4Truncation } from "@/lib/video/mp4-inspect";
 
 // Code Tester -> VR Video: can a VR .mp4 on the NAS be streamed and played in VR here?
 //
-// Everything is confined to ONE folder, the `code_tester_vr_video_root` app setting
-// (see vr-video-settings.ts; the store arrives already built over it). Paths the screen sees are "/"-rooted views of that folder -- "/" is the
-// root itself, "/Trips/Alps.mp4" a file under it -- so the FolderBrowser can show them,
-// and none of them can name anything outside it: `..`, drive letters and NUL bytes are
-// refused by the music module's own traversal guard.
-
-/** The video layouts the player can map onto a sphere. */
-export const VR_VIDEO_FORMATS = [
-  { id: "sbs-180", label: "180° side-by-side (stereo)", fieldOfView: 180, stereo: "side-by-side" },
-  { id: "tb-360", label: "360° top-bottom (stereo)", fieldOfView: 360, stereo: "top-bottom" },
-  { id: "mono-360", label: "360° mono", fieldOfView: 360, stereo: "mono" },
-  { id: "sbs-360", label: "360° side-by-side (stereo)", fieldOfView: 360, stereo: "side-by-side" },
-  { id: "mono-180", label: "180° mono", fieldOfView: 180, stereo: "mono" },
-] as const satisfies readonly VrVideoFormat[];
-
-export interface VrVideoFormat {
-  id: string;
-  label: string;
-  fieldOfView: 180 | 360;
-  stereo: StereoLayout;
-}
-
-export type VrVideoFormatId = (typeof VR_VIDEO_FORMATS)[number]["id"];
-
-/** The most common headset VR video: 180° stereo, left eye on the left. */
-export const DEFAULT_VR_VIDEO_FORMAT: VrVideoFormatId = "sbs-180";
-
-export function vrVideoFormatOf(id: string): VrVideoFormat {
-  return VR_VIDEO_FORMATS.find((format) => format.id === id) ?? VR_VIDEO_FORMATS[0];
-}
+// The card's own half: browsing, header inspection, the device checks and the report.
+// Playing is the shared `VideoPlayer` component and `/api/video/stream` (src/lib/video).
+//
+// Browsing is confined to ONE folder, the `code_tester_vr_video_root` app setting (see
+// vr-video-settings.ts; the store arrives already built over it). Paths the screen sees
+// are "/"-rooted views of that folder -- "/" is the root itself, "/Trips/Alps.mp4" a file
+// under it -- so the FolderBrowser can show them, and none of them can name anything
+// outside it: `..`, drive letters and NUL bytes are refused by the music module's guard.
 
 /** What the store needs. READ-ONLY: nothing here can write, move or delete. */
 export interface VrVideoFileStore {
@@ -51,8 +35,10 @@ export interface VrVideoFileStore {
 
 export interface VrVideoFile {
   name: string;
-  /** The "/"-rooted path to pass back to the stream route and the inspector. */
+  /** The "/"-rooted path, for the inspector and the report. */
   path: string;
+  /** The full server path, for `<VrVideo file>`. */
+  fullPath: string;
   bytes: number;
   /** A guess from the file name alone; the inspector's metadata overrides it. */
   suggestedFormat: VrVideoFormatId;
@@ -87,33 +73,6 @@ export function toVrScreenPath(relative: string): string {
   return `/${relative}`;
 }
 
-export function isMp4FileName(name: string): boolean {
-  return /\.mp4$/i.test(name);
-}
-
-/**
- * The likely layout from the file name. Cameras and editors mark it there more often
- * than in metadata: `_180_LR`, `_TB`, `360`, `_mono`.
- */
-export function guessVrFormatFromName(name: string): VrVideoFormatId {
-  const lower = name.toLowerCase();
-  const is360 = /(^|[^0-9])360([^0-9]|$)/.test(lower);
-  const is180 = /(^|[^0-9])180([^0-9]|$)/.test(lower);
-  const isTopBottom = /(^|[^a-z])(tb|ou|top[-_ ]?bottom|over[-_ ]?under)([^a-z]|$)/.test(lower);
-  const isSideBySide = /(^|[^a-z])(sbs|lr|3dh|side[-_ ]?by[-_ ]?side)([^a-z]|$)/.test(lower);
-  const isMono = /(^|[^a-z])(mono|2d)([^a-z]|$)/.test(lower);
-
-  if (is360 && !is180) {
-    if (isTopBottom) return "tb-360";
-    if (isSideBySide) return "sbs-360";
-    if (isMono) return "mono-360";
-    // A bare "360" is far more often mono (phone and action-camera exports) than stereo.
-    return "mono-360";
-  }
-  if (isMono) return "mono-180";
-  return DEFAULT_VR_VIDEO_FORMAT;
-}
-
 /** The layout the file's own spherical metadata declares, when it declares one. */
 export function formatFromMetadata(facts: Mp4Facts): VrVideoFormatId | undefined {
   const video = facts.video;
@@ -128,6 +87,8 @@ export function formatFromMetadata(facts: Mp4Facts): VrVideoFormatId | undefined
 export async function browseVrVideoFolder(
   store: VrVideoFileStore,
   path: string,
+  /** The configured folder itself, to give each file its full path. */
+  rootPath: string,
 ): Promise<VrVideoResult<{ listing: VrVideoFolderListing; files: VrVideoFile[] }>> {
   if (!(await store.isRootAvailable())) return { ok: false, error: VR_VIDEO_NOT_CONFIGURED };
   const relative = toVrRelativePath(path);
@@ -141,12 +102,16 @@ export async function browseVrVideoFolder(
   const files = contents.files
     .filter((file) => isMp4FileName(file.name))
     .sort((a, b) => a.name.localeCompare(b.name))
-    .map((file) => ({
-      name: file.name,
-      path: toVrScreenPath(relative === "" ? file.name : `${relative}/${file.name}`),
-      bytes: file.bytes,
-      suggestedFormat: guessVrFormatFromName(file.name),
-    }));
+    .map((file) => {
+      const fileRelative = relative === "" ? file.name : `${relative}/${file.name}`;
+      return {
+        name: file.name,
+        path: toVrScreenPath(fileRelative),
+        fullPath: joinVideoPath(rootPath, fileRelative),
+        bytes: file.bytes,
+        suggestedFormat: guessVrFormatFromName(file.name),
+      };
+    });
 
   return {
     ok: true,
@@ -164,39 +129,6 @@ export async function inspectVrVideo(
   if (!resolved.ok) return resolved;
   const facts = await inspectMp4((start, length) => store.read(resolved.relative, start, length), resolved.bytes);
   return { ok: true, facts, metadataFormat: formatFromMetadata(facts) };
-}
-
-export type VrVideoStream =
-  | { kind: "missing" }
-  | { kind: "unsatisfiable"; fileSize: number }
-  | { kind: "full"; fileSize: number; open: () => Promise<ReadableStream<Uint8Array>> }
-  | { kind: "partial"; fileSize: number; range: ByteRange; contentRange: string; open: () => Promise<ReadableStream<Uint8Array>> };
-
-/**
- * What the stream route should answer for one Range request. Anything outside the root,
- * missing, or not an .mp4 is `missing` -- a 404, never an unchecked read.
- */
-export async function resolveVrVideoStream(
-  store: VrVideoFileStore,
-  path: string,
-  rangeHeader: string | null,
-): Promise<VrVideoStream> {
-  const resolved = await resolveVrVideoFile(store, path);
-  if (!resolved.ok) return { kind: "missing" };
-  const { relative, bytes: fileSize } = resolved;
-
-  const range = parseRangeHeader(rangeHeader, fileSize);
-  if (range.kind === "unsatisfiable") return { kind: "unsatisfiable", fileSize };
-  if (range.kind === "full") {
-    return { kind: "full", fileSize, open: () => store.openRange(relative, 0, Math.max(0, fileSize - 1)) };
-  }
-  return {
-    kind: "partial",
-    fileSize,
-    range: range.range,
-    contentRange: contentRangeHeader(range.range, fileSize),
-    open: () => store.openRange(relative, range.range.start, range.range.end),
-  };
 }
 
 async function resolveVrVideoFile(
@@ -245,6 +177,8 @@ export function judgeVrPlayback(facts: Mp4Facts, caps: VrBrowserCapabilities): V
 
   if (facts.problems.length > 0) {
     checks.push({ status: "fail", label: "File", detail: facts.problems.join(" ") });
+  } else if (facts.truncation !== undefined) {
+    checks.push({ status: "warn", label: "File", detail: describeTruncation(facts.truncation) });
   }
   if (video === undefined) {
     checks.push({ status: "fail", label: "Video track", detail: "No video track was found in the file." });
@@ -326,6 +260,29 @@ export function judgeVrPlayback(facts: Mp4Facts, caps: VrBrowserCapabilities): V
   return checks;
 }
 
+/**
+ * The file ends before its last box does. For media data that means "plays, but stops
+ * early", with roughly how much of the end is gone; anything else is just the numbers.
+ */
+export function describeTruncation(truncation: Mp4Truncation): string {
+  const missing = formatBytes(truncation.missingBytes);
+  if (truncation.boxType === "mdat") {
+    const percent = Math.max(1, Math.round((truncation.missingBytes / truncation.claimedBytes) * 100));
+    return (
+      `The file is cut short: ${missing} of its video data is missing (about the last ${percent}%), ` +
+      "usually an interrupted copy or download. It plays, but stops before the end."
+    );
+  }
+  return `The file is cut short: its last section (${truncation.boxType}) is missing ${missing}.`;
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
+  if (bytes >= 1024 ** 2) return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
+  if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${bytes} bytes`;
+}
+
 function resolutionClass(width: number, height: number): string | undefined {
   const long = Math.max(width, height);
   if (long >= 7680) return "8K";
@@ -363,6 +320,13 @@ export function describeMp4Facts(facts: Mp4Facts): { label: string; value: strin
   if (facts.isFastStart !== undefined) {
     rows.push({ label: "Stream-optimised", value: facts.isFastStart ? "yes (index first)" : "no (index at the end)" });
   }
+  rows.push({
+    label: "Complete",
+    value:
+      facts.truncation === undefined
+        ? "yes"
+        : `no: ${facts.truncation.boxType} is ${formatBytes(facts.truncation.missingBytes)} short of ${formatBytes(facts.truncation.claimedBytes)}`,
+  });
   const spherical = [video?.projection, video?.fieldOfView && `${video.fieldOfView}°`, video?.stereo].filter(Boolean);
   rows.push({ label: "VR metadata", value: spherical.length > 0 ? spherical.join(", ") : "none in the file" });
   if (facts.majorBrand !== undefined) rows.push({ label: "Brand", value: facts.majorBrand });
@@ -388,7 +352,7 @@ export interface VrVideoReportInput {
 
 /** Plain text for the Copy button: everything a later look at "why didn't it play" needs. */
 export function formatVrVideoReport(input: VrVideoReportInput): string {
-  const lines = [`VR video test: ${input.path}`, `Format: ${vrVideoFormatOf(input.formatId).label}`, `Browser: ${input.userAgent}`, ""];
+  const lines = [`VR video test: ${input.path}`, `Mode: ${videoModeLabel(input.formatId)}`, `Browser: ${input.userAgent}`, ""];
   if (input.facts !== undefined) {
     lines.push("File");
     for (const row of describeMp4Facts(input.facts)) lines.push(`  ${row.label}: ${row.value}`);

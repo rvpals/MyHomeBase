@@ -1,0 +1,159 @@
+// The public surface of the Video Library. Everything outside this folder imports from
+// here — except:
+//
+// - `wiring.ts`, which constructs the Node file store (`./file-store`) and the sharp
+//   processor (`./image-processor`) from their own files. Neither is re-exported: both
+//   import Node-only code, and a client component touching this barrel would then fail
+//   the production build (the trap `src/lib/documents/index.ts` records).
+// - client components, which import the pure leaves they need (`./schema`,
+//   `./library-layout`, `./types`) directly, because this barrel re-exports the
+//   repository and the use-cases.
+
+export {
+  DEFAULT_VIDEO_LANGUAGE,
+  VIDEO_CODE_MAX_LENGTH,
+  VIDEO_DESCRIPTION_MAX_LENGTH,
+  VIDEO_IMAGE_MAX_UPLOAD_BYTES,
+  VIDEO_KIND_FILTERS,
+  VIDEO_LANGUAGES,
+  VIDEO_LANGUAGE_LABELS,
+  VIDEO_MAX_SCREENSHOTS,
+  VIDEO_SCREENSHOT_MAX_EDGE,
+  VIDEO_THUMBNAIL_MAX_EDGE,
+  VIDEO_TITLE_MAX_LENGTH,
+  deleteVideoSchema,
+  fileVideoSchema,
+  formatDuration,
+  intakeFileNameSchema,
+  parseDuration,
+  purgeRecycledVideosSchema,
+  updateVideoSchema,
+  videoCodeSchema,
+  videoFilterSchema,
+  videoFolderSchema,
+  videoImageUploadSchema,
+  videoTaxonomySchema,
+  type DeleteVideoInput,
+  type FileVideoInput,
+  type PurgeRecycledVideosInput,
+  type UpdateVideoInput,
+  type VideoFilterInput,
+  type VideoImageUploadInput,
+  type VideoKindFilter,
+  type VideoLanguage,
+  type VideoTaxonomyInput,
+} from "./schema";
+
+export {
+  IMAGES_FOLDER,
+  MISC_FOLDER,
+  guessTitleFromFileName,
+  guessVideoCodeFromFileName,
+  fileNameLooksVr,
+  libraryFileNameFor,
+  libraryFolderFor,
+  libraryPathFor,
+  screenshotRelativePath,
+  videoCodePrefix,
+} from "./library-layout";
+
+export {
+  DEFAULT_VIDEO_KEYWORD_LIMIT,
+  rankVideoKeywords,
+  videosForKeyword,
+  type VideoKeyword,
+  type VideoKeywordRanking,
+} from "./keywords";
+
+export { groupPossibleDuplicates, reviewVideoLibrary, type VideoReview } from "./review";
+
+export {
+  VIDEO_PREFILL_FIELDS,
+  VIDEO_PREFILL_FIELD_INFO,
+  applyVideoPrefillTemplate,
+  describeVideoPrefillFields,
+  saveVideoPrefillTemplateSchema,
+  splitPrefillList,
+  type SaveVideoPrefillTemplateInput,
+  type VideoPrefillField,
+  type VideoPrefillFieldValue,
+  type VideoPrefillFormState,
+  type VideoPrefillTemplate,
+} from "./prefill";
+
+export {
+  deleteVideoPrefillTemplate,
+  listEnabledVideoPrefillTemplates,
+  listVideoPrefillTemplates,
+  saveVideoPrefillTemplate,
+  setVideoPrefillTemplateEnabled,
+} from "./templates";
+
+export {
+  VIDEO_LIBRARY_MODULE_SLUG,
+  VIDEO_LIBRARY_SETTING_KEYS,
+  describeVideoFolderCheck,
+  getVideoLibrarySettings,
+  resolveVideoLibrarySettings,
+  setVideoKeywordIgnored,
+  setVideoLibraryFolder,
+  type VideoFolderKind,
+  type VideoLibrarySettings,
+} from "./settings";
+
+export {
+  MAX_VIDEO_TAXONOMY_ICON_BYTES,
+  addVideoScreenshot,
+  clearCategoryIcon,
+  clearTagIcon,
+  clearVideoThumbnail,
+  deleteCategory,
+  deleteTag,
+  deleteVideo,
+  fileVideoFromIntake,
+  getCategoryIcon,
+  getTagIcon,
+  getVideo,
+  getVideoThumbnail,
+  listCategories,
+  listIntakeFiles,
+  listRecycledVideos,
+  listTags,
+  listVideos,
+  prefillFromIntake,
+  purgeRecycledVideos,
+  readVideoScreenshot,
+  removeVideoScreenshot,
+  restoreRecycledVideos,
+  saveCategory,
+  saveTag,
+  setCategoryIcon,
+  setTagIcon,
+  setVideoThumbnail,
+  updateVideo,
+  type DeleteVideoResult,
+} from "./video-library";
+
+export type {
+  FolderListing,
+  ScreenshotWriteData,
+  VideoCreateData,
+  VideoFolderCheck,
+  VideoImageProcessor,
+  VideoLibraryFiles,
+  VideoLibraryFileStore,
+  VideoLibraryRepository,
+  VideoWriteData,
+} from "./ports";
+
+export type {
+  IntakeFile,
+  IntakePrefill,
+  RecycledVideo,
+  Video,
+  VideoScreenshot,
+  VideoTaxonomyItem,
+  VideoWithScreenshots,
+} from "./types";
+
+export { SqliteVideoLibraryRepository } from "./repository";

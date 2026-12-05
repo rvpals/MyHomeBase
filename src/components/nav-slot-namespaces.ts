@@ -23,6 +23,8 @@ export const SLOT_NAMESPACES: Record<string, string> = {
   // spells with underscores. Code Library is simply the first module whose slug
   // has two words.
   "code-library": "code_library",
+  // The same normalisation, for the same reason: a two-word slug.
+  "video-library": "video_library",
 };
 
 /** The icon-slot namespace for a module slug — the slug itself, unless it is an exception. */

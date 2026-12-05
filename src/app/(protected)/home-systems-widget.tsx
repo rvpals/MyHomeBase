@@ -23,6 +23,8 @@ import { CollapsibleCard } from "@/components/collapsible-card";
 import { ModuleIcon } from "@/components/module-icons";
 import { Progress3D } from "@/components/progress-3d";
 import { SlotIcon } from "@/components/slot-icon";
+import { useIsCompact } from "@/components/viewport-context";
+import { modulesForLayout } from "@/lib/modules/full-mode-only";
 import type { HomeSystemId } from "@/lib/home-systems";
 import { getIconSlot } from "@/lib/icons";
 import { formatCents } from "@/lib/shared/money";
@@ -412,6 +414,12 @@ export function HomeSystemsWidget({
   panels: HomeSystemPanel[];
   className?: string;
 }) {
+  const isCompact = useIsCompact();
+  // Full-mode-only modules drop out of each panel in Compact; a panel left with no
+  // modules drops out too, rather than drawing an empty card.
+  const visiblePanels = panels
+    .map((panel) => ({ ...panel, modules: modulesForLayout(panel.modules, (appModule) => appModule.slug, isCompact) }))
+    .filter((panel) => panel.modules.length > 0);
   return (
     <CollapsibleCard
       title="MyHomeBase Control Center"
@@ -424,7 +432,7 @@ export function HomeSystemsWidget({
           and a lone panel stays panel-sized instead of inflating — design.md,
           "Collections size themselves". */}
       <div className="card-grid gap-4">
-        {panels.map((panel) => (
+        {visiblePanels.map((panel) => (
           <SystemPanel key={panel.id} panel={panel} />
         ))}
       </div>

@@ -1536,6 +1536,97 @@ export const ICON_SLOTS: IconSlot[] = [
     wired: true,
     namespace: "tree",
   },
+  /* ---------------------------------------------------------------------------------
+     Video Library (migrations 0193, 0194). The namespace is `video_library`, for the
+     reason Code Library's is `code_library`: `VIDEO_LIBRARY_ICON_NAMESPACE` declares it
+     once and the shell passes it. The `new` and `edit` routes get no slot — they are
+     where the editor opens, not places in the nav.
+  --------------------------------------------------------------------------------- */
+  {
+    id: "video_library_section_main",
+    label: "Home screen",
+    group: "Video Library sections",
+    where: "Video Library → section panel → Home screen (every video, filter and play).",
+    // `grid`, matching the Documents home row: the list is the screen.
+    defaultConcept: "grid",
+    wired: true,
+    namespace: "tree",
+  },
+  {
+    id: "video_library_section_intake",
+    label: "Intake",
+    group: "Video Library sections",
+    where: "Video Library → section panel → Intake (mp4s waiting in the intake folder).",
+    // `upload` — files arriving to be taken in. The position drew nothing before this
+    // slot existed, so any registry glyph is a free choice; this one says "incoming".
+    defaultConcept: "upload",
+    wired: true,
+    namespace: "tree",
+  },
+  {
+    id: "video_library_section_tree",
+    label: "Video Tree",
+    group: "Video Library sections",
+    where: "Video Library → section panel → Video Tree (browse by category and tag, with a player pane).",
+    // `network`, the branching-structure mark Documents' tree row draws.
+    defaultConcept: "network",
+    wired: true,
+    namespace: "tree",
+  },
+  {
+    id: "video_library_section_keywords",
+    label: "Keywords",
+    group: "Video Library sections",
+    where: "Video Library → section panel → Keywords (words from titles and descriptions, ranked).",
+    defaultConcept: "search",
+    wired: true,
+    namespace: "tree",
+  },
+  {
+    id: "video_library_section_metadata",
+    label: "Categories & Tags",
+    group: "Video Library sections",
+    where: "Video Library → section panel → Categories & Tags (manage the two lists and their icons).",
+    defaultConcept: "list",
+    wired: true,
+    namespace: "tree",
+  },
+  {
+    id: "video_library_section_templates",
+    label: "Prefill Templates",
+    group: "Video Library sections",
+    where: "Video Library → section panel → Prefill Templates (named field sets a new video can start from).",
+    defaultConcept: "copy",
+    wired: true,
+    namespace: "tree",
+  },
+  {
+    id: "video_library_section_review",
+    label: "Video Review",
+    group: "Video Library sections",
+    where: "Video Library → section panel → Video Review (possible duplicates, missing files).",
+    defaultConcept: "clipboard",
+    wired: true,
+    namespace: "tree",
+  },
+  {
+    id: "video_library_section_recycled",
+    label: "Recycled Videos",
+    group: "Video Library sections",
+    where: "Video Library → section panel → Recycled Videos (restore, or remove for good).",
+    defaultConcept: "trash",
+    wired: true,
+    namespace: "tree",
+  },
+  {
+    id: "video_library_section_configuration",
+    label: "Configuration",
+    group: "Video Library sections",
+    where: "Video Library → section panel → Configuration (intake and library folders).",
+    defaultConcept: "gear",
+    wired: true,
+    namespace: "tree",
+  },
   {
     id: "clips_linked_badge",
     label: "Linked clip",
@@ -2227,18 +2318,18 @@ export const ICON_SLOTS: IconSlot[] = [
   },
   {
     id: "admin_section_configuration_modules",
-    label: "Module Configuration",
+    label: "Modules",
     group: "Admin navigation",
-    where: "Admin → Configuration → Module Configuration.",
+    where: "Admin → Configuration → Modules.",
     defaultConcept: "grid",
     wired: true,
     namespace: "tree",
   },
   {
     id: "admin_section_configuration_application",
-    label: "Application Configuration",
+    label: "Application",
     group: "Admin navigation",
-    where: "Admin → Configuration → Application Configuration.",
+    where: "Admin → Configuration → Application.",
     defaultConcept: "window",
     wired: true,
     namespace: "tree",

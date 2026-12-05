@@ -43,8 +43,24 @@ export interface Mp4Facts {
   video?: Mp4VideoTrack;
   /** The first audio track's four-character code (`mp4a`, `Opus`...), when present. */
   audioFourcc?: string;
-  /** Things wrong with the file itself, in plain words. Empty when it parsed cleanly. */
+  /**
+   * Set when the last top-level box claims more bytes than the file holds -- an
+   * interrupted copy or download, or a recording not closed cleanly. NOT a problem when
+   * that box is media data (`mdat`): the index is intact, so the video plays and only
+   * its tail is missing. A cut-off `moov` is reported in `problems` as well.
+   */
+  truncation?: Mp4Truncation;
+  /** Things wrong with the file that stop it playing, in plain words. Empty when it parsed cleanly. */
   problems: string[];
+}
+
+export interface Mp4Truncation {
+  /** The box that runs past the end, e.g. `mdat`. */
+  boxType: string;
+  /** How long that box says it is, header included. */
+  claimedBytes: number;
+  /** How much of it is not in the file. */
+  missingBytes: number;
 }
 
 /** A moov box bigger than this is refused rather than read into memory. */
@@ -83,6 +99,7 @@ async function walkTopLevel(read: ByteReader, fileSize: number, facts: Mp4Facts)
   let offset = 0;
   let moovAt: number | undefined;
   let mdatAt: number | undefined;
+  let last: { type: string; size: number } | undefined;
 
   for (let count = 0; offset < fileSize && count < MAX_TOP_LEVEL_BOXES; count += 1) {
     const header = await read(offset, 16);
@@ -117,7 +134,13 @@ async function walkTopLevel(read: ByteReader, fileSize: number, facts: Mp4Facts)
         parseMoov(moov, { type, start: headerBytes, end: moov.length }, facts);
       }
     }
+    last = { type, size };
     offset += size;
+  }
+
+  if (offset > fileSize && last !== undefined) {
+    facts.truncation = { boxType: printable(last.type), claimedBytes: last.size, missingBytes: offset - fileSize };
+    if (last.type === "moov") facts.problems.push("The index (moov) is cut off at the end of the file, so it can't be read whole.");
   }
 
   if (moovAt === undefined) {
@@ -125,7 +148,6 @@ async function walkTopLevel(read: ByteReader, fileSize: number, facts: Mp4Facts)
     return;
   }
   if (mdatAt !== undefined) facts.isFastStart = moovAt < mdatAt;
-  if (offset > fileSize) facts.problems.push("The last box runs past the end of the file: it is truncated.");
 }
 
 function parseMoov(buf: Uint8Array, moov: BoxRef, facts: Mp4Facts): void {

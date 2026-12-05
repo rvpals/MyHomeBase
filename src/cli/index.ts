@@ -80,6 +80,7 @@ import { documentsDuplicatesCommand } from "./documents-duplicates";
 import { documentsTemplatesCommand } from "./documents-templates";
 import { documentsIndexTextCommand } from "./documents-index-text";
 import { listDocumentsCommand } from "./list-documents";
+import { videoLibraryCommand } from "./video-library";
 import { todoCommand } from "./todo";
 import { taxLotsCommand } from "./tax-lots";
 import { tbillsCommand } from "./t-bills";
@@ -158,6 +159,7 @@ const commands: Record<string, Command> = {
   clips: clipsCommand,
   "code-library": codeLibraryCommand,
   "list-documents": listDocumentsCommand,
+  "video-library": videoLibraryCommand,
   "documents-backfill-hashes": documentsBackfillHashesCommand,
   "documents-duplicates": documentsDuplicatesCommand,
   "documents-templates": documentsTemplatesCommand,

@@ -102,9 +102,9 @@ export const HOME_SYSTEMS: readonly HomeSystem[] = [
   {
     id: "media",
     name: "Media",
-    tagline: "Music, pictures and something to play.",
+    tagline: "Music, pictures, videos and something to play.",
     tint: "indigo",
-    slugs: ["music-library", "picture-gallery", "games"],
+    slugs: ["music-library", "picture-gallery", "video-library", "games"],
   },
   {
     id: "classroom",

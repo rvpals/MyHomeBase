@@ -1,0 +1,284 @@
+import { describe, expect, it } from "vitest";
+import {
+  addVideoScreenshot,
+  deleteVideo,
+  fileVideoFromIntake,
+  listIntakeFiles,
+  listVideos,
+  prefillFromIntake,
+  purgeRecycledVideos,
+  removeVideoScreenshot,
+  restoreRecycledVideos,
+  setVideoThumbnail,
+  updateVideo,
+} from "./video-library";
+import {
+  FakeVideoImageProcessor,
+  FakeVideoLibraryRepository,
+  INTAKE,
+  LIBRARY,
+  PNG_BASE64,
+  fakeFiles,
+} from "./test-fakes";
+
+const png = { mimeType: "image/png" as const, base64Data: PNG_BASE64 };
+
+function setup() {
+  const repo = new FakeVideoLibraryRepository();
+  const files = fakeFiles();
+  return { repo, files, store: files.store };
+}
+
+async function fileOne(
+  repo: FakeVideoLibraryRepository,
+  files: ReturnType<typeof fakeFiles>,
+  intakeFileName: string,
+  videoCode = "",
+) {
+  files.store.put(INTAKE, intakeFileName, "video-bytes");
+  return fileVideoFromIntake(repo, files, { intakeFileName, videoCode, title: intakeFileName }, 7);
+}
+
+describe("listIntakeFiles", () => {
+  it("lists the top-level .mp4 files and refuses with no intake folder", async () => {
+    const { files, store } = setup();
+    store.put(INTAKE, "a.mp4");
+    store.put(INTAKE, "notes.txt");
+    store.put(INTAKE, "sub/b.mp4");
+    expect((await listIntakeFiles(files)).map((file) => file.fileName)).toEqual(["a.mp4"]);
+    await expect(listIntakeFiles({ ...files, intakeRoot: "" })).rejects.toThrow("No intake folder is set");
+  });
+});
+
+describe("prefillFromIntake", () => {
+  it("guesses code, title and VR from the name, and survives an unreadable header", async () => {
+    const { files, store } = setup();
+    store.put(INTAKE, "3dvr-344_180_LR.mp4", "not really an mp4");
+    const prefill = await prefillFromIntake(files, "3dvr-344_180_LR.mp4");
+    expect(prefill).toMatchObject({ videoCode: "3DVR-344", isVr: true, durationSeconds: 0, byteSize: 17 });
+    expect(prefill.problems.length).toBeGreaterThan(0);
+  });
+
+  it("refuses a file that has left the intake folder", async () => {
+    const { files } = setup();
+    await expect(prefillFromIntake(files, "gone.mp4")).rejects.toThrow("no longer in the intake folder");
+  });
+});
+
+describe("fileVideoFromIntake", () => {
+  it("moves the file to <PREFIX>/<CODE>.mp4 and records it", async () => {
+    const { repo, files, store } = setup();
+    const video = await fileOne(repo, files, "whatever.mp4", "3dvr-344");
+    expect(video).toMatchObject({
+      videoCode: "3DVR-344",
+      relativePath: "3DVR/3DVR-344.mp4",
+      originalFileName: "whatever.mp4",
+      fileSizeBytes: 11,
+      createdBy: 7,
+      language: "japanese",
+    });
+    expect(store.has(INTAKE, "whatever.mp4")).toBe(false);
+    expect(store.has(LIBRARY, "3DVR/3DVR-344.mp4")).toBe(true);
+  });
+
+  it("files a video without a code under MISC with its own name, suffixing a clash", async () => {
+    const { repo, files, store } = setup();
+    store.put(LIBRARY, "MISC/holiday.mp4", "someone else's");
+    const video = await fileOne(repo, files, "holiday.mp4");
+    expect(video.relativePath).toBe("MISC/holiday-2.mp4");
+  });
+
+  it("refuses a code another video already holds, and leaves the file in intake", async () => {
+    const { repo, files, store } = setup();
+    await fileOne(repo, files, "first.mp4", "ABC-1");
+    store.put(INTAKE, "second.mp4");
+    await expect(
+      fileVideoFromIntake(repo, files, { intakeFileName: "second.mp4", videoCode: "abc-1", title: "Second" }, null),
+    ).rejects.toThrow("already used by “first.mp4”");
+    expect(store.has(INTAKE, "second.mp4")).toBe(true);
+  });
+
+  it("moves the file back to intake when the row cannot be written", async () => {
+    const { repo, files, store } = setup();
+    store.put(INTAKE, "a.mp4");
+    repo.failNextCreate = new Error("disk full");
+    await expect(
+      fileVideoFromIntake(repo, files, { intakeFileName: "a.mp4", title: "A" }, null),
+    ).rejects.toThrow("disk full");
+    expect(store.has(INTAKE, "a.mp4")).toBe(true);
+    expect(store.has(LIBRARY, "MISC/a.mp4")).toBe(false);
+  });
+
+  it("refuses when either folder is unset or the file has gone", async () => {
+    const { repo, files } = setup();
+    await expect(
+      fileVideoFromIntake(repo, { ...files, libraryRoot: "" }, { intakeFileName: "a.mp4", title: "A" }, null),
+    ).rejects.toThrow("No library folder is set");
+    await expect(
+      fileVideoFromIntake(repo, files, { intakeFileName: "a.mp4", title: "A" }, null),
+    ).rejects.toThrow("no longer in the intake folder");
+  });
+});
+
+describe("updateVideo", () => {
+  it("saves the fields without moving the file, and creates new taxonomy names", async () => {
+    const { repo, files } = setup();
+    const video = await fileOne(repo, files, "a.mp4", "ABC-1");
+    const updated = updateVideo(repo, {
+      id: video.id,
+      videoCode: "xyz-9",
+      title: "Renamed",
+      isVr: true,
+      language: "chinese",
+      hasCaptions: true,
+      categories: ["Drama"],
+      tags: [" Beach ", ""],
+    });
+    expect(updated).toMatchObject({ videoCode: "XYZ-9", relativePath: "ABC/ABC-1.mp4", language: "chinese", tags: ["Beach"] });
+    expect(repo.listCategories().map((item) => item.name)).toEqual(["Drama"]);
+  });
+
+  it("refuses a code that belongs to another video", async () => {
+    const { repo, files } = setup();
+    await fileOne(repo, files, "a.mp4", "ABC-1");
+    const second = await fileOne(repo, files, "b.mp4", "ABC-2");
+    expect(() => updateVideo(repo, { id: second.id, videoCode: "ABC-1", title: "B" })).toThrow("already used");
+  });
+});
+
+describe("listVideos", () => {
+  it("filters by text, VR and taxonomy", async () => {
+    const { repo, files } = setup();
+    const a = await fileOne(repo, files, "a.mp4", "ABC-1");
+    await fileOne(repo, files, "b.mp4", "XYZ-2");
+    updateVideo(repo, { id: a.id, videoCode: "ABC-1", title: "Beach", isVr: true, tags: ["Sea"] });
+    expect(listVideos(repo, { search: "beach" }).map((video) => video.id)).toEqual([a.id]);
+    expect(listVideos(repo, { kind: "vr" }).map((video) => video.id)).toEqual([a.id]);
+    expect(listVideos(repo, { tags: ["sea"] }).map((video) => video.id)).toEqual([a.id]);
+    expect(listVideos(repo)).toHaveLength(2);
+  });
+});
+
+describe("deleteVideo", () => {
+  it("unticked: sends the entry to the bin and leaves the file in place", async () => {
+    const { repo, files, store } = setup();
+    const video = await fileOne(repo, files, "a.mp4", "ABC-1");
+    const result = await deleteVideo(repo, files, { id: video.id });
+    expect(result.outcome).toBe("recycled");
+    expect(repo.getVideoById(video.id)).toBeUndefined();
+    expect(repo.listRecycledVideos()).toHaveLength(1);
+    expect(store.has(LIBRARY, "ABC/ABC-1.mp4")).toBe(true);
+  });
+
+  it("ticked: removes entry, file and screenshots for good, skipping the bin", async () => {
+    const { repo, files, store } = setup();
+    const processor = new FakeVideoImageProcessor();
+    const video = await fileOne(repo, files, "a.mp4", "ABC-1");
+    await addVideoScreenshot(repo, files, processor, { videoId: video.id, image: png });
+    const result = await deleteVideo(repo, files, { id: video.id, deleteFile: true });
+    expect(result).toEqual({ outcome: "purged", leftBehind: [] });
+    expect(store.has(LIBRARY, "ABC/ABC-1.mp4")).toBe(false);
+    expect(store.has(LIBRARY, `images/vid_${video.id}/screenshot-1.jpg`)).toBe(false);
+    expect(store.removedFolders).toEqual([`images/vid_${video.id}`]);
+    expect(repo.listRecycledVideos()).toHaveLength(0);
+  });
+
+  it("reports a file it could not delete rather than hiding it", async () => {
+    const { repo, files, store } = setup();
+    const video = await fileOne(repo, files, "a.mp4", "ABC-1");
+    store.undeletable.add("ABC/ABC-1.mp4");
+    const result = await deleteVideo(repo, files, { id: video.id, deleteFile: true });
+    expect(result.leftBehind).toEqual(["ABC/ABC-1.mp4"]);
+    expect(repo.getVideoById(video.id)).toBeUndefined();
+  });
+
+  it("refuses a video that does not exist", async () => {
+    const { repo, files } = setup();
+    await expect(deleteVideo(repo, files, { id: 99 })).rejects.toThrow("no longer exists");
+  });
+});
+
+describe("the recycle bin", () => {
+  it("restores a binned video at its original id", async () => {
+    const { repo, files } = setup();
+    const video = await fileOne(repo, files, "a.mp4", "ABC-1");
+    await deleteVideo(repo, files, { id: video.id });
+    const [binned] = repo.listRecycledVideos();
+    const result = restoreRecycledVideos(repo, [binned.id]);
+    expect(result.restored.map((restored) => restored.id)).toEqual([video.id]);
+    expect(repo.listRecycledVideos()).toHaveLength(0);
+  });
+
+  it("refuses a restore whose code has been reused since, and says why", async () => {
+    const { repo, files } = setup();
+    const video = await fileOne(repo, files, "a.mp4", "ABC-1");
+    await deleteVideo(repo, files, { id: video.id });
+    await fileOne(repo, files, "again.mp4", "ABC-1");
+    const [binned] = repo.listRecycledVideos();
+    const result = restoreRecycledVideos(repo, [binned.id]);
+    expect(result.restored).toEqual([]);
+    expect(result.refused[0].reason).toContain("ABC-1");
+  });
+
+  it("a newly filed video never takes a binned video's path", async () => {
+    const { repo, files } = setup();
+    const video = await fileOne(repo, files, "a.mp4");
+    await deleteVideo(repo, files, { id: video.id });
+    files.store.files.clear();
+    const again = await fileOne(repo, files, "a.mp4");
+    expect(again.relativePath).toBe("MISC/a-2.mp4");
+  });
+
+  it("purges with or without the files", async () => {
+    const { repo, files, store } = setup();
+    const kept = await fileOne(repo, files, "a.mp4", "ABC-1");
+    const gone = await fileOne(repo, files, "b.mp4", "ABC-2");
+    await deleteVideo(repo, files, { id: kept.id });
+    await deleteVideo(repo, files, { id: gone.id });
+    const [binnedGone, binnedKept] = repo.listRecycledVideos().sort((a, b) => b.videoId - a.videoId);
+    await purgeRecycledVideos(repo, files, { recycledIds: [binnedKept.id] });
+    expect(store.has(LIBRARY, "ABC/ABC-1.mp4")).toBe(true);
+    const result = await purgeRecycledVideos(repo, files, { recycledIds: [binnedGone.id], deleteFiles: true });
+    expect(result.purgedCount).toBe(1);
+    expect(store.has(LIBRARY, "ABC/ABC-2.mp4")).toBe(false);
+    expect(repo.listRecycledVideos()).toHaveLength(0);
+  });
+});
+
+describe("thumbnail and screenshots", () => {
+  it("shrinks the thumbnail to 640px and stores it as JPEG", async () => {
+    const { repo, files } = setup();
+    const processor = new FakeVideoImageProcessor();
+    const video = await fileOne(repo, files, "a.mp4");
+    await setVideoThumbnail(repo, processor, { videoId: video.id, image: png });
+    expect(processor.calls).toEqual([640]);
+    expect(repo.getThumbnail(video.id)?.mimeType).toBe("image/jpeg");
+    expect(repo.getVideoById(video.id)?.hasThumbnail).toBe(true);
+  });
+
+  it("files up to three screenshots in the lowest free slot, then refuses", async () => {
+    const { repo, files, store } = setup();
+    const processor = new FakeVideoImageProcessor();
+    const video = await fileOne(repo, files, "a.mp4");
+    const upload = { videoId: video.id, image: png };
+    const first = await addVideoScreenshot(repo, files, processor, upload);
+    await addVideoScreenshot(repo, files, processor, upload);
+    await addVideoScreenshot(repo, files, processor, upload);
+    await expect(addVideoScreenshot(repo, files, processor, upload)).rejects.toThrow("at most 3 screenshots");
+    expect(processor.calls).toEqual([1280, 1280, 1280]);
+
+    await removeVideoScreenshot(repo, files, first.id);
+    expect(store.has(LIBRARY, `images/vid_${video.id}/screenshot-1.jpg`)).toBe(false);
+    const refilled = await addVideoScreenshot(repo, files, processor, upload);
+    expect(refilled.sortOrder).toBe(1);
+  });
+
+  it("refuses a picture for a video that does not exist, or one too large", async () => {
+    const { repo, files } = setup();
+    const processor = new FakeVideoImageProcessor();
+    await expect(setVideoThumbnail(repo, processor, { videoId: 5, image: png })).rejects.toThrow("no longer exists");
+    const video = await fileOne(repo, files, "a.mp4");
+    const huge = { mimeType: "image/png" as const, base64Data: Buffer.alloc(11 * 1024 * 1024).toString("base64") };
+    await expect(setVideoThumbnail(repo, processor, { videoId: video.id, image: huge })).rejects.toThrow("too large");
+  });
+});

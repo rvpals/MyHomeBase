@@ -178,6 +178,10 @@ describe("sectionSlotId", () => {
       // `CODE_LIBRARY_ICON_NAMESPACE` is what the shell passes, and this asserts the
       // two agree.
       code_library: ["main", "metadata", "recycled"],
+      // Underscored for the same reason. `new` and `edit` are editor routes, not sections.
+      video_library: [
+        "main", "intake", "tree", "keywords", "metadata", "templates", "review", "recycled", "configuration",
+      ],
       admin: [
         "configuration", "configuration-modules", "configuration-application",
         // Under the Display Settings group, but the ids stayed `configuration-*` so

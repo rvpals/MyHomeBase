@@ -12,12 +12,13 @@ import {
   inspectVrVideo,
   vrVideoPathSchema,
   vrVideoStoreFrom,
+  resolveVrVideoRoot,
   type DependencyReport,
   type Mp4Facts,
   type VrVideoFile,
   type VrVideoFolderListing,
-  type VrVideoFormatId,
 } from "@/lib/code-test";
+import type { VrVideoFormatId } from "@/lib/video";
 import {
   listAllPhotosInFolder,
   listPhotoFoldersForDate,
@@ -38,7 +39,7 @@ import { requireAdmin } from "../../require-access";
 
 /** VR Video's store, over the folder set at Configuration -> Application right now. Not exported. */
 function vrVideoStore() {
-  return vrVideoStoreFrom({ settingsRepo: deps.settingsRepo, storeFor: deps.codeTestVrVideoStoreFor });
+  return vrVideoStoreFrom({ settingsRepo: deps.settingsRepo, storeFor: deps.videoStoreFor });
 }
 
 export interface CodeTestFoldersResult {
@@ -110,7 +111,11 @@ export async function browseVrVideoFolderAction(path: string): Promise<VrVideoBr
   const parsed = vrVideoPathSchema.safeParse(path);
   if (!parsed.success) return { ok: false, error: "Not a valid path." };
   try {
-    const result = await browseVrVideoFolder(vrVideoStore(), parsed.data);
+    const result = await browseVrVideoFolder(
+      vrVideoStore(),
+      parsed.data,
+      resolveVrVideoRoot(deps.settingsRepo.listSettings()),
+    );
     if (!result.ok) return { ok: false, error: result.error };
     return { ok: true, listing: result.listing, files: result.files };
   } catch (error) {

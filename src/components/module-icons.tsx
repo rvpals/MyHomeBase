@@ -225,6 +225,26 @@ const Classroom: IconComponent = (props) => (
   </svg>
 );
 
+// A film frame with a play mark — the Video Library module.
+//
+// The frame's sprocket holes are what keep it from reading as `Photo` (a plain framed
+// picture) at 16px; the play triangle is what keeps it from reading as a generic
+// document. Two holes per edge, not more: at app-bar size four become a grey smear.
+const Video: IconComponent = (props) => (
+  <svg {...shared} {...props}>
+    <rect x="3" y="5" width="18" height="14" rx="1.5" />
+    {/* Sprocket strips down both edges. */}
+    <path d="M6.5 5v14" />
+    <path d="M17.5 5v14" />
+    <circle cx="4.75" cy="9" r="0.6" fill="currentColor" stroke="none" />
+    <circle cx="4.75" cy="15" r="0.6" fill="currentColor" stroke="none" />
+    <circle cx="19.25" cy="9" r="0.6" fill="currentColor" stroke="none" />
+    <circle cx="19.25" cy="15" r="0.6" fill="currentColor" stroke="none" />
+    {/* The play mark, centred in the picture area. */}
+    <path d="M10.5 9.25v5.5L15 12l-4.5-2.75z" fill="currentColor" stroke="none" />
+  </svg>
+);
+
 const ICONS: Record<ModuleIconName, IconComponent> = {
   building: Building,
   home: Home,
@@ -243,6 +263,7 @@ const ICONS: Record<ModuleIconName, IconComponent> = {
   photo: Photo,
   household: Household,
   classroom: Classroom,
+  video: Video,
 };
 
 // The original hand-drawn set, kept as the "classic" option and the fallback for any

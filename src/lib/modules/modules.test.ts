@@ -221,6 +221,7 @@ describe("resetModulesToDefaults", () => {
       // itself stale on `documents` until the Code Library work ran it again.
       "documents",
       "code-library",
+      "video-library",
     ]);
   });
 

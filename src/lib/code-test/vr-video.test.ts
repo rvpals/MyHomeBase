@@ -1,13 +1,11 @@
 import { describe, expect, it } from "vitest";
-import type { Mp4Facts } from "./mp4-inspect";
+import type { Mp4Facts } from "@/lib/video/mp4-inspect";
 import {
   VR_VIDEO_NOT_CONFIGURED,
   browseVrVideoFolder,
   formatFromMetadata,
   formatVrVideoReport,
-  guessVrFormatFromName,
   judgeVrPlayback,
-  resolveVrVideoStream,
   toVrRelativePath,
   type VrBrowserCapabilities,
   type VrVideoFileStore,
@@ -50,19 +48,6 @@ describe("toVrRelativePath", () => {
   });
 });
 
-describe("guessVrFormatFromName", () => {
-  it("reads the usual markers, defaulting to 180° side-by-side", () => {
-    expect(guessVrFormatFromName("Beach_180_LR.mp4")).toBe("sbs-180");
-    expect(guessVrFormatFromName("concert_360_TB.mp4")).toBe("tb-360");
-    expect(guessVrFormatFromName("city 360 sbs.mp4")).toBe("sbs-360");
-    expect(guessVrFormatFromName("GoPro_360.mp4")).toBe("mono-360");
-    expect(guessVrFormatFromName("trip_180_mono.mp4")).toBe("mono-180");
-    expect(guessVrFormatFromName("holiday.mp4")).toBe("sbs-180");
-    // "1360" is not "360".
-    expect(guessVrFormatFromName("IMG_1360.mp4")).toBe("sbs-180");
-  });
-});
-
 describe("formatFromMetadata", () => {
   it("matches the file's own spherical metadata to a format, or says nothing", () => {
     const base: Mp4Facts = { fileSize: 1, problems: [], video: { fourcc: "avc1", width: 1, height: 1 } };
@@ -74,55 +59,29 @@ describe("formatFromMetadata", () => {
 
 describe("browseVrVideoFolder", () => {
   it("lists sub-folders and only .mp4 files, sorted, with screen paths and a parent", async () => {
-    const result = await browseVrVideoFolder(fakeStore(), "/Trips");
+    const result = await browseVrVideoFolder(fakeStore(), "/Trips", "/volume1/VIDEO/");
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.listing).toEqual({ path: "/Trips", parent: "/", folders: ["Alps", "Zermatt"] });
-    expect(result.files.map((file) => [file.name, file.path, file.suggestedFormat])).toEqual([
-      ["a.MP4", "/Trips/a.MP4", "sbs-180"],
-      ["b_360_TB.mp4", "/Trips/b_360_TB.mp4", "tb-360"],
+    expect(result.files.map((file) => [file.name, file.path, file.fullPath, file.suggestedFormat])).toEqual([
+      ["a.MP4", "/Trips/a.MP4", "/volume1/VIDEO/Trips/a.MP4", "sbs-180"],
+      ["b_360_TB.mp4", "/Trips/b_360_TB.mp4", "/volume1/VIDEO/Trips/b_360_TB.mp4", "tb-360"],
     ]);
   });
 
   it("has no parent at the root, so the browser cannot climb out", async () => {
-    const result = await browseVrVideoFolder(fakeStore(), "/");
+    const result = await browseVrVideoFolder(fakeStore(), "/", "/v");
     expect(result.ok && result.listing.parent).toBeNull();
   });
 
   it("fails clearly when unconfigured, outside the root, or unreadable", async () => {
-    expect(await browseVrVideoFolder(fakeStore({ isRootAvailable: async () => false }), "/")).toEqual({
+    expect(await browseVrVideoFolder(fakeStore({ isRootAvailable: async () => false }), "/", "")).toEqual({
       ok: false,
       error: VR_VIDEO_NOT_CONFIGURED,
     });
-    expect((await browseVrVideoFolder(fakeStore(), "/../x")).ok).toBe(false);
-    expect(await browseVrVideoFolder(fakeStore(), "/Nope")).toEqual({ ok: false, error: "Could not read /Nope." });
-  });
-});
-
-describe("resolveVrVideoStream", () => {
-  it("answers a Range request with a partial stream of exactly that window", async () => {
-    const store = fakeStore();
-    const stream = await resolveVrVideoStream(store, "/Trips/a.MP4", "bytes=100-199");
-
-    expect(stream.kind).toBe("partial");
-    if (stream.kind !== "partial") return;
-    expect(stream.contentRange).toBe("bytes 100-199/1000");
-    await stream.open();
-    expect(store.opened).toEqual([["Trips/a.MP4", 100, 199]]);
-  });
-
-  it("serves the whole file without a Range header, and 416s past the end", async () => {
-    expect((await resolveVrVideoStream(fakeStore(), "/Trips/a.MP4", null)).kind).toBe("full");
-    expect(await resolveVrVideoStream(fakeStore(), "/Trips/a.MP4", "bytes=5000-")).toEqual({ kind: "unsatisfiable", fileSize: 1000 });
-  });
-
-  it("is missing for a non-mp4, a traversal, the root itself, or a vanished file", async () => {
-    const store = fakeStore();
-    for (const path of ["/Trips/notes.txt", "/../secret.mp4", "/", "/Trips/gone.mp4"]) {
-      expect(await resolveVrVideoStream(store, path, null)).toEqual({ kind: "missing" });
-    }
-    expect(store.opened).toEqual([]);
+    expect((await browseVrVideoFolder(fakeStore(), "/../x", "/v")).ok).toBe(false);
+    expect(await browseVrVideoFolder(fakeStore(), "/Nope", "/v")).toEqual({ ok: false, error: "Could not read /Nope." });
   });
 });
 
@@ -172,6 +131,16 @@ describe("judgeVrPlayback", () => {
     );
     expect(checks.filter((check) => check.status === "warn").map((check) => check.label)).toEqual(["VR mode", "Streaming", "Bitrate"]);
     expect(judgeVrPlayback(facts8k, { ...headset, isImmersiveVrSupported: false }).find((c) => c.label === "VR mode")?.status).toBe("warn");
+  });
+
+  it("warns, not fails, for cut-off video data, and says how much is gone", () => {
+    const checks = judgeVrPlayback(
+      { ...facts8k, truncation: { boxType: "mdat", claimedBytes: 1000 * 1024 ** 2, missingBytes: 100 * 1024 ** 2 } },
+      headset,
+    );
+    expect(checks[0]).toMatchObject({ status: "warn", label: "File" });
+    expect(checks[0].detail).toMatch(/100\.0 MB of its video data is missing \(about the last 10%\)/);
+    expect(checks.filter((check) => check.status === "fail")).toEqual([]);
   });
 
   it("fails a file with no video track, or a broken file", () => {

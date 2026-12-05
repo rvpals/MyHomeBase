@@ -41,6 +41,9 @@ import { SqliteCodeLibraryRepository } from "./code-library/repository";
 import { SharpClipImageProcessor } from "./clips/image-processor";
 import { SqliteDocumentsRepository } from "./documents/repository";
 import { NodeDocumentFileStore } from "./documents/file-store";
+import { SqliteVideoLibraryRepository } from "./video-library/repository";
+import { NodeVideoLibraryFileStore } from "./video-library/file-store";
+import { SharpVideoImageProcessor } from "./video-library/image-processor";
 import {
   SqliteChessResultRepository,
   SqliteChessSaveRepository,
@@ -345,11 +348,12 @@ export const deps = {
    */
   codeTestImageLib: new SharpImageLibProbe(),
   /**
-   * Admin → Code Tester → VR Video's read-only store, built per request over the
-   * `code_tester_vr_video_root` app setting (`vrVideoStoreFrom`), so a folder changed
-   * at Configuration → Application applies at once. Blank means the card is off.
+   * A read-only video store over one folder, built per request: by `/api/video/stream`
+   * for whichever configured root holds the file (`resolveVideoRoots`), and by Code
+   * Tester → VR Video over its own folder setting. Per request, so a folder changed at
+   * Configuration → Application applies at once.
    */
-  codeTestVrVideoStoreFor: (root: string) => new NodeVrVideoFileStore(root),
+  videoStoreFor: (root: string) => new NodeVrVideoFileStore(root),
   /**
    * Admin → Code Tester → Dependency test, and `npm run cli -- check-dependencies`.
    * Building the probes loads nothing; each imports its library when it runs.
@@ -412,6 +416,14 @@ export const deps = {
   // the folder per call rather than at construction, exactly as receiptFileStore does:
   // it is a setting, so correcting it takes effect on the next save with no restart.
   documentFileStore: new NodeDocumentFileStore(),
+  // The Video Library (migrations/0193): the catalogue of videos filed from the intake
+  // folder, their taxonomy, thumbnails and screenshot rows.
+  videoLibraryRepo: new SqliteVideoLibraryRepository(db),
+  // The intake and library folders on the share. Takes both folders per call, like
+  // documentFileStore, so a corrected setting applies with no restart.
+  videoLibraryFileStore: new NodeVideoLibraryFileStore(),
+  // Shrinks a thumbnail or screenshot to JPEG. Lazily loads `sharp`, like the others.
+  videoImageProcessor: new SharpVideoImageProcessor(),
   // The Household module's recipe box (migrations/0118).
   householdRepo: new SqliteHouseholdRepository(db),
   // The Household module's HSA Tracker (migrations/0128). Its own repository: the

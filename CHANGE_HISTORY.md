@@ -1,5 +1,55 @@
 # Change History
 
+## 2026-12-04 — Video Library module
+
+Migrations `0193_create_video_library` (schema: eleven new `vid_` tables) and
+`0194_seed_video_library_module` (data-only: registers `video-library`, sequence 15, icon
+`video`). `DEFAULT_MODULES` gains the same row. No new dependency. The module is granted to
+nobody on seeding — admins see it by role.
+
+### Video Library (new module)
+
+- **A catalogue of the .mp4 videos on the NAS.** Nothing is uploaded: a video is dropped
+  into the **intake folder**, and **File it** moves it into the **library folder** as
+  `PREFIX/CODE.mp4` (`3DVR/3DVR-344.mp4`), or `MISC/` under its own name; a clash gets `-2`.
+- **Intake** lists the folder with a Preview, and opens the form already filled with the
+  length from the mp4 header and a guessed video ID, title and VR flag.
+- Each video carries an optional unique **video ID**, title, description, length, VR flag,
+  language, captions flag, categories and tags (with icons), a **thumbnail** and up to
+  **three screenshots** — uploaded or grabbed from the paused video, then shrunk.
+- **Home** lists and filters by text, VR/flat, category and tag, and plays in place (VR in
+  the headset where offered). **Video Tree** browses by category and tag.
+- **Keywords**, **Prefill Templates**, **Video Review** (possible duplicates and missing
+  files), **Recycled Videos**, and **Configuration** for the two folders (admin only).
+- **Delete** asks whether to also delete the file: unticked bins the entry and leaves the
+  file; ticked removes entry, file and screenshots for good.
+- New `video-library` CLI: `list`, `show`, `intake`, `file`, `keywords`, `review`,
+  `templates`.
+- **Full mode only.** In Compact it drops out of the bottom bar, the home carousel and the
+  Systems card; opening it by link shows a notice with the switch to Full.
+
+### Shared video player
+
+- Code Tester's VR player became the shared **`VideoPlayer`** — one `.mp4` by server path,
+  flat or any VR layout — streamed from the new `/api/video/stream`, which only serves files
+  inside a configured video root the viewer may reach. Code Tester → VR Video gained a
+  **Flat** mode. The old `/api/admin/code-test/vr-video` route is gone.
+
+### Administration
+
+- Configuration's tree entries are now **Application** and **Modules**, in that order.
+
+### Under the hood
+
+- New `src/lib/video/` (formats, roots, stream, schema; `mp4-inspect` moved here from
+  `code-test`) and `src/lib/video-library/`, each with Vitest tests.
+- **`TaxonomyManager`** component now runs the category/tag screens of Clips, Documents,
+  Code Library and Video Library; the category→tag tree shaping moved to
+  `src/lib/shared/taxonomy-tree.ts`, which `documents/tree.ts` re-exports.
+- New `FullModeOnlyNotice` component and `src/lib/modules/full-mode-only.ts`.
+- New `video` module icon (classic glyph, `MODULE_ICON_NAMES`, every generated set) and
+  nine `video_library_section_*` icon slots.
+
 ## 2026-12-04 — Code Tester: VR video folder is an app setting
 
 Migration `0192_seed_code_tester_vr_video_root` (data-only: seeds the blank

@@ -585,6 +585,41 @@ A shelf of reusable code snippets, kept as plain text so a snippet comes back by
 - A `code-library` CLI lists, shows (verbatim), adds, edits, pins, colours, labels, bins,
   restores and purges. Sealing is deliberately web-only.
 
+## Video Library
+
+A catalogue of the .mp4 videos on the NAS, modelled on Documents — but nothing is
+uploaded: videos are dropped into an **intake folder** and filing one **moves** it into the
+**library folder**.
+
+- **Intake** lists the .mp4 files at the top of the intake folder, with a **Preview** that
+  plays a file where it sits and **File it**, which opens the form already filled with the
+  length (read from the mp4 header) and a guessed video ID, title and VR flag.
+- **Filing** moves the file to `PREFIX/CODE.mp4` — grouped by the video ID's prefix
+  (`3DVR/3DVR-344.mp4`) — or to `MISC/` under its own name when there is no clear prefix.
+  A clash gets `-2`. The location is fixed once filed.
+- Each video has a **video ID** (unique, optional), **title**, **description**, **length**,
+  **VR** flag, **language** (Japanese, Chinese, English), **captions** flag, its original
+  file name and size, **categories and tags** (managed, with icons), a **thumbnail** and
+  up to **three screenshots** — uploaded, or grabbed from the paused video, and shrunk.
+- **Home screen** lists every video with its thumbnail, filters by text, VR/flat, category
+  and tag, and plays it in place (VR opens in the headset where the browser offers it).
+- **Delete** asks whether to also delete the file: unticked sends the entry to
+  **Recycled Videos** with the file left in place; ticked removes entry, file and
+  screenshots for good. The bin restores, or deletes for good with the same question.
+- **Video Tree** browses by category, narrows by tag, and shows the picked video below the
+  list with its pictures and a Play button.
+- **Keywords** ranks the words titles and descriptions use; pick one to list its videos,
+  ✕ to stop ranking a noise word.
+- **Prefill Templates** — named sets of description, categories, tags, language, VR and
+  captions that the File a video form can start from.
+- **Video Review** lists possible duplicates (same file size and length) and entries
+  whose file is missing from the library folder.
+- **Configuration** sets the two folders (admin only), each with Browse and Check access.
+- A `video-library` CLI lists, shows, lists the intake folder, files a video, and prints
+  the keyword ranking, the review and the templates.
+- **Full mode only.** In the Compact layout the module is not offered anywhere, and opening
+  it by link shows a notice with the switch to Full.
+
 ## Admin
 
 - **Configuration** — module and application configuration (including the photo-culling
@@ -627,8 +662,10 @@ A shelf of reusable code snippets, kept as plain text so a snippet comes back by
   its header (codec, resolution, frame rate, stream-optimised or not, spherical metadata)
   and asks this device whether it can decode exactly that — the 4K-vs-8K answer — then
   **Play in VR** streams it into a WebXR headset session, or a drag/tilt-to-look window
-  without one, in 180°/360° mono, side-by-side or top-bottom. The playback log (time to
-  first frame, buffering, dropped frames) copies as a report.
+  without one, in 180°/360° mono, side-by-side or top-bottom — or **Flat** for a regular
+  video. The playback log (time to first frame, buffering, dropped frames) copies as a
+  report. The button is the shared **`VideoPlayer`** component, which any future screen
+  can use with just a file path and a mode.
 - **About** — application and system info, memory meters, database files, environment
   variables, deployment history with build logs, Change History, this feature list, and a
   **Code** tab listing the app's registered reusable components — each with what it is for,

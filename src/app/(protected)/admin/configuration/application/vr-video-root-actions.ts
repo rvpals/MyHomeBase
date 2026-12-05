@@ -22,7 +22,7 @@ export async function loadVrVideoRootAction(): Promise<string> {
 export async function saveVrVideoRootAction(root: string): Promise<SaveVrVideoRootResult> {
   await requireAdmin();
   try {
-    return await saveVrVideoRoot({ settingsRepo: deps.settingsRepo, storeFor: deps.codeTestVrVideoStoreFor }, root);
+    return await saveVrVideoRoot({ settingsRepo: deps.settingsRepo, storeFor: deps.videoStoreFor }, root);
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : "Could not save the folder." };
   }

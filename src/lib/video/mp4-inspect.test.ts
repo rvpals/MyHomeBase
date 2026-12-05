@@ -118,6 +118,27 @@ describe("inspectMp4", () => {
     expect(facts.video?.width).toBe(1920);
   });
 
+  it("measures a file whose media data is cut short, without calling it unplayable", async () => {
+    const file = [...ftyp, ...moov(videoTrak(visualSampleEntry("avc1", 3840, 1920), 1, 1, 1)), ...mdat];
+    const cut = file.slice(0, file.length - 40);
+
+    const facts = await inspectMp4(readerOf(cut), cut.length);
+
+    expect(facts.problems).toEqual([]);
+    expect(facts.truncation).toEqual({ boxType: "mdat", claimedBytes: mdat.length, missingBytes: 40 });
+    expect(facts.video?.width).toBe(3840);
+  });
+
+  it("treats a cut-off index (moov last) as a problem", async () => {
+    const file = [...ftyp, ...mdat, ...moov(videoTrak(visualSampleEntry("avc1", 1920, 1080), 1, 1, 1))];
+    const cut = file.slice(0, file.length - 10);
+
+    const facts = await inspectMp4(readerOf(cut), cut.length);
+
+    expect(facts.truncation?.boxType).toBe("moov");
+    expect(facts.problems.join(" ")).toMatch(/index \(moov\) is cut off/);
+  });
+
   it("reports a file with no moov as a problem instead of throwing", async () => {
     const file = [...ftyp, ...mdat];
 

@@ -1,0 +1,425 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { Button } from "@/components/button";
+import { DataGrid, type DataGridColumn } from "@/components/data-grid";
+import { PenGlyph, XGlyph } from "@/components/document-action-icons";
+import { Modal } from "@/components/modal";
+import { RowActionBar, type RowAction } from "@/components/row-action-bar";
+import { TaxonomyChipRow } from "@/components/taxonomy-icon";
+import { notifyResult } from "@/components/toast-notify";
+import { VideoPlayer } from "@/components/video-player";
+import { formatBytes } from "@/lib/system-info/format-bytes";
+// Pure leaves, not the barrels: `@/lib/video` and `@/lib/video-library` re-export
+// server-only code (the repository, the roots' settings readers).
+import { guessVrFormatFromName } from "@/lib/video/formats";
+import { VIDEO_LANGUAGE_LABELS, formatDuration, type VideoKindFilter } from "@/lib/video-library/schema";
+import type { Video, VideoTaxonomyItem } from "@/lib/video-library/types";
+import { PAGE_CONTAINER } from "../../page-container";
+import { deleteVideoAction } from "./video-library-actions";
+import { videoLibraryEditHref, videoLibrarySectionHref } from "./video-library-sections";
+
+// Video Library → Home screen: every video, filtered by the URL (so a filtered list
+// survives a refresh and can be bookmarked), each playable in place. Mirrors the
+// Document Library's home screen; the row actions dock into the title cell the same way.
+//
+// Narrow: the grid's compact list layout — thumbnail leading, title and length on line
+// one, code / VR / taxonomy on line two — with the action bar static under the title.
+
+const INPUT_CLASS =
+  "rounded-md border border-line bg-paper px-3 py-1.5 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass";
+
+const BASE_PATH = "/modules/video-library";
+
+/** name -> icon url, from the taxonomy lists the page already has. `?v=` busts the 5-minute cache. */
+function iconUrls(items: VideoTaxonomyItem[], segment: "categories" | "tags"): Map<string, string> {
+  const urls = new Map<string, string>();
+  for (const item of items) {
+    if (!item.hasIcon) continue;
+    urls.set(
+      item.name.toLowerCase(),
+      `/api/video-library/${segment}/${encodeURIComponent(item.name)}/icon?v=${encodeURIComponent(item.updatedAt)}`,
+    );
+  }
+  return urls;
+}
+
+/** The thumbnail, or a quiet placeholder of the same size so the column stays even. */
+function Thumbnail({ video, className }: { video: Video; className: string }) {
+  if (!video.hasThumbnail) {
+    return (
+      <span
+        aria-hidden="true"
+        className={`flex items-center justify-center rounded border border-dashed border-line text-[10px] uppercase tracking-wide text-muted ${className}`}
+      >
+        {video.isVr ? "VR" : "—"}
+      </span>
+    );
+  }
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- a private, session-guarded route; next/image would proxy it through the optimiser for nothing.
+    <img
+      src={`/api/video-library/${video.id}/thumbnail?v=${encodeURIComponent(video.updatedAt)}`}
+      alt=""
+      loading="lazy"
+      className={`rounded object-cover ${className}`}
+    />
+  );
+}
+
+export function VideoLibraryMainView({
+  videos,
+  playPaths,
+  categories,
+  tags,
+  search,
+  category,
+  tag,
+  kind,
+  isLibraryConfigured,
+}: {
+  videos: Video[];
+  /** Each video's full server path, for the player. Built on the server from the setting. */
+  playPaths: Record<number, string>;
+  categories: VideoTaxonomyItem[];
+  tags: VideoTaxonomyItem[];
+  search: string;
+  category: string;
+  tag: string;
+  kind: VideoKindFilter;
+  isLibraryConfigured: boolean;
+}) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const [searchText, setSearchText] = useState(search);
+  const [pendingDelete, setPendingDelete] = useState<Video>();
+  const [alsoDeleteFile, setAlsoDeleteFile] = useState(false);
+  const [error, setError] = useState<string>();
+  const [notice, setNotice] = useState<string>();
+
+  const categoryIcons = iconUrls(categories, "categories");
+  const tagIcons = iconUrls(tags, "tags");
+
+  function applyFilters(next: { search?: string; category?: string; tag?: string; kind?: VideoKindFilter }) {
+    const value = { search: searchText, category, tag, kind, ...next };
+    const params = new URLSearchParams();
+    if (value.search.trim() !== "") params.set("search", value.search.trim());
+    if (value.category !== "") params.set("category", value.category);
+    if (value.tag !== "") params.set("tag", value.tag);
+    if (value.kind !== "all") params.set("kind", value.kind);
+    const query = params.toString();
+    router.push(query === "" ? BASE_PATH : `${BASE_PATH}?${query}`);
+  }
+
+  function confirmDelete() {
+    if (!pendingDelete) return;
+    const { id } = pendingDelete;
+    setError(undefined);
+    startTransition(async () => {
+      const result = await deleteVideoAction(id, alsoDeleteFile);
+      notifyResult(result, alsoDeleteFile ? "Video deleted" : "Video moved to the bin", "delete the video");
+      if (!result.ok) {
+        setError(result.error ?? "Could not delete that video.");
+        return;
+      }
+      setPendingDelete(undefined);
+      setNotice(result.message);
+      router.refresh();
+    });
+  }
+
+  function videoActions(row: Video): RowAction[] {
+    return [
+      { key: "edit", icon: <PenGlyph className="h-4 w-4" />, hint: `Edit “${row.title}”`, href: videoLibraryEditHref(row.id) },
+      {
+        key: "delete",
+        icon: <XGlyph className="h-4 w-4" />,
+        hint: `Delete “${row.title}”`,
+        onClick: () => {
+          setPendingDelete(row);
+          setAlsoDeleteFile(false);
+          setError(undefined);
+        },
+        isDanger: true,
+        isDisabled: isPending,
+      },
+    ];
+  }
+
+  /** The title cell's content without the action bar — shared by the cell and the record view. */
+  function renderTitleBody(row: Video) {
+    return (
+      <>
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="text-ink">{row.title}</span>
+          {row.videoCode !== "" && (
+            <span className="rounded bg-brass-soft px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-brass-dark">
+              {row.videoCode}
+            </span>
+          )}
+          {row.isVr && (
+            <span className="rounded bg-emerald-400/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-300">
+              VR
+            </span>
+          )}
+        </span>
+        {row.description !== "" && (
+          <span className="truncate text-xs text-muted" title={row.description}>
+            {row.description}
+          </span>
+        )}
+        {isLibraryConfigured && playPaths[row.id] && (
+          <VideoPlayer
+            file={playPaths[row.id]}
+            mode={row.isVr ? guessVrFormatFromName(row.originalFileName) : "flat"}
+            label={row.isVr ? "▶ Play in VR" : "▶ Play"}
+            className="mt-1 self-start"
+          />
+        )}
+      </>
+    );
+  }
+
+  const columns: DataGridColumn<Video>[] = [
+    {
+      key: "thumbnail",
+      compact: "leading",
+      header: "",
+      value: (row) => (row.hasThumbnail ? 1 : 0),
+      render: (row) => <Thumbnail video={row} className="h-12 w-20" />,
+      renderCompact: (row) => <Thumbnail video={row} className="h-10 w-16" />,
+      excludeFromRecordView: true,
+    },
+    {
+      key: "title",
+      compact: "title",
+      renderCompact: (row) => row.title,
+      header: "Title",
+      value: (row) => row.title,
+      searchValue: (row) => `${row.videoCode} ${row.description}`,
+      render: (row) => (
+        <div className="group relative flex flex-col pr-16 max-lg:pr-0">
+          {renderTitleBody(row)}
+          <RowActionBar
+            label={`Actions for “${row.title}”`}
+            className="max-lg:pointer-events-auto max-lg:relative max-lg:mt-2 max-lg:self-start max-lg:opacity-100"
+            actions={videoActions(row)}
+          />
+        </div>
+      ),
+      renderRecord: (row) => <div className="flex flex-col">{renderTitleBody(row)}</div>,
+    },
+    {
+      key: "length",
+      compact: "trailing",
+      header: "Length",
+      value: (row) => row.durationSeconds,
+      render: (row) => <span className="tabular-nums text-muted">{formatDuration(row.durationSeconds)}</span>,
+    },
+    {
+      key: "language",
+      compact: "meta",
+      header: "Language",
+      value: (row) => VIDEO_LANGUAGE_LABELS[row.language],
+      render: (row) => (
+        <span className="text-muted">
+          {VIDEO_LANGUAGE_LABELS[row.language]}
+          {row.hasCaptions && (
+            <span className="ml-1.5 rounded border border-line px-1 text-[10px] uppercase" title="Captions available">
+              CC
+            </span>
+          )}
+        </span>
+      ),
+    },
+    {
+      key: "categories",
+      compact: "meta",
+      header: "Categories",
+      value: (row) => row.categories.join(", "),
+      render: (row) => (
+        <TaxonomyChipRow items={row.categories.map((name) => ({ name, url: categoryIcons.get(name.toLowerCase()) }))} />
+      ),
+    },
+    {
+      key: "tags",
+      compact: "meta",
+      header: "Tags",
+      value: (row) => row.tags.join(", "),
+      render: (row) => <TaxonomyChipRow items={row.tags.map((name) => ({ name, url: tagIcons.get(name.toLowerCase()) }))} />,
+    },
+    {
+      key: "size",
+      compact: "detail",
+      header: "Size",
+      value: (row) => row.fileSizeBytes,
+      render: (row) => <span className="tabular-nums text-muted">{formatBytes(row.fileSizeBytes)}</span>,
+    },
+    {
+      key: "updated",
+      compact: "detail",
+      header: "Updated",
+      value: (row) => row.updatedAt,
+      render: (row) => <span className="text-muted">{row.updatedAt.slice(0, 10)}</span>,
+    },
+  ];
+
+  const isFiltered = search !== "" || category !== "" || tag !== "" || kind !== "all";
+
+  return (
+    <div className={PAGE_CONTAINER}>
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="flex flex-wrap items-end gap-2 max-lg:w-full">
+            <label className="flex flex-col gap-1">
+              <span className="text-xs font-medium uppercase tracking-wide text-muted">Search</span>
+              <input
+                className={INPUT_CLASS}
+                value={searchText}
+                placeholder="Video ID, title or description"
+                onChange={(event) => setSearchText(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") applyFilters({ search: event.currentTarget.value });
+                }}
+              />
+            </label>
+
+            <label className="flex flex-col gap-1">
+              <span className="text-xs font-medium uppercase tracking-wide text-muted">Kind</span>
+              <select
+                className={INPUT_CLASS}
+                value={kind}
+                onChange={(event) => applyFilters({ kind: event.target.value as VideoKindFilter })}
+              >
+                <option value="all">All videos</option>
+                <option value="vr">VR only</option>
+                <option value="flat">Flat only</option>
+              </select>
+            </label>
+
+            <label className="flex flex-col gap-1">
+              <span className="text-xs font-medium uppercase tracking-wide text-muted">Category</span>
+              <select className={INPUT_CLASS} value={category} onChange={(event) => applyFilters({ category: event.target.value })}>
+                {/* The blank option first: a value matching no option would show the first category as if chosen. */}
+                <option value="">All categories</option>
+                {categories.map((item) => (
+                  <option key={item.name} value={item.name}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="flex flex-col gap-1">
+              <span className="text-xs font-medium uppercase tracking-wide text-muted">Tag</span>
+              <select className={INPUT_CLASS} value={tag} onChange={(event) => applyFilters({ tag: event.target.value })}>
+                <option value="">All tags</option>
+                {tags.map((item) => (
+                  <option key={item.name} value={item.name}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <Button variant="secondary" onClick={() => applyFilters({})}>
+              Apply
+            </Button>
+            {isFiltered && (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setSearchText("");
+                  router.push(BASE_PATH);
+                }}
+              >
+                Clear
+              </Button>
+            )}
+          </div>
+
+          <Button variant="primary" href={videoLibrarySectionHref("intake")}>
+            File from intake
+          </Button>
+        </div>
+
+        {!isLibraryConfigured && (
+          <p className="rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink">
+            No library folder is set, so videos cannot be played. An administrator can set one in Video Library →
+            Configuration.
+          </p>
+        )}
+        {error && !pendingDelete && (
+          <p role="alert" className="rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink">
+            {error}
+          </p>
+        )}
+        {notice && <p className="rounded-md border border-line bg-paper px-3 py-2 text-sm text-muted">{notice}</p>}
+
+        <DataGrid
+          compactLayout="list"
+          columns={columns}
+          rows={videos}
+          getRowKey={(row) => row.id}
+          storageKey="video-library-list"
+          emptyMessage={
+            isFiltered ? "No videos match these filters." : "No videos yet. Use “File from intake” to add the first one."
+          }
+          exportFileName="videos"
+        />
+      </div>
+
+      {pendingDelete && (
+        <Modal
+          title="Delete this video?"
+          onClose={() => {
+            if (!isPending) setPendingDelete(undefined);
+          }}
+          footer={
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" disabled={isPending} onClick={() => setPendingDelete(undefined)}>
+                Cancel
+              </Button>
+              <Button variant="danger" disabled={isPending} onClick={confirmDelete}>
+                {isPending ? "Deleting…" : alsoDeleteFile ? "Delete for good" : "Move to bin"}
+              </Button>
+            </div>
+          }
+        >
+          <div className="flex flex-col gap-3 text-sm">
+            <p className="text-ink">
+              <strong>{pendingDelete.title}</strong>
+              {pendingDelete.videoCode !== "" && ` (${pendingDelete.videoCode})`}
+            </p>
+
+            <label className="flex items-start gap-2">
+              <input
+                type="checkbox"
+                checked={alsoDeleteFile}
+                disabled={isPending}
+                onChange={(event) => setAlsoDeleteFile(event.target.checked)}
+                className="mt-0.5 size-4 accent-[var(--brass)]"
+              />
+              <span className="text-ink">
+                Also delete the file <code className="break-all">{pendingDelete.relativePath}</code>
+              </span>
+            </label>
+
+            <p className="text-xs text-muted">
+              {alsoDeleteFile
+                ? `The entry, the ${formatBytes(pendingDelete.fileSizeBytes)} video file and its screenshots are removed permanently. This cannot be undone.`
+                : "The entry moves to Recycled Videos and the file stays where it is, so it can be restored."}
+            </p>
+
+            {error && (
+              <p role="alert" className="rounded-md border border-line bg-paper px-3 py-2 text-ink">
+                {error}
+              </p>
+            )}
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}

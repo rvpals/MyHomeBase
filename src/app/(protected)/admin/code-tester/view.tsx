@@ -19,26 +19,21 @@ import type {
   DependencyStatus,
 } from "@/lib/code-test";
 import type { Mp4Facts } from "@/lib/code-test";
-// Values straight from the file, not the index: the index re-exports Node-only probes and
-// the VR store, and this file is pure (it imports only the music module's pure helpers).
+// Values straight from the files, not the indexes: those re-export Node-only probes and
+// stores, and these files are pure.
 import {
-  DEFAULT_VR_VIDEO_FORMAT,
-  VR_VIDEO_FORMATS,
   describeMp4Facts,
   formatVrVideoReport,
   judgeVrPlayback,
-  vrVideoFormatOf,
   type VrCheck,
   type VrVideoFile,
-  type VrVideoFormatId,
 } from "@/lib/code-test/vr-video";
+import { DEFAULT_VR_VIDEO_FORMAT, VIDEO_MODES, type VideoModeId } from "@/lib/video/formats";
 import { FolderBrowser } from "@/components/folder-browser";
+import { VideoPlayer } from "@/components/video-player";
 import {
-  VrVideoPlayer,
-  beginVrPlayback,
   readVrBrowserCapabilities,
   type VrPlaybackEvent,
-  type VrPlaybackStart,
   type VrPlaybackSummary,
 } from "@/components/vr-video-player";
 import { PAGE_CONTAINER } from "../../page-container";
@@ -510,14 +505,13 @@ function VrVideoCard() {
   const [isBrowsing, setIsBrowsing] = useState(false);
   const [files, setFiles] = useState<VrVideoFile[]>();
   const [filePath, setFilePath] = useState("");
-  const [formatId, setFormatId] = useState<VrVideoFormatId>(DEFAULT_VR_VIDEO_FORMAT);
+  const [formatId, setFormatId] = useState<VideoModeId>(DEFAULT_VR_VIDEO_FORMAT);
   const [formatSource, setFormatSource] = useState<"metadata" | "name" | "default">("default");
   const [facts, setFacts] = useState<Mp4Facts>();
   const [checks, setChecks] = useState<VrCheck[]>([]);
-  const [canImmersive, setCanImmersive] = useState(false);
   const [busy, setBusy] = useState<"files" | "inspect" | undefined>();
   const [error, setError] = useState<string>();
-  const [playback, setPlayback] = useState<VrPlaybackStart>();
+  const [isPlaying, setIsPlaying] = useState(false);
   const [events, setEvents] = useState<VrPlaybackEvent[]>([]);
   const [summary, setSummary] = useState<VrPlaybackSummary>();
   const [isCopied, setIsCopied] = useState(false);
@@ -573,7 +567,6 @@ function VrVideoCard() {
       }
       if (inspected.video !== undefined) {
         const caps = await readVrBrowserCapabilities({ ...inspected.video, bitrateMbps: inspected.bitrateMbps });
-        setCanImmersive(caps.isSecureContext && caps.isImmersiveVrSupported === true);
         setChecks(judgeVrPlayback(inspected, caps));
       } else {
         setChecks(judgeVrPlayback(inspected, { isSecureContext: window.isSecureContext, canPlayType: "" }));
@@ -585,13 +578,12 @@ function VrVideoCard() {
     }
   }
 
-  /** Synchronous on purpose: the headset session and play() both need this click. */
-  function playInVr() {
+  /** `VideoPlayer` is starting: clear the last run's log. */
+  function onPlaybackStart() {
     setEvents([]);
     setSummary(undefined);
     setIsCopied(false);
-    const src = `/api/admin/code-test/vr-video?path=${encodeURIComponent(filePath)}`;
-    setPlayback(beginVrPlayback(src, canImmersive));
+    setIsPlaying(true);
   }
 
   async function copyReport() {
@@ -612,7 +604,6 @@ function VrVideoCard() {
     }
   }
 
-  const format = vrVideoFormatOf(formatId);
   const selectedFile = files?.find((file) => file.path === filePath);
 
   return (
@@ -667,7 +658,7 @@ function VrVideoCard() {
 
         <label className="mt-3 block max-w-md text-sm max-lg:max-w-none">
           <span className="mb-1 block text-muted">
-            3. Format{" "}
+            3. Mode{" "}
             {filePath !== "" && busy === undefined && (
               <span className="text-xs">
                 ({formatSource === "metadata" ? "from the file's VR metadata" : formatSource === "name" ? "guessed from the name" : "the usual default"})
@@ -676,11 +667,11 @@ function VrVideoCard() {
           </span>
           <select
             value={formatId}
-            onChange={(event) => setFormatId(event.target.value as VrVideoFormatId)}
+            onChange={(event) => setFormatId(event.target.value as VideoModeId)}
             disabled={busy !== undefined}
             className={INPUT_CLASS}
           >
-            {VR_VIDEO_FORMATS.map((option) => (
+            {VIDEO_MODES.map((option) => (
               <option key={option.id} value={option.id}>
                 {option.label}
               </option>
@@ -731,10 +722,18 @@ function VrVideoCard() {
           </div>
         )}
 
-        <div className="mt-4 flex flex-wrap items-center gap-3 max-lg:[&>button]:flex-1">
-          <Button onClick={playInVr} disabled={selectedFile === undefined || busy !== undefined || playback !== undefined}>
-            Play in VR
-          </Button>
+        <div className="mt-4 flex flex-wrap items-center gap-3 max-lg:[&>*]:flex-1">
+          <VideoPlayer
+            file={selectedFile?.fullPath ?? ""}
+            mode={formatId}
+            disabled={selectedFile === undefined || busy !== undefined}
+            onStart={onPlaybackStart}
+            onEvent={(event) => setEvents((previous) => [...previous, event])}
+            onFinished={(result) => {
+              setSummary(result);
+              setIsPlaying(false);
+            }}
+          />
           <Button
             variant="secondary"
             onClick={() => void copyReport()}
@@ -744,7 +743,7 @@ function VrVideoCard() {
           </Button>
         </div>
 
-        {(events.length > 0 || summary !== undefined) && playback === undefined && (
+        {(events.length > 0 || summary !== undefined) && !isPlaying && (
           <section className="mt-4">
             <h3 className="mb-1 text-xs font-semibold tracking-wide text-muted uppercase">Last playback</h3>
             {summary !== undefined && (
@@ -781,19 +780,6 @@ function VrVideoCard() {
             void loadFolder(picked);
           }}
           hint="Inside the VR video folder set at Administration → Configuration → Application. Its .mp4 files are listed after you choose."
-        />
-      )}
-
-      {playback !== undefined && (
-        <VrVideoPlayer
-          start={playback}
-          fieldOfView={format.fieldOfView}
-          stereo={format.stereo}
-          onEvent={(event) => setEvents((previous) => [...previous, event])}
-          onExit={(result) => {
-            setSummary(result);
-            setPlayback(undefined);
-          }}
         />
       )}
     </>

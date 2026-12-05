@@ -1,0 +1,125 @@
+// Where a filed video lands inside the library folder, and where its screenshots go.
+// Pure: every rule here is decided from strings, so it is tested without a disk.
+//
+// The layout (decided with Min, 2026-12-04):
+//
+//   <library>/3DVR/3DVR-344.mp4        grouped by the code's prefix, named after the code
+//   <library>/MISC/holiday.mp4         no code, or no clear prefix: MISC, original name
+//   <library>/images/vid_17/screenshot-1.jpg
+//
+// Grouped by prefix because commercial codes already group that way and a folder of
+// thousands of files is slow to browse in File Station. The path is fixed when the
+// video is filed: editing the code later does not move the file, which keeps an edit
+// instant and means no edit can fail half-way through a multi-GB move.
+
+/** Where a video with no code, or no clear prefix, is filed. */
+export const MISC_FOLDER = "MISC";
+
+/** Where screenshots live, under the library folder. Reserved: no prefix may claim it. */
+export const IMAGES_FOLDER = "images";
+
+/**
+ * The code's prefix, upper-cased — or `undefined` when it has no clear one.
+ *
+ * A clear prefix is the text before the first `-`: 2–10 characters, letters and digits
+ * only, at least one letter. So `3DVR-344` -> `3DVR`, but `ABC123` (no dash),
+ * `1234-56` (no letter) and `-12` (nothing before the dash) have none.
+ */
+export function videoCodePrefix(videoCode: string): string | undefined {
+  const dash = videoCode.indexOf("-");
+  if (dash <= 0) return undefined;
+  const prefix = videoCode.slice(0, dash);
+  if (!/^[A-Za-z0-9]{2,10}$/.test(prefix) || !/[A-Za-z]/.test(prefix)) return undefined;
+  return prefix.toUpperCase();
+}
+
+/**
+ * The folder a video is filed into: its prefix, or `MISC`.
+ *
+ * A prefix of `IMAGES` also goes to `MISC`: on the SMB share `IMAGES/` and `images/`
+ * are the same folder, and a video landing among the screenshots would be lost there.
+ */
+export function libraryFolderFor(videoCode: string): string {
+  const prefix = videoCodePrefix(videoCode);
+  if (prefix === undefined || prefix.toLowerCase() === IMAGES_FOLDER) return MISC_FOLDER;
+  return prefix;
+}
+
+/**
+ * The file's name in the library: `<CODE>.mp4`, or the intake name when there is no
+ * code. The intake name is already a valid file name on this share — it is sitting there.
+ */
+export function libraryFileNameFor(videoCode: string, intakeFileName: string): string {
+  return videoCode === "" ? intakeFileName : `${videoCode.toUpperCase()}.mp4`;
+}
+
+/** `3DVR/3DVR-344.mp4` with n = 2 -> `3DVR/3DVR-344-2.mp4`. n = 1 is unchanged. */
+export function withCollisionSuffix(relativePath: string, n: number): string {
+  if (n <= 1) return relativePath;
+  const dot = relativePath.lastIndexOf(".");
+  const slash = relativePath.lastIndexOf("/");
+  if (dot <= slash) return `${relativePath}-${n}`;
+  return `${relativePath.slice(0, dot)}-${n}${relativePath.slice(dot)}`;
+}
+
+/** The first-choice path for a video, before any collision suffix. */
+export function libraryPathFor(videoCode: string, intakeFileName: string): string {
+  return `${libraryFolderFor(videoCode)}/${libraryFileNameFor(videoCode, intakeFileName)}`;
+}
+
+/** The folder holding one video's screenshots. Removed whole when the video is purged. */
+export function screenshotFolderFor(videoId: number): string {
+  return `${IMAGES_FOLDER}/vid_${videoId}`;
+}
+
+/** Where screenshot `slot` (1–3) of a video is written. */
+export function screenshotRelativePath(videoId: number, slot: number): string {
+  return `${screenshotFolderFor(videoId)}/screenshot-${slot}.jpg`;
+}
+
+/** The lowest free screenshot slot, or `undefined` when all of `1..max` are taken. */
+export function nextScreenshotSlot(takenSlots: readonly number[], max: number): number | undefined {
+  for (let slot = 1; slot <= max; slot += 1) {
+    if (!takenSlots.includes(slot)) return slot;
+  }
+  return undefined;
+}
+
+/**
+ * The video code a file name most likely carries, upper-cased, or `""`.
+ *
+ * Commercial files are usually named after the code with noise around it —
+ * `[HD] 3dvr-344 (8K).mp4`, `SIVR00123.mp4` — so this looks for letters-then-digits
+ * with an optional dash anywhere in the name and puts the dash back. A wrong guess
+ * costs a reader one edit; it is a suggestion on the form, never applied silently.
+ */
+export function guessVideoCodeFromFileName(fileName: string): string {
+  const stem = fileName.replace(/\.[^.]+$/, "");
+  const match = /(?:^|[^A-Za-z0-9])([0-9]?[A-Za-z]{2,8})[-_ ]?(\d{2,6})(?![0-9])/.exec(stem);
+  if (!match) return "";
+  const [, letters, digits] = match;
+  // A resolution or a frame rate is not a code ("8K", "60FPS"), and neither is a
+  // camera's own file counter ("IMG_1360", "GOPR0042", "PXL_2026…").
+  if (/^(?:\d?k|fps|hd|uhd|vr|x|img|vid|mvi|dsc|dscn|pxl|gopr|gh|gx|mov|clip)$/i.test(letters)) return "";
+  return `${letters.toUpperCase()}-${digits}`;
+}
+
+/** A readable title from a file name: the stem, with separators turned into spaces. */
+export function guessTitleFromFileName(fileName: string): string {
+  return fileName
+    .replace(/\.[^.]+$/, "")
+    .replace(/[_]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 200);
+}
+
+/** Whether a file name says it is VR: the usual 180/360 and stereo-layout markers. */
+export function fileNameLooksVr(fileName: string): boolean {
+  const lower = fileName.toLowerCase();
+  return (
+    /(^|[^0-9])(180|360)([^0-9]|$)/.test(lower) ||
+    /(^|[^a-z])(vr|sbs|lr|tb|3dh|ou)([^a-z]|$)/.test(lower) ||
+    /^\d?[a-z]*vr/.test(lower)
+  );
+}

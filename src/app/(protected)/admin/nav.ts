@@ -7,18 +7,18 @@ export const adminNav: SectionNode[] = [
     icon: "sliders",
     children: [
       {
-        id: "configuration-modules",
-        label: "Module Configuration",
-        href: "/admin/configuration/modules",
-        hint: "Configuration of modules in the application",
-        icon: "grid",
-      },
-      {
         id: "configuration-application",
-        label: "Application Configuration",
+        label: "Application",
         href: "/admin/configuration/application",
         hint: "General settings that apply across the application",
         icon: "window",
+      },
+      {
+        id: "configuration-modules",
+        label: "Modules",
+        href: "/admin/configuration/modules",
+        hint: "Configuration of modules in the application",
+        icon: "grid",
       },
       {
         id: "configuration-backup",

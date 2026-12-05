@@ -1,7 +1,11 @@
 "use client";
 
 // Plays an equirectangular VR video (180° or 360°, mono or stereo) on a sphere, either
-// inside a WebXR headset session or full-window with drag/tilt to look around.
+// inside a WebXR headset session or full-window with drag/tilt to look around -- or,
+// with `layout="flat"`, a regular video as itself in the window.
+//
+// Screens use `VideoPlayer` (video-player.tsx), which wraps this; render this directly
+// only when the click handling has to be the caller's own.
 //
 // TWO THINGS MUST HAPPEN INSIDE THE CLICK, which is why `beginVrPlayback` exists apart
 // from the component: `navigator.xr.requestSession()` and `video.play()` (with sound)
@@ -30,6 +34,9 @@ import {
 import { Button } from "@/components/button";
 
 export type VrStereoLayout = "mono" | "top-bottom" | "side-by-side";
+
+/** How to show the frame: as itself (`flat`), or on a sphere. */
+export type VrVideoLayout = "flat" | { fieldOfView: 180 | 360; stereo: VrStereoLayout };
 
 /** What `beginVrPlayback` started, to hand to the player. */
 export interface VrPlaybackStart {
@@ -61,8 +68,10 @@ export interface VrPlaybackSummary {
 /**
  * Call from the click handler, synchronously, before anything is awaited. Starts the
  * video and, when `immersive` is true and the browser has WebXR, asks for the headset.
+ * `lookAround` (default on) asks iOS for motion access instead, for tilt-to-look; pass
+ * false for a flat video, which has nothing to look around.
  */
-export function beginVrPlayback(src: string, immersive: boolean): VrPlaybackStart {
+export function beginVrPlayback(src: string, immersive: boolean, lookAround = true): VrPlaybackStart {
   const startedAt = performance.now();
   const video = document.createElement("video");
   video.src = src;
@@ -77,7 +86,7 @@ export function beginVrPlayback(src: string, immersive: boolean): VrPlaybackStar
   if (immersive && navigator.xr !== undefined) {
     session = navigator.xr.requestSession("immersive-vr", { optionalFeatures: ["local-floor"] });
     session.catch(() => undefined);
-  } else {
+  } else if (lookAround && typeof DeviceOrientationEvent !== "undefined") {
     // iOS asks for motion access, and only from inside a gesture.
     const orientation = DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> };
     orientation.requestPermission?.().catch(() => undefined);
@@ -142,8 +151,8 @@ export async function readVrBrowserCapabilities(video: {
 export interface VrVideoPlayerProps {
   /** What `beginVrPlayback` returned in the click handler. Read once, at mount. */
   start: VrPlaybackStart;
-  fieldOfView: 180 | 360;
-  stereo: VrStereoLayout;
+  /** A regular video in the window, or a VR frame mapped onto a sphere. */
+  layout: VrVideoLayout;
   /** A line for the caller's log: loaded, playing, buffering, an error. */
   onEvent?: (event: VrPlaybackEvent) => void;
   /** The viewer left (Exit, Escape, the headset's own exit). Stop rendering the player. */
@@ -156,7 +165,6 @@ const DRAG_RADIANS_PER_PIXEL = 0.005;
 const MAX_PITCH = (85 * Math.PI) / 180;
 
 interface Engine {
-  renderer: WebGLRenderer;
   dispose: () => void;
   /** Ends the session and stops the video: the real goodbye. */
   stop: () => VrPlaybackSummary;
@@ -165,7 +173,7 @@ interface Engine {
   resize: (width: number, height: number) => void;
 }
 
-export function VrVideoPlayer({ start, fieldOfView, stereo, onEvent, onExit, className = "" }: VrVideoPlayerProps) {
+export function VrVideoPlayer({ start, layout, onEvent, onExit, className = "" }: VrVideoPlayerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<Engine | undefined>(undefined);
   const teardownRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -186,7 +194,7 @@ export function VrVideoPlayer({ start, fieldOfView, stereo, onEvent, onExit, cla
     clearTimeout(teardownRef.current);
     const container = containerRef.current;
     if (container === null) return;
-    engineRef.current ??= createEngine(container, start, fieldOfView, stereo, {
+    engineRef.current ??= createEngine(container, start, layout, {
       emit: (status, text) => callbacksRef.current.onEvent?.({ at: Math.round(performance.now() - start.startedAt), status, text }),
       onMode: setMode,
       onPaused: setIsPaused,
@@ -259,7 +267,7 @@ export function VrVideoPlayer({ start, fieldOfView, stereo, onEvent, onExit, cla
   }
 
   return (
-    <div className={`fixed inset-0 z-[100] bg-black text-white ${className}`} role="dialog" aria-label="VR video player">
+    <div className={`fixed inset-0 z-[100] bg-black text-white ${className}`} role="dialog" aria-label="Video player">
       <div
         ref={containerRef}
         className="absolute inset-0 touch-none select-none"
@@ -277,7 +285,9 @@ export function VrVideoPlayer({ start, fieldOfView, stereo, onEvent, onExit, cla
             ? "Starting the headset session…"
             : mode === "headset"
               ? "Playing in the headset. Use its exit button, or Exit here."
-              : "Drag to look around · scroll to zoom · Space to pause"}
+              : layout === "flat"
+                ? "Space to pause · Escape to exit"
+                : "Drag to look around · scroll to zoom · Space to pause"}
         </span>
         <Button size="sm" variant="secondary" onClick={exit}>
           Exit
@@ -332,18 +342,122 @@ interface EngineHooks {
   onSessionEnded: () => void;
 }
 
+/**
+ * A regular video: the element itself, letterboxed in the window. No WebGL, no session
+ * -- the same event log and summary as the sphere, so callers can't tell the difference.
+ */
+function createFlatEngine(container: HTMLDivElement, start: VrPlaybackStart, hooks: EngineHooks): Engine {
+  const { video } = start;
+  video.className = "absolute inset-0 h-full w-full object-contain";
+  container.appendChild(video);
+  const watch = watchVideo(start, hooks, () => "window");
+  return {
+    setLook() {},
+    zoom() {},
+    resize() {},
+    stop() {
+      const summary = watch.summary();
+      watch.release();
+      return summary;
+    },
+    dispose() {
+      video.remove();
+    },
+  };
+}
+
+/**
+ * The video's events, for the log that answers "did it play, and how well?", plus the
+ * play/pause/time state the controls show. Shared by the sphere and the flat engine.
+ */
+function watchVideo(start: VrPlaybackStart, hooks: EngineHooks, currentMode: () => "headset" | "window") {
+  const { video } = start;
+  let firstFrameAt: number | undefined;
+  let bufferingCount = 0;
+
+  const listeners: [string, () => void][] = [
+    ["loadedmetadata", () => hooks.emit("info", `Metadata loaded: ${video.videoWidth}×${video.videoHeight}, ${clock(video.duration)}.`)],
+    ["canplay", () => hooks.emit("info", "Enough is buffered to start.")],
+    [
+      "playing",
+      () => {
+        hooks.onPaused(false);
+        hooks.onNeedsTap(false);
+        if (firstFrameAt === undefined) {
+          firstFrameAt = performance.now();
+          hooks.emit("info", `Playing: first frame ${Math.round(firstFrameAt - start.startedAt)} ms after the click.`);
+        }
+      },
+    ],
+    ["pause", () => hooks.onPaused(true)],
+    [
+      "timeupdate",
+      () => hooks.onTime({ current: video.currentTime, duration: Number.isFinite(video.duration) ? video.duration : 0 }),
+    ],
+    [
+      "waiting",
+      () => {
+        if (firstFrameAt === undefined) return;
+        bufferingCount += 1;
+        hooks.emit("warn", `Buffering (${bufferingCount}) at ${clock(video.currentTime)}.`);
+      },
+    ],
+    ["stalled", () => hooks.emit("warn", "The download stalled: no data arriving from the server.")],
+    [
+      "error",
+      () => {
+        const error = video.error;
+        const kinds = ["", "aborted", "network error", "decode error", "format or codec not supported"];
+        hooks.emit("fail", `Video error ${error?.code ?? "?"} (${kinds[error?.code ?? 0] ?? "unknown"}): ${error?.message || "no detail from the browser"}.`);
+      },
+    ],
+    ["ended", () => hooks.emit("info", "Reached the end.")],
+  ];
+  for (const [name, handler] of listeners) video.addEventListener(name, handler);
+
+  start.play.catch((error: unknown) => {
+    const name = error instanceof Error ? error.name : "";
+    if (name === "NotAllowedError") {
+      hooks.emit("warn", "The browser blocked playback with sound; tap Play.");
+      hooks.onNeedsTap(true);
+    } else if (name !== "AbortError") {
+      hooks.emit("fail", `play() refused: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  });
+
+  return {
+    summary(): VrPlaybackSummary {
+      const quality = typeof video.getVideoPlaybackQuality === "function" ? video.getVideoPlaybackQuality() : undefined;
+      return {
+        mode: currentMode(),
+        timeToFirstFrameMs: firstFrameAt === undefined ? undefined : Math.round(firstFrameAt - start.startedAt),
+        framesShown: quality?.totalVideoFrames,
+        framesDropped: quality?.droppedVideoFrames,
+        bufferingCount,
+        watchedSeconds: Math.round(video.currentTime),
+      };
+    },
+    /** Stops the video and releases the HTTP connection and the decoder, not just the picture. */
+    release() {
+      video.pause();
+      for (const [name, handler] of listeners) video.removeEventListener(name, handler);
+      video.removeAttribute("src");
+      video.load();
+    },
+  };
+}
+
 function createEngine(
   container: HTMLDivElement,
   start: VrPlaybackStart,
-  fieldOfView: 180 | 360,
-  stereo: VrStereoLayout,
+  layout: VrVideoLayout,
   hooks: EngineHooks,
 ): Engine {
+  if (layout === "flat") return createFlatEngine(container, start, hooks);
+  const { fieldOfView, stereo } = layout;
   const { video } = start;
   let mode: "headset" | "window" = "window";
   let activeSession: XRSession | undefined;
-  let firstFrameAt: number | undefined;
-  let bufferingCount = 0;
   let deviceYawOffset: number | undefined;
   let deviceQuaternion: Quaternion | undefined;
   let look = { yaw: 0, pitch: 0 };
@@ -408,62 +522,12 @@ function createEngine(
     }
   }
 
-  let lastTimeUpdate = 0;
-  renderer.setAnimationLoop((now) => {
+  renderer.setAnimationLoop(() => {
     if (mode === "window") updateWindowCamera();
     renderer.render(scene, camera);
-    if (now - lastTimeUpdate > 250) {
-      lastTimeUpdate = now;
-      hooks.onTime({ current: video.currentTime, duration: Number.isFinite(video.duration) ? video.duration : 0 });
-    }
   });
 
-  // --- Video events: the log that answers "did it play, and how well?" ---
-  const listeners: [string, () => void][] = [
-    ["loadedmetadata", () => hooks.emit("info", `Metadata loaded: ${video.videoWidth}×${video.videoHeight}, ${clock(video.duration)}.`)],
-    ["canplay", () => hooks.emit("info", "Enough is buffered to start.")],
-    [
-      "playing",
-      () => {
-        hooks.onPaused(false);
-        hooks.onNeedsTap(false);
-        if (firstFrameAt === undefined) {
-          firstFrameAt = performance.now();
-          hooks.emit("info", `Playing: first frame ${Math.round(firstFrameAt - start.startedAt)} ms after the click.`);
-        }
-      },
-    ],
-    ["pause", () => hooks.onPaused(true)],
-    [
-      "waiting",
-      () => {
-        if (firstFrameAt === undefined) return;
-        bufferingCount += 1;
-        hooks.emit("warn", `Buffering (${bufferingCount}) at ${clock(video.currentTime)}.`);
-      },
-    ],
-    ["stalled", () => hooks.emit("warn", "The download stalled: no data arriving from the server.")],
-    [
-      "error",
-      () => {
-        const error = video.error;
-        const kinds = ["", "aborted", "network error", "decode error", "format or codec not supported"];
-        hooks.emit("fail", `Video error ${error?.code ?? "?"} (${kinds[error?.code ?? 0] ?? "unknown"}): ${error?.message || "no detail from the browser"}.`);
-      },
-    ],
-    ["ended", () => hooks.emit("info", "Reached the end.")],
-  ];
-  for (const [name, handler] of listeners) video.addEventListener(name, handler);
-
-  start.play.catch((error: unknown) => {
-    const name = error instanceof Error ? error.name : "";
-    if (name === "NotAllowedError") {
-      hooks.emit("warn", "The browser blocked playback with sound; tap Play.");
-      hooks.onNeedsTap(true);
-    } else if (name !== "AbortError") {
-      hooks.emit("fail", `play() refused: ${error instanceof Error ? error.message : String(error)}`);
-    }
-  });
+  const watch = watchVideo(start, hooks, () => mode);
 
   renderer.domElement.addEventListener("webglcontextlost", () => hooks.emit("fail", "The GPU dropped the WebGL context (out of video memory?)."));
 
@@ -493,7 +557,6 @@ function createEngine(
   }
 
   return {
-    renderer,
     setLook(yaw, pitch) {
       look = { yaw, pitch };
     },
@@ -508,25 +571,13 @@ function createEngine(
       camera.updateProjectionMatrix();
     },
     stop() {
-      const quality = typeof video.getVideoPlaybackQuality === "function" ? video.getVideoPlaybackQuality() : undefined;
-      const summary: VrPlaybackSummary = {
-        mode,
-        timeToFirstFrameMs: firstFrameAt === undefined ? undefined : Math.round(firstFrameAt - start.startedAt),
-        framesShown: quality?.totalVideoFrames,
-        framesDropped: quality?.droppedVideoFrames,
-        bufferingCount,
-        watchedSeconds: Math.round(video.currentTime),
-      };
+      const summary = watch.summary();
       if (activeSession !== undefined) {
         activeSession.removeEventListener("end", onSessionEnd);
         void activeSession.end().catch(() => undefined);
         activeSession = undefined;
       }
-      video.pause();
-      for (const [name, handler] of listeners) video.removeEventListener(name, handler);
-      // Releases the HTTP connection and the decoder, not just the picture.
-      video.removeAttribute("src");
-      video.load();
+      watch.release();
       return summary;
     },
     dispose() {

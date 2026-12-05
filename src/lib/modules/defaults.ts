@@ -21,7 +21,8 @@ import type { ModuleSeed } from "./types";
 // module to Classroom, folding Attendance into it as a section group), and
 // migrations/0156_seed_clips_module.sql, and
 // migrations/0160_seed_documents_module.sql, and
-// migrations/0179_seed_code_library_module.sql.
+// migrations/0179_seed_code_library_module.sql, and
+// migrations/0194_seed_video_library_module.sql.
 // "Reset to Default" restores the table to exactly this list — keep both in sync.
 export const DEFAULT_MODULES: ModuleSeed[] = [
   {
@@ -156,5 +157,17 @@ export const DEFAULT_MODULES: ModuleSeed[] = [
     sequence: 14,
     isVisible: true,
     icon: "book",
+  },
+  {
+    // Its own `video` glyph rather than a borrowed one — added to MODULE_ICON_NAMES,
+    // the classic table and every generated set for this module.
+    // See migrations/0194_seed_video_library_module.md.
+    slug: "video-library",
+    shortName: "Video Library",
+    longName: "My Video Library",
+    description: "Catalogue the videos on the NAS: file new ones from the intake folder, then browse and play.",
+    sequence: 15,
+    isVisible: true,
+    icon: "video",
   },
 ];

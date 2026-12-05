@@ -146,7 +146,7 @@ export function SystemLogTab({
         <p className="mt-4 rounded-md border border-line bg-paper-raised px-3 py-2 text-sm text-muted">
           Both switches are off, so nothing is being written. Turn them on under{" "}
           <span className="font-medium text-ink">
-            Configuration → Application Configuration
+            Configuration → Application
           </span>
           .
         </p>
