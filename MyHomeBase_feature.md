@@ -203,7 +203,10 @@ The largest module — fifteen sections.
   hover, and **Display** shows the calendar full screen as a self-refreshing wall display.
   The Year view has a legend for its shading. A day's entry count is a badge on its
   number, and each day has a **Today in history** button listing every entry filed on that
-  month and day in any year, with the bulk actions working inside the dialog.
+  month and day in any year, with the bulk actions working inside the dialog. Unlike the
+  other grids, the Calendar's **Merge includes locked entries**; the merged entry is
+  saved locked if any source was, and the locked originals are offered to the
+  post-merge delete like the rest.
 - **The Calendar on a phone** is its own layout: a month of day numbers with up to three
   category dots each (then a `+`), foldable to a single week strip, with the open day's
   entries as a two-line list underneath. Swipe sideways to change period; Week, Month and
@@ -596,18 +599,28 @@ uploaded: videos are dropped into an **intake folder** and filing one **moves** 
   length (read from the mp4 header) and a guessed video ID, title and VR flag. The form
   also takes the thumbnail and screenshots — uploaded, or grabbed from the intake file —
   and saves them as soon as the video is filed.
-- **Filing** moves the file to `PREFIX/CODE.mp4` — grouped by the video ID's prefix
-  (`3DVR/3DVR-344.mp4`) — or to `MISC/` under its own name when there is no clear prefix.
-  A clash gets `-2`. The location is fixed once filed.
+- **Filing** moves the file(s) to `PREFIX/CODE.mp4` — grouped by the video ID's prefix
+  (`3DVR/3DVR-344.mp4`) — or to `MISC/` under their own names when there is no clear
+  prefix. A clash gets `-2`. The location is fixed once filed.
 - Each video has a **video ID** (unique, optional), **title**, **description**, **length**,
-  **VR** flag, **language** (Japanese, Chinese, English), **captions** flag, its original
-  file name and size, **categories and tags** (managed, with icons), a **thumbnail** and
-  up to **three screenshots** — uploaded, or grabbed from the paused video, and shrunk.
+  **VR** flag, **language** (Japanese, Chinese, English), **captions** flag, its **parts**
+  (each with its original name, size and length), **categories and tags** (managed, with
+  icons), a **thumbnail** and up to **three screenshots** — uploaded, or grabbed from a
+  paused part, and shrunk.
 - **Home screen** lists every video with its thumbnail, filters by text, VR/flat, category
-  and tag, and plays it in place (VR opens in the headset where the browser offers it).
-- **Delete** asks whether to also delete the file: unticked sends the entry to
-  **Recycled Videos** with the file left in place; ticked removes entry, file and
-  screenshots for good. The bin restores, or deletes for good with the same question.
+  and tag, and plays it (VR opens in the headset where the browser offers it).
+- **Delete** asks whether to also delete the files: unticked sends the entry to
+  **Recycled Videos** with its files left in place; ticked removes entry, every part's file
+  and screenshots for good. The bin restores, or deletes for good with the same question.
+- **Favorites** — one list for the household: ♡ a video on the Home screen, the Tree or
+  Edit (or a ticked selection) to keep it; each favourite can carry a short note.
+- **Albums** — named, ordered sets of videos, like Picture Gallery's: add with "Add to
+  album…" (one video or a selection, or create an album on the spot), then open an album to
+  reorder, take videos out, or **Play album** back to back when every video plays the same
+  way. Deleting an album never deletes a video; a binned video drops out of its albums and
+  favourites and returns on restore.
+- The nav is grouped: **Watch** (Home, Favorites, Albums, Tree, Keywords), **File**
+  (Intake, Templates), **Manage** (Categories & Tags, Review, Recycled, Configuration).
 - **Video Tree** browses by category, narrows by tag, and shows the picked video below the
   list with its pictures and a Play button.
 - **Keywords** ranks the words titles and descriptions use; pick one to list its videos,
@@ -619,8 +632,17 @@ uploaded: videos are dropped into an **intake folder** and filing one **moves** 
 - **Configuration** sets the two folders (admin only), each with Browse and Check access.
 - A `video-library` CLI lists, shows, lists the intake folder, files a video, and prints
   the keyword ranking, the review and the templates.
-- **Full mode only.** In the Compact layout the module is not offered anywhere, and opening
-  it by link shows a notice with the switch to Full.
+- **Several files per video.** A release split into parts is filed as one video — tick
+  the files on Intake, or "File with its other parts" for files sharing a video ID — and
+  the parts are named `CODE-part1.mp4`, `-part2`…. Edit reorders parts, adds more from
+  intake, and removes one (deleting its file, after a warning). Each part has its own Play
+  button, and playback runs on into the next part by itself.
+- **The player** opens full screen with one toolbar — back 10 s, play/pause, forward 10 s,
+  previous/next part, seek, time, exit — that hides a few seconds after playback starts
+  and comes back when the pointer (or a tap) reaches the lower-right corner. Escape or ✕
+  leaves; in a headset, the trigger pauses and the grip exits.
+- **On a phone** (Compact layout) the module works as everywhere else and flat videos play;
+  VR videos say to use the Full layout.
 
 ## Admin
 

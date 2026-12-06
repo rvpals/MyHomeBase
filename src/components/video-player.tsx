@@ -9,7 +9,8 @@
 // streams the file from `/api/video/stream` and plays it:
 //   - VR mode, headset browser on HTTPS: in an immersive WebXR session.
 //   - VR mode, anything else: full-window, drag or tilt to look around.
-//   - flat: the video itself, full-window.
+//   - flat: the video itself, full screen.
+// A split video passes all its parts (`parts`); the next one plays when one ends.
 //
 // The server decides whether the file may be played at all: it must sit inside a
 // configured video root whose access the viewer passes (src/lib/video/roots.ts). This
@@ -47,6 +48,12 @@ const MODE_LAYOUT: Record<VideoModeId, VrVideoLayout> = {
 export interface VideoPlayerProps {
   /** The file's full path on the server, e.g. `/volume1/MEDIA/VIDEO/a.mp4`. */
   file: string;
+  /**
+   * Every part of a split video, full server paths in play order, with `file` among
+   * them. Playback starts at `file` and moves on to the next part by itself; the player's
+   * toolbar offers ⏮ / ⏭. Omit for a single file.
+   */
+  parts?: string[];
   /** `flat`, or the VR layout of the file. */
   mode: VideoModeId;
   /** Button text. Defaults to "Play in VR" for a VR mode, "Play" for flat. */
@@ -62,7 +69,17 @@ export interface VideoPlayerProps {
   className?: string;
 }
 
-export function VideoPlayer({ file, mode, label, disabled = false, onStart, onEvent, onFinished, className = "" }: VideoPlayerProps) {
+export function VideoPlayer({
+  file,
+  parts = [],
+  mode,
+  label,
+  disabled = false,
+  onStart,
+  onEvent,
+  onFinished,
+  className = "",
+}: VideoPlayerProps) {
   const [canImmersive, setCanImmersive] = useState(false);
   const [playback, setPlayback] = useState<VrPlaybackStart>();
   const layout = MODE_LAYOUT[mode];
@@ -101,6 +118,8 @@ export function VideoPlayer({ file, mode, label, disabled = false, onStart, onEv
         <VrVideoPlayer
           start={playback}
           layout={layout}
+          sources={parts.length > 1 ? parts.map(videoStreamUrl) : undefined}
+          startIndex={Math.max(0, parts.indexOf(file))}
           onEvent={onEvent}
           onExit={(summary) => {
             setPlayback(undefined);

@@ -7,8 +7,9 @@
 // and they cannot be written atomically. Every operation is sequenced so a failure
 // leaves the RECOVERABLE state, the rule the Document Library set:
 //
-// - **Filing** moves the file FIRST, then writes the row. If the row fails, the file is
-//   moved back to intake, so a file never sits in the library with no entry.
+// - **Filing** moves the files FIRST, then writes the row. If a move or the row fails,
+//   the moved files go back to intake, so a file never sits in the library with no entry.
+// - **Removing a part** deletes the row first, then the file (the same reason as below).
 // - **Adding a screenshot** writes the JPEG first, then the row. A crash between leaves
 //   an orphan picture — invisible and harmless.
 // - **Deleting** removes rows FIRST, then files. A crash between leaves files nothing
@@ -20,7 +21,7 @@ import {
   fileNameLooksVr,
   guessTitleFromFileName,
   guessVideoCodeFromFileName,
-  libraryPathFor,
+  libraryPartPathFor,
   nextScreenshotSlot,
   screenshotFolderFor,
   screenshotRelativePath,
@@ -33,26 +34,32 @@ import type {
 } from "./ports";
 import {
   VIDEO_IMAGE_MAX_UPLOAD_BYTES,
+  VIDEO_MAX_PARTS,
   VIDEO_MAX_SCREENSHOTS,
   VIDEO_SCREENSHOT_MAX_EDGE,
   VIDEO_THUMBNAIL_MAX_EDGE,
+  addVideoPartsSchema,
   deleteVideoSchema,
   fileVideoSchema,
-  intakeFileNameSchema,
+  intakeFileNamesSchema,
   purgeRecycledVideosSchema,
+  reorderVideoPartsSchema,
   updateVideoSchema,
   videoFilterSchema,
   videoImageUploadSchema,
   videoTaxonomySchema,
+  type AddVideoPartsInput,
   type DeleteVideoInput,
   type FileVideoInput,
   type PurgeRecycledVideosInput,
+  type ReorderVideoPartsInput,
   type UpdateVideoInput,
   type VideoFilterInput,
   type VideoImageUploadInput,
 } from "./schema";
 import type {
   IntakeFile,
+  IntakePartPrefill,
   IntakePrefill,
   RecycledVideo,
   Video,
@@ -112,51 +119,141 @@ export async function listIntakeFiles(files: VideoLibraryFiles): Promise<IntakeF
   return [...listed].sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt) || a.fileName.localeCompare(b.fileName));
 }
 
-/**
- * What the New Video form starts with for one intake file: its size, its length from
- * the mp4 header, and a code, title and VR flag guessed from its name and header.
- *
- * A header that cannot be read is not an error — the form still opens, with a length
- * of 0 and the reason in `problems`, because the reader can still file the video.
- */
-export async function prefillFromIntake(files: VideoLibraryFiles, rawFileName: string): Promise<IntakePrefill> {
-  const intakeRoot = requireIntakeRoot(files);
-  const fileName = intakeFileNameSchema.parse(rawFileName);
+/** What one intake file's header says: its length, and whether it carries VR metadata. */
+async function inspectIntakeFile(
+  files: VideoLibraryFiles,
+  intakeRoot: string,
+  fileName: string,
+): Promise<IntakePartPrefill & { headerSaysVr: boolean }> {
   const stat = await files.store.statFile(intakeRoot, fileName);
   if (!stat) throw new Error(`“${fileName}” is no longer in the intake folder.`);
-
-  let durationSeconds = 0;
-  let headerSaysVr = false;
-  let problems: string[] = [];
   try {
-    const facts = await inspectMp4(
-      (start, length) => files.store.readRange(intakeRoot, fileName, start, length),
-      stat.bytes,
-    );
-    durationSeconds = Math.round(facts.durationSeconds ?? 0);
-    headerSaysVr = facts.video?.stereo !== undefined || facts.video?.fieldOfView !== undefined;
-    problems = facts.problems;
+    const facts = await inspectMp4((start, length) => files.store.readRange(intakeRoot, fileName, start, length), stat.bytes);
+    return {
+      fileName,
+      byteSize: stat.bytes,
+      durationSeconds: Math.round(facts.durationSeconds ?? 0),
+      problems: facts.problems,
+      headerSaysVr: facts.video?.stereo !== undefined || facts.video?.fieldOfView !== undefined,
+    };
   } catch (error) {
-    problems = [`The file's header could not be read (${error instanceof Error ? error.message : String(error)}).`];
+    // Not an error for the form: it still opens, with a length of 0 and the reason.
+    return {
+      fileName,
+      byteSize: stat.bytes,
+      durationSeconds: 0,
+      problems: [`The file's header could not be read (${error instanceof Error ? error.message : String(error)}).`],
+      headerSaysVr: false,
+    };
   }
-
-  return {
-    fileName,
-    byteSize: stat.bytes,
-    durationSeconds,
-    videoCode: guessVideoCodeFromFileName(fileName),
-    title: guessTitleFromFileName(fileName),
-    isVr: headerSaysVr || fileNameLooksVr(fileName),
-    problems,
-  };
 }
 
 /**
- * Files one intake .mp4 as a new video: moves it into the library, then writes its row.
- *
- * The destination is `library-layout.ts`'s rule, with a `-2`, `-3`… suffix when the
- * name is already used on disk or by any entry (a binned one included, since its file
- * is still there and a restore will want it).
+ * What the New Video form starts with for one or more intake files (its parts, in the
+ * order picked): each part's size and length from its mp4 header, the total length, and
+ * a code, title and VR flag guessed from the first part's name and any part's header.
+ */
+export async function prefillFromIntake(files: VideoLibraryFiles, rawFileNames: string[]): Promise<IntakePrefill> {
+  const intakeRoot = requireIntakeRoot(files);
+  const fileNames = intakeFileNamesSchema.parse(rawFileNames);
+  const inspected: (IntakePartPrefill & { headerSaysVr: boolean })[] = [];
+  for (const fileName of fileNames) inspected.push(await inspectIntakeFile(files, intakeRoot, fileName));
+  const first = fileNames[0];
+  return {
+    parts: inspected.map((part) => ({
+      fileName: part.fileName,
+      byteSize: part.byteSize,
+      durationSeconds: part.durationSeconds,
+      problems: part.problems,
+    })),
+    durationSeconds: inspected.reduce((total, part) => total + part.durationSeconds, 0),
+    videoCode: guessVideoCodeFromFileName(first),
+    title: guessTitleFromFileName(first),
+    isVr: inspected.some((part) => part.headerSaysVr) || fileNames.some(fileNameLooksVr),
+  };
+}
+
+/** Where each part will land: the layout rule, suffixed past anything already taken. */
+async function chooseLibraryPaths(
+  repo: VideoLibraryRepository,
+  files: VideoLibraryFiles,
+  libraryRoot: string,
+  videoCode: string,
+  parts: { intakeFileName: string; partNumber: number }[],
+  isMultiPart: boolean,
+): Promise<string[]> {
+  const chosen: string[] = [];
+  for (const part of parts) {
+    const preferred = libraryPartPathFor(videoCode, part.intakeFileName, part.partNumber, isMultiPart);
+    let found: string | undefined;
+    for (let n = 1; n <= MAX_COLLISION_ATTEMPTS && found === undefined; n += 1) {
+      const candidate = withCollisionSuffix(preferred, n);
+      // Also clear of the paths chosen for this filing's earlier parts.
+      if (chosen.some((path) => path.toLowerCase() === candidate.toLowerCase())) continue;
+      if (repo.isRelativePathTaken(candidate)) continue;
+      if (await files.store.exists(libraryRoot, candidate)) continue;
+      found = candidate;
+    }
+    if (found === undefined) throw new Error(`Too many files are already named like ${preferred} in the library folder.`);
+    chosen.push(found);
+  }
+  return chosen;
+}
+
+/**
+ * Moves intake files into the library, in order. If one move fails, the ones already
+ * moved go back to intake before the error is raised, so a half-filed set never lingers.
+ */
+async function moveIntoLibrary(
+  files: VideoLibraryFiles,
+  intakeRoot: string,
+  libraryRoot: string,
+  moves: { intakeFileName: string; relativePath: string }[],
+): Promise<void> {
+  const done: typeof moves = [];
+  try {
+    for (const move of moves) {
+      await files.store.moveFile(intakeRoot, move.intakeFileName, libraryRoot, move.relativePath);
+      done.push(move);
+    }
+  } catch (error) {
+    await moveBackToIntake(files, intakeRoot, libraryRoot, done, error);
+    throw error;
+  }
+}
+
+/**
+ * Puts moved files back where the reader dropped them. If even that fails, the error
+ * says where each stranded file is rather than losing it.
+ */
+async function moveBackToIntake(
+  files: VideoLibraryFiles,
+  intakeRoot: string,
+  libraryRoot: string,
+  moved: { intakeFileName: string; relativePath: string }[],
+  cause: unknown,
+): Promise<void> {
+  const stranded: string[] = [];
+  for (const move of [...moved].reverse()) {
+    try {
+      await files.store.moveFile(libraryRoot, move.relativePath, intakeRoot, move.intakeFileName);
+    } catch {
+      stranded.push(move.relativePath);
+    }
+  }
+  if (stranded.length > 0) {
+    throw new Error(
+      `The video could not be saved, and these files could not be moved back to the intake folder — they are in the library folder at: ${stranded.join(", ")}. (${
+        cause instanceof Error ? cause.message : String(cause)
+      })`,
+    );
+  }
+}
+
+/**
+ * Files one or more intake .mp4s as a new video — several files are its parts, in the
+ * order given. Moves them into the library, then writes the entry; if the entry cannot
+ * be written, the files go back to intake.
  */
 export async function fileVideoFromIntake(
   repo: VideoLibraryRepository,
@@ -167,13 +264,23 @@ export async function fileVideoFromIntake(
   const parsed = fileVideoSchema.parse(input);
   const intakeRoot = requireIntakeRoot(files);
   const libraryRoot = requireLibraryRoot(files);
-
-  const stat = await files.store.statFile(intakeRoot, parsed.intakeFileName);
-  if (!stat) throw new Error(`“${parsed.intakeFileName}” is no longer in the intake folder.`);
   assertCodeIsFree(repo, parsed.videoCode);
 
-  const relativePath = await chooseLibraryPath(repo, files, libraryRoot, parsed.videoCode, parsed.intakeFileName);
-  await files.store.moveFile(intakeRoot, parsed.intakeFileName, libraryRoot, relativePath);
+  // Every header read before anything moves: a vanished file stops the filing here.
+  const parts: (IntakePartPrefill & { headerSaysVr: boolean })[] = [];
+  for (const fileName of parsed.intakeFileNames) parts.push(await inspectIntakeFile(files, intakeRoot, fileName));
+
+  const isMultiPart = parts.length > 1;
+  const paths = await chooseLibraryPaths(
+    repo,
+    files,
+    libraryRoot,
+    parsed.videoCode,
+    parts.map((part, index) => ({ intakeFileName: part.fileName, partNumber: index + 1 })),
+    isMultiPart,
+  );
+  const moves = parts.map((part, index) => ({ intakeFileName: part.fileName, relativePath: paths[index] }));
+  await moveIntoLibrary(files, intakeRoot, libraryRoot, moves);
 
   try {
     return repo.createVideo({
@@ -186,42 +293,112 @@ export async function fileVideoFromIntake(
       hasCaptions: parsed.hasCaptions,
       categories: parsed.categories,
       tags: parsed.tags,
-      originalFileName: parsed.intakeFileName,
-      relativePath,
-      fileSizeBytes: stat.bytes,
+      files: parts.map((part, index) => ({
+        relativePath: paths[index],
+        originalFileName: part.fileName,
+        fileSizeBytes: part.byteSize,
+        durationSeconds: part.durationSeconds,
+      })),
       createdBy,
     });
   } catch (error) {
-    // Put the file back where the reader dropped it, so the failure leaves things as
-    // they were. If even that fails, say where the file is rather than losing it.
-    try {
-      await files.store.moveFile(libraryRoot, relativePath, intakeRoot, parsed.intakeFileName);
-    } catch (moveBackError) {
-      throw new Error(
-        `The video could not be saved, and its file could not be moved back to the intake folder. It is at ${relativePath} in the library folder. (${
-          error instanceof Error ? error.message : String(error)
-        }; ${moveBackError instanceof Error ? moveBackError.message : String(moveBackError)})`,
-      );
-    }
+    await moveBackToIntake(files, intakeRoot, libraryRoot, moves, error);
     throw error;
   }
 }
 
-async function chooseLibraryPath(
+// ---------------------------------------------------------------------------
+// Parts
+// ---------------------------------------------------------------------------
+
+/**
+ * Adds intake files to a filed video as its next parts. A one-part video named
+ * `CODE.mp4` keeps that name; the new parts are `CODE-part2.mp4` and on.
+ */
+export async function addVideoPartsFromIntake(
   repo: VideoLibraryRepository,
   files: VideoLibraryFiles,
-  libraryRoot: string,
-  videoCode: string,
-  intakeFileName: string,
-): Promise<string> {
-  const preferred = libraryPathFor(videoCode, intakeFileName);
-  for (let n = 1; n <= MAX_COLLISION_ATTEMPTS; n += 1) {
-    const candidate = withCollisionSuffix(preferred, n);
-    if (repo.isRelativePathTaken(candidate)) continue;
-    if (await files.store.exists(libraryRoot, candidate)) continue;
-    return candidate;
+  input: AddVideoPartsInput,
+): Promise<Video> {
+  const parsed = addVideoPartsSchema.parse(input);
+  const intakeRoot = requireIntakeRoot(files);
+  const libraryRoot = requireLibraryRoot(files);
+  const video = repo.getVideoById(parsed.videoId);
+  if (!video) throw new Error("That video no longer exists.");
+  if (video.files.length + parsed.intakeFileNames.length > VIDEO_MAX_PARTS) {
+    throw new Error(`A video can have at most ${VIDEO_MAX_PARTS} parts.`);
   }
-  throw new Error(`Too many files are already named like ${preferred} in the library folder.`);
+
+  const parts: IntakePartPrefill[] = [];
+  for (const fileName of parsed.intakeFileNames) parts.push(await inspectIntakeFile(files, intakeRoot, fileName));
+  const firstPart = video.files.length + 1;
+  const paths = await chooseLibraryPaths(
+    repo,
+    files,
+    libraryRoot,
+    video.videoCode,
+    parts.map((part, index) => ({ intakeFileName: part.fileName, partNumber: firstPart + index })),
+    true,
+  );
+  const moves = parts.map((part, index) => ({ intakeFileName: part.fileName, relativePath: paths[index] }));
+  await moveIntoLibrary(files, intakeRoot, libraryRoot, moves);
+
+  try {
+    repo.addFiles(
+      video.id,
+      parts.map((part, index) => ({
+        relativePath: paths[index],
+        originalFileName: part.fileName,
+        fileSizeBytes: part.byteSize,
+        durationSeconds: part.durationSeconds,
+      })),
+    );
+  } catch (error) {
+    await moveBackToIntake(files, intakeRoot, libraryRoot, moves, error);
+    throw error;
+  }
+  return repo.getVideoById(video.id)!;
+}
+
+/**
+ * Removes one part of a video and DELETES its file (Min's call, 2026-12-05 — the screen
+ * asks first, with the file named). The row goes first, then the file, so a failed delete
+ * leaves an orphan file rather than an entry pointing at nothing. Refused for a video's
+ * only part: delete the video instead.
+ */
+export async function removeVideoPart(
+  repo: VideoLibraryRepository,
+  files: VideoLibraryFiles,
+  fileId: number,
+): Promise<{ leftBehind: string[] }> {
+  const part = repo.getFileById(fileId);
+  if (!part) throw new Error("That part no longer exists.");
+  const video = repo.getVideoById(part.videoId);
+  if (video && video.files.length <= 1) {
+    throw new Error("A video needs at least one part. Delete the video instead.");
+  }
+  const libraryRoot = requireLibraryRoot(files);
+  repo.deleteFile(fileId);
+  try {
+    await files.store.deleteFile(libraryRoot, part.relativePath);
+    return { leftBehind: [] };
+  } catch {
+    return { leftBehind: [part.relativePath] };
+  }
+}
+
+/** Puts a video's parts in a new play order. `fileIds` must be every part, once each. */
+export function reorderVideoParts(repo: VideoLibraryRepository, input: ReorderVideoPartsInput): Video {
+  const parsed = reorderVideoPartsSchema.parse(input);
+  const video = repo.getVideoById(parsed.videoId);
+  if (!video) throw new Error("That video no longer exists.");
+  const current = video.files.map((file) => file.id).sort((a, b) => a - b);
+  const given = [...parsed.fileIds].sort((a, b) => a - b);
+  if (current.length !== given.length || current.some((id, index) => id !== given[index])) {
+    throw new Error("The parts changed while you were reordering them. Reload and try again.");
+  }
+  repo.setPartOrder(video.id, parsed.fileIds);
+  return repo.getVideoById(video.id)!;
 }
 
 // ---------------------------------------------------------------------------
@@ -274,23 +451,32 @@ export async function deleteVideo(
   const libraryRoot = requireLibraryRoot(files);
   const screenshotPaths = repo.listScreenshots(parsed.id).map((shot) => shot.relativePath);
   repo.deleteVideo(parsed.id);
-  const leftBehind = await removeVideoFiles(files, libraryRoot, parsed.id, existing.relativePath, screenshotPaths);
+  // For good, so out of every album and off the favourites list too. Recycling (above)
+  // keeps both, which is what lets a restore bring them back.
+  repo.forgetVideoInCollections(parsed.id);
+  const leftBehind = await removeVideoFiles(
+    files,
+    libraryRoot,
+    parsed.id,
+    existing.files.map((file) => file.relativePath),
+    screenshotPaths,
+  );
   return { outcome: "purged", leftBehind };
 }
 
 /**
- * Deletes a video's .mp4 and screenshots, then its (now empty) screenshot folder.
+ * Deletes a video's .mp4 parts and screenshots, then its (now empty) screenshot folder.
  * Every file is attempted; the ones that fail are returned rather than stopping the rest.
  */
 async function removeVideoFiles(
   files: VideoLibraryFiles,
   libraryRoot: string,
   videoId: number,
-  videoPath: string,
+  partPaths: string[],
   screenshotPaths: string[],
 ): Promise<string[]> {
   const leftBehind: string[] = [];
-  for (const relativePath of [videoPath, ...screenshotPaths]) {
+  for (const relativePath of [...partPaths, ...screenshotPaths]) {
     try {
       await files.store.deleteFile(libraryRoot, relativePath);
     } catch {
@@ -357,10 +543,11 @@ export async function purgeRecycledVideos(
     if (!binned) continue;
     const screenshotPaths = repo.listRecycledScreenshotPaths(recycledId);
     repo.deleteRecycledVideo(recycledId);
+    repo.forgetVideoInCollections(binned.videoId);
     purgedCount += 1;
     if (parsed.deleteFiles) {
       leftBehind.push(
-        ...(await removeVideoFiles(files, libraryRoot, binned.videoId, binned.relativePath, screenshotPaths)),
+        ...(await removeVideoFiles(files, libraryRoot, binned.videoId, binned.relativePaths, screenshotPaths)),
       );
     }
   }

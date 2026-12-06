@@ -17,14 +17,23 @@ export {
   VIDEO_KIND_FILTERS,
   VIDEO_LANGUAGES,
   VIDEO_LANGUAGE_LABELS,
+  VIDEO_MAX_PARTS,
   VIDEO_MAX_SCREENSHOTS,
   VIDEO_SCREENSHOT_MAX_EDGE,
   VIDEO_THUMBNAIL_MAX_EDGE,
   VIDEO_TITLE_MAX_LENGTH,
+  addVideoPartsSchema,
+  albumVideosSchema,
   deleteVideoSchema,
+  favoriteNoteSchema,
+  reorderAlbumSchema,
+  saveVideoAlbumSchema,
+  setFavoriteSchema,
   fileVideoSchema,
   formatDuration,
   intakeFileNameSchema,
+  intakeFileNamesSchema,
+  reorderVideoPartsSchema,
   parseDuration,
   purgeRecycledVideosSchema,
   updateVideoSchema,
@@ -33,8 +42,15 @@ export {
   videoFolderSchema,
   videoImageUploadSchema,
   videoTaxonomySchema,
+  type AddVideoPartsInput,
+  type AlbumVideosInput,
   type DeleteVideoInput,
+  type FavoriteNoteInput,
+  type ReorderAlbumInput,
+  type SaveVideoAlbumInput,
+  type SetFavoriteInput,
   type FileVideoInput,
+  type ReorderVideoPartsInput,
   type PurgeRecycledVideosInput,
   type UpdateVideoInput,
   type VideoFilterInput,
@@ -52,7 +68,9 @@ export {
   fileNameLooksVr,
   libraryFileNameFor,
   libraryFolderFor,
+  libraryPartPathFor,
   libraryPathFor,
+  siblingPartNames,
   screenshotRelativePath,
   videoCodePrefix,
 } from "./library-layout";
@@ -65,7 +83,21 @@ export {
   type VideoKeywordRanking,
 } from "./keywords";
 
-export { groupPossibleDuplicates, reviewVideoLibrary, type VideoReview } from "./review";
+export { groupPossibleDuplicates, reviewVideoLibrary, type ReviewedFile, type VideoReview } from "./review";
+
+export {
+  addVideosToAlbum,
+  albumIdsContainingVideo,
+  deleteVideoAlbum,
+  getVideoAlbum,
+  listVideoAlbums,
+  removeVideosFromAlbum,
+  reorderAlbumVideos,
+  saveVideoAlbum,
+  sharedPlayMode,
+} from "./albums";
+
+export { listFavoriteVideos, setFavoriteVideoNote, setVideosFavorite } from "./favorites";
 
 export {
   VIDEO_PREFILL_FIELDS,
@@ -103,7 +135,10 @@ export {
 
 export {
   MAX_VIDEO_TAXONOMY_ICON_BYTES,
+  addVideoPartsFromIntake,
   addVideoScreenshot,
+  removeVideoPart,
+  reorderVideoParts,
   clearCategoryIcon,
   clearTagIcon,
   clearVideoThumbnail,
@@ -143,14 +178,21 @@ export type {
   VideoLibraryFiles,
   VideoLibraryFileStore,
   VideoLibraryRepository,
+  VideoFileWriteData,
   VideoWriteData,
 } from "./ports";
 
 export type {
   IntakeFile,
+  IntakePartPrefill,
   IntakePrefill,
   RecycledVideo,
+  FavoriteVideo,
   Video,
+  VideoAlbum,
+  VideoAlbumSummary,
+  VideoAlbumWithVideos,
+  VideoFile,
   VideoScreenshot,
   VideoTaxonomyItem,
   VideoWithScreenshots,

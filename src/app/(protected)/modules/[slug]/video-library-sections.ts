@@ -15,22 +15,26 @@ import type { TreeIconConcept } from "@/lib/icons/tree-icon-names";
 export const VIDEO_LIBRARY_ICON_NAMESPACE = slotNamespaceFor("video-library");
 
 /**
- * Flat, in the order a video travels: `intake` second because every video starts
- * there; then the two other ways of reading the library (`tree`, `keywords`); then the
- * curating screens (`metadata`, `templates`, `review`); the bin and the settings last —
- * the Document Library's order with Intake added.
+ * Eleven sections in three groups (Min, 2026-12-05 — past the ~6 rows where
+ * `modules.md` says nesting earns its keep, once Favorites and Albums arrived):
  *
- * Nine, and still flat. Documents' note set nine as the point to revisit grouping; the
- * revisit is the same answer it gave at eight — the rows fit without scrolling, and
- * group headings would cost a level to organise what a reader can already see.
+ *   Watch  — main, favorites, albums, tree, keywords   (the ways of finding a video)
+ *   File   — intake, templates                          (getting videos in)
+ *   Manage — metadata, review, recycled, configuration  (looking after the library)
+ *
+ * Group headings are labels, not destinations — on the desktop tree they are labels
+ * between rows, on the phone's bar kept headings. The slugs are permanent: each
+ * derives an icon slot id (`video_library_section_<slug>`).
  */
 export const VIDEO_LIBRARY_SECTIONS = [
   "main",
-  "intake",
+  "favorites",
+  "albums",
   "tree",
   "keywords",
-  "metadata",
+  "intake",
   "templates",
+  "metadata",
   "review",
   "recycled",
   "configuration",
@@ -43,8 +47,49 @@ export function isVideoLibrarySection(value: string): value is VideoLibrarySecti
 }
 
 /**
- * The editor's routes, which are not sections: `new?file=<intake name>` files one
- * intake video, `edit?edit=<id>` edits a filed one. No nav row and no icon slot — a
+ * The three groups, in nav order, each over its own sections. `id` is `<name>-group`
+ * — the shape Household and Journal use — so a group's derived icon slot
+ * (`video_library_section_watch_group`) can never collide with a section's.
+ */
+export const VIDEO_LIBRARY_GROUPS = [
+  {
+    id: "watch-group",
+    label: "Watch",
+    hint: "Find a video and play it.",
+    icon: "player",
+    sections: ["main", "favorites", "albums", "tree", "keywords"],
+  },
+  {
+    id: "file-group",
+    label: "File",
+    hint: "Bring new videos in from the intake folder.",
+    // Not `upload`: the Intake row under it already wears that.
+    icon: "photo-folder",
+    sections: ["intake", "templates"],
+  },
+  {
+    id: "manage-group",
+    label: "Manage",
+    hint: "Look after the library.",
+    icon: "sliders",
+    sections: ["metadata", "review", "recycled", "configuration"],
+  },
+] as const satisfies readonly {
+  id: string;
+  label: string;
+  hint: string;
+  icon: TreeIconConcept;
+  sections: readonly VideoLibrarySection[];
+}[];
+
+/** Each section's group label, for the desktop tree (which draws groups as labels). */
+export const VIDEO_LIBRARY_GROUP_LABELS: Partial<Record<VideoLibrarySection, string>> = Object.fromEntries(
+  VIDEO_LIBRARY_GROUPS.flatMap((group) => group.sections.map((section) => [section, group.label])),
+);
+
+/**
+ * The editor's routes, which are not sections: `new?file=<a>&file=<b>` files one or
+ * more intake files as one video, `edit?edit=<id>` edits a filed one. No nav row and no icon slot — a
  * slot marks a place, and "the form I am filling in" is not one.
  */
 export const VIDEO_LIBRARY_EDITOR_ROUTES = ["new", "edit"] as const;
@@ -60,6 +105,14 @@ export const VIDEO_LIBRARY_SECTION_INFO: Record<VideoLibrarySection, { label: st
   main: {
     label: "Home screen",
     description: "Every video — filter, play, and open one to edit it.",
+  },
+  favorites: {
+    label: "Favorites",
+    description: "The household's favourite videos, newest first, each with a note.",
+  },
+  albums: {
+    label: "Albums",
+    description: "Named, ordered sets of videos — open one to watch or rearrange it.",
   },
   intake: {
     label: "Intake",
@@ -102,6 +155,9 @@ export const VIDEO_LIBRARY_SECTION_INFO: Record<VideoLibrarySection, { label: st
  */
 export const VIDEO_LIBRARY_SECTION_ICONS: Record<VideoLibrarySection, TreeIconConcept> = {
   main: "grid",
+  // The same two marks Picture Gallery's Favorites and Albums rows draw.
+  favorites: "heart-filled",
+  albums: "album",
   // `upload` — files arriving to be taken in, which is what the intake folder holds.
   intake: "upload",
   // The same three marks the Document Library's matching rows draw.
@@ -121,9 +177,16 @@ export function videoLibrarySectionHref(section: VideoLibrarySection): string {
   return section === "main" ? BASE_PATH : `${BASE_PATH}/${section}`;
 }
 
-/** The New Video form for one intake file. */
-export function videoLibraryNewHref(intakeFileName: string): string {
-  return `${BASE_PATH}/new?file=${encodeURIComponent(intakeFileName)}`;
+/** The New Video form for one or more intake files — one `?file=` per part, in play order. */
+export function videoLibraryNewHref(intakeFileNames: string | readonly string[]): string {
+  const names = typeof intakeFileNames === "string" ? [intakeFileNames] : intakeFileNames;
+  const query = names.map((name) => `file=${encodeURIComponent(name)}`).join("&");
+  return `${BASE_PATH}/new?${query}`;
+}
+
+/** One album, opened on the Albums screen. */
+export function videoLibraryAlbumHref(albumId: number): string {
+  return `${BASE_PATH}/albums?album=${albumId}`;
 }
 
 /** The editor for a filed video. `?edit=` is the param every editor route here shares. */

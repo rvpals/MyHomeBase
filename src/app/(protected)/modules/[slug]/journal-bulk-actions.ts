@@ -348,6 +348,11 @@ export interface MergeDraftResult {
    * which never lists a locked entry; the Entries grid can show one.
    */
   skippedLockedCount?: number;
+  /**
+   * Save the merged entry locked: true only when `includeLocked` let a locked
+   * entry into the draft (the Calendar), so settled writing stays settled.
+   */
+  lockMerged?: boolean;
 }
 
 /**
@@ -366,16 +371,23 @@ export interface MergeDraftResult {
  * any writing.
  *
  * Ids that no longer exist are skipped, and locked entries are skipped and
- * counted (`splitMergeSources`). An encrypted source makes `mergeEntryDraft`
- * throw, which comes back as the error.
+ * counted (`splitMergeSources`) — unless `includeLocked` is set, which only the
+ * Calendar does. An encrypted source makes `mergeEntryDraft` throw, which comes
+ * back as the error.
  */
-export async function buildJournalMergeDraftAction(ids: number[]): Promise<MergeDraftResult> {
+export async function buildJournalMergeDraftAction(
+  ids: number[],
+  options: { includeLocked?: boolean } = {},
+): Promise<MergeDraftResult> {
   await requireModuleAccess(ACCESS_MODULE_SLUG);
   try {
     const found = ids
       .map((id) => getEntry(deps.journalRepo, id))
       .filter((entry): entry is JournalEntry => entry !== undefined);
-    const { sources, lockedCount } = splitMergeSources(found);
+    const { sources, lockedCount, lockMerged } = splitMergeSources(found, {
+      // Strict: an action is a public POST endpoint, so only a real `true` opts in.
+      includeLocked: options?.includeLocked === true,
+    });
     if (sources.length === 0) {
       return {
         ok: false,
@@ -391,6 +403,7 @@ export async function buildJournalMergeDraftAction(ids: number[]): Promise<Merge
       mergedCount: sources.length,
       mergedIds: sources.map((entry) => entry.id),
       skippedLockedCount: lockedCount,
+      lockMerged,
     };
   } catch (error) {
     return toErrorResult(error, "Failed to build the merged entry.");

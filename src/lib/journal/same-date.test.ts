@@ -429,7 +429,40 @@ describe("splitMergeSources", () => {
   });
 
   it("returns empty results for an empty selection", () => {
-    expect(splitMergeSources([])).toEqual({ sources: [], lockedCount: 0 });
+    expect(splitMergeSources([])).toEqual({ sources: [], lockedCount: 0, lockMerged: false });
+  });
+
+  it("never asks for a locked result when locked entries are left out", () => {
+    const { lockMerged } = splitMergeSources([entry({ id: 1, isLocked: true }), entry({ id: 2 })]);
+    expect(lockMerged).toBe(false);
+  });
+
+  describe("with includeLocked (the Calendar)", () => {
+    it("keeps locked entries as sources and asks for the merged entry to be locked", () => {
+      const result = splitMergeSources(
+        [entry({ id: 1, isLocked: true }), entry({ id: 2 }), entry({ id: 3, isLocked: true })],
+        { includeLocked: true },
+      );
+      expect(result.sources.map((e) => e.id)).toEqual([1, 2, 3]);
+      expect(result.lockedCount).toBe(0);
+      expect(result.lockMerged).toBe(true);
+    });
+
+    it("merges an all-locked selection rather than refusing it", () => {
+      const result = splitMergeSources(
+        [entry({ id: 1, isLocked: true }), entry({ id: 2, isLocked: true })],
+        { includeLocked: true },
+      );
+      expect(result.sources.map((e) => e.id)).toEqual([1, 2]);
+      expect(result.lockMerged).toBe(true);
+    });
+
+    it("leaves the merged entry unlocked when no source was locked", () => {
+      const result = splitMergeSources([entry({ id: 1 }), entry({ id: 2 })], {
+        includeLocked: true,
+      });
+      expect(result.lockMerged).toBe(false);
+    });
   });
 });
 

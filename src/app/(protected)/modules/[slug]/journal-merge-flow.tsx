@@ -44,6 +44,8 @@ export interface PendingMerge {
   sourceCount: number;
   /** Locked entries the action left out. Shown in the dialog, never merged. */
   skippedLockedCount: number;
+  /** A locked entry went in (Calendar only), so the merged entry saves locked. */
+  lockMerged: boolean;
   clearSelection: () => void;
 }
 
@@ -95,6 +97,12 @@ export interface UseJournalMergeOptions {
    * Delete — or any other bulk action — can run on them next.
    */
   keepSelection?: boolean;
+  /**
+   * Let locked entries into the merge. Only the Calendar sets it: the merged
+   * entry then saves locked, and the locked originals are offered to the
+   * cleanup's delete like any other.
+   */
+  includeLocked?: boolean;
 }
 
 /**
@@ -112,6 +120,7 @@ export function useJournalMerge({
   setNotice,
   setBusy,
   keepSelection = false,
+  includeLocked = false,
 }: UseJournalMergeOptions) {
   const [merge, setMerge] = useState<PendingMerge | undefined>(undefined);
   const [cleanup, setCleanup] = useState<PendingMergeCleanup | undefined>(undefined);
@@ -121,7 +130,10 @@ export function useJournalMerge({
     setBusy(true);
     setError(undefined);
     try {
-      const result = await buildJournalMergeDraftAction(rows.map((row) => row.id));
+      const result = await buildJournalMergeDraftAction(
+        rows.map((row) => row.id),
+        { includeLocked },
+      );
       if (!result.ok || !result.draft) {
         setError(result.error ?? "Failed to build the merged entry.");
         return;
@@ -133,6 +145,7 @@ export function useJournalMerge({
         sourceIds,
         sourceCount: result.mergedCount ?? sourceIds.length,
         skippedLockedCount: result.skippedLockedCount ?? 0,
+        lockMerged: result.lockMerged ?? false,
         clearSelection,
       });
     } finally {
@@ -228,6 +241,9 @@ export function JournalMergeDialogs({
               ? ` ${merge.skippedLockedCount} locked ${plural(merge.skippedLockedCount)} ` +
                 `you ticked ${merge.skippedLockedCount === 1 ? "was" : "were"} left out, ` +
                 "because locked entries can't be merged."
+              : "") +
+            (merge.lockMerged
+              ? " Some of these entries are locked, so the merged entry will be saved locked too."
               : "")
           }
           size="lg"
@@ -243,6 +259,9 @@ export function JournalMergeDialogs({
             // No Lock or Encrypt on a merge draft: locking blocks the edit the
             // dialog exists for, and encrypting has no undo.
             allowSealing={false}
+            // …but a merge that took in a locked entry saves locked, so
+            // settled writing stays settled (Calendar only).
+            initialSaveLocked={merge.lockMerged}
             onClose={onMergeClose}
             categoryOptions={formOptions.categoryOptions}
             tagOptions={formOptions.tagOptions}

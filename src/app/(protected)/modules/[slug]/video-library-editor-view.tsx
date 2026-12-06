@@ -8,11 +8,11 @@ import { CollapsibleCard } from "@/components/collapsible-card";
 import { FileDropzone } from "@/components/file-dropzone";
 import { notifyResult, notifySuccess, notifyWarning } from "@/components/toast-notify";
 import { TokenPicker } from "@/components/token-picker";
+import { TreeIcon } from "@/components/tree-icons";
 import { IMAGE_UPLOAD_MIME_TYPES, type ImageUploadInput } from "@/lib/shared/image-upload";
 import { formatBytes } from "@/lib/system-info/format-bytes";
 import { videoStreamUrl } from "@/lib/video/stream";
 // Pure leaves, not the barrel — see the note in video-library-main-view.tsx.
-import { libraryPathFor } from "@/lib/video-library/library-layout";
 import { applyVideoPrefillTemplate, type VideoPrefillTemplate } from "@/lib/video-library/prefill";
 import {
   VIDEO_LANGUAGES,
@@ -22,29 +22,43 @@ import {
   parseDuration,
   type VideoLanguage,
 } from "@/lib/video-library/schema";
-import type { IntakePrefill, Video, VideoScreenshot, VideoTaxonomyItem } from "@/lib/video-library/types";
+import type {
+  IntakeFile,
+  IntakePartPrefill,
+  IntakePrefill,
+  Video,
+  VideoAlbumSummary,
+  VideoScreenshot,
+  VideoTaxonomyItem,
+} from "@/lib/video-library/types";
 import { PAGE_CONTAINER } from "../../page-container";
 import {
   addScreenshotAction,
   clearThumbnailAction,
   fileVideoAction,
+  inspectIntakePartsAction,
+  setFavoriteAction,
   removeScreenshotAction,
   setThumbnailAction,
   updateVideoAction,
   type ActionResult,
 } from "./video-library-actions";
+import { VideoLibraryAlbumDialog } from "./video-library-album-dialog";
+import { NewPartsPanel, VideoPartsPanel } from "./video-library-parts-panel";
 import { videoLibraryEditHref, videoLibrarySectionHref } from "./video-library-sections";
 
 // The Video Library's form, in two modes:
 //
-// - **New** (`new?file=<intake name>`): files one intake .mp4. Starts from what the
-//   server could work out (length from the header; code, title and VR from the name),
-//   shows where the file will land, and takes the thumbnail and up to three
-//   screenshots (uploaded, or grabbed from the intake file). Those are held in the
-//   browser: on save the file is moved and the entry written first, then the pictures
-//   are saved to it — they need an entry to hang from — and Edit opens.
-// - **Edit** (`edit?edit=<id>`): the same fields, plus the thumbnail, up to three
-//   screenshots, and a frame grabber that turns the paused frame into either.
+// - **New** (`new?file=<a>&file=<b>`): files one or more intake .mp4s as one video —
+//   several files are its parts, reorderable before filing. Starts from what the server
+//   could work out (lengths from the headers; code, title and VR from the names), shows
+//   where each part will land, and takes the thumbnail and up to three screenshots
+//   (uploaded, or grabbed from an intake part). Those are held in the browser: on save
+//   the files are moved and the entry written first, then the pictures are saved to it
+//   — they need an entry to hang from — and Edit opens.
+// - **Edit** (`edit?edit=<id>`): the same fields; the parts (reorder, remove — which
+//   deletes the file — and add from intake); the thumbnail, up to three screenshots, and
+//   a frame grabber that turns a paused frame of any part into either.
 //
 // Narrow: the two columns stack (`max-lg:grid-cols-1`); nothing else changes.
 
@@ -97,25 +111,34 @@ function readFileAsBase64(file: File): Promise<string> {
 export function VideoLibraryEditorView({
   prefill,
   prefillTemplates = [],
+  intakePaths = {},
   video,
   screenshots = [],
-  playPath,
+  partPaths = [],
+  intakeFiles = [],
+  albums = [],
   libraryFolder,
   categories,
   tags,
 }: {
-  /** New mode: what the server worked out about the intake file. */
+  /** New mode: what the server worked out about the intake file(s). */
   prefill?: IntakePrefill;
   /** New mode: the enabled prefill templates, for the picker at the top. */
   prefillTemplates?: VideoPrefillTemplate[];
+  /** New mode: each intake part's full server path, by file name, for the frame grabber. */
+  intakePaths?: Record<string, string>;
   /** Edit mode: the filed video. */
   video?: Video;
   screenshots?: VideoScreenshot[];
+  /** Edit mode: each part's full server path, in play order. Empty when unplayable. */
+  partPaths?: string[];
   /**
-   * The file's full server path, for the frame grabber: the library file on Edit, the
-   * intake file on New. `""` when unplayable.
+   * The files waiting in the intake folder: on New, the "other files" a reader can tick
+   * as more parts; on Edit, "Add parts from intake".
    */
-  playPath?: string;
+  intakeFiles?: IntakeFile[];
+  /** Edit mode: every album, for "Add to album…". */
+  albums?: VideoAlbumSummary[];
   libraryFolder: string;
   categories: VideoTaxonomyItem[];
   tags: VideoTaxonomyItem[];
@@ -142,9 +165,60 @@ export function VideoLibraryEditorView({
   // New mode: pictures chosen before the video exists, saved right after it is filed.
   const [pendingThumbnail, setPendingThumbnail] = useState<ImageUploadInput>();
   const [pendingScreenshots, setPendingScreenshots] = useState<ImageUploadInput[]>([]);
+  // New mode: the parts the reader has picked (with what their headers said), and their
+  // play order — both changeable before filing, without leaving the form.
+  const [parts, setParts] = useState<IntakePartPrefill[]>(prefill?.parts ?? []);
+  const [partOrder, setPartOrder] = useState<string[]>(prefill?.parts.map((part) => part.fileName) ?? []);
+  /** Whether the reader typed a length — then adding or dropping a part leaves it alone. */
+  const [isLengthEdited, setIsLengthEdited] = useState(false);
+  const [isReadingPart, setIsReadingPart] = useState(false);
+
+  /** The length box follows the parts' total until the reader types their own. */
+  function followTotal(nextParts: IntakePartPrefill[], nextOrder: string[]) {
+    if (isLengthEdited) return;
+    const total = nextParts
+      .filter((part) => nextOrder.includes(part.fileName))
+      .reduce((sum, part) => sum + part.durationSeconds, 0);
+    setDurationText(formatDuration(total).replace("—", ""));
+  }
+
+  /** Ticks another intake file as the next part: reads its header, then appends it. */
+  async function addPart(fileName: string) {
+    if (partOrder.includes(fileName)) return;
+    setError(undefined);
+    setIsReadingPart(true);
+    const result = await inspectIntakePartsAction([fileName]);
+    setIsReadingPart(false);
+    if (!result.ok || !result.parts) {
+      setError(result.error ?? `Could not read ${fileName}.`);
+      return;
+    }
+    const nextParts = [...parts.filter((part) => part.fileName !== fileName), ...result.parts];
+    const nextOrder = [...partOrder, fileName];
+    setParts(nextParts);
+    setPartOrder(nextOrder);
+    followTotal(nextParts, nextOrder);
+  }
+
+  /** Drops a picked part from this filing. The file stays in the intake folder. */
+  function dropPart(fileName: string) {
+    const nextOrder = partOrder.filter((name) => name !== fileName);
+    setPartOrder(nextOrder);
+    followTotal(parts, nextOrder);
+  }
 
   const durationSeconds = parseDuration(durationText);
   const trimmedCode = videoCode.trim().toUpperCase();
+
+  // What the frame grabber can play: the intake parts before filing, the library parts after.
+  const frameSources: FrameSource[] = video
+    ? partPaths.map((path, index) => ({ label: video.files.length > 1 ? `Part ${index + 1}` : "The video", path }))
+    : partOrder
+        .map((fileName, index) => ({
+          label: partOrder.length > 1 ? `Part ${index + 1} — ${fileName}` : fileName,
+          path: intakePaths[fileName] ?? "",
+        }))
+        .filter((source) => source.path !== "");
 
   /** Applies a template by the library's own rule: fill blanks, set language and flags. */
   function applyTemplate(id: string) {
@@ -198,8 +272,8 @@ export function VideoLibraryEditorView({
       if (!prefill) return;
       // Moving a multi-GB file is a rename on one volume — instant — but a copy across
       // volumes is not, so the overlay says what is happening rather than freezing.
-      setBusyMessage("Moving the file into the library…");
-      const result = await fileVideoAction({ intakeFileName: prefill.fileName, ...fields });
+      setBusyMessage(partOrder.length > 1 ? `Moving ${partOrder.length} files into the library…` : "Moving the file into the library…");
+      const result = await fileVideoAction({ intakeFileNames: partOrder, ...fields });
       if (!result.ok || result.id === undefined) {
         setBusyMessage(undefined);
         notifyResult(result, "Video filed", "file the video");
@@ -267,7 +341,10 @@ export function VideoLibraryEditorView({
                 className={INPUT_CLASS}
                 value={durationText}
                 placeholder="1:30:05"
-                onChange={(event) => setDurationText(event.target.value)}
+                onChange={(event) => {
+                  setDurationText(event.target.value);
+                  setIsLengthEdited(true);
+                }}
               />
               {durationSeconds === undefined && <span className="text-xs text-ink">Not a length this can read.</span>}
             </label>
@@ -343,20 +420,36 @@ export function VideoLibraryEditorView({
         </div>
 
         <div className="flex flex-col gap-4">
-          <FileFacts
-            prefill={prefill}
-            video={video}
-            libraryFolder={libraryFolder}
-            destination={prefill ? libraryPathFor(trimmedCode, prefill.fileName) : undefined}
-          />
+          {prefill && !video && (
+            <NewPartsPanel
+              parts={parts}
+              order={partOrder}
+              onOrderChange={setPartOrder}
+              intakeFiles={intakeFiles}
+              onAdd={(fileName) => void addPart(fileName)}
+              onDrop={dropPart}
+              videoCode={trimmedCode}
+              libraryFolder={libraryFolder}
+              disabled={isPending || isReadingPart}
+            />
+          )}
+          {video && <EditCollections video={video} albums={albums} disabled={isPending} />}
           {video && (
-            <VideoImages video={video} screenshots={screenshots} playPath={playPath ?? ""} disabled={isPending} />
+            <VideoPartsPanel video={video} intakeFiles={intakeFiles} disabled={isPending} />
+          )}
+          {video && (
+            <VideoImages
+              video={video}
+              screenshots={screenshots}
+              frameSources={frameSources}
+              disabled={isPending}
+            />
           )}
           {!video && prefill && (
             <PendingImages
               thumbnail={pendingThumbnail}
               screenshots={pendingScreenshots}
-              playPath={playPath ?? ""}
+              frameSources={frameSources}
               isVr={isVr}
               disabled={isPending}
               onThumbnailChange={setPendingThumbnail}
@@ -375,7 +468,9 @@ export function VideoLibraryEditorView({
       <div className="mt-6 flex flex-wrap gap-2">
         <Button
           variant="primary"
-          disabled={isPending || title.trim() === "" || durationSeconds === undefined}
+          disabled={
+            isPending || isReadingPart || title.trim() === "" || durationSeconds === undefined || (!isEditing && partOrder.length === 0)
+          }
           onClick={save}
         >
           {isEditing ? "Save changes" : "File video"}
@@ -403,7 +498,7 @@ export function VideoLibraryEditorView({
 function PendingImages({
   thumbnail,
   screenshots,
-  playPath,
+  frameSources,
   isVr,
   disabled,
   onThumbnailChange,
@@ -411,15 +506,14 @@ function PendingImages({
 }: {
   thumbnail?: ImageUploadInput;
   screenshots: ImageUploadInput[];
-  /** The intake file's full server path, for the frame grabber. `""` when unplayable. */
-  playPath: string;
+  /** The intake parts the frame grabber can play. Empty when none is playable. */
+  frameSources: FrameSource[];
   isVr: boolean;
   disabled: boolean;
   onThumbnailChange: (image: ImageUploadInput | undefined) => void;
   onScreenshotsChange: (images: ImageUploadInput[]) => void;
 }) {
   const [error, setError] = useState<string>();
-  const videoRef = useRef<HTMLVideoElement>(null);
   const screenshotsFull = screenshots.length >= VIDEO_MAX_SCREENSHOTS;
 
   async function fromFile(file: File): Promise<ImageUploadInput | undefined> {
@@ -430,16 +524,6 @@ function PendingImages({
       setError(caught instanceof Error ? caught.message : "Could not read that image.");
       return undefined;
     }
-  }
-
-  function grab(): ImageUploadInput | undefined {
-    setError(undefined);
-    const grabbed = grabVideoFrame(videoRef.current);
-    if ("error" in grabbed) {
-      setError(grabbed.error);
-      return undefined;
-    }
-    return grabbed;
   }
 
   return (
@@ -518,51 +602,18 @@ function PendingImages({
         </div>
       </CollapsibleCard>
 
-      {playPath !== "" && (
-        <CollapsibleCard title="Use a frame from the video" defaultOpen>
-          <div className="flex flex-col gap-3">
-            <p className="text-xs text-muted">
-              Play or scrub to the frame you want, pause, then use it.
-              {isVr && " A VR video shows its raw frame here — both eyes, unwarped."}
-            </p>
-            <video
-              ref={videoRef}
-              src={videoStreamUrl(playPath)}
-              controls
-              preload="metadata"
-              playsInline
-              className="w-full rounded border border-line bg-black"
-            />
-            <div className="flex flex-wrap gap-2">
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={disabled}
-                onClick={() => {
-                  const image = grab();
-                  if (image) onThumbnailChange(image);
-                }}
-              >
-                Use frame as thumbnail
-              </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={disabled || screenshotsFull}
-                onClick={() => {
-                  const image = grab();
-                  if (image) onScreenshotsChange([...screenshots, image]);
-                }}
-              >
-                Add frame as screenshot
-              </Button>
-            </div>
-          </div>
-        </CollapsibleCard>
-      )}
+      <FrameGrabber
+        sources={frameSources}
+        isVr={isVr}
+        disabled={disabled}
+        screenshotsFull={screenshotsFull}
+        onError={setError}
+        onUseAsThumbnail={(image) => onThumbnailChange(image)}
+        onAddAsScreenshot={(image) => onScreenshotsChange([...screenshots, image])}
+      />
 
       {(thumbnail || screenshots.length > 0) && (
-        <p className="text-xs text-muted">These are saved when you press File video, after the file is moved.</p>
+        <p className="text-xs text-muted">These are saved when you press File video, after the files are moved.</p>
       )}
       {error && (
         <p role="alert" className="rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink">
@@ -573,57 +624,151 @@ function PendingImages({
   );
 }
 
-/** The read-only facts about the file: where it is (or will go), its size and name. */
-function FileFacts({
-  prefill,
+/** Edit's ♡ toggle and "Add to album…" (migration 0196), saved at once like the pictures. */
+function EditCollections({
   video,
-  libraryFolder,
-  destination,
+  albums,
+  disabled,
 }: {
-  prefill?: IntakePrefill;
-  video?: Video;
-  libraryFolder: string;
-  destination?: string;
+  video: Video;
+  albums: VideoAlbumSummary[];
+  disabled: boolean;
 }) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const [isAlbumDialogOpen, setIsAlbumDialogOpen] = useState(false);
+
+  function toggleFavorite() {
+    startTransition(async () => {
+      const result = await setFavoriteAction([video.id], !video.isFavorite);
+      notifyResult(result, video.isFavorite ? "Removed from Favorites" : "Added to Favorites", "change the favourites");
+      if (result.ok) router.refresh();
+    });
+  }
+
   return (
-    <div className="flex flex-col gap-2 rounded-md border border-line bg-paper px-3 py-2 text-sm">
-      {prefill && (
-        <>
-          <Fact label="Intake file" value={prefill.fileName} />
-          <Fact label="Size" value={formatBytes(prefill.byteSize)} />
-          <Fact
-            label="Will be filed as"
-            value={libraryFolder === "" ? "— no library folder is set" : destination ?? ""}
-          />
-          <p className="text-xs text-muted">
-            Grouped by the video ID&apos;s prefix and named after it; no ID (or no clear prefix) files to MISC under
-            the original name. The location is fixed once filed — changing the ID later does not move the file.
-          </p>
-          {prefill.problems.length > 0 && (
-            <p className="text-xs text-ink">
-              The length could not be read from the file ({prefill.problems.join(" ")}). Type it in if you know it.
-            </p>
-          )}
-        </>
-      )}
-      {video && (
-        <>
-          <Fact label="File" value={video.relativePath} />
-          <Fact label="Original name" value={video.originalFileName} />
-          <Fact label="Size" value={formatBytes(video.fileSizeBytes)} />
-          <Fact label="Filed" value={video.createdAt.slice(0, 16)} />
-        </>
+    <div className="flex flex-wrap items-center gap-2">
+      <Button size="sm" variant="secondary" disabled={disabled || isPending} onClick={toggleFavorite}>
+        {/* A state glyph: a bare TreeIcon, outline vs solid. */}
+        <TreeIcon name={video.isFavorite ? "heart-filled" : "heart"} className={`mr-1.5 h-4 w-4 ${video.isFavorite ? "text-brass-dark" : ""}`} />
+        {video.isFavorite ? "In Favorites" : "Add to Favorites"}
+      </Button>
+      <Button size="sm" variant="secondary" disabled={disabled} onClick={() => setIsAlbumDialogOpen(true)}>
+        Add to album…
+      </Button>
+      {isAlbumDialogOpen && (
+        <VideoLibraryAlbumDialog
+          videoIds={[video.id]}
+          subject={video.title}
+          albums={albums}
+          onClose={() => setIsAlbumDialogOpen(false)}
+        />
       )}
     </div>
   );
 }
 
-function Fact({ label, value }: { label: string; value: string }) {
+/** One file the frame grabber can play. */
+export interface FrameSource {
+  label: string;
+  /** Full server path. */
+  path: string;
+}
+
+/**
+ * "Use a frame from the video": a plain `<video>` of one part (a picker when there are
+ * several), and two buttons that turn the paused frame into the thumbnail or a
+ * screenshot. Shared by New (intake parts) and Edit (library parts); what happens to the
+ * grabbed picture is the caller's.
+ */
+function FrameGrabber({
+  sources,
+  isVr,
+  disabled,
+  screenshotsFull,
+  onError,
+  onUseAsThumbnail,
+  onAddAsScreenshot,
+}: {
+  sources: FrameSource[];
+  isVr: boolean;
+  disabled: boolean;
+  screenshotsFull: boolean;
+  onError: (message: string | undefined) => void;
+  onUseAsThumbnail: (image: ImageUploadInput) => void;
+  onAddAsScreenshot: (image: ImageUploadInput) => void;
+}) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [sourceIndex, setSourceIndex] = useState(0);
+  if (sources.length === 0) return null;
+  const source = sources[Math.min(sourceIndex, sources.length - 1)];
+
+  function grab(): ImageUploadInput | undefined {
+    onError(undefined);
+    const grabbed = grabVideoFrame(videoRef.current);
+    if ("error" in grabbed) {
+      onError(grabbed.error);
+      return undefined;
+    }
+    return grabbed;
+  }
+
   return (
-    <div className="flex flex-col">
-      <span className={LABEL_CLASS}>{label}</span>
-      <span className="break-all text-ink">{value}</span>
-    </div>
+    <CollapsibleCard title="Use a frame from the video" defaultOpen>
+      <div className="flex flex-col gap-3">
+        <p className="text-xs text-muted">
+          Play or scrub to the frame you want, pause, then use it.
+          {isVr && " A VR video shows its raw frame here — both eyes, unwarped."}
+        </p>
+        {sources.length > 1 && (
+          <select
+            className={INPUT_CLASS}
+            value={String(sourceIndex)}
+            aria-label="Which part to take a frame from"
+            onChange={(event) => setSourceIndex(Number(event.target.value))}
+          >
+            {sources.map((entry, index) => (
+              <option key={entry.path} value={String(index)}>
+                {entry.label}
+              </option>
+            ))}
+          </select>
+        )}
+        <video
+          key={source.path}
+          ref={videoRef}
+          src={videoStreamUrl(source.path)}
+          controls
+          preload="metadata"
+          playsInline
+          className="w-full rounded border border-line bg-black"
+        />
+        <div className="flex flex-wrap gap-2">
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={disabled}
+            onClick={() => {
+              const image = grab();
+              if (image) onUseAsThumbnail(image);
+            }}
+          >
+            Use frame as thumbnail
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={disabled || screenshotsFull}
+            onClick={() => {
+              const image = grab();
+              if (image) onAddAsScreenshot(image);
+            }}
+          >
+            Add frame as screenshot
+          </Button>
+        </div>
+      </div>
+    </CollapsibleCard>
   );
 }
 
@@ -636,18 +781,18 @@ function Fact({ label, value }: { label: string; value: string }) {
 function VideoImages({
   video,
   screenshots,
-  playPath,
+  frameSources,
   disabled,
 }: {
   video: Video;
   screenshots: VideoScreenshot[];
-  playPath: string;
+  /** The library parts the frame grabber can play. Empty when unplayable. */
+  frameSources: FrameSource[];
   disabled: boolean;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string>();
-  const videoRef = useRef<HTMLVideoElement>(null);
   const busy = disabled || isPending;
   const screenshotsFull = screenshots.length >= VIDEO_MAX_SCREENSHOTS;
 
@@ -671,15 +816,6 @@ function VideoImages({
       setError(caught instanceof Error ? caught.message : "Could not read that image.");
       return undefined;
     }
-  }
-
-  function grabFrame(): ImageUploadInput | undefined {
-    const grabbed = grabVideoFrame(videoRef.current);
-    if ("error" in grabbed) {
-      setError(grabbed.error);
-      return undefined;
-    }
-    return grabbed;
   }
 
   return (
@@ -776,48 +912,15 @@ function VideoImages({
         </div>
       </CollapsibleCard>
 
-      {playPath !== "" && (
-        <CollapsibleCard title="Use a frame from the video" defaultOpen>
-          <div className="flex flex-col gap-3">
-            <p className="text-xs text-muted">
-              Play or scrub to the frame you want, pause, then use it.
-              {video.isVr && " A VR video shows its raw frame here — both eyes, unwarped."}
-            </p>
-            <video
-              ref={videoRef}
-              src={videoStreamUrl(playPath)}
-              controls
-              preload="metadata"
-              playsInline
-              className="w-full rounded border border-line bg-black"
-            />
-            <div className="flex flex-wrap gap-2">
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={busy}
-                onClick={() => {
-                  const image = grabFrame();
-                  if (image) run(() => setThumbnailAction(video.id, image), "Thumbnail saved", "save the thumbnail");
-                }}
-              >
-                Use frame as thumbnail
-              </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={busy || screenshotsFull}
-                onClick={() => {
-                  const image = grabFrame();
-                  if (image) run(() => addScreenshotAction(video.id, image), "Screenshot added", "add the screenshot");
-                }}
-              >
-                Add frame as screenshot
-              </Button>
-            </div>
-          </div>
-        </CollapsibleCard>
-      )}
+      <FrameGrabber
+        sources={frameSources}
+        isVr={video.isVr}
+        disabled={busy}
+        screenshotsFull={screenshotsFull}
+        onError={setError}
+        onUseAsThumbnail={(image) => run(() => setThumbnailAction(video.id, image), "Thumbnail saved", "save the thumbnail")}
+        onAddAsScreenshot={(image) => run(() => addScreenshotAction(video.id, image), "Screenshot added", "add the screenshot")}
+      />
 
       {error && (
         <p role="alert" className="rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink">

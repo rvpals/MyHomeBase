@@ -246,6 +246,9 @@ export function useJournalDaySelection({
     setNotice,
     setBusy: setIsBulkBusy,
     keepSelection,
+    // The Calendar alone merges locked entries: the reader ticks one day's
+    // entries deliberately. The merged entry saves locked if any source was.
+    includeLocked: true,
   });
 
   function toggleEntry(id: number) {

@@ -1542,6 +1542,56 @@ export const ICON_SLOTS: IconSlot[] = [
      once and the shell passes it. The `new` and `edit` routes get no slot — they are
      where the editor opens, not places in the nav.
   --------------------------------------------------------------------------------- */
+  /* The three group headings (Min, 2026-12-05): labels over their sections, slotted
+     because `SectionPanel` derives a slot for a heading node exactly as for a row. */
+  {
+    id: "video_library_section_watch_group",
+    label: "Watch",
+    group: "Video Library sections",
+    where: "Video Library → section panel → the Watch group heading.",
+    defaultConcept: "player",
+    wired: true,
+    namespace: "tree",
+  },
+  {
+    id: "video_library_section_file_group",
+    label: "File",
+    group: "Video Library sections",
+    where: "Video Library → section panel → the File group heading.",
+    // `photo-folder`, not `upload`: the Intake row directly under it wears `upload`.
+    defaultConcept: "photo-folder",
+    wired: true,
+    namespace: "tree",
+  },
+  {
+    id: "video_library_section_manage_group",
+    label: "Manage",
+    group: "Video Library sections",
+    where: "Video Library → section panel → the Manage group heading.",
+    defaultConcept: "sliders",
+    wired: true,
+    namespace: "tree",
+  },
+  {
+    id: "video_library_section_favorites",
+    label: "Favorites",
+    group: "Video Library sections",
+    where: "Video Library → section panel → Favorites (the household's favourite videos).",
+    // The mark Picture Gallery's Favorites row draws.
+    defaultConcept: "heart-filled",
+    wired: true,
+    namespace: "tree",
+  },
+  {
+    id: "video_library_section_albums",
+    label: "Albums",
+    group: "Video Library sections",
+    where: "Video Library → section panel → Albums (named, ordered sets of videos).",
+    // The mark Picture Gallery's Albums row draws.
+    defaultConcept: "album",
+    wired: true,
+    namespace: "tree",
+  },
   {
     id: "video_library_section_main",
     label: "Home screen",

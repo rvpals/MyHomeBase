@@ -1,16 +1,19 @@
 "use client";
 
+import { useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { notifyResult } from "@/components/toast-notify";
+import { TreeIcon } from "@/components/tree-icons";
+import { setFavoriteAction } from "./video-library-actions";
 import { Button } from "@/components/button";
 import { DataGrid, type DataGridColumn } from "@/components/data-grid";
 import { TaxonomyChipRow, TaxonomyIcon } from "@/components/taxonomy-icon";
-import { VideoPlayer } from "@/components/video-player";
 import { UNCATEGORIZED_ID, type TaxonomyTreeCategory } from "@/lib/shared/taxonomy-tree";
 import { formatBytes } from "@/lib/system-info/format-bytes";
-import { guessVrFormatFromName } from "@/lib/video/formats";
 import { VIDEO_LANGUAGE_LABELS, formatDuration } from "@/lib/video-library/schema";
 import type { Video, VideoScreenshot, VideoTaxonomyItem } from "@/lib/video-library/types";
 import { PAGE_CONTAINER } from "../../page-container";
+import { VideoLibraryPlayButtons } from "./video-library-play-buttons";
 import { videoLibraryEditHref } from "./video-library-sections";
 
 // Video Library → Video Tree: categories down the left, the tags in use under the open
@@ -57,7 +60,7 @@ export function VideoLibraryTreeView({
   selectedVideo?: number;
   /** The open video's screenshots — read for that one video only. */
   selectedScreenshots: VideoScreenshot[];
-  playPaths: Record<number, string>;
+  playPaths: Record<number, string[]>;
 }) {
   const router = useRouter();
   const categoryIcons = taxonomyUrls(categories, "categories");
@@ -171,7 +174,7 @@ export function VideoLibraryTreeView({
           <VideoDetail
             video={detail}
             screenshots={selectedScreenshots}
-            playPath={detail ? (playPaths[detail.id] ?? "") : ""}
+            playPaths={detail ? (playPaths[detail.id] ?? []) : []}
             categoryIcons={categoryIcons}
             tagIcons={tagIcons}
           />
@@ -270,17 +273,42 @@ function CategoryTree({
   );
 }
 
+/** ♡ / ♥ for the detail pane — a state glyph, so a bare TreeIcon (outline vs solid). */
+function FavoriteToggle({ videoId, isFavorite, title }: { videoId: number; isFavorite: boolean; title: string }) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const label = isFavorite ? `Remove ${title} from Favorites` : `Add ${title} to Favorites`;
+  return (
+    <Button
+      variant="secondary"
+      disabled={isPending}
+      ariaLabel={label}
+      title={label}
+      onClick={() =>
+        startTransition(async () => {
+          const result = await setFavoriteAction([videoId], !isFavorite);
+          notifyResult(result, isFavorite ? "Removed from Favorites" : "Added to Favorites", "change the favourites");
+          if (result.ok) router.refresh();
+        })
+      }
+    >
+      <TreeIcon name={isFavorite ? "heart-filled" : "heart"} className={`h-4 w-4 ${isFavorite ? "text-brass-dark" : ""}`} />
+    </Button>
+  );
+}
+
 /** The picked video: thumbnail, facts, taxonomy, screenshots, Play and Edit. */
 function VideoDetail({
   video,
   screenshots,
-  playPath,
+  playPaths,
   categoryIcons,
   tagIcons,
 }: {
   video?: Video;
   screenshots: VideoScreenshot[];
-  playPath: string;
+  /** Each part's full server path, in play order. */
+  playPaths: string[];
   categoryIcons: Map<string, string>;
   tagIcons: Map<string, string>;
 }) {
@@ -320,13 +348,8 @@ function VideoDetail({
           <TaxonomyChipRow items={video.categories.map((name) => ({ name, url: categoryIcons.get(name.toLowerCase()) }))} />
           <TaxonomyChipRow items={video.tags.map((name) => ({ name, url: tagIcons.get(name.toLowerCase()) }))} />
           <div className="mt-1 flex flex-wrap gap-2">
-            {playPath !== "" && (
-              <VideoPlayer
-                file={playPath}
-                mode={video.isVr ? guessVrFormatFromName(video.originalFileName) : "flat"}
-                label={video.isVr ? "▶ Play in VR" : "▶ Play"}
-              />
-            )}
+            <VideoLibraryPlayButtons video={video} playPaths={playPaths} />
+            <FavoriteToggle videoId={video.id} isFavorite={video.isFavorite} title={video.title} />
             <Button variant="secondary" href={videoLibraryEditHref(video.id)}>
               Edit
             </Button>

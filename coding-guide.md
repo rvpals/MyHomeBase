@@ -25,7 +25,7 @@ module is obvious from the name alone. New tables must follow this.
 | `hsh_` | Household | `hsh_recipes`, `hsh_recipe_tags`, `hsh_hsa_expenses`, `hsh_hsa_cards` |
 | `clp_` | Clips | `clp_clips`, `clp_categories`, `clp_tags`, `clp_clip_categories`, `clp_clip_tags`, `clp_clip_images`, `clp_clip_links` |
 | `doc_` | Document Library | `doc_documents`, `doc_attachments`, `doc_categories`, `doc_tags`, `doc_document_categories`, `doc_document_tags`, `doc_recycled_documents`, `doc_recycled_attachments`, `doc_recycled_document_categories`, `doc_recycled_document_tags` |
-| `vid_` | Video Library | `vid_videos`, `vid_video_screenshots`, `vid_categories`, `vid_tags`, `vid_video_categories`, `vid_video_tags`, `vid_recycled_videos`, `vid_recycled_video_screenshots`, `vid_recycled_video_categories`, `vid_recycled_video_tags`, `vid_prefill_templates` |
+| `vid_` | Video Library | `vid_videos`, `vid_video_files`, `vid_video_screenshots`, `vid_albums`, `vid_album_videos`, `vid_favorite_videos`, `vid_categories`, `vid_tags`, `vid_video_categories`, `vid_video_tags`, `vid_recycled_videos`, `vid_recycled_video_files`, `vid_recycled_video_screenshots`, `vid_recycled_video_categories`, `vid_recycled_video_tags`, `vid_prefill_templates` |
 | `cod_` | Code Library | `cod_snippets`, `cod_categories`, `cod_tags`, `cod_snippet_categories`, `cod_snippet_tags`, `cod_recycled_snippets`, `cod_recycled_snippet_categories`, `cod_recycled_snippet_tags` |
 
 **Attendance became Classroom in migration 0143**, and the prefix moved `att_` -> `cls_`

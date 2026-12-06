@@ -1,54 +1,32 @@
 import { describe, expect, it } from "vitest";
 import { groupPossibleDuplicates, reviewVideoLibrary } from "./review";
 import { LIBRARY, fakeFiles } from "./test-fakes";
-import type { Video } from "./types";
-
-function video(id: number, fileSizeBytes: number, durationSeconds: number): Video {
-  return {
-    id,
-    videoCode: "",
-    title: `Video ${id}`,
-    description: "",
-    durationSeconds,
-    isVr: false,
-    originalFileName: `${id}.mp4`,
-    relativePath: `MISC/${id}.mp4`,
-    fileSizeBytes,
-    language: "japanese",
-    hasCaptions: false,
-    hasThumbnail: false,
-    categories: [],
-    tags: [],
-    createdBy: null,
-    createdAt: "",
-    updatedAt: "",
-  };
-}
+import { testVideo } from "./test-videos";
 
 describe("groupPossibleDuplicates", () => {
-  it("groups same size and same length, and never matches an unknown length", () => {
+  it("groups files with the same size and length — across videos — and never an unknown length", () => {
     const groups = groupPossibleDuplicates([
-      video(1, 1000, 60),
-      video(2, 1000, 60),
-      video(3, 1000, 61),
-      video(4, 500, 0),
-      video(5, 500, 0),
+      testVideo(1, { parts: [{ fileSizeBytes: 1000, durationSeconds: 60 }, { fileSizeBytes: 7, durationSeconds: 7 }] }),
+      testVideo(2, { parts: [{ fileSizeBytes: 1000, durationSeconds: 60 }] }),
+      testVideo(3, { parts: [{ fileSizeBytes: 1000, durationSeconds: 61 }] }),
+      testVideo(4, { parts: [{ fileSizeBytes: 500, durationSeconds: 0 }] }),
+      testVideo(5, { parts: [{ fileSizeBytes: 500, durationSeconds: 0 }] }),
     ]);
-    expect(groups.map((group) => group.map((entry) => entry.id))).toEqual([[1, 2]]);
+    expect(groups.map((group) => group.map((entry) => entry.video.id))).toEqual([[1, 2]]);
   });
 });
 
 describe("reviewVideoLibrary", () => {
-  it("reports entries whose file is gone", async () => {
+  it("reports each part whose file is gone, naming its video", async () => {
     const files = fakeFiles();
-    files.store.put(LIBRARY, "MISC/1.mp4");
-    const review = await reviewVideoLibrary([video(1, 10, 1), video(2, 20, 2)], files);
-    expect(review.missingFiles.map((entry) => entry.id)).toEqual([2]);
+    files.store.put(LIBRARY, "MISC/1-1.mp4");
+    const review = await reviewVideoLibrary([testVideo(1, { parts: [{}, {}] })], files);
+    expect(review.missingFiles.map((entry) => [entry.video.id, entry.file.partNumber])).toEqual([[1, 2]]);
     expect(review.isLibraryConfigured).toBe(true);
   });
 
   it("skips the file check with no library folder, and says so", async () => {
-    const review = await reviewVideoLibrary([video(1, 10, 1)], { ...fakeFiles(), libraryRoot: "" });
+    const review = await reviewVideoLibrary([testVideo(1)], { ...fakeFiles(), libraryRoot: "" });
     expect(review).toMatchObject({ missingFiles: [], isLibraryConfigured: false });
   });
 });

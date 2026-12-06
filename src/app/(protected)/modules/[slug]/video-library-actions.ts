@@ -13,7 +13,20 @@ import { revalidatePath } from "next/cache";
 import { SESSION_COOKIE_NAME, getCurrentUser } from "@/lib/auth";
 import type { ImageUploadInput } from "@/lib/shared/image-upload";
 import {
+  addVideoPartsFromIntake,
   addVideoScreenshot,
+  addVideosToAlbum,
+  albumIdsContainingVideo,
+  deleteVideoAlbum,
+  removeVideosFromAlbum,
+  reorderAlbumVideos,
+  saveVideoAlbum,
+  setFavoriteVideoNote,
+  setVideosFavorite,
+  type SaveVideoAlbumInput,
+  prefillFromIntake,
+  removeVideoPart,
+  reorderVideoParts,
   clearCategoryIcon,
   clearTagIcon,
   clearVideoThumbnail,
@@ -39,6 +52,7 @@ import {
   type FileVideoInput,
   type SaveVideoPrefillTemplateInput,
   type FolderListing,
+  type IntakePartPrefill,
   type UpdateVideoInput,
   type VideoFolderKind,
 } from "@/lib/video-library";
@@ -113,13 +127,166 @@ export async function deleteVideoAction(
     refreshModule();
     const message =
       result.outcome === "recycled"
-        ? "Moved to Recycled Videos. The file was left where it is."
+        ? "Moved to Recycled Videos. Its files were left where they are."
         : result.leftBehind.length === 0
-          ? "Deleted, with its file and screenshots."
+          ? "Deleted, with its files and screenshots."
           : `Deleted, but these files could not be removed: ${result.leftBehind.join(", ")}`;
     return { ok: true, message };
   } catch (error) {
     return toErrorResult(error, "Could not delete that video.");
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Favourites and albums (migration 0196) — shared by the household
+// ---------------------------------------------------------------------------
+
+/** ♡ / ♥ on one video, or a bulk selection. */
+export async function setFavoriteAction(videoIds: number[], isFavorite: boolean): Promise<ActionResult> {
+  try {
+    await requireModuleAccess(ACCESS_MODULE_SLUG);
+    setVideosFavorite(deps.videoLibraryRepo, { videoIds, isFavorite });
+    refreshModule();
+    return { ok: true };
+  } catch (error) {
+    return toErrorResult(error, "Could not change the favourites.");
+  }
+}
+
+export async function setFavoriteNoteAction(videoId: number, note: string): Promise<ActionResult> {
+  try {
+    await requireModuleAccess(ACCESS_MODULE_SLUG);
+    setFavoriteVideoNote(deps.videoLibraryRepo, { videoId, note });
+    refreshModule();
+    return { ok: true };
+  } catch (error) {
+    return toErrorResult(error, "Could not save that note.");
+  }
+}
+
+/** Creates (no id) or renames (id) an album. Returns its id, for "create and add". */
+export async function saveAlbumAction(input: SaveVideoAlbumInput): Promise<ActionResult & { id?: number }> {
+  try {
+    await requireModuleAccess(ACCESS_MODULE_SLUG);
+    const album = saveVideoAlbum(deps.videoLibraryRepo, input);
+    refreshModule();
+    return { ok: true, id: album.id };
+  } catch (error) {
+    return toErrorResult(error, "Could not save that album.");
+  }
+}
+
+export async function deleteAlbumAction(albumId: number): Promise<ActionResult> {
+  try {
+    await requireModuleAccess(ACCESS_MODULE_SLUG);
+    deleteVideoAlbum(deps.videoLibraryRepo, albumId);
+    refreshModule();
+    return { ok: true };
+  } catch (error) {
+    return toErrorResult(error, "Could not delete that album.");
+  }
+}
+
+/** The albums one video is in — read when the Add to album dialog opens. */
+export async function albumsContainingAction(videoId: number): Promise<ActionResult & { albumIds?: number[] }> {
+  try {
+    await requireModuleAccess(ACCESS_MODULE_SLUG);
+    return { ok: true, albumIds: albumIdsContainingVideo(deps.videoLibraryRepo, videoId) };
+  } catch (error) {
+    return toErrorResult(error, "Could not read the albums.");
+  }
+}
+
+export async function addToAlbumAction(albumId: number, videoIds: number[]): Promise<ActionResult & { added?: number }> {
+  try {
+    await requireModuleAccess(ACCESS_MODULE_SLUG);
+    const result = addVideosToAlbum(deps.videoLibraryRepo, { albumId, videoIds });
+    refreshModule();
+    return { ok: true, added: result.added };
+  } catch (error) {
+    return toErrorResult(error, "Could not add to that album.");
+  }
+}
+
+export async function removeFromAlbumAction(albumId: number, videoIds: number[]): Promise<ActionResult> {
+  try {
+    await requireModuleAccess(ACCESS_MODULE_SLUG);
+    removeVideosFromAlbum(deps.videoLibraryRepo, { albumId, videoIds });
+    refreshModule();
+    return { ok: true };
+  } catch (error) {
+    return toErrorResult(error, "Could not take that out of the album.");
+  }
+}
+
+export async function reorderAlbumAction(albumId: number, videoIds: number[]): Promise<ActionResult> {
+  try {
+    await requireModuleAccess(ACCESS_MODULE_SLUG);
+    reorderAlbumVideos(deps.videoLibraryRepo, { albumId, videoIds });
+    refreshModule();
+    return { ok: true };
+  } catch (error) {
+    return toErrorResult(error, "Could not reorder the album.");
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Parts (migration 0195)
+// ---------------------------------------------------------------------------
+
+/**
+ * Reads intake files' headers (size, length) for the File a video form, when a reader
+ * ticks another intake file as a part. Read-only: nothing moves until File video.
+ */
+export async function inspectIntakePartsAction(
+  intakeFileNames: string[],
+): Promise<ActionResult & { parts?: IntakePartPrefill[] }> {
+  try {
+    await requireModuleAccess(ACCESS_MODULE_SLUG);
+    const prefill = await prefillFromIntake(videoLibraryFiles(), intakeFileNames);
+    return { ok: true, parts: prefill.parts };
+  } catch (error) {
+    return toErrorResult(error, "Could not read that intake file.");
+  }
+}
+
+export async function addPartsAction(videoId: number, intakeFileNames: string[]): Promise<ActionResult> {
+  try {
+    await requireModuleAccess(ACCESS_MODULE_SLUG);
+    await addVideoPartsFromIntake(deps.videoLibraryRepo, videoLibraryFiles(), { videoId, intakeFileNames });
+    refreshModule();
+    return { ok: true };
+  } catch (error) {
+    return toErrorResult(error, "Could not add those parts.");
+  }
+}
+
+/** Removes one part and DELETES its file — the screen has already warned and asked. */
+export async function removePartAction(fileId: number): Promise<ActionResult & { message?: string }> {
+  try {
+    await requireModuleAccess(ACCESS_MODULE_SLUG);
+    const result = await removeVideoPart(deps.videoLibraryRepo, videoLibraryFiles(), fileId);
+    refreshModule();
+    return {
+      ok: true,
+      message:
+        result.leftBehind.length === 0
+          ? "Part removed and its file deleted."
+          : `Part removed, but its file could not be deleted: ${result.leftBehind.join(", ")}`,
+    };
+  } catch (error) {
+    return toErrorResult(error, "Could not remove that part.");
+  }
+}
+
+export async function reorderPartsAction(videoId: number, fileIds: number[]): Promise<ActionResult> {
+  try {
+    await requireModuleAccess(ACCESS_MODULE_SLUG);
+    reorderVideoParts(deps.videoLibraryRepo, { videoId, fileIds });
+    refreshModule();
+    return { ok: true };
+  } catch (error) {
+    return toErrorResult(error, "Could not reorder the parts.");
   }
 }
 

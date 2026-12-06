@@ -17,7 +17,6 @@ import { useCallback, useRef, useState } from "react";
 import { ModuleIcon } from "./module-icons";
 import { useIconSet } from "./icon-set-context";
 import { useIsCompact } from "./viewport-context";
-import { modulesForLayout } from "@/lib/modules/full-mode-only";
 
 export interface CarouselModule {
   /** Stable key, and the key the image route is addressed by. */
@@ -127,10 +126,7 @@ function ArrowButton({
   );
 }
 
-export function ModuleCarousel({ modules: allModules, initialIndex = 0, className = "" }: ModuleCarouselProps) {
-  const isCompact = useIsCompact();
-  // Full-mode-only modules are not offered in Compact — see `@/lib/modules/full-mode-only`.
-  const modules = modulesForLayout(allModules, (appModule) => appModule.slug, isCompact);
+export function ModuleCarousel({ modules, initialIndex = 0, className = "" }: ModuleCarouselProps) {
   const count = modules.length;
   const [selectedIndex, setSelected] = useState(() =>
     count === 0 ? 0 : Math.min(Math.max(initialIndex, 0), count - 1),
@@ -141,6 +137,7 @@ export function ModuleCarousel({ modules: allModules, initialIndex = 0, classNam
   // second render pass and a cascading-update lint error.
   const selected = count === 0 ? 0 : Math.min(selectedIndex, count - 1);
   const { colorful } = useIconSet();
+  const isCompact = useIsCompact();
   const rings = isCompact ? COMPACT_RING : RING;
   const touchStartX = useRef<number | undefined>(undefined);
 

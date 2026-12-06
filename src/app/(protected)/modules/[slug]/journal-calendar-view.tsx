@@ -416,8 +416,8 @@ function CalendarToolbar({
               <li>Click a title to open that entry on its own screen.</li>
               <li>
                 Tick entries in a day&apos;s list (or Select all) to Merge, Lock, Unlock or
-                Delete them together. Merge skips locked entries; Delete moves them to the
-                recycle bin.
+                Delete them together. Merge includes locked entries, and the merged entry
+                is saved locked if any of them was; Delete moves them to the recycle bin.
               </li>
               <li>
                 Week, 5 Weeks, Month and Year are the ranges; ‹ and › step by whichever one

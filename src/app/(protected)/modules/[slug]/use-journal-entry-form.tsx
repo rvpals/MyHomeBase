@@ -22,7 +22,6 @@ import type { DashboardTextureItem } from "@/lib/dashboard-texture";
 import {
   applyPrefillTemplate,
   applyTaxonomyCombo,
-  describeTaxonomyCombo,
   contentFontFamily,
   contentSizeClass,
   handwritingSizeClass,
@@ -241,6 +240,12 @@ export interface JournalEntryEditorNewProps extends CommonProps {
    * undo. The merged entry can be locked or encrypted from its own page.
    */
   allowSealing?: boolean;
+  /**
+   * Start with Save-locked on. The Calendar's merge sets it when a locked entry
+   * went into the draft; with `allowSealing` off the toggle is hidden, so the
+   * merged entry is written locked.
+   */
+  initialSaveLocked?: boolean;
 }
 
 export interface JournalEntryEditorEditProps extends CommonProps {
@@ -302,7 +307,7 @@ export function useJournalEntryForm(props: JournalEntryEditorProps, options: Jou
   const [isPinned, setIsPinned] = useState(entry?.isPinned ?? false);
   // New only: whether Save writes the entry already locked. A choice about the
   // save that hasn't happened yet, not a lock applied now.
-  const [saveLocked, setSaveLocked] = useState(false);
+  const [saveLocked, setSaveLocked] = useState(newProps?.initialSaveLocked ?? false);
   // Edit only: attached clips. Not part of Save — the field links and unlinks
   // immediately, so Close does not undo it.
   const [clips, setClips] = useState<ClipSummary[]>([]);
@@ -478,22 +483,10 @@ export function useJournalEntryForm(props: JournalEntryEditorProps, options: Jou
   /**
    * Replaces both taxonomy fields with a combo's selection (migration 0177).
    *
-   * The replace itself is lib's `applyTaxonomyCombo`; the **confirmation** is
-   * here, because it is presentation. It is asked only when there is something to
-   * lose — applying a combo to an untagged entry throws nothing away, and a
-   * confirm on every pick would train the reader to dismiss the one that matters.
+   * The replace itself is lib's `applyTaxonomyCombo`. No confirmation: Min asked
+   * (2026-12-05) for a pick to replace the existing categories and tags outright.
    */
   function handlePickCombo(combo: JournalTaxonomyCombo) {
-    const hasExisting = form.categories.length > 0 || form.tags.length > 0;
-    if (
-      hasExisting &&
-      !window.confirm(
-        `Replace this entry's categories and tags with the combo "${combo.name}"?\n\n` +
-          `${describeTaxonomyCombo(combo)}\n\nWhat is there now will be discarded.`,
-      )
-    ) {
-      return;
-    }
     const selection = applyTaxonomyCombo(combo);
     setForm((current) => ({
       ...current,

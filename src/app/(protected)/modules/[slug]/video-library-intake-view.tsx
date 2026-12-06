@@ -3,20 +3,32 @@
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/button";
 import { DataGrid, type DataGridColumn } from "@/components/data-grid";
+import { useIsCompact } from "@/components/viewport-context";
 import { VideoPlayer } from "@/components/video-player";
 import { formatBytes } from "@/lib/system-info/format-bytes";
 import { guessVrFormatFromName } from "@/lib/video/formats";
-import { fileNameLooksVr } from "@/lib/video-library/library-layout";
+import { fileNameLooksVr, siblingPartNames } from "@/lib/video-library/library-layout";
 import type { IntakeFile } from "@/lib/video-library/types";
 import { PAGE_CONTAINER } from "../../page-container";
 import { videoLibraryNewHref } from "./video-library-sections";
 
 // Video Library → Intake: the .mp4 files at the top of the intake folder, newest first.
-// "File it" opens the New Video form for that file; Preview plays it where it sits, so
-// a reader can see what an unnamed drop is before cataloguing it.
+//
+// - "File it" opens the New Video form for that one file.
+// - "File with its N other parts" appears on a file whose name shares a guessed video
+//   code with others (`3DVR-344A.mp4`, `3DVR-344B.mp4`) and opens the form with all of
+//   them, in name order, as one video's parts.
+// - Tick any rows and "File selected as one video" does the same for a hand-picked set.
+// - Preview plays a file where it sits. A VR file has no preview in the Compact layout —
+//   the phone does not play VR (Min, 2026-12-05).
 //
 // Narrow: the grid's compact list layout — name and size on line one, date on line two,
-// the two buttons in the expansion.
+// the buttons in the expansion; the selection bar works the same.
+
+/** Natural name order, so `part2` comes before `part10`. */
+function byName(left: string, right: string): number {
+  return left.localeCompare(right, undefined, { numeric: true, sensitivity: "base" });
+}
 
 export function VideoLibraryIntakeView({
   files,
@@ -34,6 +46,8 @@ export function VideoLibraryIntakeView({
   listError?: string;
 }) {
   const router = useRouter();
+  const isCompact = useIsCompact();
+  const allNames = files.map((file) => file.fileName);
 
   if (intakeFolder === "") {
     return (
@@ -45,34 +59,51 @@ export function VideoLibraryIntakeView({
     );
   }
 
+  /** A link to the form when filing is possible; a real disabled button when not (`Button` ignores `disabled` on a link). */
+  function fileButton(names: string[], label: string) {
+    return isLibraryConfigured ? (
+      <Button size="sm" variant="primary" href={videoLibraryNewHref(names)}>
+        {label}
+      </Button>
+    ) : (
+      <Button size="sm" variant="primary" disabled>
+        {label}
+      </Button>
+    );
+  }
+
   const columns: DataGridColumn<IntakeFile>[] = [
     {
       key: "name",
       compact: "title",
       header: "File",
       value: (row) => row.fileName,
-      render: (row) => (
-        <div className="flex flex-col gap-1">
-          <span className="break-all text-ink">{row.fileName}</span>
-          <div className="flex flex-wrap gap-2">
-            {/* `Button` ignores `disabled` on a link, so an unfileable row gets a real button. */}
-            {isLibraryConfigured ? (
-              <Button size="sm" variant="primary" href={videoLibraryNewHref(row.fileName)}>
-                File it
-              </Button>
-            ) : (
-              <Button size="sm" variant="primary" disabled>
-                File it
-              </Button>
-            )}
-            <VideoPlayer
-              file={previewPaths[row.fileName] ?? ""}
-              mode={fileNameLooksVr(row.fileName) ? guessVrFormatFromName(row.fileName) : "flat"}
-              label="Preview"
-            />
+      render: (row) => {
+        const siblings = siblingPartNames(row.fileName, allNames);
+        const looksVr = fileNameLooksVr(row.fileName);
+        return (
+          <div className="flex flex-col gap-1">
+            <span className="break-all text-ink">{row.fileName}</span>
+            <div className="flex flex-wrap gap-2">
+              {fileButton([row.fileName], "File it")}
+              {siblings.length > 0 &&
+                fileButton(
+                  [row.fileName, ...siblings].sort(byName),
+                  `File with its ${siblings.length} other part${siblings.length === 1 ? "" : "s"}`,
+                )}
+              {looksVr && isCompact ? (
+                <span className="self-center text-xs text-muted">VR — preview in Full mode</span>
+              ) : (
+                <VideoPlayer
+                  file={previewPaths[row.fileName] ?? ""}
+                  mode={looksVr ? guessVrFormatFromName(row.fileName) : "flat"}
+                  label="Preview"
+                />
+              )}
+            </div>
           </div>
-        </div>
-      ),
+        );
+      },
       renderCompact: (row) => <span className="break-all">{row.fileName}</span>,
     },
     {
@@ -96,7 +127,8 @@ export function VideoLibraryIntakeView({
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-muted">
-            Watching <code className="break-all text-ink">{intakeFolder}</code> — top level only.
+            Watching <code className="break-all text-ink">{intakeFolder}</code> — top level only. Tick several files to
+            file them as one video&apos;s parts.
           </p>
           <Button variant="secondary" onClick={() => router.refresh()}>
             Refresh
@@ -123,6 +155,13 @@ export function VideoLibraryIntakeView({
           storageKey="video-library-intake"
           emptyMessage="The intake folder has no .mp4 files at its top level."
           exportFileName="video-intake"
+          enableSelection
+          renderSelectionActions={(selectedRows) =>
+            fileButton(
+              selectedRows.map((row) => row.fileName).sort(byName),
+              selectedRows.length === 1 ? "File selected" : `File ${selectedRows.length} selected as one video`,
+            )
+          }
         />
       </div>
     </div>

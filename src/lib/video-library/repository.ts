@@ -6,6 +6,7 @@ import type { DecodedImage } from "@/lib/shared/image-upload";
 import type {
   ScreenshotWriteData,
   VideoCreateData,
+  VideoFileWriteData,
   VideoLibraryRepository,
   VideoWriteData,
 } from "./ports";
@@ -15,7 +16,15 @@ import {
   type VideoPrefillTemplateWriteData,
 } from "./prefill";
 import { DEFAULT_VIDEO_LANGUAGE, VIDEO_LANGUAGES, type VideoFilterInput, type VideoLanguage } from "./schema";
-import type { RecycledVideo, Video, VideoScreenshot, VideoTaxonomyItem } from "./types";
+import type {
+  RecycledVideo,
+  Video,
+  VideoAlbum,
+  VideoAlbumSummary,
+  VideoFile,
+  VideoScreenshot,
+  VideoTaxonomyItem,
+} from "./types";
 
 interface VideoRow {
   id: number;
@@ -24,12 +33,12 @@ interface VideoRow {
   description: string;
   duration_seconds: number;
   is_vr: number;
-  original_file_name: string;
-  relative_path: string;
+  /** Summed over the parts in the query (migration 0195) — not a column. */
   file_size_bytes: number;
   language: string;
   has_captions: number;
   has_thumbnail: number;
+  is_favorite: number;
   created_by: number | null;
   created_at: string;
   updated_at: string;
@@ -59,36 +68,71 @@ interface RecycledRow {
   video_id: number;
   video_code: string;
   title: string;
-  relative_path: string;
   file_size_bytes: number;
   is_vr: number;
   screenshot_count: number;
   deleted_at: string;
 }
 
+interface FileRow {
+  id: number;
+  video_id: number;
+  part_number: number;
+  relative_path: string;
+  original_file_name: string;
+  file_size_bytes: number;
+  duration_seconds: number;
+  created_at: string;
+}
+
 /**
  * Every column of `vid_videos` a reader needs — and NOT the thumbnail's bytes, which are
  * replaced by `has_thumbnail`. A `SELECT *` here would pull every thumbnail into memory on
- * every list render; this constant is what stops that.
+ * every list render; this constant is what stops that. The total size is summed over the
+ * parts rather than stored (migration 0195).
  */
 const VIDEO_COLUMNS = `v.id, v.video_code, v.title, v.description, v.duration_seconds, v.is_vr,
-  v.original_file_name, v.relative_path, v.file_size_bytes, v.language, v.has_captions,
-  (v.thumbnail_image IS NOT NULL) AS has_thumbnail, v.created_by, v.created_at, v.updated_at`;
+  (SELECT COALESCE(SUM(f.file_size_bytes), 0) FROM vid_video_files f WHERE f.video_id = v.id) AS file_size_bytes,
+  v.language, v.has_captions,
+  (v.thumbnail_image IS NOT NULL) AS has_thumbnail,
+  EXISTS (SELECT 1 FROM vid_favorite_videos fv WHERE fv.video_id = v.id) AS is_favorite,
+  v.created_by, v.created_at, v.updated_at`;
 
 /** The same rule for the taxonomy lists: name the columns, omit the icon bytes. */
 const TAXONOMY_COLUMNS = "name, description, icon_image_mime_type, created_at, updated_at";
 
 /** The columns copied between the live table and the bin, in one order for both. */
-const MOVED_COLUMNS = `video_code, title, description, duration_seconds, is_vr, original_file_name,
-  relative_path, file_size_bytes, language, has_captions, thumbnail_image, thumbnail_mime_type,
-  created_by, created_at, updated_at`;
+const MOVED_COLUMNS = `video_code, title, description, duration_seconds, is_vr, language, has_captions,
+  thumbnail_image, thumbnail_mime_type, created_by, created_at, updated_at`;
+
+/** What the bin's list shows: the row, its parts' total size and its screenshot count. */
+const RECYCLED_COLUMNS = `r.id, r.video_id, r.video_code, r.title, r.is_vr, r.deleted_at,
+  (SELECT COALESCE(SUM(f.file_size_bytes), 0) FROM vid_recycled_video_files f WHERE f.recycled_video_id = r.id)
+    AS file_size_bytes,
+  (SELECT COUNT(*) FROM vid_recycled_video_screenshots s WHERE s.recycled_video_id = r.id) AS screenshot_count`;
+
+/** The part columns copied between the live table and the bin. */
+const MOVED_FILE_COLUMNS = "part_number, relative_path, original_file_name, file_size_bytes, duration_seconds, created_at";
+
+function toFile(row: FileRow): VideoFile {
+  return {
+    id: row.id,
+    videoId: row.video_id,
+    partNumber: row.part_number,
+    relativePath: row.relative_path,
+    originalFileName: row.original_file_name,
+    fileSizeBytes: row.file_size_bytes,
+    durationSeconds: row.duration_seconds,
+    createdAt: row.created_at,
+  };
+}
 
 /** A stored language the code no longer offers reads as the default, not an error. */
 function toLanguage(value: string): VideoLanguage {
   return (VIDEO_LANGUAGES as readonly string[]).includes(value) ? (value as VideoLanguage) : DEFAULT_VIDEO_LANGUAGE;
 }
 
-function toVideo(row: VideoRow, categories: string[], tags: string[]): Video {
+function toVideo(row: VideoRow, categories: string[], tags: string[], files: VideoFile[]): Video {
   return {
     id: row.id,
     videoCode: row.video_code,
@@ -96,12 +140,12 @@ function toVideo(row: VideoRow, categories: string[], tags: string[]): Video {
     description: row.description,
     durationSeconds: row.duration_seconds,
     isVr: row.is_vr === 1,
-    originalFileName: row.original_file_name,
-    relativePath: row.relative_path,
+    files,
     fileSizeBytes: row.file_size_bytes,
     language: toLanguage(row.language),
     hasCaptions: row.has_captions === 1,
     hasThumbnail: row.has_thumbnail === 1,
+    isFavorite: row.is_favorite === 1,
     categories,
     tags,
     createdBy: row.created_by,
@@ -183,11 +227,35 @@ export class SqliteVideoLibraryRepository implements VideoLibraryRepository {
       .all(params) as VideoRow[];
     if (rows.length === 0) return [];
 
-    // The taxonomy for the whole page in two queries rather than two per row.
+    // The taxonomy and the parts for the whole page in three queries rather than three per row.
     const ids = rows.map((row) => row.id);
     const categories = this.namesForMany("vid_video_categories", "category_name", ids);
     const tags = this.namesForMany("vid_video_tags", "tag_name", ids);
-    return rows.map((row) => toVideo(row, categories.get(row.id) ?? [], tags.get(row.id) ?? []));
+    const files = this.filesForMany(ids);
+    return rows.map((row) => toVideo(row, categories.get(row.id) ?? [], tags.get(row.id) ?? [], files.get(row.id) ?? []));
+  }
+
+  /** Every part of these videos in one query, keyed by video, in play order. */
+  private filesForMany(videoIds: number[]): Map<number, VideoFile[]> {
+    const placeholders = videoIds.map(() => "?").join(", ");
+    const rows = this.db
+      .prepare(
+        `SELECT * FROM vid_video_files WHERE video_id IN (${placeholders}) ORDER BY video_id, part_number, id`,
+      )
+      .all(...videoIds) as FileRow[];
+    const byVideo = new Map<number, VideoFile[]>();
+    for (const row of rows) {
+      const list = byVideo.get(row.video_id);
+      if (list) list.push(toFile(row));
+      else byVideo.set(row.video_id, [toFile(row)]);
+    }
+    return byVideo;
+  }
+
+  private filesFor(videoId: number): VideoFile[] {
+    return (
+      this.db.prepare(`SELECT * FROM vid_video_files WHERE video_id = ? ORDER BY part_number, id`).all(videoId) as FileRow[]
+    ).map(toFile);
   }
 
   private namesForMany(table: string, column: string, videoIds: number[]): Map<number, string[]> {
@@ -224,6 +292,7 @@ export class SqliteVideoLibraryRepository implements VideoLibraryRepository {
       row,
       this.namesFor("vid_video_categories", "category_name", id),
       this.namesFor("vid_video_tags", "tag_name", id),
+      this.filesFor(id),
     );
   }
 
@@ -240,9 +309,9 @@ export class SqliteVideoLibraryRepository implements VideoLibraryRepository {
     // `misc/a.mp4` are one file.
     const row = this.db
       .prepare(
-        `SELECT 1 FROM vid_videos WHERE relative_path = @path COLLATE NOCASE
+        `SELECT 1 FROM vid_video_files WHERE relative_path = @path COLLATE NOCASE
          UNION ALL
-         SELECT 1 FROM vid_recycled_videos WHERE relative_path = @path COLLATE NOCASE
+         SELECT 1 FROM vid_recycled_video_files WHERE relative_path = @path COLLATE NOCASE
          LIMIT 1`,
       )
       .get({ path: relativePath });
@@ -254,11 +323,9 @@ export class SqliteVideoLibraryRepository implements VideoLibraryRepository {
       const result = this.db
         .prepare(
           `INSERT INTO vid_videos
-             (video_code, title, description, duration_seconds, is_vr, original_file_name,
-              relative_path, file_size_bytes, language, has_captions, created_by)
+             (video_code, title, description, duration_seconds, is_vr, language, has_captions, created_by)
            VALUES
-             (@videoCode, @title, @description, @durationSeconds, @isVr, @originalFileName,
-              @relativePath, @fileSizeBytes, @language, @hasCaptions, @createdBy)`,
+             (@videoCode, @title, @description, @durationSeconds, @isVr, @language, @hasCaptions, @createdBy)`,
         )
         .run({
           videoCode: data.videoCode,
@@ -266,18 +333,68 @@ export class SqliteVideoLibraryRepository implements VideoLibraryRepository {
           description: data.description,
           durationSeconds: data.durationSeconds,
           isVr: data.isVr ? 1 : 0,
-          originalFileName: data.originalFileName,
-          relativePath: data.relativePath,
-          fileSizeBytes: data.fileSizeBytes,
           language: data.language,
           hasCaptions: data.hasCaptions ? 1 : 0,
           createdBy: data.createdBy,
         });
       const newId = Number(result.lastInsertRowid);
       this.writeTaxonomy(newId, data.categories, data.tags);
+      this.insertFiles(newId, data.files, 1);
       return newId;
     })(input);
     return this.getVideoById(id)!;
+  }
+
+  /** Writes parts numbered from `firstPart`, in the order given. */
+  private insertFiles(videoId: number, files: VideoFileWriteData[], firstPart: number): void {
+    const insert = this.db.prepare(
+      `INSERT INTO vid_video_files
+         (video_id, part_number, relative_path, original_file_name, file_size_bytes, duration_seconds)
+       VALUES (@videoId, @partNumber, @relativePath, @originalFileName, @fileSizeBytes, @durationSeconds)`,
+    );
+    files.forEach((file, index) => insert.run({ videoId, partNumber: firstPart + index, ...file }));
+  }
+
+  getFileById(id: number): VideoFile | undefined {
+    const row = this.db.prepare(`SELECT * FROM vid_video_files WHERE id = ?`).get(id) as FileRow | undefined;
+    return row ? toFile(row) : undefined;
+  }
+
+  addFiles(videoId: number, files: VideoFileWriteData[]): VideoFile[] {
+    this.db.transaction(() => {
+      const last = this.db
+        .prepare(`SELECT COALESCE(MAX(part_number), 0) AS last FROM vid_video_files WHERE video_id = ?`)
+        .get(videoId) as { last: number };
+      this.insertFiles(videoId, files, last.last + 1);
+      // Touch the video so "most recently changed first" reflects the new parts.
+      this.db.prepare(`UPDATE vid_videos SET updated_at = datetime('now') WHERE id = ?`).run(videoId);
+    })();
+    return this.filesFor(videoId);
+  }
+
+  deleteFile(id: number): void {
+    this.db.transaction(() => {
+      const row = this.db.prepare(`SELECT video_id FROM vid_video_files WHERE id = ?`).get(id) as
+        | { video_id: number }
+        | undefined;
+      this.db.prepare(`DELETE FROM vid_video_files WHERE id = ?`).run(id);
+      if (!row) return;
+      this.renumberParts(row.video_id, this.filesFor(row.video_id).map((file) => file.id));
+      this.db.prepare(`UPDATE vid_videos SET updated_at = datetime('now') WHERE id = ?`).run(row.video_id);
+    })();
+  }
+
+  setPartOrder(videoId: number, fileIds: number[]): void {
+    this.db.transaction(() => {
+      this.renumberParts(videoId, fileIds);
+      this.db.prepare(`UPDATE vid_videos SET updated_at = datetime('now') WHERE id = ?`).run(videoId);
+    })();
+  }
+
+  /** Numbers `fileIds` 1..n in the order given. Only rows of `videoId` are touched. */
+  private renumberParts(videoId: number, fileIds: number[]): void {
+    const update = this.db.prepare(`UPDATE vid_video_files SET part_number = ? WHERE id = ? AND video_id = ?`);
+    fileIds.forEach((fileId, index) => update.run(index + 1, fileId, videoId));
   }
 
   updateVideo(id: number, input: VideoWriteData): Video {
@@ -342,6 +459,7 @@ export class SqliteVideoLibraryRepository implements VideoLibraryRepository {
       this.db.prepare(`DELETE FROM vid_video_categories WHERE video_id = ?`).run(id);
       this.db.prepare(`DELETE FROM vid_video_tags WHERE video_id = ?`).run(id);
       this.db.prepare(`DELETE FROM vid_video_screenshots WHERE video_id = ?`).run(id);
+      this.db.prepare(`DELETE FROM vid_video_files WHERE video_id = ?`).run(id);
       this.db.prepare(`DELETE FROM vid_videos WHERE id = ?`).run(id);
     })();
   }
@@ -516,6 +634,12 @@ export class SqliteVideoLibraryRepository implements VideoLibraryRepository {
         .run(recycledId, id);
       this.db
         .prepare(
+          `INSERT INTO vid_recycled_video_files (recycled_video_id, ${MOVED_FILE_COLUMNS})
+           SELECT ?, ${MOVED_FILE_COLUMNS} FROM vid_video_files WHERE video_id = ?`,
+        )
+        .run(recycledId, id);
+      this.db
+        .prepare(
           `INSERT INTO vid_recycled_video_categories (recycled_video_id, category_name)
            SELECT ?, category_name FROM vid_video_categories WHERE video_id = ?`,
         )
@@ -533,28 +657,15 @@ export class SqliteVideoLibraryRepository implements VideoLibraryRepository {
 
   listRecycledVideos(): RecycledVideo[] {
     const rows = this.db
-      .prepare(
-        `SELECT r.id, r.video_id, r.video_code, r.title, r.relative_path, r.file_size_bytes, r.is_vr,
-                r.deleted_at,
-                (SELECT COUNT(*) FROM vid_recycled_video_screenshots s WHERE s.recycled_video_id = r.id)
-                  AS screenshot_count
-           FROM vid_recycled_videos r
-          ORDER BY r.deleted_at DESC, r.id DESC`,
-      )
+      .prepare(`SELECT ${RECYCLED_COLUMNS} FROM vid_recycled_videos r ORDER BY r.deleted_at DESC, r.id DESC`)
       .all() as RecycledRow[];
     return rows.map((row) => this.toRecycled(row));
   }
 
   getRecycledVideo(recycledId: number): RecycledVideo | undefined {
-    const row = this.db
-      .prepare(
-        `SELECT r.id, r.video_id, r.video_code, r.title, r.relative_path, r.file_size_bytes, r.is_vr,
-                r.deleted_at,
-                (SELECT COUNT(*) FROM vid_recycled_video_screenshots s WHERE s.recycled_video_id = r.id)
-                  AS screenshot_count
-           FROM vid_recycled_videos r WHERE r.id = ?`,
-      )
-      .get(recycledId) as RecycledRow | undefined;
+    const row = this.db.prepare(`SELECT ${RECYCLED_COLUMNS} FROM vid_recycled_videos r WHERE r.id = ?`).get(recycledId) as
+      | RecycledRow
+      | undefined;
     return row ? this.toRecycled(row) : undefined;
   }
 
@@ -570,7 +681,11 @@ export class SqliteVideoLibraryRepository implements VideoLibraryRepository {
       videoId: row.video_id,
       videoCode: row.video_code,
       title: row.title,
-      relativePath: row.relative_path,
+      relativePaths: (
+        this.db
+          .prepare(`SELECT relative_path FROM vid_recycled_video_files WHERE recycled_video_id = ? ORDER BY part_number, id`)
+          .all(row.id) as { relative_path: string }[]
+      ).map((entry) => entry.relative_path),
       fileSizeBytes: row.file_size_bytes,
       isVr: row.is_vr === 1,
       screenshotCount: row.screenshot_count,
@@ -611,6 +726,12 @@ export class SqliteVideoLibraryRepository implements VideoLibraryRepository {
              FROM vid_recycled_video_screenshots WHERE recycled_video_id = ?`,
         )
         .run(binned.video_id, recycledId);
+      this.db
+        .prepare(
+          `INSERT INTO vid_video_files (video_id, ${MOVED_FILE_COLUMNS})
+           SELECT ?, ${MOVED_FILE_COLUMNS} FROM vid_recycled_video_files WHERE recycled_video_id = ?`,
+        )
+        .run(binned.video_id, recycledId);
       // Through `writeTaxonomy`, so a category deleted while the video was binned is
       // recreated rather than leaving a pairing to a name no list holds.
       const names = (table: string, column: string) =>
@@ -633,9 +754,166 @@ export class SqliteVideoLibraryRepository implements VideoLibraryRepository {
   deleteRecycledVideo(recycledId: number): void {
     this.db.transaction(() => {
       this.db.prepare(`DELETE FROM vid_recycled_video_screenshots WHERE recycled_video_id = ?`).run(recycledId);
+      this.db.prepare(`DELETE FROM vid_recycled_video_files WHERE recycled_video_id = ?`).run(recycledId);
       this.db.prepare(`DELETE FROM vid_recycled_video_categories WHERE recycled_video_id = ?`).run(recycledId);
       this.db.prepare(`DELETE FROM vid_recycled_video_tags WHERE recycled_video_id = ?`).run(recycledId);
       this.db.prepare(`DELETE FROM vid_recycled_videos WHERE id = ?`).run(recycledId);
+    })();
+  }
+
+  // -------------------------------------------------------------------------
+  // Albums (migration 0196) — every read joins live videos
+  // -------------------------------------------------------------------------
+
+  listAlbums(): VideoAlbumSummary[] {
+    const rows = this.db
+      .prepare(
+        `SELECT a.id, a.name, a.description, a.created_at, a.updated_at,
+                (SELECT COUNT(*) FROM vid_album_videos av JOIN vid_videos v ON v.id = av.video_id
+                  WHERE av.album_id = a.id) AS video_count,
+                (SELECT v.id FROM vid_album_videos av JOIN vid_videos v ON v.id = av.video_id
+                  WHERE av.album_id = a.id AND v.thumbnail_image IS NOT NULL
+                  ORDER BY av.sort_order, av.id LIMIT 1) AS cover_video_id,
+                (SELECT v.updated_at FROM vid_album_videos av JOIN vid_videos v ON v.id = av.video_id
+                  WHERE av.album_id = a.id AND v.thumbnail_image IS NOT NULL
+                  ORDER BY av.sort_order, av.id LIMIT 1) AS cover_updated_at
+           FROM vid_albums a
+          ORDER BY a.name COLLATE NOCASE`,
+      )
+      .all() as (AlbumRow & { video_count: number; cover_video_id: number | null; cover_updated_at: string | null })[];
+    return rows.map((row) => ({
+      ...toAlbum(row),
+      videoCount: row.video_count,
+      coverVideoId: row.cover_video_id ?? undefined,
+      coverUpdatedAt: row.cover_updated_at ?? undefined,
+    }));
+  }
+
+  getAlbumById(id: number): VideoAlbum | undefined {
+    const row = this.db.prepare(`SELECT * FROM vid_albums WHERE id = ?`).get(id) as AlbumRow | undefined;
+    return row ? toAlbum(row) : undefined;
+  }
+
+  getAlbumByName(name: string): VideoAlbum | undefined {
+    const row = this.db.prepare(`SELECT * FROM vid_albums WHERE name = ? COLLATE NOCASE`).get(name) as AlbumRow | undefined;
+    return row ? toAlbum(row) : undefined;
+  }
+
+  saveAlbum(input: { id?: number; name: string; description: string }): VideoAlbum {
+    if (input.id !== undefined) {
+      this.db.prepare(`UPDATE vid_albums SET name = ?, description = ? WHERE id = ?`).run(input.name, input.description, input.id);
+      return this.getAlbumById(input.id)!;
+    }
+    const result = this.db.prepare(`INSERT INTO vid_albums (name, description) VALUES (?, ?)`).run(input.name, input.description);
+    return this.getAlbumById(Number(result.lastInsertRowid))!;
+  }
+
+  deleteAlbum(id: number): void {
+    this.db.transaction(() => {
+      this.db.prepare(`DELETE FROM vid_album_videos WHERE album_id = ?`).run(id);
+      this.db.prepare(`DELETE FROM vid_albums WHERE id = ?`).run(id);
+    })();
+  }
+
+  listAlbumVideoIds(albumId: number): number[] {
+    return (
+      this.db
+        .prepare(
+          `SELECT av.video_id FROM vid_album_videos av JOIN vid_videos v ON v.id = av.video_id
+            WHERE av.album_id = ? ORDER BY av.sort_order, av.id`,
+        )
+        .all(albumId) as { video_id: number }[]
+    ).map((row) => row.video_id);
+  }
+
+  addVideosToAlbum(albumId: number, videoIds: number[]): void {
+    this.db.transaction(() => {
+      const last = this.db
+        .prepare(`SELECT COALESCE(MAX(sort_order), -1) AS last FROM vid_album_videos WHERE album_id = ?`)
+        .get(albumId) as { last: number };
+      const insert = this.db.prepare(
+        `INSERT OR IGNORE INTO vid_album_videos (album_id, video_id, sort_order) VALUES (?, ?, ?)`,
+      );
+      videoIds.forEach((videoId, index) => insert.run(albumId, videoId, last.last + 1 + index));
+      this.touchAlbum(albumId);
+    })();
+  }
+
+  removeVideosFromAlbum(albumId: number, videoIds: number[]): void {
+    this.db.transaction(() => {
+      const remove = this.db.prepare(`DELETE FROM vid_album_videos WHERE album_id = ? AND video_id = ?`);
+      for (const videoId of videoIds) remove.run(albumId, videoId);
+      this.renumberAlbum(albumId);
+      this.touchAlbum(albumId);
+    })();
+  }
+
+  setAlbumOrder(albumId: number, videoIds: number[]): void {
+    this.db.transaction(() => {
+      const update = this.db.prepare(`UPDATE vid_album_videos SET sort_order = ? WHERE album_id = ? AND video_id = ?`);
+      videoIds.forEach((videoId, index) => update.run(index, albumId, videoId));
+      this.touchAlbum(albumId);
+    })();
+  }
+
+  /** Closes the gaps a removal leaves, keeping the order: 0, 1, 2… */
+  private renumberAlbum(albumId: number): void {
+    const rows = this.db
+      .prepare(`SELECT id FROM vid_album_videos WHERE album_id = ? ORDER BY sort_order, id`)
+      .all(albumId) as { id: number }[];
+    const update = this.db.prepare(`UPDATE vid_album_videos SET sort_order = ? WHERE id = ?`);
+    rows.forEach((row, index) => update.run(index, row.id));
+  }
+
+  /** "Most recently changed" for an album means its membership too. */
+  private touchAlbum(albumId: number): void {
+    this.db.prepare(`UPDATE vid_albums SET updated_at = datetime('now') WHERE id = ?`).run(albumId);
+  }
+
+  albumIdsContaining(videoId: number): number[] {
+    return (
+      this.db.prepare(`SELECT album_id FROM vid_album_videos WHERE video_id = ? ORDER BY album_id`).all(videoId) as {
+        album_id: number;
+      }[]
+    ).map((row) => row.album_id);
+  }
+
+  // -------------------------------------------------------------------------
+  // Favourites (migration 0196)
+  // -------------------------------------------------------------------------
+
+  listFavorites(): { videoId: number; note: string; favoritedAt: string }[] {
+    return (
+      this.db
+        .prepare(
+          `SELECT fv.video_id, fv.note, fv.created_at FROM vid_favorite_videos fv
+             JOIN vid_videos v ON v.id = fv.video_id
+            ORDER BY fv.created_at DESC, fv.video_id DESC`,
+        )
+        .all() as { video_id: number; note: string; created_at: string }[]
+    ).map((row) => ({ videoId: row.video_id, note: row.note, favoritedAt: row.created_at }));
+  }
+
+  setFavorite(videoIds: number[], isFavorite: boolean): void {
+    this.db.transaction(() => {
+      // INSERT OR IGNORE: starring a starred video keeps its note and its date.
+      const statement = isFavorite
+        ? this.db.prepare(`INSERT OR IGNORE INTO vid_favorite_videos (video_id) VALUES (?)`)
+        : this.db.prepare(`DELETE FROM vid_favorite_videos WHERE video_id = ?`);
+      for (const videoId of videoIds) statement.run(videoId);
+    })();
+  }
+
+  setFavoriteNote(videoId: number, note: string): void {
+    this.db.prepare(`UPDATE vid_favorite_videos SET note = ? WHERE video_id = ?`).run(note, videoId);
+  }
+
+  forgetVideoInCollections(videoId: number): void {
+    this.db.transaction(() => {
+      const albumIds = this.albumIdsContaining(videoId);
+      this.db.prepare(`DELETE FROM vid_album_videos WHERE video_id = ?`).run(videoId);
+      for (const albumId of albumIds) this.renumberAlbum(albumId);
+      this.db.prepare(`DELETE FROM vid_favorite_videos WHERE video_id = ?`).run(videoId);
     })();
   }
 
@@ -695,6 +973,18 @@ export class SqliteVideoLibraryRepository implements VideoLibraryRepository {
     this.db.prepare(`UPDATE vid_prefill_templates SET is_enabled = ? WHERE id = ?`).run(isEnabled ? 1 : 0, id);
     return this.getPrefillTemplateById(id)!;
   }
+}
+
+interface AlbumRow {
+  id: number;
+  name: string;
+  description: string;
+  created_at: string;
+  updated_at: string;
+}
+
+function toAlbum(row: AlbumRow): VideoAlbum {
+  return { id: row.id, name: row.name, description: row.description, createdAt: row.created_at, updatedAt: row.updated_at };
 }
 
 interface TemplateRow {

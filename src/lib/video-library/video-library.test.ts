@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  addVideoPartsFromIntake,
   addVideoScreenshot,
   deleteVideo,
+  removeVideoPart,
+  reorderVideoParts,
   fileVideoFromIntake,
   listIntakeFiles,
   listVideos,
@@ -36,7 +39,12 @@ async function fileOne(
   videoCode = "",
 ) {
   files.store.put(INTAKE, intakeFileName, "video-bytes");
-  return fileVideoFromIntake(repo, files, { intakeFileName, videoCode, title: intakeFileName }, 7);
+  return fileVideoFromIntake(repo, files, { intakeFileNames: [intakeFileName], videoCode, title: intakeFileName }, 7);
+}
+
+/** The single part's path — what the one-part tests below assert on. */
+function onlyPath(video: { files: { relativePath: string }[] }): string {
+  return video.files[0].relativePath;
 }
 
 describe("listIntakeFiles", () => {
@@ -51,17 +59,24 @@ describe("listIntakeFiles", () => {
 });
 
 describe("prefillFromIntake", () => {
-  it("guesses code, title and VR from the name, and survives an unreadable header", async () => {
+  it("guesses code, title and VR from the first part, and survives an unreadable header", async () => {
     const { files, store } = setup();
     store.put(INTAKE, "3dvr-344_180_LR.mp4", "not really an mp4");
-    const prefill = await prefillFromIntake(files, "3dvr-344_180_LR.mp4");
-    expect(prefill).toMatchObject({ videoCode: "3DVR-344", isVr: true, durationSeconds: 0, byteSize: 17 });
-    expect(prefill.problems.length).toBeGreaterThan(0);
+    store.put(INTAKE, "3dvr-344_part2.mp4", "x");
+    const prefill = await prefillFromIntake(files, ["3dvr-344_180_LR.mp4", "3dvr-344_part2.mp4"]);
+    expect(prefill).toMatchObject({ videoCode: "3DVR-344", isVr: true, durationSeconds: 0 });
+    expect(prefill.parts.map((part) => [part.fileName, part.byteSize])).toEqual([
+      ["3dvr-344_180_LR.mp4", 17],
+      ["3dvr-344_part2.mp4", 1],
+    ]);
+    expect(prefill.parts[0].problems.length).toBeGreaterThan(0);
   });
 
-  it("refuses a file that has left the intake folder", async () => {
-    const { files } = setup();
-    await expect(prefillFromIntake(files, "gone.mp4")).rejects.toThrow("no longer in the intake folder");
+  it("refuses a file that has left the intake folder, or one picked twice", async () => {
+    const { files, store } = setup();
+    await expect(prefillFromIntake(files, ["gone.mp4"])).rejects.toThrow("no longer in the intake folder");
+    store.put(INTAKE, "a.mp4");
+    await expect(prefillFromIntake(files, ["a.mp4", "A.MP4"])).rejects.toThrow("picked twice");
   });
 });
 
@@ -69,23 +84,37 @@ describe("fileVideoFromIntake", () => {
   it("moves the file to <PREFIX>/<CODE>.mp4 and records it", async () => {
     const { repo, files, store } = setup();
     const video = await fileOne(repo, files, "whatever.mp4", "3dvr-344");
-    expect(video).toMatchObject({
-      videoCode: "3DVR-344",
-      relativePath: "3DVR/3DVR-344.mp4",
-      originalFileName: "whatever.mp4",
-      fileSizeBytes: 11,
-      createdBy: 7,
-      language: "japanese",
-    });
+    expect(video).toMatchObject({ videoCode: "3DVR-344", fileSizeBytes: 11, createdBy: 7, language: "japanese" });
+    expect(video.files).toMatchObject([
+      { partNumber: 1, relativePath: "3DVR/3DVR-344.mp4", originalFileName: "whatever.mp4", fileSizeBytes: 11 },
+    ]);
     expect(store.has(INTAKE, "whatever.mp4")).toBe(false);
     expect(store.has(LIBRARY, "3DVR/3DVR-344.mp4")).toBe(true);
+  });
+
+  it("files several files as one video's parts, named -part1, -part2 in the order given", async () => {
+    const { repo, files, store } = setup();
+    store.put(INTAKE, "b.mp4", "bb");
+    store.put(INTAKE, "a.mp4", "a");
+    const video = await fileVideoFromIntake(
+      repo,
+      files,
+      { intakeFileNames: ["b.mp4", "a.mp4"], videoCode: "3DVR-344", title: "Two parts" },
+      null,
+    );
+    expect(video.files.map((file) => [file.partNumber, file.relativePath, file.originalFileName])).toEqual([
+      [1, "3DVR/3DVR-344-part1.mp4", "b.mp4"],
+      [2, "3DVR/3DVR-344-part2.mp4", "a.mp4"],
+    ]);
+    expect(video.fileSizeBytes).toBe(3);
+    expect(store.has(LIBRARY, "3DVR/3DVR-344-part2.mp4")).toBe(true);
   });
 
   it("files a video without a code under MISC with its own name, suffixing a clash", async () => {
     const { repo, files, store } = setup();
     store.put(LIBRARY, "MISC/holiday.mp4", "someone else's");
     const video = await fileOne(repo, files, "holiday.mp4");
-    expect(video.relativePath).toBe("MISC/holiday-2.mp4");
+    expect(onlyPath(video)).toBe("MISC/holiday-2.mp4");
   });
 
   it("refuses a code another video already holds, and leaves the file in intake", async () => {
@@ -93,30 +122,83 @@ describe("fileVideoFromIntake", () => {
     await fileOne(repo, files, "first.mp4", "ABC-1");
     store.put(INTAKE, "second.mp4");
     await expect(
-      fileVideoFromIntake(repo, files, { intakeFileName: "second.mp4", videoCode: "abc-1", title: "Second" }, null),
+      fileVideoFromIntake(repo, files, { intakeFileNames: ["second.mp4"], videoCode: "abc-1", title: "Second" }, null),
     ).rejects.toThrow("already used by “first.mp4”");
     expect(store.has(INTAKE, "second.mp4")).toBe(true);
   });
 
-  it("moves the file back to intake when the row cannot be written", async () => {
+  it("moves every file back to intake when the row cannot be written", async () => {
     const { repo, files, store } = setup();
     store.put(INTAKE, "a.mp4");
+    store.put(INTAKE, "b.mp4");
     repo.failNextCreate = new Error("disk full");
     await expect(
-      fileVideoFromIntake(repo, files, { intakeFileName: "a.mp4", title: "A" }, null),
+      fileVideoFromIntake(repo, files, { intakeFileNames: ["a.mp4", "b.mp4"], title: "A" }, null),
     ).rejects.toThrow("disk full");
     expect(store.has(INTAKE, "a.mp4")).toBe(true);
+    expect(store.has(INTAKE, "b.mp4")).toBe(true);
     expect(store.has(LIBRARY, "MISC/a.mp4")).toBe(false);
+  });
+
+  it("moves nothing when one of several files has gone", async () => {
+    const { repo, files, store } = setup();
+    store.put(INTAKE, "a.mp4");
+    await expect(
+      fileVideoFromIntake(repo, files, { intakeFileNames: ["a.mp4", "gone.mp4"], title: "A" }, null),
+    ).rejects.toThrow("no longer in the intake folder");
+    expect(store.has(INTAKE, "a.mp4")).toBe(true);
   });
 
   it("refuses when either folder is unset or the file has gone", async () => {
     const { repo, files } = setup();
     await expect(
-      fileVideoFromIntake(repo, { ...files, libraryRoot: "" }, { intakeFileName: "a.mp4", title: "A" }, null),
+      fileVideoFromIntake(repo, { ...files, libraryRoot: "" }, { intakeFileNames: ["a.mp4"], title: "A" }, null),
     ).rejects.toThrow("No library folder is set");
     await expect(
-      fileVideoFromIntake(repo, files, { intakeFileName: "a.mp4", title: "A" }, null),
+      fileVideoFromIntake(repo, files, { intakeFileNames: ["a.mp4"], title: "A" }, null),
     ).rejects.toThrow("no longer in the intake folder");
+  });
+});
+
+describe("parts", () => {
+  it("adds intake files as the next parts; a one-part video keeps its CODE.mp4 name", async () => {
+    const { repo, files, store } = setup();
+    const video = await fileOne(repo, files, "a.mp4", "3DVR-1");
+    store.put(INTAKE, "b.mp4", "bbb");
+    const updated = await addVideoPartsFromIntake(repo, files, { videoId: video.id, intakeFileNames: ["b.mp4"] });
+    expect(updated.files.map((file) => [file.partNumber, file.relativePath])).toEqual([
+      [1, "3DVR/3DVR-1.mp4"],
+      [2, "3DVR/3DVR-1-part2.mp4"],
+    ]);
+    expect(store.has(INTAKE, "b.mp4")).toBe(false);
+  });
+
+  it("reorders the parts, and refuses an order that is not every part once", async () => {
+    const { repo, files, store } = setup();
+    store.put(INTAKE, "a.mp4");
+    store.put(INTAKE, "b.mp4");
+    const video = await fileVideoFromIntake(repo, files, { intakeFileNames: ["a.mp4", "b.mp4"], title: "V" }, null);
+    const [first, second] = video.files;
+    const reordered = reorderVideoParts(repo, { videoId: video.id, fileIds: [second.id, first.id] });
+    expect(reordered.files.map((file) => file.originalFileName)).toEqual(["b.mp4", "a.mp4"]);
+    expect(() => reorderVideoParts(repo, { videoId: video.id, fileIds: [first.id] })).toThrow("changed");
+  });
+
+  it("removes a part, deleting its file and renumbering the rest — but never the last part", async () => {
+    const { repo, files, store } = setup();
+    store.put(INTAKE, "a.mp4");
+    store.put(INTAKE, "b.mp4");
+    const video = await fileVideoFromIntake(
+      repo,
+      files,
+      { intakeFileNames: ["a.mp4", "b.mp4"], videoCode: "ABC-1", title: "V" },
+      null,
+    );
+    const [first, second] = video.files;
+    await removeVideoPart(repo, files, first.id);
+    expect(store.has(LIBRARY, first.relativePath)).toBe(false);
+    expect(repo.getVideoById(video.id)!.files.map((file) => [file.id, file.partNumber])).toEqual([[second.id, 1]]);
+    await expect(removeVideoPart(repo, files, second.id)).rejects.toThrow("at least one part");
   });
 });
 
@@ -134,7 +216,8 @@ describe("updateVideo", () => {
       categories: ["Drama"],
       tags: [" Beach ", ""],
     });
-    expect(updated).toMatchObject({ videoCode: "XYZ-9", relativePath: "ABC/ABC-1.mp4", language: "chinese", tags: ["Beach"] });
+    expect(updated).toMatchObject({ videoCode: "XYZ-9", language: "chinese", tags: ["Beach"] });
+    expect(onlyPath(updated)).toBe("ABC/ABC-1.mp4");
     expect(repo.listCategories().map((item) => item.name)).toEqual(["Drama"]);
   });
 
@@ -226,7 +309,7 @@ describe("the recycle bin", () => {
     await deleteVideo(repo, files, { id: video.id });
     files.store.files.clear();
     const again = await fileOne(repo, files, "a.mp4");
-    expect(again.relativePath).toBe("MISC/a-2.mp4");
+    expect(onlyPath(again)).toBe("MISC/a-2.mp4");
   });
 
   it("purges with or without the files", async () => {

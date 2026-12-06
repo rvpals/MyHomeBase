@@ -10,7 +10,14 @@ export function VideoLibraryInstructions({ section }: { section: VideoLibrarySec
       return (
         <ul className={LIST_CLASS}>
           <li>Every filed video, most recently changed first. Filter by text, VR or flat, category or tag.</li>
-          <li>Play starts the video in place; a VR video opens in the headset when the browser offers it.</li>
+          <li>
+            Play opens the video full screen; a VR video opens in the headset when the browser offers it. A video in
+            several parts shows a button per part, and plays on into the next part by itself.
+          </li>
+          <li>
+            While playing, the toolbar hides after a few seconds — move the pointer (or tap) in the lower-right corner to
+            bring it back. ✕ or Escape leaves. On a phone, flat videos play; VR videos need the Full layout.
+          </li>
           <li>Point at a row for Edit and Delete. Delete asks whether to delete the file too — unticked, the entry goes to Recycled Videos and the file stays put.</li>
         </ul>
       );
@@ -19,7 +26,34 @@ export function VideoLibraryInstructions({ section }: { section: VideoLibrarySec
         <ul className={LIST_CLASS}>
           <li>Drop .mp4 files into the intake folder on the NAS; they appear here. Only the top level is listed.</li>
           <li>Preview plays a file where it sits. File it opens the form, already filled with its length and a guessed video ID, title and VR flag.</li>
-          <li>Filing moves the file into the library folder: <code>PREFIX/CODE.mp4</code>, or <code>MISC/</code> when there is no clear prefix.</li>
+          <li>
+            A release split into several files: tick them all and press File selected — or use “File with its other
+            parts” on a file whose name shares a video ID with others. They become one video&apos;s parts, in an order
+            you can change on the form.
+          </li>
+          <li>
+            Filing moves the files into the library folder: <code>PREFIX/CODE.mp4</code> (or <code>CODE-part1.mp4</code>,
+            <code>-part2</code>… for several), or <code>MISC/</code> when there is no clear prefix.
+          </li>
+        </ul>
+      );
+    case "favorites":
+      return (
+        <ul className={LIST_CLASS}>
+          <li>The household&apos;s favourite videos, newest first. Press ♡ on a video (Home, Tree or Edit) to add it.</li>
+          <li>Add a note on why it was kept — it saves when you leave the box. ♥ takes it off the list.</li>
+          <li>A deleted video drops off and comes back if it is restored from the bin.</li>
+        </ul>
+      );
+    case "albums":
+      return (
+        <ul className={LIST_CLASS}>
+          <li>An album is a named, ordered set of videos. Add videos with “Add to album…” on the Home screen or in Edit.</li>
+          <li>Open an album to rearrange it, take videos out, or play it. Deleting an album never deletes its videos.</li>
+          <li>
+            “Play album” plays every video back to back — offered when they all play the same way (all flat, or all VR
+            with the same layout).
+          </li>
         </ul>
       );
     case "tree":

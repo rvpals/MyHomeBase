@@ -6,6 +6,7 @@ import type {
   FolderListing,
   ScreenshotWriteData,
   VideoCreateData,
+  VideoFileWriteData,
   VideoFolderCheck,
   VideoImageProcessor,
   VideoLibraryFiles,
@@ -15,17 +16,27 @@ import type {
 } from "./ports";
 import type { VideoPrefillTemplate, VideoPrefillTemplateWriteData } from "./prefill";
 import type { VideoFilterInput } from "./schema";
-import type { IntakeFile, RecycledVideo, Video, VideoScreenshot, VideoTaxonomyItem } from "./types";
+import type {
+  IntakeFile,
+  RecycledVideo,
+  Video,
+  VideoAlbum,
+  VideoAlbumSummary,
+  VideoFile,
+  VideoScreenshot,
+  VideoTaxonomyItem,
+} from "./types";
 
 const NOW = "2026-12-04 10:00:00";
 
-interface StoredVideo extends Omit<Video, "hasThumbnail"> {
+interface StoredVideo extends Omit<Video, "hasThumbnail" | "files" | "fileSizeBytes" | "isFavorite"> {
   thumbnail: DecodedImage | null;
 }
 
 interface BinnedVideo {
   recycledId: number;
   video: StoredVideo;
+  files: VideoFile[];
   screenshots: VideoScreenshot[];
   deletedAt: string;
 }
@@ -38,15 +49,60 @@ export class FakeVideoLibraryRepository implements VideoLibraryRepository {
   categories = new Map<string, VideoTaxonomyItem & { icon: DecodedImage | null }>();
   tags = new Map<string, VideoTaxonomyItem & { icon: DecodedImage | null }>();
   bin = new Map<number, BinnedVideo>();
-  /** When set, `createVideo` throws it — to prove the file is moved back. */
+  /** Every live part, keyed by its id. */
+  files = new Map<number, VideoFile>();
+  /** When set, `createVideo` throws it — to prove the files are moved back. */
   failNextCreate?: Error;
   private nextVideoId = 1;
   private nextScreenshotId = 1;
   private nextRecycledId = 1;
+  private nextFileId = 1;
+
+  private filesOf(videoId: number): VideoFile[] {
+    return [...this.files.values()].filter((file) => file.videoId === videoId).sort((a, b) => a.partNumber - b.partNumber);
+  }
 
   private toVideo(stored: StoredVideo): Video {
     const { thumbnail, ...rest } = stored;
-    return { ...rest, hasThumbnail: thumbnail !== null, categories: [...rest.categories], tags: [...rest.tags] };
+    const files = this.filesOf(stored.id).map((file) => ({ ...file }));
+    return {
+      ...rest,
+      files,
+      fileSizeBytes: files.reduce((total, file) => total + file.fileSizeBytes, 0),
+      hasThumbnail: thumbnail !== null,
+      isFavorite: this.favorites.has(stored.id),
+      categories: [...rest.categories],
+      tags: [...rest.tags],
+    };
+  }
+
+  private insertFiles(videoId: number, files: VideoFileWriteData[], firstPart: number) {
+    files.forEach((file, index) => {
+      const id = this.nextFileId++;
+      this.files.set(id, { ...file, id, videoId, partNumber: firstPart + index, createdAt: NOW });
+    });
+  }
+
+  getFileById(id: number): VideoFile | undefined {
+    return this.files.get(id);
+  }
+
+  addFiles(videoId: number, files: VideoFileWriteData[]): VideoFile[] {
+    this.insertFiles(videoId, files, this.filesOf(videoId).length + 1);
+    return this.filesOf(videoId);
+  }
+
+  deleteFile(id: number): void {
+    const file = this.files.get(id);
+    this.files.delete(id);
+    if (file) this.setPartOrder(file.videoId, this.filesOf(file.videoId).map((part) => part.id));
+  }
+
+  setPartOrder(videoId: number, fileIds: number[]): void {
+    fileIds.forEach((fileId, index) => {
+      const file = this.files.get(fileId);
+      if (file && file.videoId === videoId) this.files.set(fileId, { ...file, partNumber: index + 1 });
+    });
   }
 
   listVideos(filter: VideoFilterInput): Video[] {
@@ -77,8 +133,8 @@ export class FakeVideoLibraryRepository implements VideoLibraryRepository {
 
   isRelativePathTaken(relativePath: string): boolean {
     const paths = [
-      ...[...this.videos.values()].map((video) => video.relativePath),
-      ...[...this.bin.values()].map((entry) => entry.video.relativePath),
+      ...[...this.files.values()].map((file) => file.relativePath),
+      ...[...this.bin.values()].flatMap((entry) => entry.files.map((file) => file.relativePath)),
     ];
     return paths.some((path) => lower(path) === lower(relativePath));
   }
@@ -98,9 +154,6 @@ export class FakeVideoLibraryRepository implements VideoLibraryRepository {
       description: input.description,
       durationSeconds: input.durationSeconds,
       isVr: input.isVr,
-      originalFileName: input.originalFileName,
-      relativePath: input.relativePath,
-      fileSizeBytes: input.fileSizeBytes,
       language: input.language,
       hasCaptions: input.hasCaptions,
       categories: [...input.categories],
@@ -110,6 +163,7 @@ export class FakeVideoLibraryRepository implements VideoLibraryRepository {
       updatedAt: NOW,
       thumbnail: null,
     });
+    this.insertFiles(id, input.files, 1);
     return this.getVideoById(id)!;
   }
 
@@ -128,6 +182,7 @@ export class FakeVideoLibraryRepository implements VideoLibraryRepository {
   deleteVideo(id: number): void {
     this.videos.delete(id);
     for (const [shotId, shot] of this.screenshots) if (shot.videoId === id) this.screenshots.delete(shotId);
+    for (const [fileId, file] of this.files) if (file.videoId === id) this.files.delete(fileId);
   }
 
   getThumbnail(videoId: number): DecodedImage | undefined {
@@ -218,7 +273,13 @@ export class FakeVideoLibraryRepository implements VideoLibraryRepository {
     const video = this.videos.get(id);
     if (!video) throw new Error("That video no longer exists.");
     const recycledId = this.nextRecycledId++;
-    this.bin.set(recycledId, { recycledId, video, screenshots: this.listScreenshots(id), deletedAt: NOW });
+    this.bin.set(recycledId, {
+      recycledId,
+      video,
+      files: this.filesOf(id),
+      screenshots: this.listScreenshots(id),
+      deletedAt: NOW,
+    });
     this.deleteVideo(id);
     return recycledId;
   }
@@ -229,8 +290,8 @@ export class FakeVideoLibraryRepository implements VideoLibraryRepository {
       videoId: entry.video.id,
       videoCode: entry.video.videoCode,
       title: entry.video.title,
-      relativePath: entry.video.relativePath,
-      fileSizeBytes: entry.video.fileSizeBytes,
+      relativePaths: entry.files.map((file) => file.relativePath),
+      fileSizeBytes: entry.files.reduce((total, file) => total + file.fileSizeBytes, 0),
       isVr: entry.video.isVr,
       screenshotCount: entry.screenshots.length,
       categories: entry.video.categories,
@@ -260,12 +321,101 @@ export class FakeVideoLibraryRepository implements VideoLibraryRepository {
     const entry = this.bin.get(recycledId)!;
     this.videos.set(entry.video.id, entry.video);
     for (const shot of entry.screenshots) this.screenshots.set(shot.id, shot);
+    for (const file of entry.files) this.files.set(file.id, file);
     this.bin.delete(recycledId);
     return this.getVideoById(entry.video.id)!;
   }
 
   deleteRecycledVideo(recycledId: number): void {
     this.bin.delete(recycledId);
+  }
+
+  // --- Albums and favourites. Reads skip ids that are not live, as the SQL joins do.
+  albums = new Map<number, VideoAlbum>();
+  /** albumId -> video ids in album order. */
+  albumVideos = new Map<number, number[]>();
+  favorites = new Map<number, { note: string; favoritedAt: string }>();
+  private nextAlbumId = 1;
+  private favoriteClock = 0;
+
+  listAlbums(): VideoAlbumSummary[] {
+    return [...this.albums.values()]
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((album) => {
+        const ids = this.listAlbumVideoIds(album.id);
+        const cover = ids.map((id) => this.videos.get(id)).find((video) => video?.thumbnail);
+        return { ...album, videoCount: ids.length, coverVideoId: cover?.id, coverUpdatedAt: cover?.updatedAt };
+      });
+  }
+
+  getAlbumById(id: number): VideoAlbum | undefined {
+    return this.albums.get(id);
+  }
+
+  getAlbumByName(name: string): VideoAlbum | undefined {
+    return [...this.albums.values()].find((album) => lower(album.name) === lower(name));
+  }
+
+  saveAlbum(input: { id?: number; name: string; description: string }): VideoAlbum {
+    const id = input.id ?? this.nextAlbumId++;
+    const album: VideoAlbum = { id, name: input.name, description: input.description, createdAt: NOW, updatedAt: NOW };
+    this.albums.set(id, album);
+    if (!this.albumVideos.has(id)) this.albumVideos.set(id, []);
+    return album;
+  }
+
+  deleteAlbum(id: number): void {
+    this.albums.delete(id);
+    this.albumVideos.delete(id);
+  }
+
+  listAlbumVideoIds(albumId: number): number[] {
+    return (this.albumVideos.get(albumId) ?? []).filter((id) => this.videos.has(id));
+  }
+
+  addVideosToAlbum(albumId: number, videoIds: number[]): void {
+    const current = this.albumVideos.get(albumId) ?? [];
+    this.albumVideos.set(albumId, [...current, ...videoIds.filter((id) => !current.includes(id))]);
+  }
+
+  removeVideosFromAlbum(albumId: number, videoIds: number[]): void {
+    this.albumVideos.set(albumId, (this.albumVideos.get(albumId) ?? []).filter((id) => !videoIds.includes(id)));
+  }
+
+  setAlbumOrder(albumId: number, videoIds: number[]): void {
+    this.albumVideos.set(albumId, [...videoIds]);
+  }
+
+  albumIdsContaining(videoId: number): number[] {
+    return [...this.albumVideos.entries()].filter(([, ids]) => ids.includes(videoId)).map(([albumId]) => albumId);
+  }
+
+  listFavorites(): { videoId: number; note: string; favoritedAt: string }[] {
+    return [...this.favorites.entries()]
+      .filter(([videoId]) => this.videos.has(videoId))
+      .map(([videoId, entry]) => ({ videoId, ...entry }))
+      .sort((a, b) => b.favoritedAt.localeCompare(a.favoritedAt));
+  }
+
+  setFavorite(videoIds: number[], isFavorite: boolean): void {
+    for (const videoId of videoIds) {
+      if (!isFavorite) this.favorites.delete(videoId);
+      else if (!this.favorites.has(videoId)) {
+        // A clock that only moves forward, so "newest first" is testable.
+        this.favoriteClock += 1;
+        this.favorites.set(videoId, { note: "", favoritedAt: `2026-12-05 10:00:${String(this.favoriteClock).padStart(2, "0")}` });
+      }
+    }
+  }
+
+  setFavoriteNote(videoId: number, note: string): void {
+    const entry = this.favorites.get(videoId);
+    if (entry) entry.note = note;
+  }
+
+  forgetVideoInCollections(videoId: number): void {
+    for (const [albumId, ids] of this.albumVideos) this.albumVideos.set(albumId, ids.filter((id) => id !== videoId));
+    this.favorites.delete(videoId);
   }
 
   templates = new Map<number, VideoPrefillTemplate>();

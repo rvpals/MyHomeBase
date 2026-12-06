@@ -1543,7 +1543,12 @@ npm run cli -- video-library list --search beach --kind vr --tag Sea
 npm run cli -- video-library show --id 17
 npm run cli -- video-library intake
 npm run cli -- video-library file --name "drop.mp4" --title "Beach" --code 3DVR-344 --vr yes
+npm run cli -- video-library file --names "3DVR-344A.mp4,3DVR-344B.mp4" --code 3DVR-344 --vr yes
 ```
+
+`--names` files several intake files as **one video's parts**, in the order given — the
+same as ticking them on the Intake screen. `show` lists every part with its path, size and
+length.
 
 `list` takes the home screen's filters (`--search`, `--category`, `--tag`, `--kind vr|flat`).
 `show` prints one video in full, including where its file and screenshots sit. `intake`
@@ -1566,7 +1571,14 @@ npm run cli -- video-library keywords
 npm run cli -- video-library keywords --word beach
 npm run cli -- video-library review
 npm run cli -- video-library templates
+npm run cli -- video-library favorites
+npm run cli -- video-library albums
+npm run cli -- video-library albums --id 3
 ```
+
+`favorites` lists the household's favourite videos, newest first, with their notes.
+`albums` lists every album with its count; `--id` prints one album's videos in order.
+Albums and favourites are edited in the browser.
 
 Thumbnails and screenshots are not offered here; they are pictures, chosen in the browser.
 

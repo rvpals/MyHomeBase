@@ -4,8 +4,10 @@ import {
   guessTitleFromFileName,
   guessVideoCodeFromFileName,
   libraryFolderFor,
+  libraryPartPathFor,
   libraryPathFor,
   nextScreenshotSlot,
+  siblingPartNames,
   screenshotRelativePath,
   videoCodePrefix,
   withCollisionSuffix,
@@ -35,6 +37,21 @@ describe("libraryPathFor", () => {
     expect(libraryPathFor("3DVR-344", "whatever [8K].mp4")).toBe("3DVR/3DVR-344.mp4");
     expect(libraryPathFor("", "holiday 2026.mp4")).toBe("MISC/holiday 2026.mp4");
     expect(libraryPathFor("ABC123", "x.mp4")).toBe("MISC/ABC123.mp4");
+  });
+});
+
+describe("libraryPartPathFor / siblingPartNames", () => {
+  it("names a one-part video after the code, and parts -part1, -part2", () => {
+    expect(libraryPartPathFor("3DVR-344", "x.mp4", 1, false)).toBe("3DVR/3DVR-344.mp4");
+    expect(libraryPartPathFor("3dvr-344", "x.mp4", 2, true)).toBe("3DVR/3DVR-344-part2.mp4");
+    // No code: each part keeps its own intake name, which already tells them apart.
+    expect(libraryPartPathFor("", "trip b.mp4", 2, true)).toBe("MISC/trip b.mp4");
+  });
+
+  it("finds the other intake files carrying the same guessed code", () => {
+    const names = ["3DVR-344A.mp4", "3dvr-344_2.mp4", "3DVR-345.mp4", "holiday.mp4"];
+    expect(siblingPartNames("3DVR-344A.mp4", names)).toEqual(["3dvr-344_2.mp4"]);
+    expect(siblingPartNames("holiday.mp4", names)).toEqual([]);
   });
 });
 

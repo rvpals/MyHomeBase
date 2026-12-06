@@ -23,6 +23,7 @@ import { getNavTreeData } from "../../nav-tree-data";
 import { setExpandedModulesAction } from "../../nav-tree-actions";
 import { MessageQueueHost } from "../../message-queue-host";
 import {
+  VIDEO_LIBRARY_GROUPS,
   VIDEO_LIBRARY_ICON_NAMESPACE,
   VIDEO_LIBRARY_SECTIONS,
   VIDEO_LIBRARY_SECTION_ICONS,
@@ -52,15 +53,30 @@ export async function VideoLibraryShell({ children }: { children: ReactNode }) {
   // Both name fields are admin-editable, so they are read rather than hardcoded.
   const appModule = getModuleBySlug(deps.moduleRepo, VIDEO_LIBRARY_MODULE_SLUG);
 
-  const sections: SectionNode[] = VIDEO_LIBRARY_SECTIONS.map(
-    (section: VideoLibrarySection): SectionNode => ({
-      id: section,
-      label: VIDEO_LIBRARY_SECTION_INFO[section].label,
-      href: videoLibrarySectionHref(section),
-      hint: VIDEO_LIBRARY_SECTION_INFO[section].description,
-      icon: VIDEO_LIBRARY_SECTION_ICONS[section],
-    }),
-  );
+  const toNode = (section: VideoLibrarySection): SectionNode => ({
+    id: section,
+    label: VIDEO_LIBRARY_SECTION_INFO[section].label,
+    href: videoLibrarySectionHref(section),
+    hint: VIDEO_LIBRARY_SECTION_INFO[section].description,
+    icon: VIDEO_LIBRARY_SECTION_ICONS[section],
+  });
+  // Three group headings (Watch / File / Manage), each over its own sections, as
+  // Household's and Journal's groups are. A heading has no href — `SectionPanel` draws
+  // it as a label and keeps it on the phone's sheet as a heading, not a destination.
+  // Any section a group forgot still shows, ungrouped, rather than vanishing.
+  const grouped = new Set<string>(VIDEO_LIBRARY_GROUPS.flatMap((group) => [...group.sections]));
+  const sections: SectionNode[] = [
+    ...VIDEO_LIBRARY_GROUPS.map(
+      (group): SectionNode => ({
+        id: group.id,
+        label: group.label,
+        hint: group.hint,
+        icon: group.icon,
+        children: group.sections.map(toNode),
+      }),
+    ),
+    ...VIDEO_LIBRARY_SECTIONS.filter((section) => !grouped.has(section)).map(toNode),
+  ];
 
   // This module's background: its own upload, a library picture, nothing, or the
   // app-wide texture. Same three cheap reads as every other shell.

@@ -115,11 +115,38 @@ export const intakeFileNameSchema = z
   .refine((value) => !/^\.\.?$/.test(value), "That is not a file in the intake folder.")
   .refine((value) => /\.mp4$/i.test(value), "Only .mp4 files can be filed.");
 
-/** Filing one intake file as a new video. */
+/** The most parts one video may have. A VR release is 3–4; this is far past any real one. */
+export const VIDEO_MAX_PARTS = 20;
+
+/** Several intake files, in play order, none named twice. */
+export const intakeFileNamesSchema = z
+  .array(intakeFileNameSchema)
+  .min(1, "Pick at least one file from the intake folder.")
+  .max(VIDEO_MAX_PARTS, `A video can have at most ${VIDEO_MAX_PARTS} parts.`)
+  .refine(
+    (names) => new Set(names.map((name) => name.toLowerCase())).size === names.length,
+    "The same file is picked twice.",
+  );
+
+/** Filing one or more intake files as a new video — several files are its parts, in order. */
 export const fileVideoSchema = videoFieldsSchema.extend({
-  intakeFileName: intakeFileNameSchema,
+  intakeFileNames: intakeFileNamesSchema,
 });
 export type FileVideoInput = z.input<typeof fileVideoSchema>;
+
+/** Adding intake files to a filed video, as its next parts. */
+export const addVideoPartsSchema = z.object({
+  videoId: z.number().int().positive(),
+  intakeFileNames: intakeFileNamesSchema,
+});
+export type AddVideoPartsInput = z.input<typeof addVideoPartsSchema>;
+
+/** A video's parts in their new order: every part id, once each. */
+export const reorderVideoPartsSchema = z.object({
+  videoId: z.number().int().positive(),
+  fileIds: z.array(z.number().int().positive()).min(1).max(VIDEO_MAX_PARTS),
+});
+export type ReorderVideoPartsInput = z.input<typeof reorderVideoPartsSchema>;
 
 /** Editing a video's own fields: a full replace, not a patch. The file never moves. */
 export const updateVideoSchema = videoFieldsSchema.extend({
@@ -130,10 +157,10 @@ export type UpdateVideoInput = z.input<typeof updateVideoSchema>;
 /**
  * Deleting a video.
  *
- * `deleteFile: false` (the default) sends the entry to the bin and leaves the file where
- * it is, so a restore just works. `true` is permanent: the entry, the .mp4 and its
- * screenshots all go, and the bin is skipped — a bin row pointing at a deleted file
- * would only promise a restore it cannot keep.
+ * `deleteFile: false` (the default) sends the entry to the bin and leaves its files where
+ * they are, so a restore just works. `true` is permanent: the entry, every part's .mp4
+ * and its screenshots all go, and the bin is skipped — a bin row pointing at deleted
+ * files would only promise a restore it cannot keep.
  */
 export const deleteVideoSchema = z.object({
   id: z.number().int().positive(),
@@ -168,6 +195,49 @@ export const videoImageUploadSchema = z.object({
   image: imageUploadSchema,
 });
 export type VideoImageUploadInput = z.infer<typeof videoImageUploadSchema>;
+
+// --- Albums and favourites (migration 0196) -----------------------------------------
+
+/** The most videos one album call may name — a bulk "Add to album" of a long list. */
+export const VIDEO_ALBUM_BATCH_MAX = 500;
+
+const videoIdListSchema = z
+  .array(z.number().int().positive())
+  .min(1, "Pick at least one video.")
+  .max(VIDEO_ALBUM_BATCH_MAX, `At most ${VIDEO_ALBUM_BATCH_MAX} videos at a time.`);
+
+/** Creating (no id) or renaming (id) an album. */
+export const saveVideoAlbumSchema = z.object({
+  id: z.number().int().positive().optional(),
+  name: z.string().trim().min(1, "Give the album a name.").max(100, "Keep the album name under 100 characters."),
+  description: z.string().trim().max(1_000, "Keep the description under 1,000 characters.").default(""),
+});
+export type SaveVideoAlbumInput = z.input<typeof saveVideoAlbumSchema>;
+
+/** Videos to add to, or take out of, one album. */
+export const albumVideosSchema = z.object({
+  albumId: z.number().int().positive(),
+  videoIds: videoIdListSchema,
+});
+export type AlbumVideosInput = z.input<typeof albumVideosSchema>;
+
+/** An album's videos in their new order: every video in it, once each. */
+export const reorderAlbumSchema = albumVideosSchema;
+export type ReorderAlbumInput = z.input<typeof reorderAlbumSchema>;
+
+/** Starring or un-starring videos — one, or a bulk selection. */
+export const setFavoriteSchema = z.object({
+  videoIds: videoIdListSchema,
+  isFavorite: z.boolean(),
+});
+export type SetFavoriteInput = z.input<typeof setFavoriteSchema>;
+
+/** The note on a favourite. Blank clears it. */
+export const favoriteNoteSchema = z.object({
+  videoId: z.number().int().positive(),
+  note: z.string().trim().max(500, "Keep the note under 500 characters.").default(""),
+});
+export type FavoriteNoteInput = z.input<typeof favoriteNoteSchema>;
 
 /** The folder settings' value. Blank clears it. */
 export const videoFolderSchema = z.string().trim().max(500, "That path is too long.");

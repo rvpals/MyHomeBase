@@ -1,5 +1,37 @@
 # Change History
 
+## 2026-12-05 — Video Library: parts, albums, favourites and a new player
+
+Migrations `0195_video_library_parts` (schema: new `vid_video_files` and
+`vid_recycled_video_files`; `vid_videos` and `vid_recycled_videos` rebuilt without their
+file columns — every existing video becomes a one-part video) and
+`0196_video_library_albums_favorites` (schema: new `vid_albums`, `vid_album_videos`,
+`vid_favorite_videos`). No `DEFAULT_MODULES` change, no new dependency.
+
+### Video Library
+
+- **Several files per video.** A release split into parts is filed as one entry — tick the
+  files on Intake, or "File with its other parts" — named `CODE-part1.mp4`, `-part2`….
+  Edit reorders parts, adds more from intake and removes one. Playback runs on into the
+  next part.
+- **Favorites** — a household list with an optional note per video; ♡ from Home, the Tree,
+  Edit or a selection.
+- **Albums** — named, ordered sets of videos: add one or a selection, reorder, remove, and
+  **Play album** when every video plays the same way. A binned video drops out of its
+  albums and favourites and returns on restore.
+- **The nav is grouped** into Watch, File and Manage, each heading with its own icon slot.
+- **The player** opens full screen with one auto-hiding toolbar (±10 s, play/pause,
+  previous/next part, seek, exit) that returns from the lower-right corner; in a headset
+  the trigger pauses and the grip exits.
+- **Available in Compact.** The module is no longer Full-only; flat videos play on a phone
+  and VR videos ask for the Full layout. The Full-mode-only mechanism is removed.
+- CLI: `file --names` files several parts as one video; new `favorites` and `albums`.
+
+### Journal
+
+- The Calendar's **Merge includes locked entries**; the merged entry is saved locked if any
+  source was, and the locked originals are offered to the post-merge delete.
+
 ## 2026-12-04 — Video Library: pictures while filing
 
 No migration, no `DEFAULT_MODULES` change, no new dependency.

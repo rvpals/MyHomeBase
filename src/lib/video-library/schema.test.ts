@@ -32,7 +32,7 @@ describe("intakeFileNameSchema", () => {
 
 describe("fileVideoSchema", () => {
   it("fills the defaults: Japanese, flat, no captions, no taxonomy", () => {
-    const parsed = fileVideoSchema.parse({ intakeFileName: "a.mp4", title: "A" });
+    const parsed = fileVideoSchema.parse({ intakeFileNames: ["a.mp4"], title: "A" });
     expect(parsed).toMatchObject({
       videoCode: "",
       language: "japanese",
@@ -45,8 +45,8 @@ describe("fileVideoSchema", () => {
   });
 
   it("requires a title and a known language", () => {
-    expect(fileVideoSchema.safeParse({ intakeFileName: "a.mp4", title: " " }).success).toBe(false);
-    expect(fileVideoSchema.safeParse({ intakeFileName: "a.mp4", title: "A", language: "french" }).success).toBe(false);
+    expect(fileVideoSchema.safeParse({ intakeFileNames: ["a.mp4"], title: " " }).success).toBe(false);
+    expect(fileVideoSchema.safeParse({ intakeFileNames: ["a.mp4"], title: "A", language: "french" }).success).toBe(false);
   });
 });
 

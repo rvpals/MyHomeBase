@@ -381,13 +381,30 @@ export function mergeEntryDraft(entries: JournalEntry[]): MergedEntryDraft {
  * locked row moves it to the bin, so letting one in would bin an entry the
  * reader had settled. Skipped and counted rather than refusing the whole merge,
  * as bulk edit does: one settled row must not block a twelve-row merge.
+ *
+ * `includeLocked` is the Calendar's opt-in. There the reader sees a single day's
+ * entries and ticks them deliberately, so a locked one goes in like any other.
+ * `lockMerged` then comes back true, and the merged entry is saved locked: it
+ * holds settled writing, so it stays settled. Locked originals are still offered
+ * to the post-merge delete, which moves them to the bin with their lock kept.
  */
-export function splitMergeSources(entries: JournalEntry[]): {
+export function splitMergeSources(
+  entries: JournalEntry[],
+  options: { includeLocked?: boolean } = {},
+): {
   sources: JournalEntry[];
   lockedCount: number;
+  lockMerged: boolean;
 } {
+  if (options.includeLocked) {
+    return {
+      sources: entries,
+      lockedCount: 0,
+      lockMerged: entries.some((entry) => entry.isLocked),
+    };
+  }
   const sources = entries.filter((entry) => !entry.isLocked);
-  return { sources, lockedCount: entries.length - sources.length };
+  return { sources, lockedCount: entries.length - sources.length, lockMerged: false };
 }
 
 // --- Locking ----------------------------------------------------------------

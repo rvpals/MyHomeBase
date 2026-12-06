@@ -13,11 +13,17 @@
 // caller's click handler calls `beginVrPlayback`, then renders `<VrVideoPlayer>` with
 // what it returned.
 //
+// THE CONTROLS (2026-12-05): one bottom toolbar — ⏪ 10 s · play/pause · ⏩ 10 s, ⏮/⏭
+// between parts of a split video, the seek bar, the time, ✕ — that fades a few seconds
+// after playback starts and comes back only when the pointer (or a tap) reaches the
+// lower-right corner. A window playback goes browser full screen; leaving full screen
+// by any route leaves the player. In a headset, trigger pauses and grip exits.
+//
 // Pure presentation over browser APIs: it decides nothing about which file or format;
 // those arrive as props. `readVrBrowserCapabilities` gathers what the browser says
 // about itself; judging those facts is `judgeVrPlayback` in src/lib/code-test.
 
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import {
   Euler,
   Mesh,
@@ -153,6 +159,14 @@ export interface VrVideoPlayerProps {
   start: VrPlaybackStart;
   /** A regular video in the window, or a VR frame mapped onto a sphere. */
   layout: VrVideoLayout;
+  /**
+   * Every part's stream URL, in play order, for a video split into several files. When
+   * a part ends the next one plays by itself, and the toolbar offers ⏮ / ⏭. Omit for a
+   * single file — `start` already holds it.
+   */
+  sources?: string[];
+  /** Which of `sources` `start` is playing. Defaults to 0. */
+  startIndex?: number;
   /** A line for the caller's log: loaded, playing, buffering, an error. */
   onEvent?: (event: VrPlaybackEvent) => void;
   /** The viewer left (Exit, Escape, the headset's own exit). Stop rendering the player. */
@@ -164,6 +178,22 @@ const SPHERE_RADIUS = 500;
 const DRAG_RADIANS_PER_PIXEL = 0.005;
 const MAX_PITCH = (85 * Math.PI) / 180;
 
+/** How far ⏪ / ⏩ and the arrow keys move, in seconds. */
+const SKIP_SECONDS = 10;
+/** How long the toolbar stays after playback starts or after the last use, in ms. */
+const TOOLBAR_HIDE_MS = 3000;
+/**
+ * The corner that brings the toolbar back: the bottom-right quarter of the screen —
+ * Min's call (2026-12-05), corner only, so ordinary mouse movement while watching (or
+ * dragging to look around a VR video) never pops it up.
+ */
+const REVEAL_CORNER_FRACTION = 0.75;
+
+/** Whether a pointer at (x, y) is in the reveal corner of a `width` × `height` screen. */
+function isInRevealCorner(x: number, y: number, width: number, height: number): boolean {
+  return x >= width * REVEAL_CORNER_FRACTION && y >= height * REVEAL_CORNER_FRACTION;
+}
+
 interface Engine {
   dispose: () => void;
   /** Ends the session and stops the video: the real goodbye. */
@@ -173,20 +203,115 @@ interface Engine {
   resize: (width: number, height: number) => void;
 }
 
-export function VrVideoPlayer({ start, layout, onEvent, onExit, className = "" }: VrVideoPlayerProps) {
+export function VrVideoPlayer({
+  start,
+  layout,
+  sources = [],
+  startIndex = 0,
+  onEvent,
+  onExit,
+  className = "",
+}: VrVideoPlayerProps) {
+  const rootRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<Engine | undefined>(undefined);
   const teardownRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const hideTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  /** Whether this player put the page into browser full screen — so leaving it means leaving the player. */
+  const enteredFullscreenRef = useRef(false);
   const lookRef = useRef({ yaw: 0, pitch: 0, dragging: false, lastX: 0, lastY: 0 });
   const callbacksRef = useRef({ onEvent, onExit });
   const [mode, setMode] = useState<"starting" | "headset" | "window">(start.session ? "starting" : "window");
-  const [isPaused, setIsPaused] = useState(false);
+  // Paused until the first `playing` event, so the toolbar's hide countdown starts when
+  // the picture does — not while the first seconds are still buffering.
+  const [isPaused, setIsPaused] = useState(true);
   const [needsTap, setNeedsTap] = useState(false);
   const [time, setTime] = useState({ current: 0, duration: 0 });
+  const [isToolbarVisible, setIsToolbarVisible] = useState(true);
+  const [partIndex, setPartIndex] = useState(startIndex);
+  const partIndexRef = useRef(startIndex);
+  const partCount = sources.length;
 
   useEffect(() => {
     callbacksRef.current = { onEvent, onExit };
   });
+
+  /** Plays part `index` of `sources` from its start, on the same video element (and texture). */
+  function goToPart(index: number) {
+    if (index < 0 || index >= partCount) return;
+    partIndexRef.current = index;
+    setPartIndex(index);
+    const video = start.video;
+    video.src = sources[index];
+    video.currentTime = 0;
+    void video.play().catch(() => setNeedsTap(true));
+    callbacksRef.current.onEvent?.({
+      at: Math.round(performance.now() - start.startedAt),
+      status: "info",
+      text: `Part ${index + 1} of ${partCount}.`,
+    });
+  }
+
+  /** Shows the toolbar, then hides it again after a pause in use — unless paused. */
+  function revealToolbar() {
+    setIsToolbarVisible(true);
+    clearTimeout(hideTimerRef.current);
+    if (!start.video.paused) {
+      hideTimerRef.current = setTimeout(() => setIsToolbarVisible(false), TOOLBAR_HIDE_MS);
+    }
+  }
+
+  // Playing: the toolbar goes after a few seconds — this is also what hides it once
+  // playback first starts. Paused: no countdown, and the toolbar shows because
+  // `showToolbar` below reads `isPaused` (derived, so this effect never sets state
+  // synchronously). Resuming from the toolbar or a key reveals it via `togglePause`.
+  useEffect(() => {
+    clearTimeout(hideTimerRef.current);
+    if (isPaused) return;
+    hideTimerRef.current = setTimeout(() => setIsToolbarVisible(false), TOOLBAR_HIDE_MS);
+    return () => clearTimeout(hideTimerRef.current);
+  }, [isPaused]);
+
+  // The next part when one ends. A listener of its own rather than in `watchVideo`, which
+  // knows nothing of parts; the index travels in a ref so the listener never goes stale.
+  useEffect(() => {
+    const video = start.video;
+    const onEnded = () => {
+      if (partIndexRef.current < partCount - 1) goToPart(partIndexRef.current + 1);
+    };
+    video.addEventListener("ended", onEnded);
+    return () => video.removeEventListener("ended", onEnded);
+    // `goToPart` reads only refs and props fixed for the player's life.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [start.video, partCount]);
+
+  // Browser full screen for a window playback (not a headset, which is its own screen).
+  // Asked at mount, still inside the click's activation window. Leaving full screen by
+  // any route — Escape, the browser's own control — closes the player, so the reader is
+  // never left in a black window with no toolbar. Phones that have no element full
+  // screen (iPhone Safari) simply keep the full-window overlay.
+  useEffect(() => {
+    if (start.session !== undefined) return;
+    const root = rootRef.current;
+    if (root?.requestFullscreen) {
+      root
+        .requestFullscreen()
+        .then(() => {
+          enteredFullscreenRef.current = true;
+        })
+        .catch(() => undefined);
+    }
+    const onFullscreenChange = () => {
+      if (enteredFullscreenRef.current && document.fullscreenElement === null) {
+        enteredFullscreenRef.current = false;
+        exit();
+      }
+    };
+    document.addEventListener("fullscreenchange", onFullscreenChange);
+    return () => document.removeEventListener("fullscreenchange", onFullscreenChange);
+    // Mount-only, like the engine below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     // Strict mode unmounts and remounts once in dev: a pending teardown from that first
@@ -212,6 +337,10 @@ export function VrVideoPlayer({ start, layout, onEvent, onExit, className = "" }
         event.preventDefault();
         togglePause();
       }
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        event.preventDefault();
+        skip(event.key === "ArrowLeft" ? -SKIP_SECONDS : SKIP_SECONDS);
+      }
     };
     window.addEventListener("keydown", onKey);
 
@@ -232,6 +361,12 @@ export function VrVideoPlayer({ start, layout, onEvent, onExit, className = "" }
     const engine = engineRef.current;
     if (engine === undefined) return;
     engineRef.current = undefined;
+    clearTimeout(hideTimerRef.current);
+    // Leave browser full screen too, or the page would stay full screen behind us.
+    if (enteredFullscreenRef.current && document.fullscreenElement !== null) {
+      enteredFullscreenRef.current = false;
+      void document.exitFullscreen().catch(() => undefined);
+    }
     const summary = engine.stop();
     engine.dispose();
     callbacksRef.current.onExit(summary);
@@ -241,6 +376,25 @@ export function VrVideoPlayer({ start, layout, onEvent, onExit, className = "" }
     const video = start.video;
     if (video.paused) void video.play().catch(() => setNeedsTap(true));
     else video.pause();
+    revealToolbar();
+  }
+
+  /** Moves the position by `seconds`, clamped to the part. */
+  function skip(seconds: number) {
+    const video = start.video;
+    const duration = Number.isFinite(video.duration) ? video.duration : Infinity;
+    video.currentTime = Math.max(0, Math.min(duration, video.currentTime + seconds));
+    revealToolbar();
+  }
+
+  /** The reveal corner, for a pointer or a tap. */
+  function onRootPointer(event: ReactPointerEvent) {
+    const root = rootRef.current;
+    if (root === null) return;
+    const bounds = root.getBoundingClientRect();
+    if (isInRevealCorner(event.clientX - bounds.left, event.clientY - bounds.top, bounds.width, bounds.height)) {
+      revealToolbar();
+    }
   }
 
   function onPointerDown(event: ReactPointerEvent) {
@@ -266,8 +420,21 @@ export function VrVideoPlayer({ start, layout, onEvent, onExit, className = "" }
     lookRef.current.dragging = false;
   }
 
+  // In a headset the page is not what the viewer sees, so the toolbar has nothing to
+  // hide from: it stays, as the way back for whoever is at the screen.
+  const isWindow = mode === "window";
+  const showToolbar = !isWindow || isPaused || isToolbarVisible || needsTap;
+
   return (
-    <div className={`fixed inset-0 z-[100] bg-black text-white ${className}`} role="dialog" aria-label="Video player">
+    <div
+      ref={rootRef}
+      className={`fixed inset-0 z-[100] bg-black text-white ${isWindow && !showToolbar ? "cursor-none" : ""} ${className}`}
+      role="dialog"
+      aria-label="Video player"
+      // Capture, so the corner still reveals the toolbar while the sphere has the drag.
+      onPointerMoveCapture={onRootPointer}
+      onPointerDownCapture={onRootPointer}
+    >
       <div
         ref={containerRef}
         className="absolute inset-0 touch-none select-none"
@@ -277,22 +444,6 @@ export function VrVideoPlayer({ start, layout, onEvent, onExit, className = "" }
         onPointerCancel={onPointerUp}
         onWheel={(event) => engineRef.current?.zoom(event.deltaY > 0 ? 5 : -5)}
       />
-
-      {/* Top bar: always reachable, even mid-drag. Safe-area padding for notched phones. */}
-      <div className="absolute inset-x-0 top-0 flex items-center gap-3 bg-black/50 px-4 py-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
-        <span className="min-w-0 flex-1 truncate text-sm">
-          {mode === "starting"
-            ? "Starting the headset session…"
-            : mode === "headset"
-              ? "Playing in the headset. Use its exit button, or Exit here."
-              : layout === "flat"
-                ? "Space to pause · Escape to exit"
-                : "Drag to look around · scroll to zoom · Space to pause"}
-        </span>
-        <Button size="sm" variant="secondary" onClick={exit}>
-          Exit
-        </Button>
-      </div>
 
       {needsTap && (
         <div className="absolute inset-0 flex items-center justify-center">
@@ -307,29 +458,104 @@ export function VrVideoPlayer({ start, layout, onEvent, onExit, className = "" }
         </div>
       )}
 
-      {mode === "window" && (
-        <div className="absolute inset-x-0 bottom-0 flex items-center gap-3 bg-black/50 px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-          <Button size="sm" variant="secondary" onClick={togglePause}>
-            {isPaused ? "Play" : "Pause"}
-          </Button>
-          <input
-            type="range"
-            aria-label="Position"
-            min={0}
-            max={Math.max(1, time.duration)}
-            step={0.1}
-            value={time.current}
-            onChange={(event) => {
-              start.video.currentTime = Number(event.target.value);
-            }}
-            className="min-w-0 flex-1 accent-white"
-          />
-          <span className="shrink-0 font-mono text-xs tabular-nums">
-            {clock(time.current)} / {clock(time.duration)}
+      {/*
+        The one toolbar. It fades out a few seconds after playback starts (and after
+        each use), stays while paused, and comes back when the pointer — or a tap —
+        reaches the lower-right corner. ✕ and Escape both leave, as does leaving browser
+        full screen. Safe-area padding for notched phones.
+      */}
+      <div
+        className={`absolute inset-x-0 bottom-0 flex flex-wrap items-center gap-2 bg-black/60 px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] transition-opacity duration-300 ${
+          showToolbar ? "opacity-100" : "pointer-events-none opacity-0"
+        }`}
+        onPointerEnter={() => clearTimeout(hideTimerRef.current)}
+        onPointerLeave={() => revealToolbar()}
+      >
+        {isWindow ? (
+          <>
+            {partCount > 1 && (
+              <ToolbarButton label="Previous part" disabled={partIndex === 0} onClick={() => goToPart(partIndex - 1)}>
+                ⏮
+              </ToolbarButton>
+            )}
+            <ToolbarButton label={`Back ${SKIP_SECONDS} seconds`} onClick={() => skip(-SKIP_SECONDS)}>
+              ⏪
+            </ToolbarButton>
+            <ToolbarButton label={isPaused ? "Play" : "Pause"} onClick={togglePause}>
+              {isPaused ? "▶" : "⏸"}
+            </ToolbarButton>
+            <ToolbarButton label={`Forward ${SKIP_SECONDS} seconds`} onClick={() => skip(SKIP_SECONDS)}>
+              ⏩
+            </ToolbarButton>
+            {partCount > 1 && (
+              <ToolbarButton
+                label="Next part"
+                disabled={partIndex >= partCount - 1}
+                onClick={() => goToPart(partIndex + 1)}
+              >
+                ⏭
+              </ToolbarButton>
+            )}
+            <input
+              type="range"
+              aria-label="Position"
+              min={0}
+              max={Math.max(1, time.duration)}
+              step={0.1}
+              value={time.current}
+              onChange={(event) => {
+                start.video.currentTime = Number(event.target.value);
+                revealToolbar();
+              }}
+              className="min-w-24 flex-1 accent-white"
+            />
+            <span className="shrink-0 font-mono text-xs tabular-nums">
+              {clock(time.current)} / {clock(time.duration)}
+            </span>
+            {partCount > 1 && (
+              <span className="shrink-0 text-xs text-white/80">
+                Part {partIndex + 1} of {partCount}
+              </span>
+            )}
+          </>
+        ) : (
+          <span className="min-w-0 flex-1 truncate text-sm">
+            {mode === "starting"
+              ? "Starting the headset session…"
+              : "Playing in the headset — trigger pauses, grip exits. Or Exit here."}
           </span>
-        </div>
-      )}
+        )}
+        <ToolbarButton label="Exit" onClick={exit}>
+          ✕
+        </ToolbarButton>
+      </div>
     </div>
+  );
+}
+
+/** One round toolbar button: a glyph, with its words as the accessible name and tooltip. */
+function ToolbarButton({
+  label,
+  disabled = false,
+  onClick,
+  children,
+}: {
+  label: string;
+  disabled?: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      disabled={disabled}
+      onClick={onClick}
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-base transition-colors hover:bg-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:opacity-30"
+    >
+      {children}
+    </button>
   );
 }
 
@@ -533,6 +759,9 @@ function createEngine(
 
   // --- The headset session, if one was asked for ---
   const onSelect = () => (video.paused ? void video.play().catch(() => undefined) : video.pause());
+  // The grip ends the session: the page's toolbar can't be seen inside the headset, so
+  // this is the way out that needs no headset menu. Ending fires `end`, which exits.
+  const onSqueeze = () => void activeSession?.end().catch(() => undefined);
   const onSessionEnd = () => {
     hooks.emit("info", "The headset session ended.");
     activeSession = undefined;
@@ -546,8 +775,9 @@ function createEngine(
         mode = "headset";
         hooks.onMode("headset");
         session.addEventListener("select", onSelect);
+        session.addEventListener("squeeze", onSqueeze);
         session.addEventListener("end", onSessionEnd);
-        hooks.emit("info", "Headset session started (immersive-vr). Trigger pauses and resumes.");
+        hooks.emit("info", "Headset session started (immersive-vr). Trigger pauses and resumes; grip exits.");
       })
       .catch((error: unknown) => {
         mode = "window";

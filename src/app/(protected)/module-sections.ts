@@ -68,6 +68,7 @@ import {
   codeLibrarySectionHref,
 } from "./modules/[slug]/code-library-sections";
 import {
+  VIDEO_LIBRARY_GROUP_LABELS,
   VIDEO_LIBRARY_SECTIONS,
   VIDEO_LIBRARY_SECTION_ICONS,
   VIDEO_LIBRARY_SECTION_INFO,
@@ -236,13 +237,15 @@ const SECTION_BUILDERS: Record<string, () => TreeSection[]> = {
       CODE_LIBRARY_SECTION_ICONS,
       codeLibrarySectionHref,
     ),
-  // Flat. `new` and `edit` are editor routes, never offered by the tree.
+  // Three groups (Watch / File / Manage), flattened to a label per section the way
+  // Household's are. `new` and `edit` are editor routes, never offered by the tree.
   "video-library": () =>
     toSections(
       VIDEO_LIBRARY_SECTIONS,
       VIDEO_LIBRARY_SECTION_INFO,
       VIDEO_LIBRARY_SECTION_ICONS,
       videoLibrarySectionHref,
+      VIDEO_LIBRARY_GROUP_LABELS,
     ),
 };
 

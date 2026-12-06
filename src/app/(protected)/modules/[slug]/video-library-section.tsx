@@ -3,7 +3,11 @@ import { attachTagIcons, buildTaxonomyTree, isInTreeSelection, treeSelectionFilt
 import { joinVideoPath } from "@/lib/video";
 import {
   getVideo,
+  getVideoAlbum,
   listCategories,
+  listFavoriteVideos,
+  listVideoAlbums,
+  sharedPlayMode,
   listEnabledVideoPrefillTemplates,
   listIntakeFiles,
   listRecycledVideos,
@@ -17,10 +21,13 @@ import {
   videosForKeyword,
   type IntakeFile,
   type IntakePrefill,
+  type Video,
 } from "@/lib/video-library";
 import { deps } from "@/lib/wiring";
 import { VideoLibraryConfigurationView } from "./video-library-configuration-view";
+import { VideoLibraryAlbumsView } from "./video-library-albums-view";
 import { VideoLibraryEditorView } from "./video-library-editor-view";
+import { VideoLibraryFavoritesView } from "./video-library-favorites-view";
 import { VideoLibraryInstructions } from "./video-library-instructions";
 import { VideoLibraryIntakeView } from "./video-library-intake-view";
 import { VideoLibraryKeywordsView } from "./video-library-keywords-view";
@@ -41,8 +48,8 @@ import { VideoLibraryShell } from "./video-library-shell";
 export type VideoLibraryView = VideoLibrarySectionName | "new" | "edit";
 
 const EDITOR_INFO = {
-  new: { label: "File a video", description: "Catalogue one intake file and move it into the library." },
-  edit: { label: "Edit video", description: "Change the details, the thumbnail or the screenshots." },
+  new: { label: "File a video", description: "Catalogue intake files as one video and move them into the library." },
+  edit: { label: "Edit video", description: "Change the details, the parts, the thumbnail or the screenshots." },
 } as const;
 
 function errorText(error: unknown, fallback: string): string {
@@ -56,9 +63,10 @@ export async function VideoLibrarySection({
   tag,
   kind,
   videoId,
-  intakeFileName,
+  intakeFileNames = [],
   treeVideoId,
   keyword,
+  albumId,
   isAdmin = false,
 }: {
   view: VideoLibraryView;
@@ -70,12 +78,14 @@ export async function VideoLibrarySection({
   kind?: string;
   /** From `?edit=` on the edit route. */
   videoId?: number;
-  /** From `?file=` on the new route. */
-  intakeFileName?: string;
+  /** From `?file=` (repeated) on the new route — the parts, in the order picked. */
+  intakeFileNames?: string[];
   /** From `?video=` on the tree screen — the video shown below its list. */
   treeVideoId?: number;
   /** From `?keyword=` on the Keywords screen — the picked word. */
   keyword?: string;
+  /** From `?album=` on the Albums screen — the album opened. */
+  albumId?: number;
   isAdmin?: boolean;
 }) {
   const info = view === "new" || view === "edit" ? EDITOR_INFO[view] : VIDEO_LIBRARY_SECTION_INFO[view];
@@ -83,9 +93,12 @@ export async function VideoLibrarySection({
   const files = videoLibraryFiles();
   const isLibraryConfigured = settings.libraryFolder !== "";
 
-  /** A file's full server path, for the player, or `""` when the folder is unset. */
-  const libraryPathOf = (relativePath: string) =>
-    isLibraryConfigured ? joinVideoPath(settings.libraryFolder, relativePath) : "";
+  /** Each part's full server path, for the player — none when the folder is unset. */
+  const partPathsOf = (video: Video): string[] =>
+    isLibraryConfigured ? video.files.map((file) => joinVideoPath(settings.libraryFolder, file.relativePath)) : [];
+  /** An intake file's full server path — the intake folder is a playable (module-guarded) root. */
+  const intakePathOf = (fileName: string): string =>
+    settings.intakeFolder === "" ? "" : joinVideoPath(settings.intakeFolder, fileName);
 
   const filter = videoFilterSchema.parse({
     search: search ?? "",
@@ -94,29 +107,29 @@ export async function VideoLibrarySection({
     kind: kind ?? "all",
   });
   const videos = view === "main" ? listVideos(deps.videoLibraryRepo, filter) : [];
-  const playPaths = Object.fromEntries(videos.map((video) => [video.id, libraryPathOf(video.relativePath)]));
+  const playPaths = Object.fromEntries(videos.map((video) => [video.id, partPathsOf(video)]));
 
+  // The intake list: its own screen, the File a video form's "other files" list, and
+  // Edit's "Add parts from intake".
   let intakeFiles: IntakeFile[] = [];
   let intakeError: string | undefined;
-  if (view === "intake" && settings.intakeFolder !== "") {
+  if ((view === "intake" || view === "new" || view === "edit") && settings.intakeFolder !== "") {
     try {
       intakeFiles = await listIntakeFiles(files);
     } catch (error) {
       intakeError = errorText(error, "The intake folder could not be read.");
     }
   }
-  const previewPaths = Object.fromEntries(
-    intakeFiles.map((file) => [file.fileName, joinVideoPath(settings.intakeFolder, file.fileName)]),
-  );
+  const previewPaths = Object.fromEntries(intakeFiles.map((file) => [file.fileName, intakePathOf(file.fileName)]));
 
   let prefill: IntakePrefill | undefined;
   let prefillError: string | undefined;
   if (view === "new") {
-    if (!intakeFileName) {
+    if (intakeFileNames.length === 0) {
       prefillError = "Pick a file on the Intake screen first.";
     } else {
       try {
-        prefill = await prefillFromIntake(files, intakeFileName);
+        prefill = await prefillFromIntake(files, intakeFileNames);
       } catch (error) {
         prefillError = errorText(error, "That intake file could not be read.");
       }
@@ -137,7 +150,7 @@ export async function VideoLibrarySection({
       : [];
   const treeScreenshots =
     view === "tree" && treeVideoId !== undefined ? (getVideo(deps.videoLibraryRepo, treeVideoId)?.screenshots ?? []) : [];
-  const treePlayPaths = Object.fromEntries(treeRows.map((video) => [video.id, libraryPathOf(video.relativePath)]));
+  const treePlayPaths = Object.fromEntries(treeRows.map((video) => [video.id, partPathsOf(video)]));
 
   // Keywords: one read of the library, ranked and searched in memory.
   const keywordVideos = view === "keywords" ? listVideos(deps.videoLibraryRepo) : [];
@@ -151,6 +164,14 @@ export async function VideoLibrarySection({
       : view === "new"
         ? listEnabledVideoPrefillTemplates(deps.videoLibraryRepo)
         : [];
+
+  // Favourites and albums (migration 0196). Home needs the album list for its dialog.
+  const favorites = view === "favorites" ? listFavoriteVideos(deps.videoLibraryRepo) : [];
+  const favoritePlayPaths = Object.fromEntries(favorites.map((entry) => [entry.video.id, partPathsOf(entry.video)]));
+  const albums = view === "albums" || view === "main" || view === "edit" ? listVideoAlbums(deps.videoLibraryRepo) : [];
+  const openAlbum = view === "albums" && albumId !== undefined ? getVideoAlbum(deps.videoLibraryRepo, albumId) : undefined;
+  const albumPlayPaths = Object.fromEntries((openAlbum?.videos ?? []).map((video) => [video.id, partPathsOf(video)]));
+  const albumPlayMode = openAlbum ? sharedPlayMode(openAlbum.videos) : undefined;
 
   // Review stats every file, so it runs only on its own screen.
   const review =
@@ -192,8 +213,18 @@ export async function VideoLibrarySection({
               tag={tag ?? ""}
               kind={filter.kind}
               isLibraryConfigured={isLibraryConfigured}
+              albums={albums}
             />
           )}
+          {view === "favorites" && <VideoLibraryFavoritesView favorites={favorites} playPaths={favoritePlayPaths} />}
+          {view === "albums" &&
+            (albumId !== undefined && !openAlbum ? (
+              <p role="alert" className="rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink">
+                That album does not exist — it may have been deleted.
+              </p>
+            ) : (
+              <VideoLibraryAlbumsView albums={albums} album={openAlbum} playPaths={albumPlayPaths} playMode={albumPlayMode} />
+            ))}
           {view === "intake" && (
             <VideoLibraryIntakeView
               files={intakeFiles}
@@ -255,8 +286,9 @@ export async function VideoLibrarySection({
                 prefill={prefill}
                 prefillTemplates={templates}
                 // The intake folder is a playable root (module-guarded), so the frame
-                // grabber can play the file before it is filed.
-                playPath={settings.intakeFolder === "" ? "" : joinVideoPath(settings.intakeFolder, prefill.fileName)}
+                // grabber can play each part before it is filed.
+                intakePaths={Object.fromEntries(intakeFiles.map((file) => [file.fileName, intakePathOf(file.fileName)]))}
+                intakeFiles={intakeFiles}
                 libraryFolder={settings.libraryFolder}
                 categories={categories}
                 tags={tags}
@@ -271,7 +303,9 @@ export async function VideoLibrarySection({
               <VideoLibraryEditorView
                 video={existing.video}
                 screenshots={existing.screenshots}
-                playPath={libraryPathOf(existing.video.relativePath)}
+                partPaths={partPathsOf(existing.video)}
+                intakeFiles={intakeFiles}
+                albums={albums}
                 libraryFolder={settings.libraryFolder}
                 categories={categories}
                 tags={tags}

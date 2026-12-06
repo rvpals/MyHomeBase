@@ -8,16 +8,17 @@ import { PenGlyph, XGlyph } from "@/components/document-action-icons";
 import { Modal } from "@/components/modal";
 import { RowActionBar, type RowAction } from "@/components/row-action-bar";
 import { TaxonomyChipRow } from "@/components/taxonomy-icon";
+import { TreeIcon } from "@/components/tree-icons";
 import { notifyResult } from "@/components/toast-notify";
-import { VideoPlayer } from "@/components/video-player";
 import { formatBytes } from "@/lib/system-info/format-bytes";
 // Pure leaves, not the barrels: `@/lib/video` and `@/lib/video-library` re-export
 // server-only code (the repository, the roots' settings readers).
-import { guessVrFormatFromName } from "@/lib/video/formats";
 import { VIDEO_LANGUAGE_LABELS, formatDuration, type VideoKindFilter } from "@/lib/video-library/schema";
-import type { Video, VideoTaxonomyItem } from "@/lib/video-library/types";
+import type { Video, VideoAlbumSummary, VideoTaxonomyItem } from "@/lib/video-library/types";
 import { PAGE_CONTAINER } from "../../page-container";
-import { deleteVideoAction } from "./video-library-actions";
+import { deleteVideoAction, setFavoriteAction } from "./video-library-actions";
+import { VideoLibraryAlbumDialog } from "./video-library-album-dialog";
+import { VideoLibraryPlayButtons } from "./video-library-play-buttons";
 import { videoLibraryEditHref, videoLibrarySectionHref } from "./video-library-sections";
 
 // Video Library → Home screen: every video, filtered by the URL (so a filtered list
@@ -78,10 +79,11 @@ export function VideoLibraryMainView({
   tag,
   kind,
   isLibraryConfigured,
+  albums,
 }: {
   videos: Video[];
   /** Each video's full server path, for the player. Built on the server from the setting. */
-  playPaths: Record<number, string>;
+  playPaths: Record<number, string[]>;
   categories: VideoTaxonomyItem[];
   tags: VideoTaxonomyItem[];
   search: string;
@@ -89,6 +91,8 @@ export function VideoLibraryMainView({
   tag: string;
   kind: VideoKindFilter;
   isLibraryConfigured: boolean;
+  /** Every album, for the Add to album dialog. */
+  albums: VideoAlbumSummary[];
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -97,6 +101,8 @@ export function VideoLibraryMainView({
   const [alsoDeleteFile, setAlsoDeleteFile] = useState(false);
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState<string>();
+  /** The Add to album dialog: for one row, or a ticked selection. */
+  const [albumDialog, setAlbumDialog] = useState<{ videoIds: number[]; subject: string }>();
 
   const categoryIcons = iconUrls(categories, "categories");
   const tagIcons = iconUrls(tags, "tags");
@@ -129,8 +135,37 @@ export function VideoLibraryMainView({
     });
   }
 
+  function setFavorite(videoIds: number[], isFavorite: boolean, after?: () => void) {
+    setError(undefined);
+    startTransition(async () => {
+      const result = await setFavoriteAction(videoIds, isFavorite);
+      notifyResult(result, isFavorite ? "Added to Favorites" : "Removed from Favorites", "change the favourites");
+      if (!result.ok) {
+        setError(result.error ?? "Could not change the favourites.");
+        return;
+      }
+      after?.();
+      router.refresh();
+    });
+  }
+
   function videoActions(row: Video): RowAction[] {
     return [
+      {
+        key: "favorite",
+        // A STATE glyph, so a bare TreeIcon, never a slot — outline vs solid is the state
+        // (the gallery's heart does the same; see ALWAYS_CLASSIC in tree-icons.tsx).
+        icon: <TreeIcon name={row.isFavorite ? "heart-filled" : "heart"} className={`h-4 w-4 ${row.isFavorite ? "text-brass-dark" : ""}`} />,
+        hint: row.isFavorite ? `Remove “${row.title}” from Favorites` : `Add “${row.title}” to Favorites`,
+        onClick: () => setFavorite([row.id], !row.isFavorite),
+        isDisabled: isPending,
+      },
+      {
+        key: "album",
+        icon: <TreeIcon name="album" className="h-4 w-4" />,
+        hint: `Add “${row.title}” to an album`,
+        onClick: () => setAlbumDialog({ videoIds: [row.id], subject: row.title }),
+      },
       { key: "edit", icon: <PenGlyph className="h-4 w-4" />, hint: `Edit “${row.title}”`, href: videoLibraryEditHref(row.id) },
       {
         key: "delete",
@@ -169,13 +204,8 @@ export function VideoLibraryMainView({
             {row.description}
           </span>
         )}
-        {isLibraryConfigured && playPaths[row.id] && (
-          <VideoPlayer
-            file={playPaths[row.id]}
-            mode={row.isVr ? guessVrFormatFromName(row.originalFileName) : "flat"}
-            label={row.isVr ? "▶ Play in VR" : "▶ Play"}
-            className="mt-1 self-start"
-          />
+        {isLibraryConfigured && (
+          <VideoLibraryPlayButtons video={row} playPaths={playPaths[row.id] ?? []} className="mt-1 self-start" />
         )}
       </>
     );
@@ -199,7 +229,7 @@ export function VideoLibraryMainView({
       value: (row) => row.title,
       searchValue: (row) => `${row.videoCode} ${row.description}`,
       render: (row) => (
-        <div className="group relative flex flex-col pr-16 max-lg:pr-0">
+        <div className="group relative flex flex-col pr-32 max-lg:pr-0">
           {renderTitleBody(row)}
           <RowActionBar
             label={`Actions for “${row.title}”`}
@@ -367,8 +397,47 @@ export function VideoLibraryMainView({
             isFiltered ? "No videos match these filters." : "No videos yet. Use “File from intake” to add the first one."
           }
           exportFileName="videos"
+          enableSelection
+          renderSelectionActions={(selectedRows, clearSelection) => (
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="secondary"
+                disabled={isPending}
+                onClick={() =>
+                  setFavorite(
+                    selectedRows.map((row) => row.id),
+                    true,
+                    clearSelection,
+                  )
+                }
+              >
+                ♥ Favorite
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={isPending}
+                onClick={() =>
+                  setAlbumDialog({
+                    videoIds: selectedRows.map((row) => row.id),
+                    subject: selectedRows.length === 1 ? selectedRows[0].title : `${selectedRows.length} videos`,
+                  })
+                }
+              >
+                Add to album…
+              </Button>
+            </div>
+          )}
         />
       </div>
+
+      {albumDialog && (
+        <VideoLibraryAlbumDialog
+          videoIds={albumDialog.videoIds}
+          subject={albumDialog.subject}
+          albums={albums}
+          onClose={() => setAlbumDialog(undefined)}
+        />
+      )}
 
       {pendingDelete && (
         <Modal
@@ -402,14 +471,29 @@ export function VideoLibraryMainView({
                 className="mt-0.5 size-4 accent-[var(--brass)]"
               />
               <span className="text-ink">
-                Also delete the file <code className="break-all">{pendingDelete.relativePath}</code>
+                {pendingDelete.files.length === 1 ? (
+                  <>
+                    Also delete the file <code className="break-all">{pendingDelete.files[0].relativePath}</code>
+                  </>
+                ) : (
+                  <>Also delete the {pendingDelete.files.length} files</>
+                )}
               </span>
             </label>
+            {pendingDelete.files.length > 1 && (
+              <ul className="ml-6 list-disc text-xs text-muted">
+                {pendingDelete.files.map((file) => (
+                  <li key={file.id}>
+                    <code className="break-all">{file.relativePath}</code>
+                  </li>
+                ))}
+              </ul>
+            )}
 
             <p className="text-xs text-muted">
               {alsoDeleteFile
-                ? `The entry, the ${formatBytes(pendingDelete.fileSizeBytes)} video file and its screenshots are removed permanently. This cannot be undone.`
-                : "The entry moves to Recycled Videos and the file stays where it is, so it can be restored."}
+                ? `The entry, ${pendingDelete.files.length === 1 ? "the video file" : `all ${pendingDelete.files.length} video files`} (${formatBytes(pendingDelete.fileSizeBytes)}) and its screenshots are removed permanently. This cannot be undone.`
+                : "The entry moves to Recycled Videos and the files stay where they are, so it can be restored."}
             </p>
 
             {error && (

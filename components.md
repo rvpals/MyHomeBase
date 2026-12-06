@@ -88,7 +88,6 @@ belongs in `src/components/` as usual.
 | [`CullControls`](#cullcontrols) | **Photo culling controls** — the Cull button, keep-best-N, the keeper/set-aside counts and the dim toggle | [src/components/cull-controls.tsx](src/components/cull-controls.tsx) | yes |
 | [`DesktopWidgetsConfig`](#desktopwidgetsconfig) | **Choosing which cards a screen shows, and their order** — a row per widget with a drag handle and a visibility checkbox | [src/components/desktop-widgets-config.tsx](src/components/desktop-widgets-config.tsx) | yes |
 | [`FolderBrowser`](#folderbrowser) | **Picks a folder on the server** — modal, one level at a time | [src/components/folder-browser.tsx](src/components/folder-browser.tsx) | yes |
-| [`FullModeOnlyNotice`](#fullmodeonlynotice) | What a Full-mode-only module shows in Compact. Rendered by `TwoTierShell`, **not called directly** | [src/components/full-mode-only-notice.tsx](src/components/full-mode-only-notice.tsx) | yes |
 | [`VideoPlayer`](#videoplayer) | **THE video player** — plays a server `.mp4`, flat or 180°/360° VR: WebXR headset session, or full-window | [src/components/video-player.tsx](src/components/video-player.tsx) | yes |
 | [`CustomizableCard`](#customizablecard) | **Redesign sandbox** — a clone of `CollapsibleCard`, free to restyle | [src/components/customizable-card.tsx](src/components/customizable-card.tsx) | yes |
 | [`Tabs`](#tabs) | One-of-N panels in the same space | [src/components/tabs.tsx](src/components/tabs.tsx) | yes |
@@ -1931,26 +1930,6 @@ rather than living in it, so they're available to `SectionPanel` and anything el
 
 ---
 
-## FullModeOnlyNotice
-
-**Source:** [src/components/full-mode-only-notice.tsx](src/components/full-mode-only-notice.tsx)
-· **Rendered by:** `TwoTierShell` only — no module calls it.
-
-What a module listed in `FULL_MODE_ONLY_MODULE_SLUGS` (`src/lib/modules/full-mode-only.ts`)
-shows in the **Compact** layout in place of its screen: "<Module> is available in Full mode
-only", and the app's own `ViewportSwitch` as the way out.
-
-| Prop | Type | Notes |
-|---|---|---|
-| `moduleName` | `string` | The module's short name, as the admin set it. |
-| `viewportPinned` | `boolean` | Passed through to the switch. |
-
-`TwoTierShell` decides when: in Compact, for a Full-mode-only module, it empties `sections`
-(so the bottom bar goes module-only) and swaps the page for this notice. `links` is filtered
-there too, and `ModuleCarousel` and the home Systems card filter their own lists — all on the
-client, because the layout can be pinned and only `useIsCompact()` knows. The Video Library
-is the one module listed today.
-
 ## FolderBrowser
 
 A modal that picks a folder **on the server**, walking one level at a time.
@@ -2012,17 +1991,27 @@ at once and seek) and plays it full-window:
 | `mode` | Headset browser on HTTPS | Anywhere else |
 |--------|--------------------------|---------------|
 | a VR layout (`sbs-180`, `tb-360`, `mono-360`, `sbs-360`, `mono-180`) | WebXR **immersive** session; the trigger pauses | drag or tilt to look, scroll to zoom |
-| `flat` | the video, full-window | the video, full-window |
+| `flat` | the video, browser full screen | the video, browser full screen |
 
-Space pauses, Escape exits; there is a play/pause button and a seek bar outside a headset.
+**The controls (2026-12-05).** Outside a headset there is one toolbar along the bottom:
+⏪ 10 s · play/pause · ⏩ 10 s, ⏮ / ⏭ between parts (when `parts` is passed), the seek
+bar, the time, "Part n of m", and ✕. It **hides 3 s after playback starts** (and after
+each use), stays while paused, and **comes back only when the pointer — or a tap —
+reaches the lower-right quarter of the screen** (Min's call: corner only, so watching or
+dragging a VR sphere never pops it up). Keys: Space pause, ← / → ±10 s, Escape exit.
+A window playback asks for **browser full screen**; leaving full screen by any route
+(Escape, the browser's control) closes the player. In a headset the toolbar stays on the
+page for whoever is at the screen; **trigger pauses, grip exits**.
+
 Modes are `VIDEO_MODES` in [src/lib/video/formats.ts](src/lib/video/formats.ts);
 `guessVrFormatFromName` reads the usual file-name markers.
 
 **The server decides what may play.** The file must sit inside a configured video root
 whose access the viewer passes ([src/lib/video/roots.ts](src/lib/video/roots.ts),
-`resolveVideoRoots`): today the Code Tester's folder, admins only. **A new feature that
-plays video adds its root there**, with `{ kind: "module", slug }` access, and needs no
-route of its own. A file outside every root plays as a video error (a 404) in the log.
+`resolveVideoRoots`): the Code Tester's folder (admins) and the Video Library's library and
+intake folders (its module grant). **A new feature that plays video adds its root there**,
+with `{ kind: "module", slug }` access, and needs no route of its own. A file outside every
+root plays as a video error (a 404) in the log.
 
 - **Source:** [src/components/video-player.tsx](src/components/video-player.tsx)
 - **Import:** `import { VideoPlayer } from "@/components/video-player";`
@@ -2032,6 +2021,7 @@ route of its own. A file outside every root plays as a video error (a 404) in th
 | Prop | Type | Notes |
 |------|------|-------|
 | `file` | `string` | The full server path. `""` disables the button. |
+| `parts?` | `string[]` | Every part of a split video, full paths in play order, `file` among them. Playback starts at `file` and runs on into the next part by itself. |
 | `mode` | `VideoModeId` | `flat` or a VR layout. |
 | `label?` | `string` | Defaults to "Play in VR" for a VR mode, "Play" for flat. |
 | `disabled?` | `boolean` | |
@@ -2040,7 +2030,8 @@ route of its own. A file outside every root plays as a video error (a 404) in th
 | `onFinished?` | `(summary) => void` | The viewer left. Time to first frame, buffering count, dropped/total frames. |
 | `className?` | `string` | On the button's wrapper. Full-width under `max-lg:`. |
 
-**Call site:** Administration → Code Tester → VR Video.
+**Call sites:** Administration → Code Tester → VR Video; Video Library → Intake (Preview)
+and, through its route-local `VideoLibraryPlayButtons`, Home screen, Video Tree and Edit.
 
 ### VrVideoPlayer (internal to VideoPlayer)
 

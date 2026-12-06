@@ -89,8 +89,16 @@ export function VideoLibraryRecycleView({ videos }: { videos: RecycledVideo[] })
       key: "file",
       compact: "meta",
       header: "File (still in place)",
-      value: (row) => row.relativePath,
-      render: (row) => <code className="break-all text-xs text-muted">{row.relativePath}</code>,
+      value: (row) => row.relativePaths.join(", "),
+      render: (row) => (
+        <span className="flex flex-col">
+          {row.relativePaths.map((path) => (
+            <code key={path} className="break-all text-xs text-muted">
+              {path}
+            </code>
+          ))}
+        </span>
+      ),
     },
     {
       key: "size",
@@ -182,7 +190,9 @@ export function VideoLibraryRecycleView({ videos }: { videos: RecycledVideo[] })
               />
               <span className="text-ink">
                 Also delete the {pendingPurge.rows.length === 1 ? "file" : "files"}{" "}
-                {pendingPurge.rows.length === 1 && <code className="break-all">{pendingPurge.rows[0].relativePath}</code>}
+                {pendingPurge.rows.length === 1 && pendingPurge.rows[0].relativePaths.length === 1 && (
+                  <code className="break-all">{pendingPurge.rows[0].relativePaths[0]}</code>
+                )}
               </span>
             </label>
             <p className="text-xs text-muted">

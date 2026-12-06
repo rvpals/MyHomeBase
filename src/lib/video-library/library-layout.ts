@@ -1,9 +1,10 @@
 // Where a filed video lands inside the library folder, and where its screenshots go.
 // Pure: every rule here is decided from strings, so it is tested without a disk.
 //
-// The layout (decided with Min, 2026-12-04):
+// The layout (decided with Min, 2026-12-04; parts 2026-12-05):
 //
 //   <library>/3DVR/3DVR-344.mp4        grouped by the code's prefix, named after the code
+//   <library>/3DVR/3DVR-344-part2.mp4  one part of a several-part video
 //   <library>/MISC/holiday.mp4         no code, or no clear prefix: MISC, original name
 //   <library>/images/vid_17/screenshot-1.jpg
 //
@@ -62,9 +63,38 @@ export function withCollisionSuffix(relativePath: string, n: number): string {
   return `${relativePath.slice(0, dot)}-${n}${relativePath.slice(dot)}`;
 }
 
-/** The first-choice path for a video, before any collision suffix. */
+/** The first-choice path for a one-part video, before any collision suffix. */
 export function libraryPathFor(videoCode: string, intakeFileName: string): string {
   return `${libraryFolderFor(videoCode)}/${libraryFileNameFor(videoCode, intakeFileName)}`;
+}
+
+/**
+ * The first-choice path for one part (migration 0195), before any collision suffix.
+ *
+ * A one-part video keeps `PREFIX/CODE.mp4`. A part of a several-part video is
+ * `PREFIX/CODE-part2.mp4` — `-part`, not a bare `-2`, so a part can never be mistaken
+ * for the `-2` a name clash gets. With no code, each part keeps its own intake name in
+ * MISC, which already tells the parts apart.
+ */
+export function libraryPartPathFor(
+  videoCode: string,
+  intakeFileName: string,
+  partNumber: number,
+  isMultiPart: boolean,
+): string {
+  if (!isMultiPart || videoCode === "") return libraryPathFor(videoCode, intakeFileName);
+  return `${libraryFolderFor(videoCode)}/${videoCode.toUpperCase()}-part${partNumber}.mp4`;
+}
+
+/**
+ * Intake files that look like parts of the same release as `fileName` — the same
+ * guessed video code (`3DVR-344A.mp4`, `3DVR-344_2.mp4`, `3dvr-344 part3.mp4`). What the
+ * Intake screen's "select the other parts" offers. Empty when the name carries no code.
+ */
+export function siblingPartNames(fileName: string, intakeFileNames: readonly string[]): string[] {
+  const code = guessVideoCodeFromFileName(fileName);
+  if (code === "") return [];
+  return intakeFileNames.filter((name) => name !== fileName && guessVideoCodeFromFileName(name) === code);
 }
 
 /** The folder holding one video's screenshots. Removed whole when the video is purged. */

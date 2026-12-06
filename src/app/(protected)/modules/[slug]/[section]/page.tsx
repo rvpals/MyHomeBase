@@ -101,8 +101,9 @@ function renderSection(
   codeLanguage: string | undefined,
   requestedRecipeId: number | undefined,
   videoKind: string | undefined,
-  videoIntakeFile: string | undefined,
+  videoIntakeFiles: string[],
   videoTreeId: number | undefined,
+  videoAlbumId: number | undefined,
 ) {
   if (slug === CLASSROOM_MODULE_SLUG && isClassroomSection(section)) {
     return (
@@ -270,8 +271,9 @@ function renderSection(
         kind={videoKind}
         // The same ?edit= every editor route here uses.
         videoId={Number(requestedReportEdit) || undefined}
-        intakeFileName={videoIntakeFile}
+        intakeFileNames={videoIntakeFiles}
         treeVideoId={videoTreeId}
+        albumId={videoAlbumId}
         // The same raw `?keyword=` Documents' Keywords screen reads.
         keyword={documentsKeyword}
         isAdmin={isAdmin}
@@ -394,6 +396,8 @@ export default async function ModuleSectionPage({
     // The Video Library's tree screen: the video shown below its list. Its own name
     // rather than Documents' `doc`, so neither module's URL reads as the other's.
     video?: string | string[];
+    // The Video Library Albums screen: which album is open.
+    album?: string | string[];
   }>;
 }) {
   const { slug, section } = await params;
@@ -430,13 +434,19 @@ export default async function ModuleSectionPage({
     kind,
     file,
     video,
+    album,
   } = await searchParams;
   // Same first-element rule for the Video Library's params. `video` is a row id, so
   // anything but a positive integer is simply absent.
   const videoKind = Array.isArray(kind) ? kind[0] : kind;
-  const videoIntakeFile = Array.isArray(file) ? file[0] : file;
+  // `file` is the one param here that is MEANT to repeat: one `?file=` per part of a split
+  // video, in play order. So every value is kept, unlike the first-element rule above.
+  const videoIntakeFiles = Array.isArray(file) ? file : file ? [file] : [];
   const parsedTreeVideoId = Number(Array.isArray(video) ? video[0] : video);
   const videoTreeId = Number.isInteger(parsedTreeVideoId) && parsedTreeVideoId > 0 ? parsedTreeVideoId : undefined;
+  // The Video Library Albums screen's open album: a row id, same rule.
+  const parsedAlbumId = Number(Array.isArray(album) ? album[0] : album);
+  const videoAlbumId = Number.isInteger(parsedAlbumId) && parsedAlbumId > 0 ? parsedAlbumId : undefined;
   // A repeated ?filter= yields an array; take the first rather than joining, so a
   // crafted URL can't smuggle a second expression in.
   const filterQuery = Array.isArray(filter) ? filter[0] : filter;
@@ -598,8 +608,9 @@ export default async function ModuleSectionPage({
     codeLanguage,
     requestedRecipeId,
     videoKind,
-    videoIntakeFile,
+    videoIntakeFiles,
     videoTreeId,
+    videoAlbumId,
   );
   if (!body) notFound();
 

@@ -1,6 +1,9 @@
 import {
   VIDEO_LANGUAGE_LABELS,
   describeVideoPrefillFields,
+  getVideoAlbum,
+  listFavoriteVideos,
+  listVideoAlbums,
   listVideoPrefillTemplates,
   rankVideoKeywords,
   reviewVideoLibrary,
@@ -27,6 +30,7 @@ import { parseFlags } from "./parse-flags";
  *   video-library show --id 17
  *   video-library intake
  *   video-library file --name "drop.mp4" --title "Beach" [--code 3DVR-344]
+ *   video-library file --names "part1.mp4,part2.mp4" ...   (several files, one video)
  *        [--vr yes|no] [--language japanese|chinese|english] [--captions yes|no]
  *        [--length 1:30:05] [--description "..."] [--categories "A,B"] [--tags "C,D"]
  *
@@ -58,7 +62,7 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
           console.log(
             `#${video.id}  ${code}${video.title}  ${formatDuration(video.durationSeconds)}  ${
               video.isVr ? "VR" : "flat"
-            }  ${formatBytes(video.fileSizeBytes)}  ${video.relativePath}`,
+            }  ${formatBytes(video.fileSizeBytes)}  ${video.files.length} part(s)  ${video.files[0]?.relativePath ?? ""}`,
           );
         }
         console.log(`${videos.length} video(s). Library folder: ${settings.libraryFolder || "(not set)"}`);
@@ -75,7 +79,11 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
         const { video, screenshots } = result;
         console.log(`#${video.id}  ${video.title}${video.videoCode ? `  [${video.videoCode}]` : ""}`);
         if (video.description !== "") console.log(video.description);
-        console.log(`File: ${video.relativePath}  (was ${video.originalFileName}, ${formatBytes(video.fileSizeBytes)})`);
+        for (const file of video.files) {
+          console.log(
+            `Part ${file.partNumber}: ${file.relativePath}  (was ${file.originalFileName}, ${formatBytes(file.fileSizeBytes)}, ${formatDuration(file.durationSeconds)})`,
+          );
+        }
         console.log(
           `Length: ${formatDuration(video.durationSeconds)}  ${video.isVr ? "VR" : "flat"}  ${
             VIDEO_LANGUAGE_LABELS[video.language]
@@ -93,8 +101,15 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
         return;
       }
       case "file": {
-        if (!flags.name) throw new Error("--name is required: the file's name in the intake folder.");
-        const prefill = await prefillFromIntake(files, flags.name);
+        // `--names "a.mp4,b.mp4"` files several intake files as one video's parts, in that
+        // order; `--name` is the one-file shorthand. Commas inside a file name are not
+        // supported here — the browser is the place for those.
+        const names = (flags.names ?? flags.name ?? "")
+          .split(",")
+          .map((name) => name.trim())
+          .filter((name) => name !== "");
+        if (names.length === 0) throw new Error("--name (or --names) is required: the file(s) in the intake folder.");
+        const prefill = await prefillFromIntake(files, names);
         const yes = (value: string | undefined, fallback: boolean) =>
           value === undefined ? fallback : ["yes", "true", "1", "y"].includes(value.toLowerCase());
         const list = (value: string | undefined) => (value ?? "").split(",");
@@ -102,7 +117,7 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
           deps.videoLibraryRepo,
           files,
           {
-            intakeFileName: prefill.fileName,
+            intakeFileNames: prefill.parts.map((part) => part.fileName),
             videoCode: flags.code ?? prefill.videoCode,
             title: flags.title ?? prefill.title,
             description: flags.description ?? "",
@@ -115,7 +130,7 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
           },
           null,
         );
-        console.log(`Filed #${video.id} “${video.title}” as ${video.relativePath}`);
+        console.log(`Filed #${video.id} “${video.title}” as ${video.files.map((file) => file.relativePath).join(", ")}`);
         return;
       }
       case "keywords": {
@@ -133,12 +148,35 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
         const review = await reviewVideoLibrary(listVideos(deps.videoLibraryRepo), files);
         console.log(`Possible duplicates: ${review.duplicateGroups.length} group(s)`);
         for (const group of review.duplicateGroups) {
-          console.log(`  ${formatBytes(group[0].fileSizeBytes)}, ${formatDuration(group[0].durationSeconds)}: ${group.map((video) => `#${video.id}`).join(", ")}`);
+          const { file } = group[0];
+          const where = group.map((entry) => `#${entry.video.id} part ${entry.file.partNumber}`).join(", ");
+          console.log(`  ${formatBytes(file.fileSizeBytes)}, ${formatDuration(file.durationSeconds)}: ${where}`);
         }
         if (!review.isLibraryConfigured) console.log("Missing files: not checked — no library folder is set.");
         else {
           console.log(`Missing files: ${review.missingFiles.length}`);
-          for (const video of review.missingFiles) console.log(`  #${video.id}  ${video.relativePath}`);
+          for (const entry of review.missingFiles) {
+            console.log(`  #${entry.video.id} part ${entry.file.partNumber}  ${entry.file.relativePath}`);
+          }
+        }
+        return;
+      }
+      case "favorites": {
+        for (const entry of listFavoriteVideos(deps.videoLibraryRepo)) {
+          console.log(`#${entry.video.id}  ${entry.video.title}  (${entry.favoritedAt.slice(0, 10)})${entry.note ? `  — ${entry.note}` : ""}`);
+        }
+        return;
+      }
+      case "albums": {
+        if (flags.id) {
+          const album = getVideoAlbum(deps.videoLibraryRepo, Number(flags.id));
+          if (!album) throw new Error(`There is no album with id ${flags.id}.`);
+          console.log(`${album.name}${album.description ? `  — ${album.description}` : ""}`);
+          album.videos.forEach((video, index) => console.log(`  ${index + 1}. #${video.id}  ${video.title}`));
+          return;
+        }
+        for (const album of listVideoAlbums(deps.videoLibraryRepo)) {
+          console.log(`#${album.id}  ${album.name}  (${album.videoCount} video${album.videoCount === 1 ? "" : "s"})`);
         }
         return;
       }
@@ -150,7 +188,7 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
       }
       default:
         console.error(
-          "Usage: video-library list | show --id N | intake | file --name FILE [--title ...] | keywords [--word W] | review | templates",
+          "Usage: video-library list | show --id N | intake | file --name FILE [--title ...] | keywords [--word W] | review | templates | favorites | albums [--id N]",
         );
         process.exitCode = 1;
     }

@@ -1,7 +1,5 @@
 export type { Module, ModuleCustomIcon, ModuleCustomIconSummary } from "./types";
-export { MODULE_ICON_NAMES, type ModuleIconName } from "./icon-names";
-export { FULL_MODE_ONLY_MODULE_SLUGS, isFullModeOnlyModule, modulesForLayout } from "./full-mode-only";
-export {
+export { MODULE_ICON_NAMES, type ModuleIconName } from "./icon-names";export {
   MAX_CAROUSEL_IMAGE_BYTES,
   MAX_MODULE_ICON_BYTES,
   moduleCustomIconInputSchema,

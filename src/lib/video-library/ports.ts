@@ -8,6 +8,9 @@ import type {
   IntakeFile,
   RecycledVideo,
   Video,
+  VideoAlbum,
+  VideoAlbumSummary,
+  VideoFile,
   VideoScreenshot,
   VideoTaxonomyItem,
 } from "./types";
@@ -25,11 +28,17 @@ export interface VideoWriteData {
   tags: string[];
 }
 
-/** Filing adds what only the move knows: where the file went, and how big it is. */
-export interface VideoCreateData extends VideoWriteData {
-  originalFileName: string;
+/** One part as the repository writes it: what only the move and the header know. */
+export interface VideoFileWriteData {
   relativePath: string;
+  originalFileName: string;
   fileSizeBytes: number;
+  durationSeconds: number;
+}
+
+/** Filing adds the parts, in play order — at least one. */
+export interface VideoCreateData extends VideoWriteData {
+  files: VideoFileWriteData[];
   createdBy: number | null;
 }
 
@@ -48,13 +57,22 @@ export interface VideoLibraryRepository {
   getVideoById(id: number): Video | undefined;
   /** A live video with this code, matched case-insensitively. Never called with `""`. */
   findVideoByCode(videoCode: string): Video | undefined;
-  /** Whether a live video OR a binned one already holds this path. */
+  /** Whether a part of a live video OR of a binned one already holds this path. */
   isRelativePathTaken(relativePath: string): boolean;
   createVideo(input: VideoCreateData): Video;
   /** A full replace of the video's own fields and its taxonomy. The file is untouched. */
   updateVideo(id: number, input: VideoWriteData): Video;
-  /** Deletes the video, its pairings and its screenshot rows in one transaction. */
+  /** Deletes the video, its pairings, its part rows and its screenshot rows in one transaction. */
   deleteVideo(id: number): void;
+
+  /** One part, for a remove. */
+  getFileById(id: number): VideoFile | undefined;
+  /** Appends parts after the video's last one, numbered on. Returns the video's parts. */
+  addFiles(videoId: number, files: VideoFileWriteData[]): VideoFile[];
+  /** Deletes one part's row and renumbers the rest 1..n, in one transaction. */
+  deleteFile(id: number): void;
+  /** Renumbers a video's parts to follow `fileIds` (every part id, once each). */
+  setPartOrder(videoId: number, fileIds: number[]): void;
 
   getThumbnail(videoId: number): DecodedImage | undefined;
   setThumbnail(videoId: number, image: DecodedImage | null): void;
@@ -77,9 +95,9 @@ export interface VideoLibraryRepository {
   setTagIcon(name: string, image: DecodedImage | null): void;
 
   /**
-   * Moves one video into the bin — row, taxonomy, screenshot rows and thumbnail — in
-   * one transaction. The files are not touched: they stay where they are so a restore
-   * finds them. Returns the bin row's id.
+   * Moves one video into the bin — row, taxonomy, part rows, screenshot rows and
+   * thumbnail — in one transaction. The files are not touched: they stay where they are
+   * so a restore finds them. Returns the bin row's id.
    */
   recycleVideo(id: number): number;
   listRecycledVideos(): RecycledVideo[];
@@ -92,6 +110,40 @@ export interface VideoLibraryRepository {
   restoreRecycledVideo(recycledId: number): Video;
   /** Removes one bin row for good. */
   deleteRecycledVideo(recycledId: number): void;
+
+  // --- Albums (migration 0196). Every read joins live videos, so a binned video is
+  // hidden from its albums until it is restored at the same id.
+  listAlbums(): VideoAlbumSummary[];
+  getAlbumById(id: number): VideoAlbum | undefined;
+  /** NOCASE, matching the unique index — what the name-clash check reads. */
+  getAlbumByName(name: string): VideoAlbum | undefined;
+  /** Inserts (no id) or renames (id) one album. */
+  saveAlbum(input: { id?: number; name: string; description: string }): VideoAlbum;
+  /** Deletes the album and its memberships. Never a video. */
+  deleteAlbum(id: number): void;
+  /** The album's live video ids, in album order. */
+  listAlbumVideoIds(albumId: number): number[];
+  /** Appends videos not already in the album, in the order given. */
+  addVideosToAlbum(albumId: number, videoIds: number[]): void;
+  removeVideosFromAlbum(albumId: number, videoIds: number[]): void;
+  /** Renumbers the album to follow `videoIds`. */
+  setAlbumOrder(albumId: number, videoIds: number[]): void;
+  /** The albums a video is in. */
+  albumIdsContaining(videoId: number): number[];
+
+  // --- Favourites (migration 0196).
+  /** Live favourites, newest first. */
+  listFavorites(): { videoId: number; note: string; favoritedAt: string }[];
+  /** Stars (keeping any existing note) or un-stars videos. */
+  setFavorite(videoIds: number[], isFavorite: boolean): void;
+  /** Sets a favourite's note. No-op for a video that is not a favourite. */
+  setFavoriteNote(videoId: number, note: string): void;
+
+  /**
+   * Forgets a video in every album and on the favourites list — for a PERMANENT delete
+   * only. Recycling keeps both, so a restore brings them back.
+   */
+  forgetVideoInCollections(videoId: number): void;
 
   listPrefillTemplates(): VideoPrefillTemplate[];
   getPrefillTemplateById(id: number): VideoPrefillTemplate | undefined;

@@ -1,27 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { rankVideoKeywords, videosForKeyword } from "./keywords";
-import type { Video } from "./types";
+import { testVideo } from "./test-videos";
 
-function video(id: number, title: string, description = ""): Video {
-  return {
-    id,
-    videoCode: "",
-    title,
-    description,
-    durationSeconds: 0,
-    isVr: false,
-    originalFileName: `${id}.mp4`,
-    relativePath: `MISC/${id}.mp4`,
-    fileSizeBytes: 0,
-    language: "japanese",
-    hasCaptions: false,
-    hasThumbnail: false,
-    categories: [],
-    tags: [],
-    createdBy: null,
-    createdAt: "",
-    updatedAt: "",
-  };
+function video(id: number, title: string, description = "") {
+  return testVideo(id, { title, description });
 }
 
 describe("rankVideoKeywords", () => {

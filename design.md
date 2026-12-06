@@ -1040,16 +1040,6 @@ active tab names the module and the active chip names the section, both always v
 so the crumb would repeat what is already on screen twice. It still renders on compact
 at every setting — see *The full layout's two shapes*.
 
-### Full-mode-only modules
-
-A module can be offered **only in the Full layout**: list its slug in
-`FULL_MODE_ONLY_MODULE_SLUGS` (`src/lib/modules/full-mode-only.ts`). In Compact it then drops
-out of every module list — the bottom bar (`TwoTierShell` filters `links`), the home carousel
-and the Systems card — and reaching it by URL shows `FullModeOnlyNotice` with the layout switch
-instead of the module, its sections emptied so the bar goes module-only. All of it is applied
-on the client, like a toolbar's *Full mode only*, because the layout can be pinned. A module
-never gates itself. **The Video Library is the one module listed** (Min, 2026-12-04).
-
 ### What compact does differently
 
 The compact fork is a genuinely *different component*, not a restyle, which is why it reads
