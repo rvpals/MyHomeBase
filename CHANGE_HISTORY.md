@@ -31,6 +31,8 @@ file columns — every existing video becomes a one-part video) and
 
 - The Calendar's **Merge includes locked entries**; the merged entry is saved locked if any
   source was, and the locked originals are offered to the post-merge delete.
+- Fixed the production build, which the change above broke: the review screen's merge
+  now passes the lock flag too (always off there, so nothing visible changes).
 
 ## 2026-12-04 — Video Library: pictures while filing
 

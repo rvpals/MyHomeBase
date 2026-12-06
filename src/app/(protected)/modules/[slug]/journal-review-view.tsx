@@ -465,6 +465,7 @@ export function JournalReviewView({
         sourceIds,
         sourceCount: result.mergedCount ?? sourceIds.length,
         skippedLockedCount: result.skippedLockedCount ?? 0,
+        lockMerged: result.lockMerged ?? false,
         clearSelection,
       });
     } finally {
