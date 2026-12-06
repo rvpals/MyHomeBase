@@ -1,5 +1,19 @@
 # Change History
 
+## 2026-12-05 — NAS on Node 26
+
+No migration, no `DEFAULT_MODULES` change. Dependency bump: `better-sqlite3` 12.9.0 →
+12.11.1 (free, MIT).
+
+### Platform
+
+- **The NAS now runs Node 26.** After the Package Center upgrade the app couldn't open the
+  database ("NODE_MODULE_VERSION 127 … requires 147"), and migrations stopped the start.
+  The publish now ships the database driver built for Node 26 (ABI 147); 12.9.0 had no
+  such build, hence the bump.
+- The publish's Node/ABI table and messages cover Node 24 and 26, and the admin and setup
+  guides explain that a Node upgrade can also need a newer `better-sqlite3`.
+
 ## 2026-12-05 — Video Library: parts, albums, favourites and a new player
 
 Migrations `0195_video_library_parts` (schema: new `vid_video_files` and

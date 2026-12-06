@@ -209,10 +209,11 @@ Use `/usr/local/bin/node` in scripts — Package Center maintains that symlink a
 updates.
 
 > **Node's version fixes the binary target.** A prebuilt native module is keyed to the
-> ABI, not the version string: **Node 20 = ABI 115**, Node 22 = ABI 127. If you ever
-> upgrade the Node package, change `NODE_ABI` in
+> ABI, not the version string: Node 20 = ABI 115, Node 22 = ABI 127, **Node 26 = ABI 147**
+> (what the NAS runs since 2026-12-05). If you ever upgrade the Node package, change `NODE_ABI` in
 > `E:\Code\Claude_Project\MyHomeBase\scripts\publish-nas.mjs` to match, or the app will
-> fail to load the database driver.
+> fail to load the database driver — and check `better-sqlite3` has an arm64 prebuild for
+> the new ABI (see `ADMIN_MANUAL.md` → *If the app won't start after a DSM Node upgrade*).
 
 ### Folders
 
@@ -658,7 +659,7 @@ hand-copied deployment won't have it.
 | Fallback PID file | `/volume1/app/myhomebase/fallback.pid` (startup-failure server) |
 | Start script | `/volume1/app/myhomebase/start.sh` |
 | Port | 3000 (localhost only; DSM's reverse proxy publishes 443) |
-| Node | `/usr/local/bin/node` — Package Center v20, **ABI 115** |
+| Node | `/usr/local/bin/node` — Package Center v26, **ABI 147** |
 | Env vars | `MYHOMEBASE_DB`, `MYHOMEBASE_TESSDATA`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `ADMIN_SIGNUP_SECRET` |
 | Build command | `npm run publish:nas` in `E:\Code\Claude_Project\MyHomeBase` → `dist-nas/` |
 | Build + deploy | `.\REBUILD_PUBLISH_NAS.bat` (SMB, preserves data/env/start.sh) |

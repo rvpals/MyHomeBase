@@ -180,15 +180,24 @@ node -p process.versions.modules      # on the NAS, over SSH. NOT `node -v`.
 | v18      | 108 |
 | v20      | 115 |
 | v22      | 127 |
+| v24      | 137 |
+| v26      | 147 |  ← the NAS since 2026-12-05
 
 ```powershell
 # If the answer differs from the default in publish-nas.mjs:
-$env:NAS_NODE_ABI = "127"
+$env:NAS_NODE_ABI = "147"
 .\REBUILD_PUBLISH_NAS.bat
 ```
 
 The publish prints which ABI it built for, and re-states this fix, so a mismatch is
 visible on Windows rather than only on the NAS.
+
+**A new Node can also need a newer `better-sqlite3`.** Each release only carries
+prebuilds for the ABIs that existed when it was cut — the publish fails with "Could not
+fetch the prebuild" if there is none. Check
+`https://github.com/WiseLibs/better-sqlite3/releases/download/v<ver>/better-sqlite3-v<ver>-node-v<abi>-linux-arm64.tar.gz`
+and bump the exact pin (and its `allowScripts` key) in `package.json` if needed. Node 26
+needed 12.10 or later; 12.9.0 has no ABI 147 build.
 
 **No data is at risk.** `migrate.cjs` takes a timestamped backup before it touches
 anything, and it failed before opening the database — so the `.bak-*` files this created

@@ -27,7 +27,7 @@
   },
   "dependencies": {
     "@napi-rs/canvas": "^1.1.0",
-    "better-sqlite3": "12.9.0",
+    "better-sqlite3": "12.11.1",
     "jsqr": "^1.4.0",
     "leaflet": "^1.9.4",
     "music-metadata": "^11.15.0",
@@ -74,6 +74,6 @@
     "vitest": "^5.1.2"
   },
   "allowScripts": {
-    "better-sqlite3@12.9.0": true
+    "better-sqlite3@12.11.1": true
   }
 }

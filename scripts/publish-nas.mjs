@@ -56,7 +56,11 @@ const DOWNLOAD_CACHE = path.join(ROOT, "node_modules", ".cache", "mhb-nas-downlo
  * | v18      | 108 |
  * | v20      | 115 |
  * | v22      | 127 |
+ * | v24      | 137 |
+ * | v26      | 147 |  ← the NAS since 2026-12-05; needs better-sqlite3 ≥ 12.10
  *
+ * A Node upgrade can also need a better-sqlite3 bump: a release only carries
+ * prebuilds for the ABIs that existed when it was cut (12.9.0 has no 147).
  * **This must match the Node actually installed on the NAS.** Upgrading Node in
  * Package Center without changing this ships a binary the new runtime refuses to
  * load, and the failure is a startup crash naming NODE_MODULE_VERSION rather than
@@ -68,9 +72,10 @@ const DOWNLOAD_CACHE = path.join(ROOT, "node_modules", ".cache", "mhb-nas-downlo
  * Check the NAS with `node -p process.versions.modules` (not `node -v` — the ABI is
  * what matters), then set this to match. Override without editing the file:
  *
- *     NAS_NODE_ABI=127 npm run publish:nas
+ *     NAS_NODE_ABI=147 npm run publish:nas
  */
-const NODE_ABI = Number(process.env.NAS_NODE_ABI ?? 127);
+const NODE_ABI = Number(process.env.NAS_NODE_ABI ?? 147);
+const NODE_MAJOR_BY_ABI = { 108: "18", 115: "20", 127: "22", 137: "24", 147: "26" };
 const TARGET = "linux-arm64";
 
 const BETTER_SQLITE3_VERSION = JSON.parse(
@@ -267,7 +272,7 @@ for (const unwanted of ["data", ".env", ".env.local", ".env.production", "dist-n
 
 step(`Swapping in the ${TARGET} better-sqlite3 (ABI ${NODE_ABI})`);
 console.log(
-  `  targeting Node ${NODE_ABI === 127 ? "22" : NODE_ABI === 115 ? "20" : "?"} on the NAS` +
+  `  targeting Node ${NODE_MAJOR_BY_ABI[NODE_ABI] ?? "?"} on the NAS` +
     ` — confirm with \`node -p process.versions.modules\` over SSH`,
 );
 const tarballName = `better-sqlite3-v${BETTER_SQLITE3_VERSION}-node-v${NODE_ABI}-${TARGET}.tar.gz`;
@@ -753,7 +758,7 @@ console.log(`  ${chunkRefs.size} referenced server chunks, all present`);
 step("Done");
 console.log(`  ${OUT}`);
 console.log(`  ${(directorySize(OUT) / 1024 / 1024).toFixed(1)} MB`);
-console.log(`\nBuilt for Node ABI ${NODE_ABI} (${NODE_ABI === 127 ? "Node 22" : NODE_ABI === 115 ? "Node 20" : "unknown"}).`);
+console.log(`\nBuilt for Node ABI ${NODE_ABI} (${NODE_MAJOR_BY_ABI[NODE_ABI] ? `Node ${NODE_MAJOR_BY_ABI[NODE_ABI]}` : "unknown"}).`);
 console.log("If the NAS crashes at startup with NODE_MODULE_VERSION, its Node was upgraded:");
 console.log("  node -p process.versions.modules      # on the NAS -- the ABI it wants");
 console.log("  NAS_NODE_ABI=<abi> npm run publish:nas");
