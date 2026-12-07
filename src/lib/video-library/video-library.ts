@@ -19,6 +19,7 @@ import { inspectMp4 } from "@/lib/video";
 import { decodeImageUpload, type ImageUploadInput } from "@/lib/shared/image-upload";
 import {
   fileNameLooksVr,
+  guessDescriptionFromFileName,
   guessTitleFromFileName,
   guessVideoCodeFromFileName,
   libraryPartPathFor,
@@ -196,6 +197,7 @@ export async function prefillFromIntake(files: VideoLibraryFiles, rawFileNames: 
     durationSeconds: inspected.reduce((total, part) => total + part.durationSeconds, 0),
     videoCode: guessVideoCodeFromFileName(first),
     title: guessTitleFromFileName(first),
+    description: guessDescriptionFromFileName(first),
     isVr: inspected.some((part) => part.headerSaysVr) || fileNames.some(fileNameLooksVr),
   };
 }

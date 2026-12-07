@@ -4,6 +4,7 @@ import type {
   JournalFilterWriteData,
   PersonWriteData,
   PrefillTemplateWriteData,
+  TaxonomyComboGroupWriteData,
   TaxonomyComboWriteData,
   UpsertCategoryInput,
   UpsertTagInput,
@@ -21,6 +22,7 @@ import type {
   JournalPrefillTemplate,
   JournalTag,
   JournalTaxonomyCombo,
+  JournalTaxonomyComboGroup,
   JournalTaxonomyCount,
   JournalTaxonomyIcon,
   JournalYearCount,
@@ -450,6 +452,18 @@ export interface JournalRepository {
   getTaxonomyComboByName(name: string): JournalTaxonomyCombo | undefined;
   saveTaxonomyCombo(input: TaxonomyComboWriteData): JournalTaxonomyCombo;
   deleteTaxonomyCombo(id: number): void;
+
+  // Combo groups (migration 0197). Same create-or-update shape as the combos.
+  listTaxonomyComboGroups(): JournalTaxonomyComboGroup[];
+  getTaxonomyComboGroupById(id: number): JournalTaxonomyComboGroup | undefined;
+  getTaxonomyComboGroupByName(name: string): JournalTaxonomyComboGroup | undefined;
+  saveTaxonomyComboGroup(input: TaxonomyComboGroupWriteData): JournalTaxonomyComboGroup;
+  /** Deletes the group and moves its combos to Ungrouped, in one transaction. */
+  deleteTaxonomyComboGroup(id: number): void;
+  /** Used only by the icon route and the metadata backup — never by a list. */
+  getTaxonomyComboGroupIcon(id: number): JournalTaxonomyIcon | undefined;
+  /** `undefined` removes the icon, leaving the group itself untouched. */
+  setTaxonomyComboGroupIcon(id: number, icon: DecodedImage | undefined): void;
 
   /**
    * The distinct values already used for one prefill-able field, most-used first,

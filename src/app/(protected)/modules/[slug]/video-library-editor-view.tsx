@@ -149,7 +149,7 @@ export function VideoLibraryEditorView({
 
   const [videoCode, setVideoCode] = useState(video?.videoCode ?? prefill?.videoCode ?? "");
   const [title, setTitle] = useState(video?.title ?? prefill?.title ?? "");
-  const [description, setDescription] = useState(video?.description ?? "");
+  const [description, setDescription] = useState(video?.description ?? prefill?.description ?? "");
   const [durationText, setDurationText] = useState(
     formatDuration(video?.durationSeconds ?? prefill?.durationSeconds ?? 0).replace("—", ""),
   );

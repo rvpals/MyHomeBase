@@ -9,7 +9,15 @@ import { Button } from "@/components/button";
 import { EncryptionPrompt } from "@/components/encryption-prompt";
 import { FullscreenStage } from "@/components/fullscreen-stage";
 import { Modal } from "@/components/modal";
-import { describeTaxonomyCombo, searchTaxonomyCombos, type JournalTaxonomyCombo } from "@/lib/journal";
+import {
+  UNGROUPED_COMBO_LABEL,
+  comboPickerNeedsGroupStep,
+  describeTaxonomyCombo,
+  groupTaxonomyCombos,
+  searchTaxonomyCombos,
+  type JournalTaxonomyCombo,
+} from "@/lib/journal";
+import { ComboGroupIconTile } from "./journal-shared";
 import { INPUT_CLASS, type JournalEntryFormState } from "./use-journal-entry-form";
 
 // ---------------------------------------------------------------------------
@@ -64,7 +72,25 @@ function ComboPicker({
   onClose: () => void;
 }) {
   const [query, setQuery] = useState("");
-  const matches = searchTaxonomyCombos(combos, query);
+  // Two steps (migration 0197): groups first, then the open group's combos.
+  // `undefined` = the group step; `null` = the Ungrouped bucket; a number = that group.
+  const [openGroupId, setOpenGroupId] = useState<number | null | undefined>(undefined);
+
+  const sections = groupTaxonomyCombos(combos);
+  const usesGroups = comboPickerNeedsGroupStep(sections);
+  const isSearching = query.trim() !== "";
+  const openSection =
+    openGroupId === undefined
+      ? undefined
+      : sections.find((section) => (section.group?.id ?? null) === openGroupId);
+
+  // Typing searches every combo in every group; with no groups in play the
+  // picker is the flat list it always was; otherwise the open group's combos.
+  const listed = isSearching
+    ? searchTaxonomyCombos(combos, query)
+    : !usesGroups
+      ? combos
+      : openSection?.combos;
 
   return (
     <Modal
@@ -85,13 +111,47 @@ function ComboPicker({
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search by name, description, category or tag…"
+            placeholder="Search by name, group, category or tag…"
             className={INPUT_CLASS}
             autoFocus
           />
         </label>
 
-        {matches.length === 0 ? (
+        {usesGroups && !isSearching && openSection && (
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="secondary" onClick={() => setOpenGroupId(undefined)}>
+              ← Groups
+            </Button>
+            <ComboGroupIconTile group={openSection.group} className="h-6 w-6 text-xs" />
+            <span className="truncate font-medium text-ink">
+              {openSection.group?.name ?? UNGROUPED_COMBO_LABEL}
+            </span>
+          </div>
+        )}
+
+        {listed === undefined ? (
+          // The group step. Three tiles a row on desktop, two below the 1024px
+          // boundary; capped height so a long grid scrolls inside the dialog.
+          <ul className="grid max-h-[50vh] grid-cols-3 gap-2 overflow-y-auto max-lg:grid-cols-2">
+            {sections.map((section) => (
+              <li key={section.group?.id ?? "ungrouped"}>
+                <button
+                  type="button"
+                  onClick={() => setOpenGroupId(section.group?.id ?? null)}
+                  className="flex h-full w-full flex-col items-center gap-2 rounded-lg border border-line p-3 text-center transition-colors hover:bg-brass-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass"
+                >
+                  <ComboGroupIconTile group={section.group} />
+                  <span className="block w-full truncate text-sm font-medium text-ink">
+                    {section.group?.name ?? UNGROUPED_COMBO_LABEL}
+                  </span>
+                  <span className="block text-xs text-muted">
+                    {section.combos.length} {section.combos.length === 1 ? "combo" : "combos"}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : listed.length === 0 ? (
           <p className="text-sm text-muted">
             {combos.length === 0 ? "No combos saved yet." : "No combo matches that."}
           </p>
@@ -99,7 +159,7 @@ function ComboPicker({
           // Capped height so a long list scrolls inside the dialog rather than
           // pushing Cancel off a phone screen.
           <ul className="flex max-h-[50vh] flex-col gap-2 overflow-y-auto">
-            {matches.map((combo) => (
+            {listed.map((combo) => (
               <li key={combo.id}>
                 <button
                   type="button"
@@ -107,6 +167,12 @@ function ComboPicker({
                   className="w-full rounded-lg border border-line p-3 text-left transition-colors hover:bg-brass-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass"
                 >
                   <span className="block font-medium text-ink">{combo.name}</span>
+                  {/* Search results span groups, so each says which it is in. */}
+                  {isSearching && usesGroups && (
+                    <span className="mt-0.5 block text-xs text-brass-dark">
+                      {combo.group?.name ?? UNGROUPED_COMBO_LABEL}
+                    </span>
+                  )}
                   {combo.description !== "" && (
                     <span className="mt-0.5 block text-sm text-muted">{combo.description}</span>
                   )}

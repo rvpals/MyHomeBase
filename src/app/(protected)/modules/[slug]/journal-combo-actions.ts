@@ -11,11 +11,18 @@
 
 import { revalidatePath } from "next/cache";
 import {
+  clearTaxonomyComboGroupIcon,
   deleteTaxonomyCombo,
+  deleteTaxonomyComboGroup,
   saveTaxonomyCombo,
+  saveTaxonomyComboGroup,
+  setTaxonomyComboGroupIcon,
   type JournalTaxonomyCombo,
+  type JournalTaxonomyComboGroup,
+  type SaveTaxonomyComboGroupInput,
   type SaveTaxonomyComboInput,
 } from "@/lib/journal";
+import type { ImageUploadInput } from "@/lib/shared/image-upload";
 import { deps } from "@/lib/wiring";
 import { requireModuleAccess } from "../../require-access";
 
@@ -67,6 +74,77 @@ export async function deleteTaxonomyComboAction(id: number): Promise<TaxonomyCom
     deleteTaxonomyCombo(deps.journalRepo, id);
   } catch (error) {
     return toErrorResult(error, "Failed to delete the combo.");
+  }
+  revalidate();
+  return { ok: true };
+}
+
+// --- Combo groups (migration 0197) -------------------------------------------
+
+export interface TaxonomyComboGroupResult {
+  ok: boolean;
+  error?: string;
+  group?: JournalTaxonomyComboGroup;
+}
+
+function toGroupErrorResult(error: unknown, fallback: string): TaxonomyComboGroupResult {
+  return { ok: false, error: error instanceof Error ? error.message : fallback };
+}
+
+export async function saveTaxonomyComboGroupAction(
+  input: SaveTaxonomyComboGroupInput,
+): Promise<TaxonomyComboGroupResult> {
+  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  let group: JournalTaxonomyComboGroup;
+  try {
+    group = saveTaxonomyComboGroup(deps.journalRepo, input);
+  } catch (error) {
+    return toGroupErrorResult(error, "Failed to save the group.");
+  }
+  revalidate();
+  return { ok: true, group };
+}
+
+/** Deletes a group; its combos move to Ungrouped. */
+export async function deleteTaxonomyComboGroupAction(id: number): Promise<TaxonomyComboGroupResult> {
+  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  try {
+    deleteTaxonomyComboGroup(deps.journalRepo, id);
+  } catch (error) {
+    return toGroupErrorResult(error, "Failed to delete the group.");
+  }
+  revalidate();
+  return { ok: true };
+}
+
+/**
+ * Stores a group's icon. Base64 as a plain argument, like the template icon
+ * action — safe for the same reason: MAX_JOURNAL_ICON_BYTES caps it at 128 KB,
+ * checked in the browser before upload.
+ */
+export async function saveTaxonomyComboGroupIconAction(
+  id: number,
+  mimeType: string,
+  base64Data: string,
+): Promise<TaxonomyComboGroupResult> {
+  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  try {
+    setTaxonomyComboGroupIcon(deps.journalRepo, id, { mimeType, base64Data } as ImageUploadInput);
+  } catch (error) {
+    return toGroupErrorResult(error, "Failed to save the group icon.");
+  }
+  revalidate();
+  return { ok: true };
+}
+
+export async function clearTaxonomyComboGroupIconAction(
+  id: number,
+): Promise<TaxonomyComboGroupResult> {
+  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  try {
+    clearTaxonomyComboGroupIcon(deps.journalRepo, id);
+  } catch (error) {
+    return toGroupErrorResult(error, "Failed to remove the group icon.");
   }
   revalidate();
   return { ok: true };

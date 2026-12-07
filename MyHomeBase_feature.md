@@ -171,7 +171,8 @@ The largest module — fifteen sections.
   reading a wall of similar names. Applying a template fills only the blanks and never
   overwrites.
 - **Prefill Category/Tags Combo** inside the Categories & Tags box, on a new entry and on
-  an existing one alike: pick a saved combo and both lists are filled in one click. A
+  an existing one alike: pick a group's tile, then one of its combos (search spans every
+  group; with no groups the list is flat), and both lists are filled in one click. A
   combo **replaces** both lists rather than merging into them, which is what makes it the
   tool for fixing an entry that is already tagged wrongly -- and a combo with an empty
   list deliberately clears that field. The editors confirm first when the entry already
@@ -292,11 +293,13 @@ preferences, and a **Home screen layout** section choosing the module's own card
 - **Meta Data** curates the categories and tags themselves, their icons, and -- on a
   third tab, *Prefill Tags & Category Combo* -- the saved **combos** the two entry
   editors fill from, each with a name, a description, and the two lists built with the
-  same chip picker the entry form uses.
+  same chip picker the entry form uses. Combos can be gathered into optional **groups**
+  (e.g. *Medical*), each with a name, description and uploaded icon; deleting a group
+  moves its combos to *Ungrouped*.
 - **Prefill Templates** on Configuration manage the named field sets a new entry can
   start from, including uploading or clearing each template's icon.
 - **The metadata backup carries all of it** -- categories, tags and their icons, the
-  prefill templates with their icons, the saved filters, the combos and the module
+  prefill templates with their icons, the saved filters, the combos and their groups, and the module
   preferences -- so a restore puts the whole taxonomy back, not just the names.
 - **Renaming or merging a category or tag follows the names into the places that store
   them as text**: saved filters, prefill templates and now combos are all rewritten, and

@@ -144,6 +144,19 @@ export function guessTitleFromFileName(fileName: string): string {
     .slice(0, 200);
 }
 
+/**
+ * A description from a file name: the text in its first `( … )`, trimmed, or `""`.
+ * `EBODY-0495 (hotel room).mp4` -> `hotel room`. Only round brackets: square ones in
+ * these names are usually quality tags (`[HD]`, `[8K]`). The library file is renamed to
+ * the code when filed, so without this the bracketed words would survive only as the
+ * part's original file name. A suggestion on the form, like the code and the title.
+ */
+export function guessDescriptionFromFileName(fileName: string): string {
+  const stem = fileName.replace(/\.[^.]+$/, "");
+  const match = /\(([^()]*)\)/.exec(stem);
+  return match ? match[1].replace(/\s+/g, " ").trim() : "";
+}
+
 /** Whether a file name says it is VR: the usual 180/360 and stereo-layout markers. */
 export function fileNameLooksVr(fileName: string): boolean {
   const lower = fileName.toLowerCase();

@@ -102,6 +102,20 @@ const metadataComboSchema = z.object({
   description: z.string().default(""),
   categories: z.array(z.string().min(1)).default([]),
   tags: z.array(z.string().min(1)).default([]),
+  /**
+   * The combo's group by name (migration 0197). Three states, matching the save
+   * schema: a name puts it in that group, `null` makes it Ungrouped, and a
+   * missing key — every bundle written before 0197 — leaves a stored combo's
+   * group as it is.
+   */
+  group: z.string().min(1).nullish(),
+});
+
+/** A combo group (migration 0197), keyed by name like everything else here. */
+const metadataComboGroupSchema = z.object({
+  name: z.string().min(1),
+  description: z.string().default(""),
+  icon: metadataIconSchema.nullish(),
 });
 
 /**
@@ -264,6 +278,8 @@ export const journalMetadataBundleSchema = z.object({
    * the documented rule above: adding an optional field needs no bump.
    */
   combos: z.array(metadataComboSchema).default([]),
+  /** Migration 0197. Defaulted like `combos`, so the format version stays at 1. */
+  comboGroups: z.array(metadataComboGroupSchema).default([]),
   /** Migration 0189. Defaulted like `combos`, so the format version stays at 1. */
   persons: z.array(metadataPersonSchema).default([]),
   preferences: metadataPreferencesSchema.nullish(),
@@ -353,6 +369,13 @@ export function buildMetadataBundle(
     description: combo.description,
     categories: combo.categories,
     tags: combo.tags,
+    group: combo.group?.name ?? null,
+  }));
+
+  const comboGroups = repo.listTaxonomyComboGroups().map((group) => ({
+    name: group.name,
+    description: group.description,
+    icon: toMetadataIcon(group.iconMimeType ? repo.getTaxonomyComboGroupIcon(group.id) : undefined),
   }));
 
   const filters = repo.listFilters().map((saved) => ({
@@ -380,6 +403,7 @@ export function buildMetadataBundle(
     templates,
     filters,
     combos,
+    comboGroups,
     persons,
     preferences: {
       defaultLocation: preferences.defaultLocation,
@@ -424,7 +448,7 @@ export type JournalMetadataAction = "create" | "update";
 
 /** One row of the restore plan, as listed in the confirmation dialog. */
 export interface JournalMetadataPlanRow {
-  kind: "category" | "tag" | "template" | "filter" | "combo" | "person";
+  kind: "category" | "tag" | "template" | "filter" | "comboGroup" | "combo" | "person";
   name: string;
   action: JournalMetadataAction;
   /** True when this row will replace an icon the stored item already has. */
@@ -511,6 +535,16 @@ export function planMetadataImport(
       kind: "filter",
       name: filter.name,
       action: storedFilterNames.has(filter.name) ? "update" : "create",
+    });
+  }
+
+  for (const group of bundle.comboGroups) {
+    const stored = repo.getTaxonomyComboGroupByName(group.name);
+    rows.push({
+      kind: "comboGroup",
+      name: group.name,
+      action: stored ? "update" : "create",
+      replacesIcon: Boolean(stored?.iconMimeType && group.icon),
     });
   }
 
@@ -631,6 +665,8 @@ export interface JournalMetadataRestoreSummary {
   templateCount: number;
   filterCount: number;
   comboCount: number;
+  /** Combo groups created or updated (migration 0197). */
+  comboGroupCount: number;
   /** Persons created or updated (migration 0189). */
   personCount: number;
   /** Person links re-attached — the id was a live entry on the same date. */
@@ -712,6 +748,20 @@ export function applyMetadataImport(
     });
   }
 
+  // Groups before combos, so a combo naming a group finds it (migration 0197).
+  for (const group of bundle.comboGroups) {
+    const stored = repo.getTaxonomyComboGroupByName(group.name);
+    const saved = repo.saveTaxonomyComboGroup({
+      id: stored?.id,
+      name: group.name,
+      description: group.description,
+    });
+    if (group.icon) {
+      repo.setTaxonomyComboGroupIcon(saved.id, decodeMetadataIcon(group.icon, group.name));
+      iconCount += 1;
+    }
+  }
+
   for (const combo of bundle.combos) {
     // Carry the stored id so an existing name is updated rather than colliding
     // with the table's UNIQUE (name) — the same rule the templates above follow.
@@ -722,6 +772,7 @@ export function applyMetadataImport(
       description: combo.description,
       categories: combo.categories,
       tags: combo.tags,
+      groupId: resolveComboGroupId(repo, combo.group),
     });
   }
 
@@ -735,10 +786,29 @@ export function applyMetadataImport(
     templateCount: bundle.templates.length,
     filterCount: bundle.filters.length,
     comboCount: bundle.combos.length,
+    comboGroupCount: bundle.comboGroups.length,
     ...personOutcome,
     iconCount,
     preferenceEntries: metadataPreferenceEntries(bundle),
   };
+}
+
+/**
+ * A bundle combo's `group` → the `groupId` to save. Missing key → `undefined`
+ * (keep the stored group); `null` → Ungrouped; a name → that group's id. A name
+ * this install doesn't hold (a hand-edited file) is refused rather than silently
+ * ungrouping the combo.
+ */
+function resolveComboGroupId(
+  repo: JournalRepository,
+  groupName: string | null | undefined,
+): number | null | undefined {
+  if (groupName === undefined || groupName === null) return groupName;
+  const group = repo.getTaxonomyComboGroupByName(groupName);
+  if (!group) {
+    throw new Error(`A combo names the group "${groupName}", which the backup doesn't contain.`);
+  }
+  return group.id;
 }
 
 /**

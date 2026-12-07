@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   fileNameLooksVr,
+  guessDescriptionFromFileName,
   guessTitleFromFileName,
   guessVideoCodeFromFileName,
   libraryFolderFor,
@@ -90,6 +91,19 @@ describe("guesses from a file name", () => {
 
   it("turns the stem into a title", () => {
     expect(guessTitleFromFileName("Beach_day__2026.mp4")).toBe("Beach day 2026");
+  });
+
+  it("takes the first round-bracketed text as the description", () => {
+    expect(guessDescriptionFromFileName("EBODY-0495 (hotel room).mp4")).toBe("hotel room");
+    expect(guessDescriptionFromFileName("ABC-1 (  two   spaces ).mp4")).toBe("two spaces");
+    expect(guessDescriptionFromFileName("ABC-1 (first) (second).mp4")).toBe("first");
+    expect(guessDescriptionFromFileName("[HD] ABC-1 (8K).mp4")).toBe("8K");
+  });
+
+  it("has no description without a closed, non-empty round bracket", () => {
+    for (const name of ["EBODY-0495.mp4", "ABC-1 ().mp4", "ABC-1 (unclosed.mp4", "[HD] ABC-1.mp4"]) {
+      expect(guessDescriptionFromFileName(name)).toBe("");
+    }
   });
 
   it("spots the usual VR markers and leaves a plain name flat", () => {

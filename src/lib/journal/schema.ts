@@ -649,12 +649,32 @@ export const saveTaxonomyComboSchema = z.object({
   description: z.string().default(""),
   categories: z.array(comboNameSchema).default([]).transform(dedupeComboNames),
   tags: z.array(comboNameSchema).default([]).transform(dedupeComboNames),
+  /**
+   * The combo's group (migration 0197). Three states, deliberately:
+   *   - a number: put the combo in that group;
+   *   - `null`: Ungrouped;
+   *   - omitted: **leave the stored group alone**.
+   * The third is what keeps the taxonomy merge, a pre-0197 backup and a CLI
+   * `edit` without `--group` from silently ungrouping a combo they rewrite.
+   */
+  groupId: z.number().int().positive().nullable().optional(),
 });
 
 export type SaveTaxonomyComboInput = z.input<typeof saveTaxonomyComboSchema>;
 
 /** What the repository persists, after defaults and de-duplication. */
 export type TaxonomyComboWriteData = z.output<typeof saveTaxonomyComboSchema>;
+
+/** A combo group (migration 0197): a name, a note, and — separately — an icon. */
+export const saveTaxonomyComboGroupSchema = z.object({
+  /** Omitted when creating; present when editing. */
+  id: z.number().int().positive().optional(),
+  name: z.string().trim().min(1, "Give the group a name."),
+  description: z.string().trim().default(""),
+});
+
+export type SaveTaxonomyComboGroupInput = z.input<typeof saveTaxonomyComboGroupSchema>;
+export type TaxonomyComboGroupWriteData = z.output<typeof saveTaxonomyComboGroupSchema>;
 
 /**
  * Reads a stored `categories_json` / `tags_json` string back into a name list.

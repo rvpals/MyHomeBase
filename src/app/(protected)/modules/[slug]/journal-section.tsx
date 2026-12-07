@@ -26,6 +26,7 @@ import {
   listRecentlyEditedEntries,
   listTags,
   listTaxonomyCombos,
+  listTaxonomyComboGroups,
   listPersons,
   listPersonsForEntry,
   type JournalPerson,
@@ -469,6 +470,7 @@ function SectionBody({
               categories={listCategories(deps.journalRepo)}
               tags={listTags(deps.journalRepo)}
               combos={listTaxonomyCombos(deps.journalRepo)}
+              comboGroups={listTaxonomyComboGroups(deps.journalRepo)}
             />
           </CollapsibleCard>
           {/* Migration 0189. Between the taxonomy and the restore card: people are

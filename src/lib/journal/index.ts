@@ -34,6 +34,9 @@ export type {
   JournalPrefillFormValues,
   JournalPrefillTemplate,
   JournalTaxonomyCombo,
+  JournalTaxonomyComboGroup,
+  JournalTaxonomyComboGroupRef,
+  JournalTaxonomyComboSection,
   JournalTaxonomySelection,
   RecycledJournalEntry,
   IcsEvent,
@@ -102,6 +105,7 @@ export {
   savePrefillTemplateSchema,
   parseStoredPrefillFields,
   saveTaxonomyComboSchema,
+  saveTaxonomyComboGroupSchema,
   parseStoredComboNames,
   JOURNAL_PREFILL_DYNAMIC_FIELDS,
   type JournalCalendarViewInput,
@@ -118,6 +122,8 @@ export {
   type PrefillTemplateWriteData,
   type SaveTaxonomyComboInput,
   type TaxonomyComboWriteData,
+  type SaveTaxonomyComboGroupInput,
+  type TaxonomyComboGroupWriteData,
   icsImportFilterSchema,
   icsImportPresetsSchema,
   icsSelectionSchema,
@@ -361,6 +367,19 @@ export {
   saveTaxonomyCombo,
   deleteTaxonomyCombo,
 } from "./taxonomy-combos";
+// Combo groups (migration 0197): the picker's first step.
+export {
+  UNGROUPED_COMBO_LABEL,
+  groupTaxonomyCombos,
+  comboPickerNeedsGroupStep,
+  listTaxonomyComboGroups,
+  getTaxonomyComboGroupByName,
+  saveTaxonomyComboGroup,
+  deleteTaxonomyComboGroup,
+  setTaxonomyComboGroupIcon,
+  clearTaxonomyComboGroupIcon,
+  getTaxonomyComboGroupIcon,
+} from "./taxonomy-combo-groups";
 // Cloning: a clone is taken from one entry you are looking at, a prefill
 // template from a saved list. Neighbours here because they are the two ways a
 // new entry starts out non-blank — see clone.ts on why they stay separate.

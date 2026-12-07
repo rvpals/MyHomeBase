@@ -19,6 +19,7 @@ import type {
   JournalPrefillTemplate,
   JournalTag,
   JournalTaxonomyCombo,
+  JournalTaxonomyComboGroup,
   JournalTaxonomyIcon,
   SavedJournalFilter,
 } from "./types";
@@ -35,7 +36,8 @@ function fakeRepo(seed?: {
   tags?: { name: string; description?: string; icon?: DecodedImage }[];
   templates?: { name: string; description?: string; isEnabled?: boolean; icon?: DecodedImage }[];
   filters?: string[];
-  combos?: { name: string; categories?: string[]; tags?: string[] }[];
+  combos?: { name: string; categories?: string[]; tags?: string[]; group?: string }[];
+  comboGroups?: { name: string; description?: string; icon?: DecodedImage }[];
 }) {
   const now = "2026-01-01T00:00:00.000Z";
 
@@ -47,7 +49,30 @@ function fakeRepo(seed?: {
   const templateIcons = new Map<number, JournalTaxonomyIcon>();
   let filters: SavedJournalFilter[] = [];
   let combos: JournalTaxonomyCombo[] = [];
+  // Migration 0197.
+  let groups: JournalTaxonomyComboGroup[] = [];
+  const groupIcons = new Map<number, JournalTaxonomyIcon>();
   let nextId = 1;
+
+  const groupRef = (id: number | null | undefined) => {
+    const group = groups.find((item) => item.id === id);
+    return group
+      ? { id: group.id, name: group.name, iconMimeType: group.iconMimeType, updatedAt: group.updatedAt }
+      : null;
+  };
+
+  for (const group of seed?.comboGroups ?? []) {
+    const id = nextId++;
+    groups.push({
+      id,
+      name: group.name,
+      description: group.description ?? "",
+      iconMimeType: group.icon?.mimeType,
+      createdAt: now,
+      updatedAt: now,
+    });
+    if (group.icon) groupIcons.set(id, group.icon);
+  }
 
   for (const category of seed?.categories ?? []) {
     categories.set(category.name, {
@@ -90,6 +115,7 @@ function fakeRepo(seed?: {
       description: "",
       categories: combo.categories ?? [],
       tags: combo.tags ?? [],
+      group: groupRef(groups.find((group) => group.name === combo.group)?.id),
       createdAt: now,
       updatedAt: now,
     });
@@ -204,18 +230,48 @@ function fakeRepo(seed?: {
       description: string;
       categories: string[];
       tags: string[];
+      groupId?: number | null;
     }) {
+      const existing = combos.find((combo) => combo.id === input.id);
       const row: JournalTaxonomyCombo = {
         id: input.id ?? nextId++,
         name: input.name,
         description: input.description,
         categories: input.categories,
         tags: input.tags,
+        // Omitted groupId keeps the stored group, as the real repository does.
+        group: input.groupId === undefined ? (existing?.group ?? null) : groupRef(input.groupId),
         createdAt: now,
         updatedAt: now,
       };
       combos = [...combos.filter((combo) => combo.id !== row.id), row];
       return row;
+    },
+
+    // Migration 0197.
+    listTaxonomyComboGroups: () => [...groups],
+    getTaxonomyComboGroupByName: (name: string) =>
+      groups.find((group) => group.name.toLowerCase() === name.trim().toLowerCase()),
+    saveTaxonomyComboGroup(input: { id?: number; name: string; description: string }) {
+      const existing = groups.find((group) => group.id === input.id);
+      const row: JournalTaxonomyComboGroup = {
+        id: input.id ?? nextId++,
+        name: input.name,
+        description: input.description,
+        iconMimeType: existing?.iconMimeType,
+        createdAt: now,
+        updatedAt: now,
+      };
+      groups = [...groups.filter((group) => group.id !== row.id), row];
+      return row;
+    },
+    getTaxonomyComboGroupIcon: (id: number) => groupIcons.get(id),
+    setTaxonomyComboGroupIcon(id: number, icon: DecodedImage | undefined) {
+      const index = groups.findIndex((group) => group.id === id);
+      if (index === -1) throw new Error(`no such group: ${id}`);
+      if (icon) groupIcons.set(id, icon);
+      else groupIcons.delete(id);
+      groups[index] = { ...groups[index], iconMimeType: icon?.mimeType };
     },
 
     listFilters: () => [...filters],
@@ -288,6 +344,8 @@ function bundleOf(overrides: Partial<JournalMetadataBundle> = {}): JournalMetada
     // Required on `z.output` even though a JSON backup on disk may omit it — a
     // defaulted field is always present once parsed (migration 0177).
     combos: [],
+    // Same, for migration 0197.
+    comboGroups: [],
     // Same, for migration 0189.
     persons: [],
     preferences: null,
@@ -764,6 +822,74 @@ describe("applyMetadataImport", () => {
 
     expect(target.listTaxonomyCombos()).toHaveLength(1);
     expect(target.listTaxonomyCombos()[0].categories).toEqual(["HEALTH"]);
+  });
+
+  it("carries combo groups, their icons and each combo's group through a round trip (0197)", () => {
+    const source = fakeRepo({
+      comboGroups: [
+        { name: "Medical", description: "Doctors", icon: { data: PNG_BYTES, mimeType: "image/png" } },
+      ],
+      combos: [
+        { name: "Dentist", categories: ["HEALTH"], group: "Medical" },
+        { name: "Gym", tags: ["gym"] },
+      ],
+    });
+    const target = fakeRepo();
+
+    const text = serializeMetadataBundle(buildMetadataBundle(source, PREFERENCES));
+    const summary = applyMetadataImport(target, parseMetadataBundle(text));
+
+    expect(summary.comboGroupCount).toBe(1);
+    expect(summary.iconCount).toBe(1);
+    const group = target.listTaxonomyComboGroups()[0];
+    expect(group).toMatchObject({ name: "Medical", description: "Doctors", iconMimeType: "image/png" });
+    expect(target.getTaxonomyComboGroupIcon(group.id)?.data).toEqual(PNG_BYTES);
+    expect(target.getTaxonomyComboByName("Dentist")?.group?.name).toBe("Medical");
+    expect(target.getTaxonomyComboByName("Gym")?.group).toBeNull();
+  });
+
+  it("plans combo groups as their own kind, counting an icon it would replace", () => {
+    const repo = fakeRepo({
+      comboGroups: [{ name: "Medical", icon: { data: PNG_BYTES, mimeType: "image/png" } }],
+    });
+    const plan = planMetadataImport(
+      repo,
+      bundleOf({
+        comboGroups: [
+          { name: "Medical", description: "", icon: { mimeType: "image/png", base64: PNG_BYTES.toString("base64") } },
+          { name: "Sport", description: "", icon: null },
+        ],
+      }),
+    );
+    expect(plan.rows.map((row) => [row.kind, row.name, row.action])).toEqual([
+      ["comboGroup", "Medical", "update"],
+      ["comboGroup", "Sport", "create"],
+    ]);
+    expect(plan.iconReplaceCount).toBe(1);
+  });
+
+  it("keeps a stored combo's group when the bundle predates groups", () => {
+    const target = fakeRepo({
+      comboGroups: [{ name: "Medical" }],
+      combos: [{ name: "Dentist", group: "Medical" }],
+    });
+    // No `group` key at all — how every pre-0197 bundle spells a combo.
+    applyMetadataImport(
+      target,
+      bundleOf({ combos: [{ name: "Dentist", description: "", categories: ["HEALTH"], tags: [] }] }),
+    );
+    expect(target.getTaxonomyComboByName("Dentist")?.group?.name).toBe("Medical");
+  });
+
+  it("refuses a combo naming a group the bundle and the install both lack", () => {
+    expect(() =>
+      applyMetadataImport(
+        fakeRepo(),
+        bundleOf({
+          combos: [{ name: "Dentist", description: "", categories: [], tags: [], group: "Nope" }],
+        }),
+      ),
+    ).toThrow(/Nope/);
   });
 
   it("restores a bundle written before combos existed", () => {

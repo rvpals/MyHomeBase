@@ -174,6 +174,8 @@ export interface IntakePrefill {
   /** Guessed from the first part's name. */
   videoCode: string;
   title: string;
+  /** The first part's first `( … )`, or `""`. */
+  description: string;
   isVr: boolean;
 }
 

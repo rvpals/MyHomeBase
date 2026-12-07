@@ -54,6 +54,7 @@ function fakeRepo() {
         description: input.description,
         categories: input.categories,
         tags: input.tags,
+        group: null,
         createdAt: now,
         updatedAt: now,
       };
@@ -62,6 +63,10 @@ function fakeRepo() {
     },
     deleteTaxonomyCombo(id: number) {
       combos = combos.filter((combo) => combo.id !== id);
+    },
+    // Migration 0197: only group 7 exists, for the stale-group test below.
+    getTaxonomyComboGroupById(id: number) {
+      return id === 7 ? { id: 7, name: "Medical", description: "", createdAt: now, updatedAt: now } : undefined;
     },
   };
 
@@ -82,6 +87,7 @@ function combo(overrides: Partial<JournalTaxonomyCombo> = {}): JournalTaxonomyCo
     description: "",
     categories: ["HEALTH"],
     tags: ["gym", "weights"],
+    group: null,
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
     ...overrides,
@@ -204,6 +210,13 @@ describe("saveTaxonomyCombo", () => {
     expect(() => saveTaxonomyCombo(repo, { id: 99, name: "Gym", categories: [], tags: [] })).toThrow(
       /no longer exists/,
     );
+  });
+
+  it("refuses a group that no longer exists (migration 0197)", () => {
+    const repo = fakeRepo();
+    expect(() => saveTaxonomyCombo(repo, { name: "Gym", groupId: 99 })).toThrow(/Group 99/);
+    expect(() => saveTaxonomyCombo(repo, { name: "Dentist", groupId: 7 })).not.toThrow();
+    expect(() => saveTaxonomyCombo(repo, { name: "Golf", groupId: null })).not.toThrow();
   });
 
   it("refuses a blank name", () => {

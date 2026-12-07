@@ -676,8 +676,40 @@ export interface JournalTaxonomyCombo {
   categories: string[];
   /** Tag names, same contract as `categories`. */
   tags: string[];
+  /**
+   * The combo's group (migration 0197), joined at read, or `null` for Ungrouped.
+   * Carried on the combo — rather than as a second list every entry editor would
+   * need threading through — so the picker can build its group step from the
+   * combos alone. A group holding no combo has nothing to offer there anyway.
+   */
+  group: JournalTaxonomyComboGroupRef | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/** What a combo knows about its group: enough to show the group's tile. */
+export interface JournalTaxonomyComboGroupRef {
+  id: number;
+  name: string;
+  /** Presence only, as on `JournalPrefillTemplate.iconMimeType`; bytes come from a route. */
+  iconMimeType?: string;
+  /** The group's own `updated_at` — the icon URL's cache key. */
+  updatedAt: string;
+}
+
+/** A combo group as stored (migration 0197). */
+export interface JournalTaxonomyComboGroup extends JournalTaxonomyComboGroupRef {
+  description: string;
+  createdAt: string;
+}
+
+/**
+ * One group's slice of the combos, as the picker and the Meta Data tab show it.
+ * `group` is `null` for the Ungrouped bucket.
+ */
+export interface JournalTaxonomyComboSection {
+  group: JournalTaxonomyComboGroupRef | null;
+  combos: JournalTaxonomyCombo[];
 }
 
 /**

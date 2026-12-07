@@ -109,6 +109,7 @@ const KIND_LABELS: Record<JournalMetadataPlanRowKind, string> = {
   tag: "Tags",
   template: "Templates",
   filter: "Saved filters",
+  comboGroup: "Combo groups",
   combo: "Tag & category combos",
   person: "People",
 };
@@ -247,6 +248,7 @@ export function JournalMetadataRestoreCard() {
                 <li>
                   {summary.templateCount} templates, {summary.filterCount} saved filters,{" "}
                   {summary.comboCount} combos
+                  {summary.comboGroupCount > 0 ? `, ${summary.comboGroupCount} combo groups` : ""}
                 </li>
                 {summary.personCount > 0 && (
                   <li>

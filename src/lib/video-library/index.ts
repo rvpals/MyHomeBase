@@ -67,6 +67,7 @@ export {
 export {
   IMAGES_FOLDER,
   MISC_FOLDER,
+  guessDescriptionFromFileName,
   guessTitleFromFileName,
   guessVideoCodeFromFileName,
   fileNameLooksVr,

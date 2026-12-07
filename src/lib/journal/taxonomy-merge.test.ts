@@ -231,7 +231,7 @@ function combo(
   categories: string[],
   tags: string[],
 ): JournalTaxonomyCombo {
-  return { id, name, description: "", categories, tags, createdAt: "", updatedAt: "" };
+  return { id, name, description: "", categories, tags, group: null, createdAt: "", updatedAt: "" };
 }
 
 describe("mergeTaxonomy — entries", () => {

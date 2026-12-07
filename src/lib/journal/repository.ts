@@ -30,6 +30,7 @@ import type {
   EntryWriteData,
   JournalFilterWriteData,
   PrefillTemplateWriteData,
+  TaxonomyComboGroupWriteData,
   TaxonomyComboWriteData,
   UpsertCategoryInput,
   UpsertTagInput,
@@ -45,6 +46,7 @@ import type {
   JournalPrefillTemplate,
   JournalTag,
   JournalTaxonomyCombo,
+  JournalTaxonomyComboGroup,
   JournalTaxonomyCount,
   JournalTaxonomyIcon,
   JournalYearCount,
@@ -173,8 +175,15 @@ function prefillTemplateToDomain(row: PrefillTemplateRow): JournalPrefillTemplat
 }
 
 /** Same reasoning as PREFILL_TEMPLATE_COLUMNS: spelled out, no SELECT *. */
-const TAXONOMY_COMBO_COLUMNS =
-  "SELECT id, name, description, categories_json, tags_json, created_at, updated_at";
+// LEFT JOINs the group (migration 0197) so each combo carries its group's name and
+// icon presence — never the icon bytes. Callers append `WHERE`/`ORDER BY` using the
+// `c.` alias. A `group_id` naming a group that no longer exists reads as Ungrouped.
+const TAXONOMY_COMBO_COLUMNS = `SELECT c.id, c.name, c.description, c.categories_json, c.tags_json,
+       c.created_at, c.updated_at,
+       g.id AS group_id, g.name AS group_name,
+       g.icon_image_mime_type AS group_icon_mime_type, g.updated_at AS group_updated_at
+  FROM jrn_taxonomy_combos c
+  LEFT JOIN jrn_taxonomy_combo_groups g ON g.id = c.group_id`;
 
 interface TaxonomyComboRow {
   id: number;
@@ -184,6 +193,34 @@ interface TaxonomyComboRow {
   tags_json: string;
   created_at: string;
   updated_at: string;
+  group_id: number | null;
+  group_name: string | null;
+  group_icon_mime_type: string | null;
+  group_updated_at: string | null;
+}
+
+/** Same reasoning as PREFILL_TEMPLATE_COLUMNS: no `icon_image` in a list read. */
+const TAXONOMY_COMBO_GROUP_COLUMNS =
+  "SELECT id, name, description, icon_image_mime_type, created_at, updated_at";
+
+interface TaxonomyComboGroupRow {
+  id: number;
+  name: string;
+  description: string;
+  icon_image_mime_type: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+function taxonomyComboGroupToDomain(row: TaxonomyComboGroupRow): JournalTaxonomyComboGroup {
+  return {
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    iconMimeType: row.icon_image_mime_type ?? undefined,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
 }
 
 // parseStoredComboNames is deliberately forgiving (see its doc): a row whose JSON
@@ -196,6 +233,15 @@ function taxonomyComboToDomain(row: TaxonomyComboRow): JournalTaxonomyCombo {
     description: row.description,
     categories: parseStoredComboNames(row.categories_json),
     tags: parseStoredComboNames(row.tags_json),
+    group:
+      row.group_id !== null && row.group_name !== null
+        ? {
+            id: row.group_id,
+            name: row.group_name,
+            iconMimeType: row.group_icon_mime_type ?? undefined,
+            updatedAt: row.group_updated_at ?? "",
+          }
+        : null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -1280,14 +1326,14 @@ export class SqliteJournalRepository implements JournalRepository {
 
   listTaxonomyCombos(): JournalTaxonomyCombo[] {
     const rows = this.db
-      .prepare(`${TAXONOMY_COMBO_COLUMNS} FROM jrn_taxonomy_combos ORDER BY name ASC`)
+      .prepare(`${TAXONOMY_COMBO_COLUMNS} ORDER BY c.name ASC`)
       .all() as TaxonomyComboRow[];
     return rows.map(taxonomyComboToDomain);
   }
 
   getTaxonomyComboById(id: number): JournalTaxonomyCombo | undefined {
     const row = this.db
-      .prepare(`${TAXONOMY_COMBO_COLUMNS} FROM jrn_taxonomy_combos WHERE id = ?`)
+      .prepare(`${TAXONOMY_COMBO_COLUMNS} WHERE c.id = ?`)
       .get(id) as TaxonomyComboRow | undefined;
     return row ? taxonomyComboToDomain(row) : undefined;
   }
@@ -1296,7 +1342,7 @@ export class SqliteJournalRepository implements JournalRepository {
     // NOCASE matches idx_jrn_taxonomy_combos_name, so this finds "gym" for "Gym"
     // — the same rule getPrefillTemplateByName follows.
     const row = this.db
-      .prepare(`${TAXONOMY_COMBO_COLUMNS} FROM jrn_taxonomy_combos WHERE name = ? COLLATE NOCASE`)
+      .prepare(`${TAXONOMY_COMBO_COLUMNS} WHERE c.name = ? COLLATE NOCASE`)
       .get(name) as TaxonomyComboRow | undefined;
     return row ? taxonomyComboToDomain(row) : undefined;
   }
@@ -1312,14 +1358,18 @@ export class SqliteJournalRepository implements JournalRepository {
     };
 
     if (input.id !== undefined) {
+      // An omitted `groupId` leaves the stored group alone (see the schema), so
+      // the column is only written when the caller said something about it.
+      const setGroup = input.groupId !== undefined;
       this.db
         .prepare(
           `UPDATE jrn_taxonomy_combos
               SET name = @name, description = @description,
                   categories_json = @categories_json, tags_json = @tags_json
+                  ${setGroup ? ", group_id = @group_id" : ""}
             WHERE id = @id`,
         )
-        .run({ ...row, id: input.id });
+        .run(setGroup ? { ...row, group_id: input.groupId ?? null, id: input.id } : { ...row, id: input.id });
       const updated = this.getTaxonomyComboById(input.id);
       if (!updated) throw new Error(`Taxonomy combo ${input.id} no longer exists.`);
       return updated;
@@ -1327,10 +1377,10 @@ export class SqliteJournalRepository implements JournalRepository {
 
     const result = this.db
       .prepare(
-        `INSERT INTO jrn_taxonomy_combos (name, description, categories_json, tags_json)
-         VALUES (@name, @description, @categories_json, @tags_json)`,
+        `INSERT INTO jrn_taxonomy_combos (name, description, categories_json, tags_json, group_id)
+         VALUES (@name, @description, @categories_json, @tags_json, @group_id)`,
       )
-      .run(row);
+      .run({ ...row, group_id: input.groupId ?? null });
     const created = this.getTaxonomyComboById(Number(result.lastInsertRowid));
     if (!created) throw new Error(`Failed to read back taxonomy combo "${input.name}".`);
     return created;
@@ -1338,6 +1388,80 @@ export class SqliteJournalRepository implements JournalRepository {
 
   deleteTaxonomyCombo(id: number): void {
     this.db.prepare("DELETE FROM jrn_taxonomy_combos WHERE id = ?").run(id);
+  }
+
+  // --- taxonomy combo groups (migration 0197) --------------------------------
+
+  listTaxonomyComboGroups(): JournalTaxonomyComboGroup[] {
+    const rows = this.db
+      .prepare(
+        `${TAXONOMY_COMBO_GROUP_COLUMNS} FROM jrn_taxonomy_combo_groups ORDER BY name COLLATE NOCASE ASC`,
+      )
+      .all() as TaxonomyComboGroupRow[];
+    return rows.map(taxonomyComboGroupToDomain);
+  }
+
+  getTaxonomyComboGroupById(id: number): JournalTaxonomyComboGroup | undefined {
+    const row = this.db
+      .prepare(`${TAXONOMY_COMBO_GROUP_COLUMNS} FROM jrn_taxonomy_combo_groups WHERE id = ?`)
+      .get(id) as TaxonomyComboGroupRow | undefined;
+    return row ? taxonomyComboGroupToDomain(row) : undefined;
+  }
+
+  getTaxonomyComboGroupByName(name: string): JournalTaxonomyComboGroup | undefined {
+    const row = this.db
+      .prepare(
+        `${TAXONOMY_COMBO_GROUP_COLUMNS} FROM jrn_taxonomy_combo_groups WHERE name = ? COLLATE NOCASE`,
+      )
+      .get(name) as TaxonomyComboGroupRow | undefined;
+    return row ? taxonomyComboGroupToDomain(row) : undefined;
+  }
+
+  saveTaxonomyComboGroup(input: TaxonomyComboGroupWriteData): JournalTaxonomyComboGroup {
+    if (input.id !== undefined) {
+      this.db
+        .prepare(
+          "UPDATE jrn_taxonomy_combo_groups SET name = @name, description = @description WHERE id = @id",
+        )
+        .run({ name: input.name, description: input.description, id: input.id });
+      const updated = this.getTaxonomyComboGroupById(input.id);
+      if (!updated) throw new Error(`Combo group ${input.id} no longer exists.`);
+      return updated;
+    }
+    const result = this.db
+      .prepare(
+        "INSERT INTO jrn_taxonomy_combo_groups (name, description) VALUES (@name, @description)",
+      )
+      .run({ name: input.name, description: input.description });
+    const created = this.getTaxonomyComboGroupById(Number(result.lastInsertRowid));
+    if (!created) throw new Error(`Failed to read back combo group "${input.name}".`);
+    return created;
+  }
+
+  deleteTaxonomyComboGroup(id: number): void {
+    // Its combos move to Ungrouped rather than going with it (Min, 2026-12-06).
+    this.db.transaction(() => {
+      this.db.prepare("UPDATE jrn_taxonomy_combos SET group_id = NULL WHERE group_id = ?").run(id);
+      this.db.prepare("DELETE FROM jrn_taxonomy_combo_groups WHERE id = ?").run(id);
+    })();
+  }
+
+  getTaxonomyComboGroupIcon(id: number): JournalTaxonomyIcon | undefined {
+    const row = this.db
+      .prepare(
+        "SELECT icon_image, icon_image_mime_type FROM jrn_taxonomy_combo_groups WHERE id = ?",
+      )
+      .get(id) as { icon_image: Buffer | null; icon_image_mime_type: string | null } | undefined;
+    if (!row || !row.icon_image || !row.icon_image_mime_type) return undefined;
+    return { data: row.icon_image, mimeType: row.icon_image_mime_type };
+  }
+
+  setTaxonomyComboGroupIcon(id: number, icon: DecodedImage | undefined): void {
+    this.db
+      .prepare(
+        "UPDATE jrn_taxonomy_combo_groups SET icon_image = ?, icon_image_mime_type = ? WHERE id = ?",
+      )
+      .run(icon?.data ?? null, icon?.mimeType ?? null, id);
   }
 
   listDistinctFieldValues(field: JournalPrefillField, limit: number): string[] {

@@ -67,6 +67,7 @@ import {
   type JournalCategory,
   type JournalTag,
   type JournalTaxonomyCombo,
+  type JournalTaxonomyComboGroup,
   type TaxonomyMergePlan,
 } from "@/lib/journal";
 import { matchesSearch } from "@/lib/shared/table";
@@ -1164,11 +1165,14 @@ export function JournalTaxonomyView({
   categories,
   tags,
   combos,
+  comboGroups,
 }: {
   categories: JournalCategory[];
   tags: JournalTag[];
   /** Taxonomy combos (migration 0177) — the third tab. */
   combos: JournalTaxonomyCombo[];
+  /** Combo groups (migration 0197), empty ones included — also the third tab. */
+  comboGroups: JournalTaxonomyComboGroup[];
 }) {
   const missing = [...categories, ...tags].filter((item) => !item.iconMimeType).length;
 
@@ -1213,6 +1217,7 @@ export function JournalTaxonomyView({
             content: (
               <JournalTaxonomyCombosView
                 combos={combos}
+                groups={comboGroups}
                 categoryOptions={categories.map((category) => category.name)}
                 tagOptions={tags.map((tag) => tag.name)}
               />

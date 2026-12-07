@@ -75,8 +75,9 @@ export function searchTaxonomyCombos(
   const needle = query.trim().toLowerCase();
   if (needle === "") return [...combos];
   return combos.filter((combo) =>
-    [combo.name, combo.description, ...combo.categories, ...combo.tags].some((text) =>
-      text.toLowerCase().includes(needle),
+    // The group's name too (migration 0197): "medical" finds every Medical combo.
+    [combo.name, combo.description, combo.group?.name ?? "", ...combo.categories, ...combo.tags].some(
+      (text) => text.toLowerCase().includes(needle),
     ),
   );
 }
@@ -126,6 +127,15 @@ export function saveTaxonomyCombo(
   }
   if (parsed.id !== undefined && !repo.getTaxonomyComboById(parsed.id)) {
     throw new Error(`Combo ${parsed.id} no longer exists.`);
+  }
+  // No foreign key (migration 0197), so a stale group id is caught here rather
+  // than stored as a dangling number that would read back as Ungrouped.
+  if (
+    parsed.groupId !== undefined &&
+    parsed.groupId !== null &&
+    !repo.getTaxonomyComboGroupById(parsed.groupId)
+  ) {
+    throw new Error(`Group ${parsed.groupId} no longer exists.`);
   }
 
   return repo.saveTaxonomyCombo(parsed);

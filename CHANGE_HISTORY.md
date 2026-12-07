@@ -1,5 +1,38 @@
 # Change History
 
+## 2026-12-06 — Journal: combo groups; Video Library description from file name
+
+**Migration `0197_journal_taxonomy_combo_groups`** — new table `jrn_taxonomy_combo_groups`
+and a new column `jrn_taxonomy_combos.group_id`. No `DEFAULT_MODULES` change, no new
+dependency.
+
+### My Journal
+
+- **Combos can be grouped.** On Meta Data → *Prefill Tags & Category Combo*, combos can be
+  gathered into named groups (e.g. **Medical**), each with a description and an uploaded
+  icon (128 KB cap, same shape as prefill-template icons). Groups are optional: one group
+  per combo, existing combos start *Ungrouped*, groups sort by name, and deleting a group
+  moves its combos to *Ungrouped* (the confirm says how many).
+- **The entry editors' combo picker opens on the groups.** Pick a group's tile, then one
+  of its combos; **← Groups** steps back. Search spans every group (and matches the group
+  name), so typing skips the drill-down. With no groups at all the list stays flat.
+- Saving a combo with a group that no longer exists is refused rather than stored as a
+  dangling id.
+- **The metadata backup carries the groups** (with icons) and each combo's group by name.
+- CLI: `journal-combos` gains `groups`, `group-set`, `group-delete`, `group-set-icon` and
+  `group-clear-icon`. Group icons are served by `/api/journal/combo-groups/[id]/icon`.
+
+### Video Library
+
+- **The description is guessed from the file name.** The text in the first round brackets
+  (`EBODY-0495 (hotel room).mp4` → *hotel room*) prefills the description when filing from
+  intake, on the form and in the CLI — the library file is renamed to the code, so those
+  words would otherwise be lost. Square brackets are ignored (they're quality tags).
+
+### Admin → About
+
+- The **Server Log** tab is removed.
+
 ## 2026-12-06 — Video player: seek bar and skip inside the headset
 
 No migration, no `DEFAULT_MODULES` change, no new dependency.

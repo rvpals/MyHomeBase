@@ -120,7 +120,7 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
             intakeFileNames: prefill.parts.map((part) => part.fileName),
             videoCode: flags.code ?? prefill.videoCode,
             title: flags.title ?? prefill.title,
-            description: flags.description ?? "",
+            description: flags.description ?? prefill.description,
             durationSeconds: flags.length ? parseLength(flags.length) : prefill.durationSeconds,
             isVr: yes(flags.vr, prefill.isVr),
             language: (flags.language as VideoLanguage | undefined) ?? "japanese",

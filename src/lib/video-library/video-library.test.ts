@@ -124,12 +124,19 @@ describe("prefillFromIntake", () => {
     store.put(INTAKE, "3dvr-344_180_LR.mp4", "not really an mp4");
     store.put(INTAKE, "3dvr-344_part2.mp4", "x");
     const prefill = await prefillFromIntake(files, ["3dvr-344_180_LR.mp4", "3dvr-344_part2.mp4"]);
-    expect(prefill).toMatchObject({ videoCode: "3DVR-344", isVr: true, durationSeconds: 0 });
+    expect(prefill).toMatchObject({ videoCode: "3DVR-344", isVr: true, durationSeconds: 0, description: "" });
     expect(prefill.parts.map((part) => [part.fileName, part.byteSize])).toEqual([
       ["3dvr-344_180_LR.mp4", 17],
       ["3dvr-344_part2.mp4", 1],
     ]);
     expect(prefill.parts[0].problems.length).toBeGreaterThan(0);
+  });
+
+  it("takes the description from the bracketed words of a single file's name", async () => {
+    const { files, store } = setup();
+    store.put(INTAKE, "EBODY-0495 (hotel room).mp4", "x");
+    const prefill = await prefillFromIntake(files, ["EBODY-0495 (hotel room).mp4"]);
+    expect(prefill).toMatchObject({ videoCode: "EBODY-0495", description: "hotel room" });
   });
 
   it("refuses a file that has left the intake folder, or one picked twice", async () => {

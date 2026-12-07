@@ -196,7 +196,7 @@ function remove(name: string | undefined): void {
  * because guessing `image/png` for a `.svg` would smuggle one past a check that
  * exists to keep script out of a blob this app serves from its own origin.
  */
-function mimeTypeForFile(file: string): ImageUploadMimeType | undefined {
+export function mimeTypeForFile(file: string): ImageUploadMimeType | undefined {
   const extension = file.slice(file.lastIndexOf(".")).toLowerCase();
   if (extension === ".png") return "image/png";
   if (extension === ".jpg" || extension === ".jpeg") return "image/jpeg";
