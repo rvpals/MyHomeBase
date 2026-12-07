@@ -1,7 +1,7 @@
 # MyHomeBase — Features
 
 A catalogue of what this application does, organised by module, compiled from the
-project's git history (293 commits, 2026-07-12 to 2026-12-02) and `CHANGE_HISTORY.md`.
+project's git history (311 commits, 2026-07-12 to 2026-12-07) and `CHANGE_HISTORY.md`.
 
 Sections below follow each module's live navigation. For the dated record of *when*
 something shipped, read **Admin → About → Change History**; this document answers
@@ -591,7 +591,8 @@ A shelf of reusable code snippets, kept as plain text so a snippet comes back by
 
 - **Home screen** of cards (or a list, remembered per reader), each a syntax-highlighted
   block with a **Copy** button that copies the whole snippet, its language, search and
-  category/tag filters.
+  category/tag filters. When a card's preview is cut short, **double-clicking** the code
+  box (or Enter / Space) shows the whole snippet, and again folds it back.
 - **Highlighting follows the theme** — token colours are drawn from the running theme and
   held to readable contrast against its paper, so light, dark and home-made themes all
   work.
@@ -615,6 +616,16 @@ filing one **moves** it into the **library folder**.
   checked before sending and enforced again by the server as the bytes arrive; a name
   already in the folder is refused. The upload box warns that a NAS reverse proxy may
   impose a lower limit of its own.
+- **Intake from a folder that contains meta data** — the third Source: pick a release folder
+  anywhere on the NAS with the folder browser (`ABP-073 [Prestige] - some text`), see what
+  it holds, and **File it**. The form opens filled: the **video ID** from the folder name
+  (the `[company]` is ignored), the **title** from its text after ` - `, the
+  **description** from `<ID>.nfo` as `key = value` lines (Title, Tagline, Plot, Genre,
+  Actor — genres are not made into tags), every `.mp4` as the parts in name order, and
+  `fanart.jpg` as the **thumbnail**. A missing `.nfo` or fanart only leaves that blank, and
+  the form says so. Filing moves the `.mp4` file(s); the `.nfo`, `fanart.jpg` and anything
+  else stay in the folder. A folder inside the library is refused. No preview or frame
+  grab for these files — the player only reads the configured folders.
 - **Intake** lists the .mp4 files at the top of the intake folder, with a **Preview** that
   plays a file where it sits and **File it**, which opens the form already filled with the
   length (read from the mp4 header) and a guessed video ID, title and VR flag. The form
@@ -630,7 +641,7 @@ filing one **moves** it into the **library folder**.
 - Each video has a **video ID** (unique, optional), **title**, **description**, **length**,
   **VR** flag, **language** (Japanese, Chinese, English), **captions** flag, its **parts**
   (each with its original name, size and length), **categories and tags** (managed, with
-  icons), a **thumbnail** and up to **three screenshots** — uploaded, or grabbed from a
+  icons drawn at 40px in the managers and tree, 32px as chips), a **thumbnail** and up to **three screenshots** — uploaded, or grabbed from a
   paused part, and shrunk.
 - **Home screen** lists every video with its thumbnail, filters by text, VR/flat, category
   and tag, and plays it (VR opens in the headset where the browser offers it). A **View**

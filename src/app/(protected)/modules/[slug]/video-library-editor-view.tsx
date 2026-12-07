@@ -169,7 +169,10 @@ export function VideoLibraryEditorView({
   const [templateId, setTemplateId] = useState("");
   const [isComboPickerOpen, setIsComboPickerOpen] = useState(false);
   // New mode: pictures chosen before the video exists, saved right after it is filed.
-  const [pendingThumbnail, setPendingThumbnail] = useState<ImageUploadInput>();
+  // A metadata folder's fanart.jpg arrives already shrunk, as if it had been chosen here.
+  const [pendingThumbnail, setPendingThumbnail] = useState<ImageUploadInput | undefined>(
+    prefill?.thumbnail as ImageUploadInput | undefined,
+  );
   const [pendingScreenshots, setPendingScreenshots] = useState<ImageUploadInput[]>([]);
   // New mode: the parts the reader has picked (with what their headers said), and their
   // play order — both changeable before filing, without leaving the form.
@@ -193,7 +196,7 @@ export function VideoLibraryEditorView({
     if (partOrder.includes(fileName)) return;
     setError(undefined);
     setIsReadingPart(true);
-    const result = await inspectIntakePartsAction([fileName]);
+    const result = await inspectIntakePartsAction([fileName], prefill?.sourceFolder);
     setIsReadingPart(false);
     if (!result.ok || !result.parts) {
       setError(result.error ?? `Could not read ${fileName}.`);
@@ -291,7 +294,7 @@ export function VideoLibraryEditorView({
       // Moving a multi-GB file is a rename on one volume — instant — but a copy across
       // volumes is not, so the overlay says what is happening rather than freezing.
       setBusyMessage(partOrder.length > 1 ? `Moving ${partOrder.length} files into the library…` : "Moving the file into the library…");
-      const result = await fileVideoAction({ intakeFileNames: partOrder, ...fields });
+      const result = await fileVideoAction({ intakeFileNames: partOrder, sourceFolder: prefill.sourceFolder, ...fields });
       if (!result.ok || result.id === undefined) {
         setBusyMessage(undefined);
         notifyResult(result, "Video filed", "file the video");
@@ -323,6 +326,24 @@ export function VideoLibraryEditorView({
     <div className={PAGE_CONTAINER}>
       <div className="grid grid-cols-2 gap-6 max-lg:grid-cols-1">
         <div className="flex flex-col gap-4">
+          {/* Intake from a folder that contains meta data: where the files come from, and
+              what the folder lacked. */}
+          {!isEditing && prefill?.sourceFolder && (
+            <div className="rounded-md border border-line bg-paper px-3 py-2 text-sm">
+              <p className="text-ink">
+                Filing from <code className="break-all">{prefill.sourceFolder}</code>. Its .mp4 file(s) move into the
+                library; the .nfo, fanart.jpg and anything else stay in the folder.
+              </p>
+              {(prefill.notes ?? []).length > 0 && (
+                <ul className="mt-1 list-disc pl-5 text-xs text-muted">
+                  {(prefill.notes ?? []).map((note) => (
+                    <li key={note}>{note}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+
           {/* Only when filing, and only when there is something to pick — the Templates
               screen is where they are made. */}
           {!isEditing && prefillTemplates.length > 0 && (

@@ -158,8 +158,26 @@ export const intakeFileNamesSchema = z
   );
 
 /** Filing one or more intake files as a new video — several files are its parts, in order. */
+/**
+ * A metadata folder picked anywhere on the NAS (Min, 2026-12-07): a full server path —
+ * `/volume1/...`, `C:\...` or `\\server\share\...`. Only its top-level files are ever
+ * read or moved, each through the file store's `resolveInside`.
+ */
+export const intakeSourceFolderSchema = z
+  .string()
+  .trim()
+  .min(1, "Pick a folder.")
+  .max(1000, "That path is too long.")
+  .refine((value) => !value.includes("\0"), "That is not a folder path.")
+  .refine((value) => /^(\/|[A-Za-z]:[\\/]|\\\\)/.test(value), "Pick a folder by its full path.");
+
 export const fileVideoSchema = videoFieldsSchema.extend({
   intakeFileNames: intakeFileNamesSchema,
+  /**
+   * Where the files are: omitted for the intake folder; a metadata folder's full path
+   * otherwise. `intakeFileNames` are then that folder's top-level files.
+   */
+  sourceFolder: intakeSourceFolderSchema.optional(),
 });
 export type FileVideoInput = z.input<typeof fileVideoSchema>;
 

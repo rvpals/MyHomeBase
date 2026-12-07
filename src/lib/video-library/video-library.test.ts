@@ -6,9 +6,11 @@ import {
   removeVideoPart,
   reorderVideoParts,
   fileVideoFromIntake,
+  inspectIntakeFolder,
   listIntakeFiles,
   listVideos,
   prefillFromIntake,
+  prefillFromIntakeFolder,
   purgeRecycledVideos,
   removeVideoScreenshot,
   restoreRecycledVideos,
@@ -466,5 +468,108 @@ describe("thumbnail and screenshots", () => {
     const video = await fileOne(repo, files, "a.mp4");
     const huge = { mimeType: "image/png" as const, base64Data: Buffer.alloc(11 * 1024 * 1024).toString("base64") };
     await expect(setVideoThumbnail(repo, processor, { videoId: video.id, image: huge })).rejects.toThrow("too large");
+  });
+});
+
+describe("intake from a folder that contains meta data", () => {
+  const FOLDER = "/volume1/drop/ABP-073 [Prestige] - Some text description";
+  const NFO = "<movie><title>Nfo title</title><plot>The plot.</plot><genre>Drama</genre><actor><name>Ann</name></actor></movie>";
+
+  function folderSetup() {
+    const { repo, files, store } = setup();
+    store.put(FOLDER, "ABP-073.mp4", "video-bytes");
+    store.put(FOLDER, "ABP-073.nfo", NFO);
+    store.put(FOLDER, "fanart.jpg", "jpeg-bytes");
+    return { repo, files, store, processor: new FakeVideoImageProcessor() };
+  }
+
+  it("sums up the folder: ID, title, parts, .nfo and fanart", async () => {
+    const { files } = folderSetup();
+    const summary = await inspectIntakeFolder(files, FOLDER);
+    expect(summary).toMatchObject({
+      folderName: "ABP-073 [Prestige] - Some text description",
+      videoCode: "ABP-073",
+      title: "Some text description",
+      // The fake share lower-cases names, as SMB ignores case; the real store keeps them.
+      nfoFileName: "abp-073.nfo",
+      fanartFileName: "fanart.jpg",
+    });
+    expect(summary.mp4Files.map((file) => file.fileName)).toEqual(["abp-073.mp4"]);
+  });
+
+  it("prefills the form: title from the folder, description from the .nfo, fanart as thumbnail", async () => {
+    const { files, processor } = folderSetup();
+    const prefill = await prefillFromIntakeFolder(files, processor, FOLDER);
+    expect(prefill).toMatchObject({
+      videoCode: "ABP-073",
+      title: "Some text description",
+      description: "Title = Nfo title\nPlot = The plot.\nGenre = Drama\nActor = Ann",
+      sourceFolder: FOLDER,
+      notes: [],
+    });
+    expect(prefill.thumbnail?.mimeType).toBe("image/jpeg");
+    expect(processor.calls).toEqual([640]);
+  });
+
+  it("opens with notes, not an error, when the .nfo and fanart are missing", async () => {
+    const { files, store } = setup();
+    const processor = new FakeVideoImageProcessor();
+    store.put(FOLDER, "ABP-073.mp4");
+    const prefill = await prefillFromIntakeFolder(files, processor, FOLDER);
+    expect(prefill.description).toBe("");
+    expect(prefill.thumbnail).toBeUndefined();
+    expect(prefill.notes).toHaveLength(2);
+    expect(processor.calls).toEqual([]);
+  });
+
+  it("orders several .mp4 files by name as the parts", async () => {
+    const { files, store, processor } = folderSetup();
+    store.put(FOLDER, "ABP-073-10.mp4");
+    store.put(FOLDER, "ABP-073-2.mp4");
+    const prefill = await prefillFromIntakeFolder(files, processor, FOLDER);
+    // Numeric order (2 before 10); names lower-cased by the fake share.
+    expect(prefill.parts.map((part) => part.fileName)).toEqual(["abp-073-2.mp4", "abp-073-10.mp4", "abp-073.mp4"]);
+  });
+
+  it("refuses a folder with no .mp4, a relative path, and the library folder", async () => {
+    const { files, store } = setup();
+    store.put(FOLDER, "ABP-073.nfo", NFO);
+    await expect(prefillFromIntakeFolder(files, new FakeVideoImageProcessor(), FOLDER)).rejects.toThrow(
+      "There is no .mp4 file",
+    );
+    await expect(inspectIntakeFolder(files, "drop/ABP-073")).rejects.toThrow("full path");
+    await expect(inspectIntakeFolder(files, `${LIBRARY}/Drama`)).rejects.toThrow("inside the library folder");
+  });
+
+  it("files from the folder: the .mp4 moves, the .nfo and fanart stay", async () => {
+    const { repo, files, store, processor } = folderSetup();
+    const prefill = await prefillFromIntakeFolder(files, processor, FOLDER);
+    const video = await fileVideoFromIntake(
+      repo,
+      files,
+      {
+        intakeFileNames: prefill.parts.map((part) => part.fileName),
+        sourceFolder: prefill.sourceFolder,
+        videoCode: prefill.videoCode,
+        title: prefill.title,
+        description: prefill.description,
+        categories: ["Drama"],
+      },
+      null,
+    );
+    expect(onlyPath(video)).toBe("Drama/ABP/ABP-073.mp4");
+    expect(store.has(LIBRARY, "Drama/ABP/ABP-073.mp4")).toBe(true);
+    expect(store.has(FOLDER, "ABP-073.mp4")).toBe(false);
+    expect(store.has(FOLDER, "ABP-073.nfo")).toBe(true);
+    expect(store.has(FOLDER, "fanart.jpg")).toBe(true);
+  });
+
+  it("moves the file back into the folder when the entry cannot be written", async () => {
+    const { repo, files, store } = folderSetup();
+    repo.failNextCreate = new Error("disk full");
+    await expect(
+      fileVideoFromIntake(repo, files, { intakeFileNames: ["ABP-073.mp4"], sourceFolder: FOLDER, title: "A" }, null),
+    ).rejects.toThrow("disk full");
+    expect(store.has(FOLDER, "ABP-073.mp4")).toBe(true);
   });
 });

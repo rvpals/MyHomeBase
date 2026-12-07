@@ -34,6 +34,7 @@ export {
   formatDuration,
   intakeFileNameSchema,
   intakeFileNamesSchema,
+  intakeSourceFolderSchema,
   intakeUploadFileNameSchema,
   isVideoUploadTooLargeError,
   VideoUploadTooLargeError,
@@ -85,6 +86,19 @@ export {
   screenshotRelativePath,
   videoCodePrefix,
 } from "./library-layout";
+
+// Intake from a folder that contains meta data (2026-12-07): the pure rules.
+export {
+  describeVideoNfo,
+  findFanartFileName,
+  findNfoFileName,
+  folderBaseName,
+  isPathInside,
+  parseIntakeFolderName,
+  parseVideoNfo,
+  type IntakeFolderName,
+  type VideoNfo,
+} from "./folder-intake";
 
 export {
   DEFAULT_VIDEO_KEYWORD_LIMIT,
@@ -202,6 +216,8 @@ export {
   listTags,
   listVideos,
   prefillFromIntake,
+  inspectIntakeFolder,
+  prefillFromIntakeFolder,
   purgeRecycledVideos,
   readVideoScreenshot,
   removeVideoScreenshot,
@@ -231,6 +247,7 @@ export type {
 
 export type {
   IntakeFile,
+  IntakeFolderSummary,
   IntakePartPrefill,
   IntakePrefill,
   RecycledVideo,

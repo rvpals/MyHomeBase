@@ -185,6 +185,11 @@ export function videoLibraryNewHref(intakeFileNames: string | readonly string[])
   return `${BASE_PATH}/new?${query}`;
 }
 
+/** File a video from a metadata folder, by its full server path (2026-12-07). */
+export function videoLibraryNewFolderHref(folder: string): string {
+  return `${BASE_PATH}/new?folder=${encodeURIComponent(folder)}`;
+}
+
 /** One album, opened on the Albums screen. */
 export function videoLibraryAlbumHref(albumId: number): string {
   return `${BASE_PATH}/albums?album=${albumId}`;

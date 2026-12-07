@@ -25,6 +25,8 @@ import {
   setVideosFavorite,
   type SaveVideoAlbumInput,
   prefillFromIntake,
+  inspectIntakeFolder,
+  videoFolderSchema,
   removeVideoPart,
   reorderVideoParts,
   clearCategoryIcon,
@@ -52,6 +54,7 @@ import {
   type FileVideoInput,
   type SaveVideoPrefillTemplateInput,
   type FolderListing,
+  type IntakeFolderSummary,
   type IntakePartPrefill,
   type UpdateVideoInput,
   type VideoFolderKind,
@@ -240,10 +243,12 @@ export async function reorderAlbumAction(albumId: number, videoIds: number[]): P
  */
 export async function inspectIntakePartsAction(
   intakeFileNames: string[],
+  /** A metadata folder's full path, when the parts come from one rather than intake. */
+  sourceFolder?: string,
 ): Promise<ActionResult & { parts?: IntakePartPrefill[] }> {
   try {
     await requireModuleAccess(ACCESS_MODULE_SLUG);
-    const prefill = await prefillFromIntake(videoLibraryFiles(), intakeFileNames);
+    const prefill = await prefillFromIntake(videoLibraryFiles(), intakeFileNames, sourceFolder);
     return { ok: true, parts: prefill.parts };
   } catch (error) {
     return toErrorResult(error, "Could not read that intake file.");
@@ -546,6 +551,32 @@ export async function checkVideoFolderAction(rawPath: string): Promise<{ ok: boo
 
 export interface BrowseFoldersResult extends ActionResult {
   listing?: FolderListing;
+}
+
+/**
+ * The folder browser for "Intake from a folder that contains meta data". Module access,
+ * not admin, by decision (Min, 2026-12-07): anyone with the module may browse the NAS's
+ * folder tree to pick a release folder. Folder names only — no file is read here.
+ */
+export async function browseIntakeSourceFoldersAction(path: string): Promise<BrowseFoldersResult> {
+  try {
+    await requireModuleAccess(ACCESS_MODULE_SLUG);
+    return { ok: true, listing: await deps.videoLibraryFileStore.listFolders(videoFolderSchema.parse(path)) };
+  } catch (error) {
+    return toErrorResult(error, "Could not open that folder.");
+  }
+}
+
+/** What a picked metadata folder holds — shown before File it. */
+export async function inspectIntakeFolderAction(
+  folder: string,
+): Promise<ActionResult & { summary?: IntakeFolderSummary }> {
+  try {
+    await requireModuleAccess(ACCESS_MODULE_SLUG);
+    return { ok: true, summary: await inspectIntakeFolder(videoLibraryFiles(), folder) };
+  } catch (error) {
+    return toErrorResult(error, "Could not read that folder.");
+  }
 }
 
 export async function browseVideoFoldersAction(path: string): Promise<BrowseFoldersResult> {

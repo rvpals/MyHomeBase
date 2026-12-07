@@ -100,7 +100,7 @@ export function VideoLibraryCard({
             {video.description}
           </p>
         )}
-        {chips.length > 0 && <TaxonomyChipRow items={chips} />}
+        {chips.length > 0 && <TaxonomyChipRow size="md" items={chips} />}
         {isLibraryConfigured && (
           <VideoLibraryPlayButtons video={video} playPaths={playPaths} className="mt-auto self-start pt-1" />
         )}

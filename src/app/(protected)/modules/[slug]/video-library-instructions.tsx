@@ -25,6 +25,12 @@ export function VideoLibraryInstructions({ section }: { section: VideoLibrarySec
       return (
         <ul className={LIST_CLASS}>
           <li>Drop .mp4 files into the intake folder on the NAS; they appear here. Only the top level is listed.</li>
+          <li>
+            Or switch the Source to <strong>Intake from a folder that contains meta data</strong>: pick a release folder
+            anywhere on the NAS (<code>ABP-073 [Prestige] - title</code>) and its .mp4, <code>ABP-073.nfo</code> and{" "}
+            <code>fanart.jpg</code> fill the form — ID and title from the folder name, the description from the .nfo, the
+            thumbnail from fanart.jpg. Only the .mp4 moves; the rest stays in the folder.
+          </li>
           <li>Preview plays a file where it sits. File it opens the form, already filled with its length and a guessed video ID, title and VR flag.</li>
           <li>
             A release split into several files: tick them all and press File selected — or use “File with its other
@@ -132,7 +138,7 @@ export function VideoLibraryFilingGuide({ libraryFolder }: { libraryFolder: stri
   return (
     <div className="flex flex-col gap-3 text-sm text-muted">
       <p>
-        Filing <strong className="text-ink">moves</strong> each file out of the intake folder into the library folder
+        Filing <strong className="text-ink">moves</strong> each .mp4 out of the intake folder (or out of a metadata folder) into the library folder
         {libraryFolder === "" ? " (not set yet — Configuration)" : ""}:{" "}
         <code className={`${CODE_CLASS} break-all`}>{root}</code>. On one volume that is instant whatever the size;
         across volumes it is a copy, then the intake file is deleted.

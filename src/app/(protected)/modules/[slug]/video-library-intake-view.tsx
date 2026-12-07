@@ -12,6 +12,7 @@ import { guessVrFormatFromName } from "@/lib/video/formats";
 import { fileNameLooksVr, siblingPartNames } from "@/lib/video-library/library-layout";
 import type { IntakeFile } from "@/lib/video-library/types";
 import { PAGE_CONTAINER } from "../../page-container";
+import { VideoLibraryIntakeFolder } from "./video-library-intake-folder";
 import { VideoLibraryIntakeUpload } from "./video-library-intake-upload";
 import { videoLibraryNewHref } from "./video-library-sections";
 
@@ -29,15 +30,20 @@ import { videoLibraryNewHref } from "./video-library-sections";
 // the buttons in the expansion; the selection bar works the same.
 
 /**
- * Where new videos come from: the NAS intake folder as it stands, or an upload from this
- * device into that same folder. One dataset either way — an upload lands in the folder
- * and the screen returns to the list — so a `ViewModeSwitch`, not tabs.
+ * Where new videos come from: the NAS intake folder as it stands, an upload from this
+ * device into that same folder, or a metadata folder picked anywhere on the NAS
+ * (2026-12-07). A `ViewModeSwitch`, not tabs: each is just a way to the same form.
  */
-type IntakeSource = "nas" | "upload";
+type IntakeSource = "nas" | "upload" | "folder";
 
 const SOURCE_OPTIONS: readonly ViewModeOption<IntakeSource>[] = [
   { key: "nas", label: "NAS intake folder", hint: "The .mp4 files already in the intake folder" },
   { key: "upload", label: "Upload a file", hint: "Send an .mp4 from this device into the intake folder" },
+  {
+    key: "folder",
+    label: "Intake from a folder that contains meta data",
+    hint: "Pick a release folder on the NAS: its .mp4, <ID>.nfo and fanart.jpg fill the form",
+  },
 ];
 
 /** Natural name order, so `part2` comes before `part10`. */
@@ -147,11 +153,14 @@ export function VideoLibraryIntakeView({
           value={source}
           onChange={setSource}
           label="Source"
-          // Two options that fit a 390px screen side by side.
-          compact="segments"
+          // Three options, one of them long: a dropdown on a phone rather than three
+          // cramped segments (the desktop keeps the segmented row).
+          compact="select"
         />
 
-        {source === "upload" ? (
+        {source === "folder" ? (
+          <VideoLibraryIntakeFolder startFolder={intakeFolder} isLibraryConfigured={isLibraryConfigured} />
+        ) : source === "upload" ? (
           <VideoLibraryIntakeUpload
             onUploaded={(fileName) => {
               setUploadedName(fileName);

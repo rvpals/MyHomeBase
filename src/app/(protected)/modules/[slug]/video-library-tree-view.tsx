@@ -103,7 +103,7 @@ export function VideoLibraryTreeView({
       compact: "meta",
       header: "Tags",
       value: (row) => row.tags.join(", "),
-      render: (row) => <TaxonomyChipRow items={row.tags.map((name) => ({ name, url: tagIcons.get(name.toLowerCase()) }))} />,
+      render: (row) => <TaxonomyChipRow size="md" items={row.tags.map((name) => ({ name, url: tagIcons.get(name.toLowerCase()) }))} />,
     },
     {
       key: "length",
@@ -231,7 +231,7 @@ function CategoryTree({
                   —
                 </span>
               ) : (
-                <TaxonomyIcon url={categoryIcons.get(node.name.toLowerCase())} name={node.name} size="sm" />
+                <TaxonomyIcon url={categoryIcons.get(node.name.toLowerCase())} name={node.name} size="lg" />
               )}
               <span className="min-w-0 flex-1 truncate">{node.label}</span>
               <span className="shrink-0 font-mono text-xs font-normal text-muted">{node.count}</span>
@@ -255,7 +255,7 @@ function CategoryTree({
                               isTagSelected ? "shell-accent-text bg-brass-soft font-semibold" : "text-ink"
                             }`}
                           >
-                            <TaxonomyIcon url={iconUrl("tags", tag.name, tag.hasIcon, tag.updatedAt)} name={tag.name} size="sm" />
+                            <TaxonomyIcon url={iconUrl("tags", tag.name, tag.hasIcon, tag.updatedAt)} name={tag.name} size="lg" />
                             <span className="min-w-0 flex-1 truncate">{tag.name}</span>
                             <span className="shrink-0 font-mono text-[0.625rem] font-normal text-muted">{tag.count}</span>
                           </button>
@@ -345,8 +345,8 @@ function VideoDetail({
               .join(" · ")}
           </p>
           {video.description !== "" && <p className="whitespace-pre-wrap text-sm text-ink">{video.description}</p>}
-          <TaxonomyChipRow items={video.categories.map((name) => ({ name, url: categoryIcons.get(name.toLowerCase()) }))} />
-          <TaxonomyChipRow items={video.tags.map((name) => ({ name, url: tagIcons.get(name.toLowerCase()) }))} />
+          <TaxonomyChipRow size="md" items={video.categories.map((name) => ({ name, url: categoryIcons.get(name.toLowerCase()) }))} />
+          <TaxonomyChipRow size="md" items={video.tags.map((name) => ({ name, url: tagIcons.get(name.toLowerCase()) }))} />
           <div className="mt-1 flex flex-wrap gap-2">
             <VideoLibraryPlayButtons video={video} playPaths={playPaths} />
             <FavoriteToggle videoId={video.id} isFavorite={video.isFavorite} title={video.title} />

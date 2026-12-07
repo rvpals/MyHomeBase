@@ -36,6 +36,22 @@ function errorCode(error: unknown): string | undefined {
 }
 
 export class NodeVideoLibraryFileStore implements VideoLibraryFileStore {
+  async listFileNames(root: string): Promise<string[]> {
+    const folder = resolveInside(root, ".");
+    let entries;
+    try {
+      entries = await readdir(folder, { withFileTypes: true });
+    } catch (error) {
+      const code = errorCode(error);
+      throw new Error(
+        code === "ENOENT" || code === "ENOTDIR"
+          ? `There is no folder at ${folder}.`
+          : `The server cannot open the folder ${folder} (${code ?? "unknown error"}).`,
+      );
+    }
+    return entries.filter((entry) => entry.isFile() && !entry.name.startsWith(".")).map((entry) => entry.name);
+  }
+
   async listIntake(intakeRoot: string): Promise<IntakeFile[]> {
     const folder = resolveInside(intakeRoot, ".");
     let entries;

@@ -16,6 +16,9 @@ import {
   listVideos,
   parseDuration,
   prefillFromIntake,
+  inspectIntakeFolder,
+  prefillFromIntakeFolder,
+  setVideoThumbnail,
   type VideoLanguage,
 } from "@/lib/video-library";
 import { formatBytes } from "@/lib/system-info/format-bytes";
@@ -29,8 +32,10 @@ import { parseFlags } from "./parse-flags";
  *   video-library list [--search beach] [--category Drama] [--tag Sea] [--kind vr|flat]
  *   video-library show --id 17
  *   video-library intake
+ *   video-library intake --folder "/volume1/drop/ABP-073 [Prestige] - Some text"   (a metadata folder)
  *   video-library file --name "drop.mp4" --title "Beach" [--code 3DVR-344]
  *   video-library file --names "part1.mp4,part2.mp4" ...   (several files, one video)
+ *   video-library file --folder "<full path>" ...   (a metadata folder: ID, title, .nfo, fanart)
  *        [--vr yes|no] [--language japanese|chinese|english] [--captions yes|no]
  *        [--length 1:30:05] [--description "..."] [--categories "A,B"] [--tags "C,D"]
  *
@@ -97,6 +102,18 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
         return;
       }
       case "intake": {
+        if (flags.folder) {
+          // A metadata folder: what File it would start from (2026-12-07).
+          const summary = await inspectIntakeFolder(files, flags.folder);
+          console.log(`Folder     ${summary.folderName}`);
+          console.log(`Video ID   ${summary.videoCode || "(none)"}`);
+          console.log(`Title      ${summary.title || "(none in the folder name)"}`);
+          console.log(`.nfo       ${summary.nfoFileName ?? "(not found)"}`);
+          console.log(`Thumbnail  ${summary.fanartFileName ?? "(no fanart.jpg)"}`);
+          for (const file of summary.mp4Files) console.log(`Part       ${formatBytes(file.byteSize)}  ${file.fileName}`);
+          if (summary.mp4Files.length === 0) console.log("Part       (no .mp4 at the top of this folder)");
+          return;
+        }
         const waiting = await listIntakeFiles(files);
         for (const file of waiting) console.log(`${file.modifiedAt.slice(0, 16)}  ${formatBytes(file.byteSize)}  ${file.fileName}`);
         console.log(`${waiting.length} file(s) waiting in ${settings.intakeFolder}`);
@@ -110,8 +127,15 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
           .split(",")
           .map((name) => name.trim())
           .filter((name) => name !== "");
-        if (names.length === 0) throw new Error("--name (or --names) is required: the file(s) in the intake folder.");
-        const prefill = await prefillFromIntake(files, names);
+        // `--folder` files a metadata folder whole: every .mp4 in it, the .nfo as the
+        // description and fanart.jpg as the thumbnail — the same as the browser.
+        if (names.length === 0 && !flags.folder) {
+          throw new Error("--name (or --names, or --folder) is required: the file(s) in the intake folder.");
+        }
+        const prefill = flags.folder
+          ? await prefillFromIntakeFolder(files, deps.videoImageProcessor, flags.folder)
+          : await prefillFromIntake(files, names);
+        for (const note of prefill.notes ?? []) console.log(`Note: ${note}`);
         const yes = (value: string | undefined, fallback: boolean) =>
           value === undefined ? fallback : ["yes", "true", "1", "y"].includes(value.toLowerCase());
         const list = (value: string | undefined) => (value ?? "").split(",");
@@ -120,6 +144,7 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
           files,
           {
             intakeFileNames: prefill.parts.map((part) => part.fileName),
+            sourceFolder: prefill.sourceFolder,
             videoCode: flags.code ?? prefill.videoCode,
             title: flags.title ?? prefill.title,
             description: flags.description ?? prefill.description,
@@ -132,6 +157,12 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
           },
           null,
         );
+        if (prefill.thumbnail) {
+          await setVideoThumbnail(deps.videoLibraryRepo, deps.videoImageProcessor, {
+            videoId: video.id,
+            image: prefill.thumbnail as { mimeType: "image/jpeg"; base64Data: string },
+          });
+        }
         console.log(`Filed #${video.id} “${video.title}” as ${video.files.map((file) => file.relativePath).join(", ")}`);
         return;
       }

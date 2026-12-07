@@ -1,5 +1,43 @@
 # Change History
 
+## 2026-12-07 — Video Library: intake from a metadata folder, bigger icons; Code Library: double-click to show a whole snippet
+
+No migration, no `DEFAULT_MODULES` change, no new dependency.
+
+**Video Library — Intake from a folder that contains meta data**
+
+- **A third Intake source.** Pick a release folder anywhere on the NAS with the folder
+  browser (`ABP-073 [Prestige] - some text`), see what it holds, and **File it**. Any
+  module user may browse (the Configuration browser stays admin-only).
+- **The form opens filled:** the **video ID** from the folder name before `[` (the
+  `[company]` is ignored), the **title** from the text after ` - `, the **description**
+  from `<ID>.nfo` as `key = value` lines (Title, Tagline, Plot, Genre, Actor; genres are
+  not made into tags), every `.mp4` as the **parts** in name order, and `fanart.jpg` as
+  the **thumbnail**.
+- **A missing `.nfo` or fanart isn't an error.** That part stays blank and the form says
+  why. A folder with no `.mp4`, a relative path, or a folder inside the library is refused.
+- **Only the `.mp4` files move.** The `.nfo`, `fanart.jpg` and anything else stay in the
+  folder, and the `.mp4`s go back if the entry can't be written. These files get no
+  preview or frame grab, since the stream route only serves the configured folders.
+- Rules in the new pure `src/lib/video-library/folder-intake.ts`, with tests. Use-cases
+  `inspectIntakeFolder` and `prefillFromIntakeFolder`; `fileVideoFromIntake` takes a
+  `sourceFolder`. CLI: `video-library intake --folder` and `video-library file --folder`.
+- On a phone the Source switch is a dropdown.
+
+**Video Library — bigger icons**
+
+- Category and tag icons are drawn at **40px** in the Categories & Tags managers and the
+  category tree, and chips in the list, cards and video detail at **32px**. The upload hint
+  now asks for a square, simple glyph of about 128×128.
+- `TaxonomyManager` takes a new **`iconSize`** prop (default `sm`, so other modules look
+  the same as before).
+
+**Code Library — double-click to show the whole snippet**
+
+- When a card's preview is cut short, **double-clicking** the code box (or Enter / Space
+  while it's focused) shows the whole snippet, highlighted. Doing it again folds it back.
+  Cards whose preview already shows everything are unchanged.
+
 ## 2026-12-07 — Journal Calendar Import: fetch from Google directly; next import starts where the last stopped
 
 **Migration `0200_create_app_state`** — new table `sys_app_state` (facts the app records

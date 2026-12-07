@@ -304,7 +304,7 @@ export function VideoLibraryMainView({
       header: "Categories",
       value: (row) => row.categories.join(", "),
       render: (row) => (
-        <TaxonomyChipRow items={row.categories.map((name) => ({ name, url: categoryIcons.get(name.toLowerCase()) }))} />
+        <TaxonomyChipRow size="md" items={row.categories.map((name) => ({ name, url: categoryIcons.get(name.toLowerCase()) }))} />
       ),
     },
     {
@@ -312,7 +312,7 @@ export function VideoLibraryMainView({
       compact: "meta",
       header: "Tags",
       value: (row) => row.tags.join(", "),
-      render: (row) => <TaxonomyChipRow items={row.tags.map((name) => ({ name, url: tagIcons.get(name.toLowerCase()) }))} />,
+      render: (row) => <TaxonomyChipRow size="md" items={row.tags.map((name) => ({ name, url: tagIcons.get(name.toLowerCase()) }))} />,
     },
     {
       key: "size",

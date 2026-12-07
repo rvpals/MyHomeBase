@@ -36,7 +36,7 @@ import {
 //
 // Narrow: the two cards stack, and each list's add row wraps; the combo tab stacks too.
 
-const ICON_HINT = "PNG, JPEG, WebP or GIF, up to 128 KB. It is shown at about 20px, so a simple glyph reads better than a photograph.";
+const ICON_HINT = "PNG, JPEG, WebP or GIF, up to 128 KB. It is shown at 32–40px and never cropped, so a square, simple glyph (about 128×128) reads best.";
 
 /** The combo tab's writes: this module's server actions, each authorising itself. */
 const COMBO_ACTIONS: TaxonomyComboManagerActions = {
@@ -105,6 +105,7 @@ function TaxonomyCards({ categories, tags }: { categories: VideoTaxonomyItem[]; 
     <div className="grid grid-cols-2 gap-4 max-lg:grid-cols-1">
       <CollapsibleCard title="Categories" defaultOpen>
         <TaxonomyManager
+          iconSize="lg"
           items={categories}
           noun="category"
           recordNoun={recordNoun}
@@ -122,6 +123,7 @@ function TaxonomyCards({ categories, tags }: { categories: VideoTaxonomyItem[]; 
 
       <CollapsibleCard title="Tags" defaultOpen>
         <TaxonomyManager
+          iconSize="lg"
           items={tags}
           noun="tag"
           recordNoun={recordNoun}

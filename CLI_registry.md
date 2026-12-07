@@ -1567,6 +1567,19 @@ The file lands at `CATEGORY/PREFIX/CODE.mp4`: the **first** of `--categories` is
 folder, and leaving `--categories` off files (and saves) the video under **MISC** — the
 same rule as the browser form.
 
+**A metadata folder** (*Intake from a folder that contains meta data*):
+
+```
+npm run cli -- video-library intake --folder "/volume1/drop/ABP-073 [Prestige] - Some text"
+npm run cli -- video-library file   --folder "/volume1/drop/ABP-073 [Prestige] - Some text" --categories "Drama"
+```
+
+`intake --folder` prints what the folder holds (ID, title, `.nfo`, fanart, the `.mp4`
+parts). `file --folder` files it whole: every `.mp4` as a part in name order, the ID and
+title from the folder name, the `.nfo` as the description, `fanart.jpg` as the thumbnail.
+Any flag given overrides the folder's value. Only the `.mp4`s move; the `.nfo` and
+`fanart.jpg` stay. Notes about anything missing are printed first.
+
 `keywords` prints the Keywords screen's ranking (ignored words left out); `--word beach`
 lists the videos using one word. `review` prints Video Review's two checks — possible
 duplicates (same size and length) and entries whose file is missing. `templates` lists the

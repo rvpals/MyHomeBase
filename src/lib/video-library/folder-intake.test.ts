@@ -1,0 +1,109 @@
+import { describe, expect, it } from "vitest";
+import {
+  describeVideoNfo,
+  findFanartFileName,
+  findNfoFileName,
+  folderBaseName,
+  isPathInside,
+  parseIntakeFolderName,
+  parseVideoNfo,
+} from "./folder-intake";
+
+describe("parseIntakeFolderName", () => {
+  it("reads the ID, ignores the [company] and takes the description", () => {
+    expect(parseIntakeFolderName("ABP-073 [Prestige] - some text description")).toEqual({
+      videoCode: "ABP-073",
+      company: "Prestige",
+      description: "some text description",
+    });
+  });
+
+  it("copes with no company, no description, and a lower-case ID", () => {
+    expect(parseIntakeFolderName("abp-073 - Text")).toMatchObject({ videoCode: "ABP-073", company: "", description: "Text" });
+    expect(parseIntakeFolderName("ABP-073 [Prestige]")).toMatchObject({ videoCode: "ABP-073", description: "" });
+    expect(parseIntakeFolderName("ABP-073")).toMatchObject({ videoCode: "ABP-073", description: "" });
+  });
+
+  it("keeps a dash inside the description", () => {
+    expect(parseIntakeFolderName("ABP-073 [X] - part one - the end").description).toBe("part one - the end");
+  });
+
+  it("falls back to guessing when the first word is not a clear ID", () => {
+    const parsed = parseIntakeFolderName("Holiday 2026 - Beach day");
+    expect(parsed.description).toBe("Beach day");
+    expect(parsed.videoCode).not.toBe("HOLIDAY");
+  });
+});
+
+describe("folder helpers", () => {
+  it("takes the last segment of either kind of path", () => {
+    expect(folderBaseName("/volume1/media/ABP-073 [P] - x/")).toBe("ABP-073 [P] - x");
+    expect(folderBaseName("\\\\NAS\\media\\ABP-073")).toBe("ABP-073");
+  });
+
+  it("knows when a folder is inside another, ignoring case and separators", () => {
+    expect(isPathInside("/volume1/videos", "/volume1/videos/Drama/x")).toBe(true);
+    expect(isPathInside("\\\\NAS\\Videos", "//nas/videos")).toBe(true);
+    expect(isPathInside("/volume1/videos", "/volume1/videos2/x")).toBe(false);
+    expect(isPathInside("", "/anything")).toBe(false);
+  });
+
+  it("finds <ID>.nfo, else the only .nfo, and fanart.jpg in any case", () => {
+    expect(findNfoFileName(["a.mp4", "abp-073.NFO", "other.nfo"], "ABP-073")).toBe("abp-073.NFO");
+    expect(findNfoFileName(["movie.nfo"], "ABP-073")).toBe("movie.nfo");
+    expect(findNfoFileName(["one.nfo", "two.nfo"], "ABP-073")).toBeUndefined();
+    expect(findFanartFileName(["poster.jpg", "FanArt.JPEG"])).toBe("FanArt.JPEG");
+    expect(findFanartFileName(["poster.jpg"])).toBeUndefined();
+  });
+});
+
+const NFO = `<?xml version="1.0" encoding="UTF-8"?>
+<movie>
+  <title>A Title &amp; More</title>
+  <tagline>The tagline</tagline>
+  <plot><![CDATA[Line one.
+  Line   two.]]></plot>
+  <genre>Drama</genre>
+  <genre>Romance</genre>
+  <genre>drama</genre>
+  <actor><name> Actor One </name><role>Lead</role></actor>
+  <actor><name>Actor &#x54;wo</name></actor>
+</movie>`;
+
+describe("parseVideoNfo / describeVideoNfo", () => {
+  it("reads title, tagline, plot, every genre and every actor's name", () => {
+    expect(parseVideoNfo(NFO)).toEqual({
+      title: "A Title & More",
+      tagline: "The tagline",
+      plot: "Line one. Line two.",
+      genres: ["Drama", "Romance"],
+      actors: ["Actor One", "Actor Two"],
+    });
+  });
+
+  it("does not take an actor's own title-like tags for the movie's", () => {
+    expect(parseVideoNfo("<movie><actor><name>A</name><title>Not this</title></actor><title>This</title></movie>").title).toBe(
+      "This",
+    );
+  });
+
+  it("writes key = value lines, skipping what is missing", () => {
+    expect(describeVideoNfo(parseVideoNfo(NFO))).toBe(
+      [
+        "Title = A Title & More",
+        "Tagline = The tagline",
+        "Plot = Line one. Line two.",
+        "Genre = Drama, Romance",
+        "Actor = Actor One, Actor Two",
+      ].join("\n"),
+    );
+    expect(describeVideoNfo(parseVideoNfo("<movie><genre>Sea</genre></movie>"))).toBe("Genre = Sea");
+    expect(describeVideoNfo(parseVideoNfo("not xml at all"))).toBe("");
+  });
+
+  it("keeps the description under its 5,000-character cap", () => {
+    const long = describeVideoNfo(parseVideoNfo(`<plot>${"x".repeat(6000)}</plot>`));
+    expect(long.length).toBe(5000);
+    expect(long.endsWith("…")).toBe(true);
+  });
+});

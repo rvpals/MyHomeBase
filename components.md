@@ -4804,6 +4804,7 @@ this once per list.
 | `onDelete` | `(name) => Promise<{ ok; error? }>` | The module's delete action. |
 | `onRename?` | `(previousName, newName) => Promise<…>` | Turns on Rename, edited in place (Code Library). |
 | `icons?` | `{ urlFor; onSave; onClear; accept; hint }` | Turns on the per-row Icon button and drop zone (Documents, Video Library). `urlFor` should add a `?v=` cache-buster. |
+| `iconSize?` | `"sm" \| "md" \| "lg"` | How big each row's icon is drawn (28 / 32 / 40px). Default `"sm"`; the Video Library passes `"lg"`. The dashed "no icon yet" box follows it (`sm` keeps its 20px box). |
 | `emptyText?` | `string` | Shown when the list is empty. |
 | `className?` | `string` | Merged onto the wrapper. |
 

@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "./button";
 import { FileDropzone } from "./file-dropzone";
-import { TaxonomyIcon } from "./taxonomy-icon";
+import { TaxonomyIcon, type TaxonomyIconSize } from "./taxonomy-icon";
 import { notifyResult } from "./toast-notify";
 
 // One managed list of names — a module's categories, or its tags — with Add, Delete,
@@ -66,10 +66,25 @@ export interface TaxonomyManagerProps<T extends TaxonomyManagerItem> {
   /** Turns on in-place renaming. */
   onRename?: (previousName: string, newName: string) => Promise<TaxonomyActionResult>;
   icons?: TaxonomyManagerIcons<T>;
+  /**
+   * How big each row's icon is drawn. Default `"sm"` (28px), which every module used
+   * before this prop existed; the Video Library passes `"lg"` (40px).
+   */
+  iconSize?: TaxonomyIconSize;
   /** Shown when the list is empty. */
   emptyText?: string;
   className?: string;
 }
+
+/**
+ * The dashed "no icon yet" box per icon size. `sm` keeps the 20px box it always had, so
+ * modules on the default look exactly as before; the bigger sizes match their icon.
+ */
+const EMPTY_ICON_SIZES: Record<TaxonomyIconSize, string> = {
+  sm: "h-5 w-5",
+  md: "h-8 w-8",
+  lg: "h-10 w-10",
+};
 
 /** Reads a File as bare base64 (no data-URL prefix), which the icon actions want. */
 function readFileAsBase64(file: File): Promise<string> {
@@ -92,6 +107,7 @@ export function TaxonomyManager<T extends TaxonomyManagerItem>({
   onDelete,
   onRename,
   icons,
+  iconSize = "sm",
   emptyText,
   className = "",
 }: TaxonomyManagerProps<T>) {
@@ -216,9 +232,12 @@ export function TaxonomyManager<T extends TaxonomyManagerItem>({
                     <span className="flex min-w-0 items-center gap-2">
                       {icons &&
                         (url ? (
-                          <TaxonomyIcon url={url} name={item.name} size="sm" />
+                          <TaxonomyIcon url={url} name={item.name} size={iconSize} />
                         ) : (
-                          <span aria-hidden="true" className="h-5 w-5 shrink-0 rounded border border-dashed border-line" />
+                          <span
+                            aria-hidden="true"
+                            className={`${EMPTY_ICON_SIZES[iconSize]} shrink-0 rounded border border-dashed border-line`}
+                          />
                         ))}
                       <span className="flex min-w-0 flex-col">
                         <span className="truncate text-ink">{item.name}</span>

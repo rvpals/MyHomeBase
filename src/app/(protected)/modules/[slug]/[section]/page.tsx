@@ -102,6 +102,7 @@ function renderSection(
   requestedRecipeId: number | undefined,
   videoKind: string | undefined,
   videoIntakeFiles: string[],
+  videoIntakeFolder: string | undefined,
   videoTreeId: number | undefined,
   videoAlbumId: number | undefined,
 ) {
@@ -272,6 +273,7 @@ function renderSection(
         // The same ?edit= every editor route here uses.
         videoId={Number(requestedReportEdit) || undefined}
         intakeFileNames={videoIntakeFiles}
+        intakeFolder={videoIntakeFolder}
         treeVideoId={videoTreeId}
         albumId={videoAlbumId}
         // The same raw `?keyword=` Documents' Keywords screen reads.
@@ -393,6 +395,8 @@ export default async function ModuleSectionPage({
     // New Video form opens on. Both raw — the module validates them itself.
     kind?: string | string[];
     file?: string | string[];
+    // The Video Library: a metadata folder to file from (`new?folder=<full path>`).
+    folder?: string | string[];
     // The Video Library's tree screen: the video shown below its list. Its own name
     // rather than Documents' `doc`, so neither module's URL reads as the other's.
     video?: string | string[];
@@ -433,6 +437,7 @@ export default async function ModuleSectionPage({
     recipe,
     kind,
     file,
+    folder,
     video,
     album,
   } = await searchParams;
@@ -442,6 +447,7 @@ export default async function ModuleSectionPage({
   // `file` is the one param here that is MEANT to repeat: one `?file=` per part of a split
   // video, in play order. So every value is kept, unlike the first-element rule above.
   const videoIntakeFiles = Array.isArray(file) ? file : file ? [file] : [];
+  const videoIntakeFolder = (Array.isArray(folder) ? folder[0] : folder) || undefined;
   const parsedTreeVideoId = Number(Array.isArray(video) ? video[0] : video);
   const videoTreeId = Number.isInteger(parsedTreeVideoId) && parsedTreeVideoId > 0 ? parsedTreeVideoId : undefined;
   // The Video Library Albums screen's open album: a row id, same rule.
@@ -609,6 +615,7 @@ export default async function ModuleSectionPage({
     requestedRecipeId,
     videoKind,
     videoIntakeFiles,
+    videoIntakeFolder,
     videoTreeId,
     videoAlbumId,
   );

@@ -595,6 +595,17 @@ export class FakeVideoLibraryFileStore implements VideoLibraryFileStore {
     return this.files.has(this.key(root, relativePath));
   }
 
+  async listFileNames(root: string): Promise<string[]> {
+    const names = [...this.files.keys()]
+      .filter((key) => key.startsWith(`${root}|`) && !key.slice(root.length + 1).includes("/"))
+      .map((key) => key.slice(root.length + 1));
+    if (names.length === 0 && !this.folders.has(root)) throw new Error(`There is no folder at ${root}.`);
+    return names;
+  }
+
+  /** Folders that exist even with no file in them — for `listFileNames` on an empty folder. */
+  folders = new Set<string>();
+
   async listIntake(intakeRoot: string): Promise<IntakeFile[]> {
     return [...this.files.entries()]
       .filter(([key]) => key.startsWith(`${intakeRoot}|`) && !key.slice(intakeRoot.length + 1).includes("/"))

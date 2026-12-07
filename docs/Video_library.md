@@ -57,8 +57,9 @@ relative path is resolved inside its root and refused if it would land outside i
 
 ## 3. Intake
 
-- **Source switch:**
+- **Source switch** (three segments on desktop; a dropdown on a phone):
   - **NAS intake folder:** the list of `.mp4` files at the top of the folder.
+  - **Intake from a folder that contains meta data:** see §3a.
   - **Upload a file:** sends one `.mp4` of at most **500 MB** from the device into the
     intake folder, with a progress bar and Cancel. The cap is checked before sending and
     enforced again by the server as the bytes arrive (`/api/video-library/intake/upload`).
@@ -79,6 +80,47 @@ relative path is resolved inside its root and refused if it would land outside i
   (`3DVR-344A.mp4`, `3dvr-344_2.mp4`, `3DVR-344 part3.mp4`).
 - **Two cards** sit above the list. **Instruction** is the short version. **How filing
   works** gives the full path rules (§4), with examples.
+
+### 3a. Intake from a folder that contains meta data
+
+A release often arrives as a folder:
+
+```
+ABP-073 [Prestige] - some text description/
+  ABP-073.mp4          (or several .mp4 parts)
+  ABP-073.nfo          Kodi-style XML
+  fanart.jpg
+```
+
+- **Picking the folder:** *Choose a folder…* opens the server's folder browser. Any
+  folder on the NAS can be picked by anyone with the module (Min's call; the
+  Configuration browser stays admin-only). The screen shows what the folder holds:
+  video ID, title, the `.nfo`, the thumbnail and the `.mp4` parts. *File it* opens the
+  form (`new?folder=<full path>`).
+- **What fills the form:**
+
+  | From | Field |
+  |---|---|
+  | Folder name before `[` | **Video ID**. Must look like `ABC-123`, otherwise it's guessed as for an intake file. |
+  | `[...]` | Ignored (the studio). |
+  | Folder name after ` - ` | **Title**. If there isn't one, the `.nfo`'s `<title>`, then a guess. |
+  | `<ID>.nfo` (any case), or the folder's only `.nfo` | **Description**, as `key = value` lines: `Title`, `Tagline`, `Plot`, `Genre` (comma-joined), `Actor` (every `<actor><name>`, comma-joined). Missing fields are left out; it's cut at 5,000 characters. **Genres are not made into tags or categories**: you decide from the text. |
+  | Every top-level `.mp4` | The **parts**, in name order (`-2` before `-10`). At most 20. |
+  | `fanart.jpg` / `fanart.jpeg` | The **thumbnail**: shrunk to 640 px on the server and shown on the form as a chosen thumbnail; saved after filing. At most 30 MB is read. |
+
+- **A missing or unreadable `.nfo` or fanart isn't an error.** The form opens with that
+  part blank and a note saying why. A folder with no `.mp4` is refused.
+- **What moves:** only the `.mp4` file(s), into `CATEGORY/PREFIX/NAME.mp4` exactly as
+  any filing (§4). **The `.nfo`, `fanart.jpg` and everything else stay in the folder**
+  (Min's call). If the entry can't be written, the `.mp4`s go back into the folder.
+- **Refused:** a relative path, or the library folder or anything inside it, since those
+  videos are already filed.
+- **No preview or frame grab** for these files: the stream route only serves the
+  configured video folders.
+- The rules are `src/lib/video-library/folder-intake.ts` (pure). The use-cases are
+  `inspectIntakeFolder` and `prefillFromIntakeFolder`, and filing takes the folder as
+  `fileVideoFromIntake`'s `sourceFolder`.
+- **CLI:** `video-library intake --folder "<path>"` and `video-library file --folder "<path>"`.
 
 ---
 
@@ -371,3 +413,6 @@ cache-buster.
 - **2026-12-07:** a category is mandatory, defaulting to MISC, on filing and on edit; the
   first category is the top folder (`CATEGORY/PREFIX/NAME.mp4`); parts added later join
   the first part's folder.
+- **2026-12-07:** *Intake from a folder that contains meta data*: any NAS folder, picked
+  by any module user; the folder name gives the ID and title, the `.nfo` the description
+  (genres stay text), `fanart.jpg` the thumbnail; only the `.mp4`s move, the rest is left.

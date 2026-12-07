@@ -14,6 +14,7 @@ import {
   type SnippetTaxonomyItem,
 } from "@/lib/code-library";
 import { CodeLibraryCodeBlock } from "./code-library-code-block";
+import { CodeLibraryExpandableCode } from "./code-library-expandable-code";
 import {
   ColorSnippetButton,
   DeleteSnippetButton,
@@ -267,12 +268,24 @@ function SnippetCard({ snippet }: { snippet: SnippetSummary }) {
         /* The *preview*, not the body — the card shows the opening lines and
            the Copy button carries the whole thing. Highlighted on the server;
            every token is a React child, so a snippet containing markup renders
-           as those characters rather than as HTML. */
-        <CodeLibraryCodeBlock
-          code={snippet.preview}
-          language={snippet.language}
-          className="mt-3"
-        />
+           as those characters rather than as HTML.
+
+           When the preview is truncated, double-clicking the box swaps in the
+           full body (also highlighted here, on the server) — the client island
+           only chooses which of the two to show. */
+        <div className="mt-3">
+          {snippet.preview === snippet.code ? (
+            <CodeLibraryCodeBlock code={snippet.preview} language={snippet.language} />
+          ) : (
+            <CodeLibraryExpandableCode
+              lineCount={snippet.lineCount}
+              preview={
+                <CodeLibraryCodeBlock code={snippet.preview} language={snippet.language} />
+              }
+              full={<CodeLibraryCodeBlock code={snippet.code} language={snippet.language} />}
+            />
+          )}
+        </div>
       )}
 
       {snippet.sourceUrl !== "" && (

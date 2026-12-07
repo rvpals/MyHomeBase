@@ -174,9 +174,32 @@ export interface IntakePrefill {
   /** Guessed from the first part's name. */
   videoCode: string;
   title: string;
-  /** The first part's first `( … )`, or `""`. */
+  /** The first part's first `( … )`, or `""`. From a metadata folder: the `.nfo` lines. */
   description: string;
   isVr: boolean;
+  /** A metadata folder's full path — absent when filing from the intake folder. */
+  sourceFolder?: string;
+  /** That folder's `.mp4` files: the form's "other files" to add as parts. */
+  sourceFiles?: IntakeFile[];
+  /** `fanart.jpg`, shrunk to the thumbnail size, ready to save once the video is filed. */
+  thumbnail?: { mimeType: string; base64Data: string };
+  /** What was missing or unreadable in the folder, for the form to say. */
+  notes?: string[];
+}
+
+/** What a metadata folder holds, as the Intake screen shows it before filing. */
+export interface IntakeFolderSummary {
+  /** The full path, as picked. */
+  folder: string;
+  folderName: string;
+  /** From the folder name, else guessed from the first `.mp4`. */
+  videoCode: string;
+  /** The folder name's text after ` - `. */
+  title: string;
+  /** The top-level `.mp4` files, by name — the parts, in that order. */
+  mp4Files: IntakeFile[];
+  nfoFileName?: string;
+  fanartFileName?: string;
 }
 
 /** One video in the recycle bin. Carries what the bin's list shows and a restore needs. */

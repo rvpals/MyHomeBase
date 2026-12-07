@@ -16,6 +16,7 @@ import {
   listVideoCombos,
   listVideoPrefillTemplates,
   listVideos,
+  prefillFromIntakeFolder,
   prefillFromIntake,
   rankVideoKeywords,
   reviewVideoLibrary,
@@ -66,6 +67,7 @@ export async function VideoLibrarySection({
   kind,
   videoId,
   intakeFileNames = [],
+  intakeFolder,
   treeVideoId,
   keyword,
   albumId,
@@ -82,6 +84,8 @@ export async function VideoLibrarySection({
   videoId?: number;
   /** From `?file=` (repeated) on the new route — the parts, in the order picked. */
   intakeFileNames?: string[];
+  /** From `?folder=` on the new route — a metadata folder's full path, filed whole. */
+  intakeFolder?: string;
   /** From `?video=` on the tree screen — the video shown below its list. */
   treeVideoId?: number;
   /** From `?keyword=` on the Keywords screen — the picked word. */
@@ -127,7 +131,14 @@ export async function VideoLibrarySection({
   let prefill: IntakePrefill | undefined;
   let prefillError: string | undefined;
   if (view === "new") {
-    if (intakeFileNames.length === 0) {
+    if (intakeFolder !== undefined) {
+      // Intake from a folder that contains meta data (2026-12-07).
+      try {
+        prefill = await prefillFromIntakeFolder(files, deps.videoImageProcessor, intakeFolder);
+      } catch (error) {
+        prefillError = errorText(error, "That folder could not be read.");
+      }
+    } else if (intakeFileNames.length === 0) {
       prefillError = "Pick a file on the Intake screen first.";
     } else {
       try {
@@ -306,8 +317,16 @@ export async function VideoLibrarySection({
                 prefillTemplates={templates}
                 // The intake folder is a playable root (module-guarded), so the frame
                 // grabber can play each part before it is filed.
-                intakePaths={Object.fromEntries(intakeFiles.map((file) => [file.fileName, intakePathOf(file.fileName)]))}
-                intakeFiles={intakeFiles}
+                //
+                // A metadata folder is NOT a playable root (the stream route serves only
+                // the configured folders), so it gets no paths and the grabber stays off;
+                // its own .mp4s are the "other files" a part can be added from.
+                intakePaths={
+                  prefill.sourceFolder
+                    ? {}
+                    : Object.fromEntries(intakeFiles.map((file) => [file.fileName, intakePathOf(file.fileName)]))
+                }
+                intakeFiles={prefill.sourceFiles ?? intakeFiles}
                 libraryFolder={settings.libraryFolder}
                 categories={categories}
                 tags={tags}

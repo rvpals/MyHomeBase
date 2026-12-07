@@ -48,6 +48,7 @@ import {
   fileVideoSchema,
   VideoUploadTooLargeError,
   intakeFileNamesSchema,
+  intakeSourceFolderSchema,
   intakeUploadFileNameSchema,
   purgeRecycledVideosSchema,
   reorderVideoPartsSchema,
@@ -64,8 +65,18 @@ import {
   type VideoFilterInput,
   type VideoImageUploadInput,
 } from "./schema";
+import {
+  describeVideoNfo,
+  findFanartFileName,
+  findNfoFileName,
+  folderBaseName,
+  isPathInside,
+  parseIntakeFolderName,
+  parseVideoNfo,
+} from "./folder-intake";
 import type {
   IntakeFile,
+  IntakeFolderSummary,
   IntakePartPrefill,
   IntakePrefill,
   RecycledVideo,
@@ -90,6 +101,21 @@ function requireIntakeRoot(files: VideoLibraryFiles): string {
     throw new Error("No intake folder is set. An administrator can set one in Video Library → Configuration.");
   }
   return files.intakeRoot;
+}
+
+/**
+ * The folder a filing reads from: the intake folder, or a metadata folder picked
+ * anywhere on the NAS (Min, 2026-12-07). The second is validated as a full path and
+ * refused when it is the library folder or inside it — those files are already filed,
+ * and moving a file within the library would orphan the entry that holds it.
+ */
+function sourceRootFor(files: VideoLibraryFiles, sourceFolder: string | undefined): string {
+  if (sourceFolder === undefined) return requireIntakeRoot(files);
+  const folder = intakeSourceFolderSchema.parse(sourceFolder);
+  if (files.libraryRoot.trim() !== "" && isPathInside(files.libraryRoot, folder)) {
+    throw new Error("That folder is inside the library folder — the videos there are already filed.");
+  }
+  return folder;
 }
 
 /** Refuses a code another live video already holds. `exceptId` is the video being edited. */
@@ -183,9 +209,14 @@ async function inspectIntakeFile(
  * What the New Video form starts with for one or more intake files (its parts, in the
  * order picked): each part's size and length from its mp4 header, the total length, and
  * a code, title and VR flag guessed from the first part's name and any part's header.
+ * `sourceFolder` reads the files from a metadata folder instead of the intake folder.
  */
-export async function prefillFromIntake(files: VideoLibraryFiles, rawFileNames: string[]): Promise<IntakePrefill> {
-  const intakeRoot = requireIntakeRoot(files);
+export async function prefillFromIntake(
+  files: VideoLibraryFiles,
+  rawFileNames: string[],
+  sourceFolder?: string,
+): Promise<IntakePrefill> {
+  const intakeRoot = sourceRootFor(files, sourceFolder);
   const fileNames = intakeFileNamesSchema.parse(rawFileNames);
   const inspected: (IntakePartPrefill & { headerSaysVr: boolean })[] = [];
   for (const fileName of fileNames) inspected.push(await inspectIntakeFile(files, intakeRoot, fileName));
@@ -202,6 +233,108 @@ export async function prefillFromIntake(files: VideoLibraryFiles, rawFileNames: 
     title: guessTitleFromFileName(first),
     description: guessDescriptionFromFileName(first),
     isVr: inspected.some((part) => part.headerSaysVr) || fileNames.some(fileNameLooksVr),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Intake from a folder that contains meta data (2026-12-07)
+// ---------------------------------------------------------------------------
+
+/** The largest `fanart.jpg` read into memory. Real ones are a few MB. */
+const MAX_FANART_BYTES = 30 * 1024 * 1024;
+
+/**
+ * What a metadata folder holds — its ID and title from the folder's name, its `.mp4`
+ * parts (by name), and whether a `.nfo` and a `fanart.jpg` are there. Reads only file
+ * names; what the Intake screen shows before File it.
+ */
+export async function inspectIntakeFolder(files: VideoLibraryFiles, folder: string): Promise<IntakeFolderSummary> {
+  const root = sourceRootFor(files, folder);
+  const names = await files.store.listFileNames(root);
+  const mp4Files = [...(await files.store.listIntake(root))].sort((a, b) =>
+    a.fileName.localeCompare(b.fileName, undefined, { numeric: true, sensitivity: "base" }),
+  );
+  const folderName = folderBaseName(root);
+  const parsed = parseIntakeFolderName(folderName);
+  const videoCode = parsed.videoCode || (mp4Files[0] ? guessVideoCodeFromFileName(mp4Files[0].fileName) : "");
+  return {
+    folder: root,
+    folderName,
+    videoCode,
+    title: parsed.description,
+    mp4Files,
+    nfoFileName: findNfoFileName(names, videoCode),
+    fanartFileName: findFanartFileName(names),
+  };
+}
+
+/**
+ * What the File a video form starts with for a metadata folder: every `.mp4` as a part
+ * (by name), the ID from the folder's name, the title from its ` - description`, the
+ * description built from the `.nfo`, and `fanart.jpg` shrunk to the thumbnail size.
+ *
+ * A missing or unreadable `.nfo` or `fanart.jpg` is not an error — the form opens with
+ * less filled in, and `notes` says what. A folder with no `.mp4` is refused. Nothing is
+ * moved or written here.
+ */
+export async function prefillFromIntakeFolder(
+  files: VideoLibraryFiles,
+  processor: VideoImageProcessor,
+  folder: string,
+): Promise<IntakePrefill> {
+  const summary = await inspectIntakeFolder(files, folder);
+  if (summary.mp4Files.length === 0) throw new Error(`There is no .mp4 file in “${summary.folderName}”.`);
+  if (summary.mp4Files.length > VIDEO_MAX_PARTS) {
+    throw new Error(`“${summary.folderName}” holds ${summary.mp4Files.length} .mp4 files; a video can have at most ${VIDEO_MAX_PARTS} parts.`);
+  }
+  const root = summary.folder;
+  const base = await prefillFromIntake(files, summary.mp4Files.map((file) => file.fileName), root);
+  const notes: string[] = [];
+
+  let nfoTitle = "";
+  let description = "";
+  if (summary.nfoFileName === undefined) {
+    notes.push(`No ${summary.videoCode || "<ID>"}.nfo was found, so the description is empty.`);
+  } else {
+    const bytes = await files.store.readFile(root, summary.nfoFileName);
+    if (!bytes) {
+      notes.push(`${summary.nfoFileName} could not be read.`);
+    } else {
+      const nfo = parseVideoNfo(bytes.toString("utf8"));
+      nfoTitle = nfo.title;
+      description = describeVideoNfo(nfo);
+      if (description === "") notes.push(`${summary.nfoFileName} holds none of title, plot, tagline, genre or actor.`);
+    }
+  }
+
+  let thumbnail: IntakePrefill["thumbnail"];
+  if (summary.fanartFileName === undefined) {
+    notes.push("No fanart.jpg was found, so there is no thumbnail.");
+  } else {
+    const stat = await files.store.statFile(root, summary.fanartFileName);
+    const bytes = stat && stat.bytes <= MAX_FANART_BYTES ? await files.store.readFile(root, summary.fanartFileName) : undefined;
+    if (!bytes) {
+      notes.push(stat ? `${summary.fanartFileName} is too large to use (over 30 MB).` : `${summary.fanartFileName} could not be read.`);
+    } else {
+      try {
+        const shrunk = await processor.shrinkToJpeg({ data: bytes, mimeType: "image/jpeg" }, VIDEO_THUMBNAIL_MAX_EDGE);
+        thumbnail = { mimeType: "image/jpeg", base64Data: shrunk.data.toString("base64") };
+      } catch (error) {
+        notes.push(`${summary.fanartFileName} is not a picture this server can read (${error instanceof Error ? error.message : String(error)}).`);
+      }
+    }
+  }
+
+  return {
+    ...base,
+    videoCode: summary.videoCode || base.videoCode,
+    // The folder name's description is the title (Min's call); then the .nfo's; then the guess.
+    title: summary.title || nfoTitle || base.title,
+    description,
+    sourceFolder: root,
+    sourceFiles: summary.mp4Files,
+    thumbnail,
+    notes,
   };
 }
 
@@ -298,7 +431,9 @@ export async function fileVideoFromIntake(
   createdBy: number | null,
 ): Promise<Video> {
   const parsed = fileVideoSchema.parse(input);
-  const intakeRoot = requireIntakeRoot(files);
+  // The intake folder, or a metadata folder anywhere on the NAS. A failed filing moves
+  // the files back to wherever they came from.
+  const intakeRoot = sourceRootFor(files, parsed.sourceFolder);
   const libraryRoot = requireLibraryRoot(files);
   assertCodeIsFree(repo, parsed.videoCode);
   // A category is mandatory (Min, 2026-12-07): none chosen means MISC — both on the row

@@ -199,8 +199,17 @@ export type VideoFolderCheck =
  * it would land outside it.
  */
 export interface VideoLibraryFileStore {
-  /** The `.mp4` files at the TOP level of the intake folder. Sub-folders are not entered. */
+  /**
+   * The `.mp4` files at the TOP level of a folder — the intake folder, or a metadata
+   * folder (migration-free, 2026-12-07). Sub-folders are not entered.
+   */
   listIntake(intakeRoot: string): Promise<IntakeFile[]>;
+  /**
+   * Every file's name at the top level of a folder (no folders, no dot-files). What a
+   * metadata folder's `.nfo` and `fanart.jpg` are found by. Throws a readable error when
+   * the folder is missing or cannot be opened.
+   */
+  listFileNames(root: string): Promise<string[]>;
   /** One file's size, or `undefined` when it is not there (or is a folder). */
   statFile(root: string, relativePath: string): Promise<{ bytes: number } | undefined>;
   /** Reads `length` bytes from `start` — what `inspectMp4` needs. Shorter at end of file. */
