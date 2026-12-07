@@ -1,5 +1,42 @@
 # Change History
 
+## 2026-12-06 — Category/Tags combos for Video Library and Documents; one shared combo component
+
+**Migrations `0198_video_library_taxonomy_combos` and `0199_document_taxonomy_combos`** —
+new tables `vid_taxonomy_combos`, `vid_taxonomy_combo_groups`, `doc_taxonomy_combos` and
+`doc_taxonomy_combo_groups`. No `DEFAULT_MODULES` change, no new dependency.
+
+### Video Library
+
+- **Prefill Category/Tags Combo.** A button above Categories, on File a video and on Edit
+  alike, opens the saved combos: pick a group's tile, then a combo (search spans every
+  group). Picking one **replaces** the video's categories and tags at once.
+- **Meta Data has two tabs:** *Categories & Tags* and *Prefill Tags & Category Combo*,
+  where combos and their optional groups (each with an uploaded icon, 128 KB cap) are
+  managed. Deleting a group moves its combos to *Ungrouped*.
+- **Deleting a category or tag also removes it from every combo**, so applying a combo
+  can no longer bring a deleted name back.
+- CLI: new `video-library-combos` (list, show, apply, set, delete and the `group-…`
+  commands; lists are comma-separated). Group icons are served by
+  `/api/video-library/combo-groups/[id]/icon`.
+
+### Documents
+
+- **The same combos**, on New Document and on Edit, with the same Meta Data tab, groups
+  and delete rule. Not offered in bulk edit.
+- CLI: new `documents-combos`. Group icons are served by
+  `/api/documents/combo-groups/[id]/icon`.
+
+### My Journal, Video Library, Documents — one shared combo UI
+
+- The combo picker and the Meta Data combo tab are now three shared components —
+  `TaxonomyComboPicker`, `TaxonomyComboManager` and `ComboGroupTile` — used by all three
+  modules, with the rules in `@/lib/shared/taxonomy-combos`. Journal's own copies are
+  gone; its wording on the combo tab is now generic ("on a new entry or while editing
+  one").
+- **Picking a combo never asks first**, in any module, even when the record already has
+  categories or tags — nothing is saved until Save.
+
 ## 2026-12-06 — Journal: combo groups; Video Library description from file name
 
 **Migration `0197_journal_taxonomy_combo_groups`** — new table `jrn_taxonomy_combo_groups`

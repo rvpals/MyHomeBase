@@ -126,6 +126,41 @@ export {
   setVideoPrefillTemplateEnabled,
 } from "./templates";
 
+// Taxonomy combos (migration 0198): the editor's "Prefill Category/Tags Combo".
+export {
+  MAX_VIDEO_COMBO_GROUP_ICON_BYTES,
+  UNGROUPED_VIDEO_COMBO_LABEL,
+  applyVideoCombo,
+  describeVideoCombo,
+  groupVideoCombos,
+  parseStoredComboNames,
+  saveVideoComboGroupSchema,
+  saveVideoComboSchema,
+  searchVideoCombos,
+  videoComboPickerNeedsGroupStep,
+  withoutComboName,
+  type SaveVideoComboGroupInput,
+  type SaveVideoComboInput,
+  type VideoComboGroup,
+  type VideoComboGroupRef,
+  type VideoComboSection,
+  type VideoTaxonomyCombo,
+} from "./combos";
+
+export {
+  clearVideoComboGroupIcon,
+  deleteVideoCombo,
+  deleteVideoComboGroup,
+  getVideoComboByName,
+  getVideoComboGroupByName,
+  getVideoComboGroupIcon,
+  listVideoComboGroups,
+  listVideoCombos,
+  saveVideoCombo,
+  saveVideoComboGroup,
+  setVideoComboGroupIcon,
+} from "./taxonomy-combos";
+
 export {
   VIDEO_LIBRARY_MODULE_SLUG,
   VIDEO_LIBRARY_SETTING_KEYS,

@@ -58,6 +58,7 @@ import { Button } from "@/components/button";
 import { FileDropzone } from "@/components/file-dropzone";
 import { Modal } from "@/components/modal";
 import { Tabs } from "@/components/tabs";
+import { TaxonomyComboManager, type TaxonomyComboManagerActions } from "@/components/taxonomy-combo-manager";
 import { TreeIcon } from "@/components/tree-icons";
 import { TintPicker, type TintChoice } from "@/components/tint-picker";
 import type { TintColor } from "@/lib/shared/tint";
@@ -92,11 +93,29 @@ import {
 } from "./journal-actions";
 import {
   TaxonomyIconThumbnail,
+  journalComboGroupIconUrl,
   journalEntriesFilterHref,
   journalTaxonomyIconUrl,
   readImageFileAsBase64,
 } from "./journal-shared";
-import { JournalTaxonomyCombosView } from "./journal-taxonomy-combos-view";
+import {
+  clearTaxonomyComboGroupIconAction,
+  deleteTaxonomyComboAction,
+  deleteTaxonomyComboGroupAction,
+  saveTaxonomyComboAction,
+  saveTaxonomyComboGroupAction,
+  saveTaxonomyComboGroupIconAction,
+} from "./journal-combo-actions";
+
+/** The combo tab's writes: My Journal's server actions, each authorising itself. */
+const COMBO_ACTIONS: TaxonomyComboManagerActions = {
+  saveCombo: saveTaxonomyComboAction,
+  deleteCombo: deleteTaxonomyComboAction,
+  saveGroup: saveTaxonomyComboGroupAction,
+  deleteGroup: deleteTaxonomyComboGroupAction,
+  saveGroupIcon: saveTaxonomyComboGroupIconAction,
+  clearGroupIcon: clearTaxonomyComboGroupIconAction,
+};
 
 const INPUT_CLASS =
   "w-full rounded-md border border-line bg-paper px-3 py-1.5 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass";
@@ -1215,11 +1234,15 @@ export function JournalTaxonomyView({
             key: "combo",
             label: "Prefill Tags & Category Combo",
             content: (
-              <JournalTaxonomyCombosView
+              <TaxonomyComboManager
                 combos={combos}
                 groups={comboGroups}
                 categoryOptions={categories.map((category) => category.name)}
                 tagOptions={tags.map((tag) => tag.name)}
+                actions={COMBO_ACTIONS}
+                groupIconUrl={journalComboGroupIconUrl}
+                recordNoun="entry"
+                examples={{ group: "Medical", combo: "Gym session" }}
               />
             ),
           },

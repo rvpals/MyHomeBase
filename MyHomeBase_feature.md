@@ -175,8 +175,8 @@ The largest module — fifteen sections.
   group; with no groups the list is flat), and both lists are filled in one click. A
   combo **replaces** both lists rather than merging into them, which is what makes it the
   tool for fixing an entry that is already tagged wrongly -- and a combo with an empty
-  list deliberately clears that field. The editors confirm first when the entry already
-  carries categories or tags.
+  list deliberately clears that field. It applies at once, without asking, even when the
+  entry already carries categories or tags.
 - **Pin** an entry; **lock** it; **encrypt** it.
 - **Attach clips while writing** — a **+ Clip** control on the entry form writes a new clip
   or attaches an existing one, for a new entry and an existing one alike. The single-entry
@@ -550,6 +550,15 @@ on a folder on the NAS.
 - **Prefill Templates** — named sets of title, description, categories and tags that the New
   Document form can start from; applying one fills only blank fields. A template can be
   disabled without deleting it, and a `documents-templates` CLI manages them.
+- **Prefill Category/Tags Combo** — on New Document and on Edit alike, a button above
+  Categories opens the saved combos: pick a group's tile, then one of its combos (search
+  spans every group, matching names, groups, categories and tags). A combo **replaces**
+  both lists rather than filling blanks, so it also fixes a mis-filed document; it applies
+  at once, without asking. The combos and their optional **groups**
+  (each with an uploadable icon) are managed on Categories & Tags' second tab, *Prefill
+  Tags & Category Combo*; deleting a group moves its combos to Ungrouped, and deleting a
+  category or tag also removes it from every combo. Not offered in bulk edit. A
+  `documents-combos` CLI drives the same.
 - **Document Tree** — browse by category, narrow by tag, and read a document beside the list.
 - **Keywords** — the words the library actually contains, ranked by how many documents use
   them (with total uses beside it), counted across titles, descriptions and the text read out
@@ -640,6 +649,14 @@ filing one **moves** it into the **library folder**.
   ✕ to stop ranking a noise word.
 - **Prefill Templates** — named sets of description, categories, tags, language, VR and
   captions that the File a video form can start from.
+- **Prefill Category/Tags Combo** — on File a video and on Edit alike, a button above
+  Categories opens the saved combos: pick a group's tile, then one of its combos (search
+  spans every group, matching names, groups, categories and tags). A combo **replaces**
+  both lists rather than filling blanks, so it also fixes a video tagged wrongly; it applies
+  at once, without asking. The combos and their optional **groups** (each
+  with an uploadable icon) are managed on Categories & Tags' second tab, *Prefill Tags &
+  Category Combo*; deleting a group moves its combos to Ungrouped, and deleting a category
+  or tag also removes it from every combo. A `video-library-combos` CLI drives the same.
 - **Video Review** lists possible duplicates (same file size and length) and entries
   whose file is missing from the library folder.
 - **Configuration** sets the two folders (admin only), each with Browse and Check access.

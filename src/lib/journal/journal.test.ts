@@ -563,6 +563,24 @@ function fakeRepo(recycledCount = 0): JournalRepository {
       throw new Error("not used in these tests");
     },
     deleteTaxonomyCombo() {},
+    // Combo groups (0197) likewise.
+    listTaxonomyComboGroups() {
+      return [];
+    },
+    getTaxonomyComboGroupById() {
+      return undefined;
+    },
+    getTaxonomyComboGroupByName() {
+      return undefined;
+    },
+    saveTaxonomyComboGroup() {
+      throw new Error("not used in these tests");
+    },
+    deleteTaxonomyComboGroup() {},
+    getTaxonomyComboGroupIcon() {
+      return undefined;
+    },
+    setTaxonomyComboGroupIcon() {},
     listDistinctFieldValues() {
       return [];
     },

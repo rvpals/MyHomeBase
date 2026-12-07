@@ -30,9 +30,10 @@ import type { JournalTaxonomyCombo, JournalTaxonomySelection } from "./types";
  * An empty list in the combo therefore **clears** that field. That is a real,
  * expressible value (migration 0177): "this kind of entry carries no tags".
  *
- * Because this throws work away, the editors confirm before calling it whenever
- * the entry already has categories or tags — the confirmation is presentation, so
- * it lives in the view; the discard rule lives here.
+ * The editors apply it straight away, without asking first, even when the entry
+ * already has categories or tags (Min, 2026-12-05, and again for every module
+ * 2026-12-06): nothing is saved until Save, so a wrong pick is undone by picking
+ * again or discarding the changes.
  *
  * Returns fresh arrays, so the caller can hand them straight to `setState`
  * without aliasing the stored combo.

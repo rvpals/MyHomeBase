@@ -13,6 +13,13 @@
 // Not a `.test.ts`, so Vitest does not try to collect it as a suite.
 
 import type { DecodedImage } from "@/lib/shared/image-upload";
+import {
+  withoutComboName,
+  type DocumentComboGroup,
+  type DocumentComboGroupWriteData,
+  type DocumentComboWriteData,
+  type DocumentTaxonomyCombo,
+} from "./combos";
 import type { DocumentFileStore, DocumentRootCheck, FolderListing } from "./file-store";
 import type {
   AttachmentTextWriteData,
@@ -36,6 +43,8 @@ import type {
 } from "./types";
 
 const STAMP = "2026-10-30T00:00:00Z";
+
+const lower = (value: string) => value.toLowerCase();
 
 /** One row of the fake's recycle bin, mirroring the four `doc_recycled_*` tables. */
 interface BinnedDocument {
@@ -443,10 +452,12 @@ export class FakeRepository implements DocumentsRepository {
 
   deleteCategory(name: string): void {
     this.categories.delete(name);
+    for (const combo of this.combos.values()) combo.categories = withoutComboName(combo.categories, name);
   }
 
   deleteTag(name: string): void {
     this.tags.delete(name);
+    for (const combo of this.combos.values()) combo.tags = withoutComboName(combo.tags, name);
   }
 
   getCategoryIcon(name: string): DecodedImage | undefined {
@@ -538,6 +549,114 @@ export class FakeRepository implements DocumentsRepository {
       template.id === id ? updated : template,
     );
     return updated;
+  }
+
+  // --- Taxonomy combos (migration 0199). Stored with a bare group id; the group is
+  // joined on read, as the SQL does, so a deleted group reads as Ungrouped.
+  combos = new Map<number, { id: number; name: string; description: string; categories: string[]; tags: string[]; groupId: number | null }>();
+  comboGroups = new Map<number, DocumentComboGroup & { icon: DecodedImage | null }>();
+  private nextComboId = 1;
+  private nextComboGroupId = 1;
+
+  private toCombo(id: number): DocumentTaxonomyCombo | undefined {
+    const stored = this.combos.get(id);
+    if (!stored) return undefined;
+    const group = stored.groupId === null ? undefined : this.comboGroups.get(stored.groupId);
+    return {
+      id: stored.id,
+      name: stored.name,
+      description: stored.description,
+      categories: [...stored.categories],
+      tags: [...stored.tags],
+      group: group ? { id: group.id, name: group.name, iconMimeType: group.iconMimeType, updatedAt: group.updatedAt } : null,
+      createdAt: STAMP,
+      updatedAt: STAMP,
+    };
+  }
+
+  listCombos(): DocumentTaxonomyCombo[] {
+    return [...this.combos.keys()].map((id) => this.toCombo(id)!).sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  getComboById(id: number): DocumentTaxonomyCombo | undefined {
+    return this.toCombo(id);
+  }
+
+  getComboByName(name: string): DocumentTaxonomyCombo | undefined {
+    const found = [...this.combos.values()].find((combo) => lower(combo.name) === lower(name));
+    return found ? this.toCombo(found.id) : undefined;
+  }
+
+  saveCombo(input: DocumentComboWriteData): DocumentTaxonomyCombo {
+    const id = input.id ?? this.nextComboId++;
+    const previous = this.combos.get(id);
+    this.combos.set(id, {
+      id,
+      name: input.name,
+      description: input.description,
+      categories: [...input.categories],
+      tags: [...input.tags],
+      groupId: input.groupId === undefined ? (previous?.groupId ?? null) : input.groupId,
+    });
+    return this.toCombo(id)!;
+  }
+
+  deleteCombo(id: number): void {
+    this.combos.delete(id);
+  }
+
+  private toGroup(stored: DocumentComboGroup & { icon: DecodedImage | null }): DocumentComboGroup {
+    return {
+      id: stored.id,
+      name: stored.name,
+      description: stored.description,
+      iconMimeType: stored.icon?.mimeType,
+      createdAt: stored.createdAt,
+      updatedAt: stored.updatedAt,
+    };
+  }
+
+  listComboGroups(): DocumentComboGroup[] {
+    return [...this.comboGroups.values()].map((group) => this.toGroup(group)).sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  getComboGroupById(id: number): DocumentComboGroup | undefined {
+    const stored = this.comboGroups.get(id);
+    return stored ? this.toGroup(stored) : undefined;
+  }
+
+  getComboGroupByName(name: string): DocumentComboGroup | undefined {
+    const stored = [...this.comboGroups.values()].find((group) => lower(group.name) === lower(name));
+    return stored ? this.toGroup(stored) : undefined;
+  }
+
+  saveComboGroup(input: DocumentComboGroupWriteData): DocumentComboGroup {
+    const id = input.id ?? this.nextComboGroupId++;
+    const previous = this.comboGroups.get(id);
+    this.comboGroups.set(id, {
+      id,
+      name: input.name,
+      description: input.description,
+      icon: previous?.icon ?? null,
+      iconMimeType: previous?.icon?.mimeType,
+      createdAt: STAMP,
+      updatedAt: STAMP,
+    });
+    return this.getComboGroupById(id)!;
+  }
+
+  deleteComboGroup(id: number): void {
+    for (const combo of this.combos.values()) if (combo.groupId === id) combo.groupId = null;
+    this.comboGroups.delete(id);
+  }
+
+  getComboGroupIcon(id: number): DecodedImage | undefined {
+    return this.comboGroups.get(id)?.icon ?? undefined;
+  }
+
+  setComboGroupIcon(id: number, image: DecodedImage | null): void {
+    const stored = this.comboGroups.get(id);
+    if (stored) stored.icon = image;
   }
 }
 

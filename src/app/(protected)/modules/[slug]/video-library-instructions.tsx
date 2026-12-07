@@ -93,7 +93,11 @@ export function VideoLibraryInstructions({ section }: { section: VideoLibrarySec
         <ul className={LIST_CLASS}>
           <li>Categories say what kind of video it is; tags say what it is about.</li>
           <li>New names typed into a video&apos;s form are added here automatically.</li>
-          <li>Deleting a category or tag never deletes a video.</li>
+          <li>Deleting a category or tag never deletes a video, and removes it from every combo.</li>
+          <li>
+            The second tab holds the combos: named sets of categories and tags that the video form&apos;s Prefill
+            Category/Tags Combo button applies in one pick, replacing both fields.
+          </li>
         </ul>
       );
     case "recycled":

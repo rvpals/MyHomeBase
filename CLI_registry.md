@@ -121,7 +121,9 @@ alongside its row here.
 | [`code-library`](#code-library) | read (writes with `add`/`edit`/`pin`/`unpin`/`colour`/`delete`/`restore`; destroys with `purge`/`empty-bin`) | no |
 | [`list-documents`](#list-documents) | read (writes a file with `--zip`) | no |
 | [`video-library`](#video-library) | read (`file` moves an intake file and writes `vid_videos`) | no |
+| [`video-library-combos`](#video-library-combos) | read (writes with `set`/`delete`/the `group-…` commands) | no |
 | [`documents-backfill-hashes`](#documents-backfill-hashes) | writes (fills `doc_attachments.content_hash`) | no |
+| [`documents-combos`](#documents-combos) | read (writes with `set`/`delete`/the `group-…` commands) | no |
 | [`documents-templates`](#documents-templates) | read (writes with `set`/`enable`/`disable`/`delete`) | no |
 | [`documents-duplicates`](#documents-duplicates) | read | no |
 | [`documents-index-text`](#documents-index-text) | read with `--search`; writes (fills `doc_attachment_text`) otherwise | no |
@@ -1582,6 +1584,53 @@ Albums and favourites are edited in the browser.
 
 Thumbnails and screenshots are not offered here; they are pictures, chosen in the browser.
 
+## `video-library-combos`
+
+Video Library taxonomy combos and their groups (migration 0198) — the same use-cases the
+Meta Data screen's *Prefill Tags & Category Combo* tab drives. A combo is a named set of
+categories **and** tags that the video editor fills both fields from in one pick,
+**replacing** what was there.
+
+```
+npm run cli -- video-library-combos list [--search beach]
+npm run cli -- video-library-combos show   --name "Surf"
+npm run cli -- video-library-combos apply  --name "Surf"
+npm run cli -- video-library-combos set    --name "Surf" --categories "Sport" --tags "Beach,Sea"
+npm run cli -- video-library-combos set    --name "Surf" --group "Travel"     # --group "" = Ungrouped
+npm run cli -- video-library-combos delete --name "Surf"
+npm run cli -- video-library-combos groups
+npm run cli -- video-library-combos group-set        --name "Travel" [--description "…"] [--rename "Trips"]
+npm run cli -- video-library-combos group-delete     --name "Travel"
+npm run cli -- video-library-combos group-set-icon   --name "Travel" --file ./travel.png
+npm run cli -- video-library-combos group-clear-icon --name "Travel"
+```
+
+**Input**
+
+| Subcommand | Flags | Notes |
+|---|---|---|
+| `list` | `--search` | matches name, description, group, category or tag |
+| `show` / `apply` / `delete` | `--name` | `apply` prints the two lists a video would end up with |
+| `set` | `--name`, `--categories`, `--tags`, `--description`, `--group` | upserts; creates the combo if it doesn't exist |
+| `groups` | — | each group with its combos, Ungrouped last |
+| `group-set` | `--name`, `--description`, `--rename` | upserts a group |
+| `group-delete` | `--name` | its combos move to Ungrouped |
+| `group-set-icon` / `group-clear-icon` | `--name`, `--file` | PNG, JPEG, WebP or GIF, up to 128 KB |
+
+Names are matched case-insensitively. Lists are **comma**-separated only (unlike
+`journal-combos`, which also splits on spaces) because a video tag may contain a space.
+An omitted list flag keeps the stored list; `--tags ""` clears it — a real value, since
+applying the combo then clears the video's tags. An omitted `--group` keeps the group.
+
+**Calls** — `listVideoCombos` / `getVideoComboByName` / `saveVideoCombo` /
+`deleteVideoCombo` / `searchVideoCombos` / `applyVideoCombo` / `describeVideoCombo` /
+`groupVideoCombos` and the `…VideoComboGroup…` use-cases, all from `@/lib/video-library`.
+Validation is the same `saveVideoComboSchema` the web action uses.
+
+**Exit** — 0; 1 on an unknown subcommand, a missing `--name`, a combo or group that
+doesn't exist, or a validation failure.
+Source: [src/cli/video-library-combos.ts](src/cli/video-library-combos.ts)
+
 ## `documents-backfill-hashes`
 
 Fills in the SHA-256 content hashes migration 0163 deliberately did not backfill, so older attachments can take part in duplicate detection.
@@ -1601,6 +1650,40 @@ npm run cli -- documents-backfill-hashes --limit 50 --dry-run
 Source: [src/cli/documents-backfill-hashes.ts](src/cli/documents-backfill-hashes.ts)
 
 ---
+
+## `documents-combos`
+
+Document Library taxonomy combos and their groups (migration 0199) — the same use-cases
+the Meta Data screen's *Prefill Tags & Category Combo* tab drives. The same commands,
+flags and rules as [`video-library-combos`](#video-library-combos), against the
+Document Library's own lists.
+
+```
+npm run cli -- documents-combos list [--search house]
+npm run cli -- documents-combos show   --name "Tax"
+npm run cli -- documents-combos apply  --name "Tax"
+npm run cli -- documents-combos set    --name "Tax" --categories "Tax" --tags "2026,House"
+npm run cli -- documents-combos set    --name "Tax" --group "Finance"     # --group "" = Ungrouped
+npm run cli -- documents-combos delete --name "Tax"
+npm run cli -- documents-combos groups
+npm run cli -- documents-combos group-set        --name "Finance" [--description "…"] [--rename "Money"]
+npm run cli -- documents-combos group-delete     --name "Finance"
+npm run cli -- documents-combos group-set-icon   --name "Finance" --file ./finance.png
+npm run cli -- documents-combos group-clear-icon --name "Finance"
+```
+
+Lists are **comma**-separated only. An omitted list flag keeps the stored list;
+`--tags ""` clears it. An omitted `--group` keeps the group.
+
+**Calls** — `listDocumentCombos` / `getDocumentComboByName` / `saveDocumentCombo` /
+`deleteDocumentCombo` / `searchDocumentCombos` / `applyDocumentCombo` /
+`describeDocumentCombo` / `groupDocumentCombos` and the `…DocumentComboGroup…`
+use-cases, all from `@/lib/documents`. Validation is the same `saveDocumentComboSchema`
+the web action uses.
+
+**Exit** — 0; 1 on an unknown subcommand, a missing `--name`, a combo or group that
+doesn't exist, or a validation failure.
+Source: [src/cli/documents-combos.ts](src/cli/documents-combos.ts)
 
 ## `documents-templates`
 

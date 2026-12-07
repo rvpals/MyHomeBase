@@ -1,73 +1,119 @@
 "use client";
 
-// The "Prefill Tags & Category Combo" tab on My Journal's Meta Data screen: the
-// combo groups (migration 0197), the list of saved combos sectioned by group, an
-// editor for one, and the "Add New Combo" card.
+// TaxonomyComboManager — the "Prefill Tags & Category Combo" tab of a module's Meta Data
+// screen: the combo groups (each with an optional uploaded icon), the saved combos
+// sectioned by group, an editor for one, and an always-open "Add New Combo" card.
 //
-// A combo is a named pairing of categories and tags that either entry editor can
-// fill both taxonomy fields from in one click. Storage and the reasoning are in
-// migration 0177; the apply rule (**replace**, not merge) is `applyTaxonomyCombo`
-// in `@/lib/journal`. A group is an optional, iconned bucket of combos — the
-// entry editors' picker opens on the groups first.
+// Pure presentation: every write goes through the `actions` the module passes in — its
+// own server actions, which authorise against its own slug — and the page refreshes
+// after each. What a valid combo or group is lives in the module's use-cases; the
+// sectioning and the one-line summary are `@/lib/shared/taxonomy-combos`.
 //
-// Route-local rather than registered — nothing outside My Journal renders this.
-// The pieces it is made of (CollapsibleCard, Button, FileDropzone, TokenPicker,
-// TreeIcon) all come from the registry, and `TokenPicker` is deliberately the
-// same control the entry editor uses for these two fields, so building a combo
-// feels like tagging an entry.
+// Narrow: every two-column grid drops to one below `sm`, and the icon tile stacks above
+// its dropzone.
 //
-// No logic here: what a valid combo or group is, how combos section by group,
-// and what applying one does all come from `@/lib/journal`.
+// Used by My Journal, the Video Library and the Document Library. Registered in
+// components.md.
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/button";
 import { CollapsibleCard } from "@/components/collapsible-card";
+import { ComboGroupTile } from "@/components/combo-group-tile";
 import { FileDropzone } from "@/components/file-dropzone";
 import { TokenPicker } from "@/components/token-picker";
 import { TreeIcon } from "@/components/tree-icons";
+import { IMAGE_UPLOAD_MIME_TYPES } from "@/lib/shared/image-upload";
 import {
-  JOURNAL_IMAGE_MIME_TYPES,
-  MAX_JOURNAL_ICON_BYTES,
+  MAX_COMBO_GROUP_ICON_BYTES,
   UNGROUPED_COMBO_LABEL,
   describeTaxonomyCombo,
   groupTaxonomyCombos,
-  type JournalTaxonomyCombo,
-  type JournalTaxonomyComboGroup,
-} from "@/lib/journal";
-import {
-  clearTaxonomyComboGroupIconAction,
-  deleteTaxonomyComboAction,
-  deleteTaxonomyComboGroupAction,
-  saveTaxonomyComboAction,
-  saveTaxonomyComboGroupAction,
-  saveTaxonomyComboGroupIconAction,
-} from "./journal-combo-actions";
-import { ComboGroupIconTile, journalComboGroupIconUrl, readImageFileAsBase64 } from "./journal-shared";
+  type SaveTaxonomyComboInput,
+  type TaxonomyCombo,
+  type TaxonomyComboGroup,
+  type TaxonomyComboGroupRef,
+} from "@/lib/shared/taxonomy-combos";
+
+/** What every action hands back. `error` is a sentence to show. */
+export interface ComboActionResult {
+  ok: boolean;
+  error?: string;
+}
+
+/** A group save also returns the group, whose id the icon upload needs. */
+export interface ComboGroupSaveResult extends ComboActionResult {
+  group?: { id: number };
+}
+
+/** The module's server actions. Each must authorise on its first line. */
+export interface TaxonomyComboManagerActions {
+  saveCombo: (input: SaveTaxonomyComboInput) => Promise<ComboActionResult>;
+  deleteCombo: (id: number) => Promise<ComboActionResult>;
+  saveGroup: (input: { id?: number; name: string; description: string }) => Promise<ComboGroupSaveResult>;
+  /** Deletes the group; its combos move to Ungrouped. */
+  deleteGroup: (id: number) => Promise<ComboActionResult>;
+  saveGroupIcon: (id: number, mimeType: string, base64Data: string) => Promise<ComboActionResult>;
+  clearGroupIcon: (id: number) => Promise<ComboActionResult>;
+}
+
+export interface TaxonomyComboManagerProps {
+  combos: TaxonomyCombo[];
+  /** Every group, empty ones included. */
+  groups: TaxonomyComboGroup[];
+  /** The module's category and tag names, for the two chip pickers. */
+  categoryOptions: string[];
+  tagOptions: string[];
+  actions: TaxonomyComboManagerActions;
+  /** Where a group's icon is served from, or undefined when it has none. */
+  groupIconUrl: (group: TaxonomyComboGroupRef) => string | undefined;
+  /** What a record is called: "entry", "video", "document". */
+  recordNoun: string;
+  /** Placeholder examples, in the module's own vocabulary. */
+  examples: { group: string; combo: string };
+  /** Anything module-specific to add to the opening paragraph. */
+  introNote?: ReactNode;
+  className?: string;
+}
 
 const INPUT_CLASS =
   "w-full rounded-md border border-line bg-paper px-3 py-1.5 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass";
-
 const ROW_EDIT_CLASS =
   "rounded-md p-1 text-brass-dark transition-colors hover:bg-brass-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass";
 const ROW_DELETE_CLASS =
   "rounded-md p-1 text-red-400 transition-colors hover:bg-red-400/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500";
 
-// --- The group editor (migration 0197) ---------------------------------------
+/** Reads a File as bare base64 (no data-URL prefix), which the icon action wants. */
+function readFileAsBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result ?? "");
+      resolve(result.slice(result.indexOf(",") + 1));
+    };
+    reader.onerror = () => reject(reader.error ?? new Error("Failed to read the image."));
+    reader.readAsDataURL(file);
+  });
+}
+
+// --- The group editor --------------------------------------------------------
 
 /**
- * Builds or edits one group: name, description and an optional icon.
- *
- * The icon is held as a chosen-but-not-uploaded File and goes up after the save,
- * because it is keyed by the group's id and a new group has none until the save
- * returns one — the same two-step the prefill-template editor uses.
+ * Builds or edits one group. The icon is held until Save, because it is keyed by the
+ * group's id and a new group has none until the save returns one.
  */
 function GroupEditor({
   group,
+  actions,
+  groupIconUrl,
+  example,
   onDone,
   onCancel,
 }: {
-  group?: JournalTaxonomyComboGroup;
+  group?: TaxonomyComboGroup;
+  actions: TaxonomyComboManagerActions;
+  groupIconUrl: TaxonomyComboManagerProps["groupIconUrl"];
+  example: string;
   onDone: () => void;
   onCancel?: () => void;
 }) {
@@ -86,18 +132,15 @@ function GroupEditor({
     return () => URL.revokeObjectURL(iconPreviewUrl);
   }, [iconPreviewUrl]);
 
-  const storedIconUrl = group ? journalComboGroupIconUrl(group) : undefined;
+  const storedIconUrl = group ? groupIconUrl(group) : undefined;
   const hasShownIcon = Boolean(iconPreviewUrl ?? (iconCleared ? undefined : storedIconUrl));
-  // The tile previews against a nameless/iconless stand-in once cleared, so it
-  // stops showing the stored artwork before the refresh lands.
+  // Once cleared, the tile previews a nameless stand-in so the stored artwork goes at once.
   const tileGroup = group && !iconCleared ? group : { id: 0, name: name || "?", updatedAt: "" };
 
   function handleIconFile(file: File) {
     setError(undefined);
-    if (file.size > MAX_JOURNAL_ICON_BYTES) {
-      setError(
-        `"${file.name}" is too large — keep it under ${Math.round(MAX_JOURNAL_ICON_BYTES / 1024)} KB.`,
-      );
+    if (file.size > MAX_COMBO_GROUP_ICON_BYTES) {
+      setError(`"${file.name}" is too large — keep it under ${Math.round(MAX_COMBO_GROUP_ICON_BYTES / 1024)} KB.`);
       return;
     }
     setIconFile(file);
@@ -110,7 +153,7 @@ function GroupEditor({
     setError(undefined);
     setIsBusy(true);
     try {
-      const result = await clearTaxonomyComboGroupIconAction(group.id);
+      const result = await actions.clearGroupIcon(group.id);
       if (!result.ok) {
         setError(result.error);
         return;
@@ -128,18 +171,14 @@ function GroupEditor({
     setIsBusy(true);
     setError(undefined);
     try {
-      const result = await saveTaxonomyComboGroupAction({ id: group?.id, name, description });
+      const result = await actions.saveGroup({ id: group?.id, name, description });
       if (!result.ok || !result.group) {
-        setError(result.error ?? "Failed to save the group.");
+        setError(result.error ?? "Could not save the group.");
         return;
       }
       if (iconFile) {
-        const base64Data = await readImageFileAsBase64(iconFile);
-        const iconResult = await saveTaxonomyComboGroupIconAction(
-          result.group.id,
-          iconFile.type,
-          base64Data,
-        );
+        const base64Data = await readFileAsBase64(iconFile);
+        const iconResult = await actions.saveGroupIcon(result.group.id, iconFile.type, base64Data);
         if (!iconResult.ok) {
           setError(`The group was saved, but its icon was not: ${iconResult.error ?? "unknown error"}`);
           router.refresh();
@@ -170,7 +209,7 @@ function GroupEditor({
             type="text"
             value={name}
             onChange={(event) => setName(event.target.value)}
-            placeholder="e.g. Medical"
+            placeholder={`e.g. ${example}`}
             className={INPUT_CLASS}
           />
         </label>
@@ -190,16 +229,16 @@ function GroupEditor({
       <div className="text-sm">
         <span className="mb-1 block font-medium text-ink">Icon (optional)</span>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <ComboGroupIconTile group={tileGroup} pendingUrl={iconPreviewUrl} />
+          <ComboGroupTile
+            group={tileGroup}
+            iconUrl={group && !iconCleared ? storedIconUrl : undefined}
+            pendingUrl={iconPreviewUrl}
+          />
           <div className="min-w-0 flex-1">
             <FileDropzone
-              accept={JOURNAL_IMAGE_MIME_TYPES.join(",")}
+              accept={IMAGE_UPLOAD_MIME_TYPES.join(",")}
               disabled={isBusy}
-              label={
-                hasShownIcon
-                  ? "Drop a new icon here, or click to browse"
-                  : "Drop an icon here, or click to browse"
-              }
+              label={hasShownIcon ? "Drop a new icon here, or click to browse" : "Drop an icon here, or click to browse"}
               onFile={handleIconFile}
             />
           </div>
@@ -211,12 +250,7 @@ function GroupEditor({
               : "Shown on this group's tile in the combo picker. Without one, the tile shows the group's initial."}
           </span>
           {group && storedIconUrl && !iconCleared && (
-            <button
-              type="button"
-              disabled={isBusy}
-              onClick={handleRemoveIcon}
-              className="text-xs text-muted hover:text-red-400"
-            >
+            <button type="button" disabled={isBusy} onClick={handleRemoveIcon} className="text-xs text-muted hover:text-red-400">
               Remove icon
             </button>
           )}
@@ -241,9 +275,15 @@ function GroupEditor({
 function GroupsCard({
   groups,
   combos,
+  actions,
+  groupIconUrl,
+  example,
 }: {
-  groups: JournalTaxonomyComboGroup[];
-  combos: JournalTaxonomyCombo[];
+  groups: TaxonomyComboGroup[];
+  combos: TaxonomyCombo[];
+  actions: TaxonomyComboManagerActions;
+  groupIconUrl: TaxonomyComboManagerProps["groupIconUrl"];
+  example: string;
 }) {
   const router = useRouter();
   const [editingId, setEditingId] = useState<number | undefined>(undefined);
@@ -253,7 +293,7 @@ function GroupsCard({
 
   const countOf = (id: number) => combos.filter((combo) => combo.group?.id === id).length;
 
-  async function handleDelete(group: JournalTaxonomyComboGroup) {
+  async function handleDelete(group: TaxonomyComboGroup) {
     const count = countOf(group.id);
     const message =
       count === 0
@@ -263,7 +303,7 @@ function GroupsCard({
     setBusyId(group.id);
     setError(undefined);
     try {
-      const result = await deleteTaxonomyComboGroupAction(group.id);
+      const result = await actions.deleteGroup(group.id);
       if (!result.ok) setError(result.error);
       else {
         if (editingId === group.id) setEditingId(undefined);
@@ -278,9 +318,9 @@ function GroupsCard({
     <CollapsibleCard title="Groups" defaultOpen>
       <div className="flex flex-col gap-4">
         <p className="text-sm text-muted">
-          A group gathers related combos — say, <strong>Medical</strong> — under one name and icon.
-          The combo picker opens on the groups, then lists the combos in the one you pick. A combo
-          doesn&rsquo;t need a group; those list under <strong>{UNGROUPED_COMBO_LABEL}</strong>.
+          A group gathers related combos — say, <strong>{example}</strong> — under one name and icon. The combo picker
+          opens on the groups, then lists the combos in the one you pick. A combo doesn&rsquo;t need a group; those
+          list under <strong>{UNGROUPED_COMBO_LABEL}</strong>.
         </p>
 
         {error && <p className="text-sm text-red-400">{error}</p>}
@@ -292,7 +332,7 @@ function GroupsCard({
             {groups.map((group) => (
               <li key={group.id} className="flex flex-col gap-3 rounded-lg border border-line p-3">
                 <div className="flex items-center gap-3">
-                  <ComboGroupIconTile group={group} />
+                  <ComboGroupTile group={group} iconUrl={groupIconUrl(group)} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium text-ink">{group.name}</p>
                     <p className="text-xs text-muted">
@@ -326,6 +366,9 @@ function GroupsCard({
                   <GroupEditor
                     key={group.id}
                     group={group}
+                    actions={actions}
+                    groupIconUrl={groupIconUrl}
+                    example={example}
                     onDone={() => setEditingId(undefined)}
                     onCancel={() => setEditingId(undefined)}
                   />
@@ -337,7 +380,13 @@ function GroupsCard({
 
         {isAdding ? (
           <div className="rounded-lg border border-dashed border-line p-3">
-            <GroupEditor onDone={() => setIsAdding(false)} onCancel={() => setIsAdding(false)} />
+            <GroupEditor
+              actions={actions}
+              groupIconUrl={groupIconUrl}
+              example={example}
+              onDone={() => setIsAdding(false)}
+              onCancel={() => setIsAdding(false)}
+            />
           </div>
         ) : (
           <div>
@@ -353,29 +402,27 @@ function GroupsCard({
 
 // --- The combo editor --------------------------------------------------------
 
-/**
- * Builds or edits one combo.
- *
- * Unlike the prefill-template editor next door, the name and description are
- * inline rather than behind a Save dialog: a combo has a handful of fields and a
- * second step to collect two of them would be ceremony. The template editor needs
- * its dialog because its field list is unbounded.
- */
 function ComboEditor({
-  /** The combo being edited, or undefined when adding a new one. */
   combo,
   groups,
   categoryOptions,
   tagOptions,
+  actions,
+  recordNoun,
+  example,
   onDone,
   onCancel,
 }: {
-  combo?: JournalTaxonomyCombo;
-  groups: JournalTaxonomyComboGroup[];
+  /** The combo being edited, or undefined when adding one. */
+  combo?: TaxonomyCombo;
+  groups: TaxonomyComboGroup[];
   categoryOptions: string[];
   tagOptions: string[];
+  actions: TaxonomyComboManagerActions;
+  recordNoun: string;
+  example: string;
   onDone: () => void;
-  /** Omitted on the always-open "Add New Combo" card — there is nothing to close. */
+  /** Omitted on the always-open "Add New Combo" card. */
   onCancel?: () => void;
 }) {
   const router = useRouter();
@@ -384,27 +431,15 @@ function ComboEditor({
   const [categories, setCategories] = useState<string[]>(combo?.categories ?? []);
   const [tags, setTags] = useState<string[]>(combo?.tags ?? []);
   // "" = Ungrouped; otherwise the group id as a string, for the <select>.
-  const [groupValue, setGroupValue] = useState<string>(
-    combo?.group ? String(combo.group.id) : "",
-  );
+  const [groupValue, setGroupValue] = useState<string>(combo?.group ? String(combo.group.id) : "");
   const [error, setError] = useState<string | undefined>(undefined);
   const [isBusy, setIsBusy] = useState(false);
-
-  function clear() {
-    setName("");
-    setDescription("");
-    setCategories([]);
-    setTags([]);
-    setError(undefined);
-    // The group is kept on purpose: adding several Medical combos in a row
-    // shouldn't mean re-picking Medical each time.
-  }
 
   async function handleSave() {
     setIsBusy(true);
     setError(undefined);
     try {
-      const result = await saveTaxonomyComboAction({
+      const result = await actions.saveCombo({
         id: combo?.id,
         name,
         description,
@@ -416,8 +451,14 @@ function ComboEditor({
         setError(result.error);
         return;
       }
-      // Adding leaves the card ready for the next one; editing closes the panel.
-      if (!combo) clear();
+      // Adding leaves the card ready for the next one (the group is kept on purpose, so
+      // several combos in one group need no re-picking); editing closes the panel.
+      if (!combo) {
+        setName("");
+        setDescription("");
+        setCategories([]);
+        setTags([]);
+      }
       onDone();
       router.refresh();
     } finally {
@@ -430,16 +471,14 @@ function ComboEditor({
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted">
-        Pick the categories and tags this combo should apply. Type a name that isn&rsquo;t in
-        either list to add it — exactly as on the entry screen. A new name is registered when
-        you first save an entry carrying it, not when you save the combo.
+        Pick the categories and tags this combo should apply. Type a name that isn&rsquo;t in either list to add it —
+        exactly as on the {recordNoun} form. A new name is registered when you first save a {recordNoun} carrying it,
+        not when you save the combo.
       </p>
 
       {error && <p className="text-sm text-red-400">{error}</p>}
 
-      {/* One column on a phone, two from `sm` up — the same grid the entry
-          editor puts these two controls in, so the pair reads the same way in
-          both places. */}
+      {/* One column on a phone, two from `sm` up. */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <TokenPicker
           label="Categories"
@@ -457,14 +496,13 @@ function ComboEditor({
           allowCreate
           createPlaceholder="Filter or add a tag…"
         />
-
         <label className="block text-sm">
           <span className="mb-1 block font-medium text-ink">Name</span>
           <input
             type="text"
             value={name}
             onChange={(event) => setName(event.target.value)}
-            placeholder="e.g. Gym session"
+            placeholder={`e.g. ${example}`}
             className={INPUT_CLASS}
           />
         </label>
@@ -480,11 +518,7 @@ function ComboEditor({
         </label>
         <label className="block text-sm">
           <span className="mb-1 block font-medium text-ink">Group</span>
-          <select
-            value={groupValue}
-            onChange={(event) => setGroupValue(event.target.value)}
-            className={INPUT_CLASS}
-          >
+          <select value={groupValue} onChange={(event) => setGroupValue(event.target.value)} className={INPUT_CLASS}>
             <option value="">{UNGROUPED_COMBO_LABEL}</option>
             {groups.map((group) => (
               <option key={group.id} value={String(group.id)}>
@@ -497,8 +531,8 @@ function ComboEditor({
 
       {isEmpty && (
         <p className="text-xs text-muted">
-          This combo names nothing, so applying it will <strong>clear</strong> an entry&rsquo;s
-          categories and tags. That is allowed — save it if that is what you want.
+          This combo names nothing, so applying it will <strong>clear</strong> a {recordNoun}&rsquo;s categories and
+          tags. That is allowed — save it if that is what you want.
         </p>
       )}
 
@@ -518,19 +552,18 @@ function ComboEditor({
 
 // --- The tab -----------------------------------------------------------------
 
-export function JournalTaxonomyCombosView({
+export function TaxonomyComboManager({
   combos,
   groups,
   categoryOptions,
   tagOptions,
-}: {
-  combos: JournalTaxonomyCombo[];
-  /** Every combo group, empty ones included (migration 0197). */
-  groups: JournalTaxonomyComboGroup[];
-  /** The managed category names, for the picker. Read on the server. */
-  categoryOptions: string[];
-  tagOptions: string[];
-}) {
+  actions,
+  groupIconUrl,
+  recordNoun,
+  examples,
+  introNote,
+  className = "",
+}: TaxonomyComboManagerProps) {
   const router = useRouter();
   const [editingId, setEditingId] = useState<number | undefined>(undefined);
   const [busyId, setBusyId] = useState<number | undefined>(undefined);
@@ -540,14 +573,13 @@ export function JournalTaxonomyCombosView({
   // Only groups holding a combo get a heading here; empty ones are in the Groups card.
   const sections = groupTaxonomyCombos(combos).filter((section) => section.combos.length > 0);
 
-  async function handleDelete(combo: JournalTaxonomyCombo) {
-    // A combo is copied onto an entry at apply-time and nothing links back, so
-    // this only ever loses the combo itself — a plain confirm is enough.
+  async function handleDelete(combo: TaxonomyCombo) {
+    // Applying a combo copies its names; nothing links back, so this loses only the combo.
     if (!window.confirm(`Delete the combo "${combo.name}"?`)) return;
     setBusyId(combo.id);
     setError(undefined);
     try {
-      const result = await deleteTaxonomyComboAction(combo.id);
+      const result = await actions.deleteCombo(combo.id);
       if (!result.ok) setError(result.error);
       else router.refresh();
     } finally {
@@ -556,15 +588,14 @@ export function JournalTaxonomyCombosView({
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className={`flex flex-col gap-6 ${className}`}>
       <p className="text-sm text-muted">
-        A combo is a named set of categories and tags. Pick one from{" "}
-        <strong>Prefill Category/Tags Combo</strong> on the New Entry screen, or in an existing
-        entry&rsquo;s editor, and it <strong>replaces</strong> both fields with the combo&rsquo;s
-        selection — unlike a prefill template, which only fills blanks.
+        A combo is a named set of categories and tags. Pick one from <strong>Prefill Category/Tags Combo</strong> on a
+        new {recordNoun} or while editing one, and it <strong>replaces</strong> both fields with the combo&rsquo;s
+        selection — unlike a prefill template, which only fills blanks.{introNote && <> {introNote}</>}
       </p>
 
-      <GroupsCard groups={groups} combos={combos} />
+      <GroupsCard groups={groups} combos={combos} actions={actions} groupIconUrl={groupIconUrl} example={examples.group} />
 
       {error && <p className="text-sm text-red-400">{error}</p>}
 
@@ -574,19 +605,20 @@ export function JournalTaxonomyCombosView({
         <div className="flex flex-col gap-5">
           {sections.map((section) => (
             <section key={section.group?.id ?? "ungrouped"} className="flex flex-col gap-2">
-              {/* Headings only once groups exist — with none, the list reads as it always did. */}
+              {/* Headings only once groups exist — with none, the list reads flat. */}
               {groups.length > 0 && (
                 <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
-                  <ComboGroupIconTile group={section.group} className="h-6 w-6 text-xs" />
+                  <ComboGroupTile
+                    group={section.group}
+                    iconUrl={section.group ? groupIconUrl(section.group) : undefined}
+                    className="h-6 w-6 text-xs"
+                  />
                   {section.group?.name ?? UNGROUPED_COMBO_LABEL}
                 </h3>
               )}
               <ul className="flex flex-col gap-2">
                 {section.combos.map((combo) => (
-                  <li
-                    key={combo.id}
-                    className="flex flex-wrap items-start gap-3 rounded-lg border border-line p-3"
-                  >
+                  <li key={combo.id} className="flex flex-wrap items-start gap-3 rounded-lg border border-line p-3">
                     <span className="flex shrink-0 items-center gap-1">
                       <button
                         type="button"
@@ -608,14 +640,9 @@ export function JournalTaxonomyCombosView({
                         <TreeIcon name="trash" className="h-4 w-4" />
                       </button>
                     </span>
-
                     <div className="min-w-0 flex-1">
                       <p className="font-medium text-ink">{combo.name}</p>
-                      {combo.description !== "" && (
-                        <p className="mt-0.5 text-sm text-muted">{combo.description}</p>
-                      )}
-                      {/* The same sentence the CLI prints — see describeTaxonomyCombo
-                          on why that summary lives in lib rather than here. */}
+                      {combo.description !== "" && <p className="mt-0.5 text-sm text-muted">{combo.description}</p>}
                       <p className="mt-1 text-xs text-muted">{describeTaxonomyCombo(combo)}</p>
                     </div>
                   </li>
@@ -629,13 +656,15 @@ export function JournalTaxonomyCombosView({
       {editing && (
         <CollapsibleCard title={`Edit “${editing.name}”`} defaultOpen>
           <ComboEditor
-            // Remounts when a different combo is picked, so the editor's chips
-            // reload rather than carrying the previous one's.
+            // Remounts when a different combo is picked, so the chips reload.
             key={editing.id}
             combo={editing}
             groups={groups}
             categoryOptions={categoryOptions}
             tagOptions={tagOptions}
+            actions={actions}
+            recordNoun={recordNoun}
+            example={examples.combo}
             onDone={() => setEditingId(undefined)}
             onCancel={() => setEditingId(undefined)}
           />
@@ -647,6 +676,9 @@ export function JournalTaxonomyCombosView({
           groups={groups}
           categoryOptions={categoryOptions}
           tagOptions={tagOptions}
+          actions={actions}
+          recordNoun={recordNoun}
+          example={examples.combo}
           onDone={() => undefined}
         />
       </CollapsibleCard>

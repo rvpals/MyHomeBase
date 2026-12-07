@@ -12,6 +12,8 @@ import {
   listIntakeFiles,
   listRecycledVideos,
   listTags,
+  listVideoComboGroups,
+  listVideoCombos,
   listVideoPrefillTemplates,
   listVideos,
   prefillFromIntake,
@@ -185,6 +187,11 @@ export async function VideoLibrarySection({
   const tags = needsTaxonomy ? listTags(deps.videoLibraryRepo) : [];
   const recycled = view === "recycled" ? listRecycledVideos(deps.videoLibraryRepo) : [];
 
+  // Taxonomy combos (migration 0198): managed on Meta Data, picked in either editor.
+  const needsCombos = view === "metadata" || view === "new" || view === "edit";
+  const combos = needsCombos ? listVideoCombos(deps.videoLibraryRepo) : [];
+  const comboGroups = view === "metadata" ? listVideoComboGroups(deps.videoLibraryRepo) : [];
+
   return (
     // The two-tier shell: the navigation tree on a wide screen, the shared bottom bar on
     // a narrow one. See design.md, "Navigation: the tree (desktop) and the two-tier bar".
@@ -257,7 +264,9 @@ export async function VideoLibrarySection({
               ignoredKeywords={settings.ignoredKeywords}
             />
           )}
-          {view === "metadata" && <VideoLibraryMetadataView categories={categories} tags={tags} />}
+          {view === "metadata" && (
+            <VideoLibraryMetadataView categories={categories} tags={tags} combos={combos} comboGroups={comboGroups} />
+          )}
           {view === "templates" && (
             <VideoLibraryTemplatesView
               templates={templates}
@@ -292,6 +301,7 @@ export async function VideoLibrarySection({
                 libraryFolder={settings.libraryFolder}
                 categories={categories}
                 tags={tags}
+                combos={combos}
               />
             ) : (
               <p role="alert" className="rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink">
@@ -309,6 +319,7 @@ export async function VideoLibrarySection({
                 libraryFolder={settings.libraryFolder}
                 categories={categories}
                 tags={tags}
+                combos={combos}
               />
             ) : (
               <p role="alert" className="rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink">

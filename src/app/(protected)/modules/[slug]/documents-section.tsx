@@ -8,6 +8,8 @@ import {
   isInTreeSelection,
   listAttachmentsFor,
   listCategories,
+  listDocumentComboGroups,
+  listDocumentCombos,
   listDocuments,
   listEnabledPrefillTemplates,
   listPrefillSuggestions,
@@ -215,6 +217,12 @@ export async function DocumentsSection({
   const categories = needsTaxonomy ? listCategories(deps.documentsRepo) : [];
   const tags = needsTaxonomy ? listTags(deps.documentsRepo) : [];
 
+  // Taxonomy combos (migration 0199): managed on Meta Data, picked in the editor (New
+  // and Edit alike).
+  const needsCombos = view === "metadata" || view === "new" || view === "edit";
+  const combos = needsCombos ? listDocumentCombos(deps.documentsRepo) : [];
+  const comboGroups = view === "metadata" ? listDocumentComboGroups(deps.documentsRepo) : [];
+
   // The full record, only for the editor. `getDocument` fetches the attachments too —
   // a summary deliberately doesn't carry them, and an editor needs every one.
   const existing: DocumentWithAttachments | undefined =
@@ -290,7 +298,7 @@ export async function DocumentsSection({
             />
           )}
           {view === "metadata" && (
-            <DocumentsMetadataView categories={categories} tags={tags} />
+            <DocumentsMetadataView categories={categories} tags={tags} combos={combos} comboGroups={comboGroups} />
           )}
           {view === "templates" && (
             <DocumentsTemplatesView
@@ -324,6 +332,7 @@ export async function DocumentsSection({
               maxFilesPerDocument={limits.maxFilesPerDocument}
               isFolderConfigured={root !== ""}
               prefillTemplates={prefillTemplates}
+              combos={combos}
             />
           )}
         </div>

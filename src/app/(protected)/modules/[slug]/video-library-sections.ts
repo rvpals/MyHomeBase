@@ -6,6 +6,7 @@
 
 import { slotNamespaceFor } from "@/components/nav-slot-namespaces";
 import type { TreeIconConcept } from "@/lib/icons/tree-icon-names";
+import type { TaxonomyComboGroupRef } from "@/lib/shared/taxonomy-combos";
 
 /**
  * The icon-slot namespace (`video_library`), derived once here and passed to
@@ -192,4 +193,10 @@ export function videoLibraryAlbumHref(albumId: number): string {
 /** The editor for a filed video. `?edit=` is the param every editor route here shares. */
 export function videoLibraryEditHref(videoId: number): string {
   return `${BASE_PATH}/edit?edit=${videoId}`;
+}
+
+/** Where a combo group's icon is served from (migration 0198), or undefined when it has none. */
+export function videoComboGroupIconUrl(group: TaxonomyComboGroupRef): string | undefined {
+  if (!group.iconMimeType) return undefined;
+  return `/api/video-library/combo-groups/${group.id}/icon?v=${encodeURIComponent(group.updatedAt)}`;
 }

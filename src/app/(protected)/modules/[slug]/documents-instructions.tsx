@@ -103,7 +103,12 @@ export function DocumentsInstructions({ section }: { section: DocumentsSection }
         </p>
         <p>
           Deleting a category or tag never deletes a document — the documents filed
-          under it simply stop being filed under it.
+          under it simply stop being filed under it — and it is removed from every combo.
+        </p>
+        <p>
+          The second tab holds the <strong className="text-ink">combos</strong>: named
+          sets of categories and tags that the document form&apos;s Prefill Category/Tags
+          Combo button applies in one pick, replacing both fields.
         </p>
       </div>
     );

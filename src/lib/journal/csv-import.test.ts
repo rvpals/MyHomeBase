@@ -307,6 +307,28 @@ function fakeRepo(): JournalRepository {
     deleteTaxonomyCombo: () => {
       throw new Error("not used");
     },
+    // Combo groups (0197) likewise.
+    listTaxonomyComboGroups: () => {
+      throw new Error("not used");
+    },
+    getTaxonomyComboGroupById: () => {
+      throw new Error("not used");
+    },
+    getTaxonomyComboGroupByName: () => {
+      throw new Error("not used");
+    },
+    saveTaxonomyComboGroup: () => {
+      throw new Error("not used");
+    },
+    deleteTaxonomyComboGroup: () => {
+      throw new Error("not used");
+    },
+    getTaxonomyComboGroupIcon: () => {
+      throw new Error("not used");
+    },
+    setTaxonomyComboGroupIcon: () => {
+      throw new Error("not used");
+    },
     listDistinctFieldValues: () => {
       throw new Error("not used");
     },

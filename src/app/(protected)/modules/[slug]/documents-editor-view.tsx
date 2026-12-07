@@ -6,10 +6,12 @@ import { Button } from "@/components/button";
 import { notifyError, notifyResult, notifySuccess, notifyWarning } from "@/components/toast-notify";
 import { BusyOverlay } from "@/components/busy-overlay";
 import { FileUploaderZone, type AttachedFile } from "@/components/file-uploader-zone";
+import { TaxonomyComboPicker } from "@/components/taxonomy-combo-picker";
 import { TokenPicker } from "@/components/token-picker";
 // From the leaf modules, not the barrel: see the note in documents-main-view.tsx —
 // the barrel re-exports the file store, which imports `node:fs/promises`. `prefill.ts`
 // itself imports only types and the schema, so reaching it directly is safe.
+import { applyDocumentCombo, type DocumentTaxonomyCombo } from "@/lib/documents/combos";
 import {
   applyPrefillTemplate,
   formStateToPrefillValues,
@@ -27,6 +29,7 @@ import {
   removeAttachmentAction,
   updateDocumentAction,
 } from "./documents-actions";
+import { documentComboGroupIconUrl } from "./documents-sections";
 
 // Documents → New / Edit. A full route rather than a modal: a document carries a
 // title, a description, two taxonomies and any number of files, which is more than a
@@ -47,6 +50,7 @@ export function DocumentsEditorView({
   maxFilesPerDocument,
   isFolderConfigured,
   prefillTemplates = [],
+  combos = [],
 }: {
   /** Absent when filing a new document. */
   document?: Document;
@@ -65,6 +69,8 @@ export function DocumentsEditorView({
    * invite a filer to half-overwrite something they filed months ago.
    */
   prefillTemplates?: DocumentPrefillTemplate[];
+  /** Saved taxonomy combos (migration 0199), on New and Edit alike. */
+  combos?: DocumentTaxonomyCombo[];
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -129,6 +135,20 @@ export function DocumentsEditorView({
     setDescription(filled.description);
     setChosenCategories(filled.categories);
     setChosenTags(filled.tags);
+  }
+
+  const [isComboPickerOpen, setIsComboPickerOpen] = useState(false);
+
+  /**
+   * Applies a combo by the library's rule: REPLACE both lists, straight away and without
+   * asking (Min, 2026-12-06) — nothing is saved until Save, so a wrong pick is undone by
+   * picking again or leaving the form.
+   */
+  function pickCombo(combo: DocumentTaxonomyCombo) {
+    const next = applyDocumentCombo(combo);
+    setChosenCategories(next.categories);
+    setChosenTags(next.tags);
+    setIsComboPickerOpen(false);
   }
 
   const attachedFiles: AttachedFile[] = attached.map((file) => ({
@@ -337,6 +357,20 @@ export function DocumentsEditorView({
               picker — a create `<input>` beside a "Pick existing…" `<select>` — which
               was two controls to squeeze into one column and gave a typo its own
               silent new category. */}
+          {/* Above the two fields it rewrites. Hidden when there are no combos — Meta Data
+              is where they are made. Unlike a template, offered on Edit too (migration
+              0199): replacing both lists is exactly how a mis-filed document is fixed. */}
+          {combos.length > 0 && (
+            <div className="flex flex-col items-start gap-1">
+              <Button size="sm" variant="secondary" onClick={() => setIsComboPickerOpen(true)}>
+                Prefill Category/Tags Combo
+              </Button>
+              <span className="text-xs text-muted">
+                Replaces both fields with a saved combo. Unlike a prefill template, this overwrites what is there.
+              </span>
+            </div>
+          )}
+
           <TokenPicker
             label="Categories"
             hint="What kind of document this is."
@@ -433,6 +467,15 @@ export function DocumentsEditorView({
         </Button>
       </div>
 
+      {isComboPickerOpen && (
+        <TaxonomyComboPicker
+          combos={combos}
+          onPick={pickCombo}
+          onClose={() => setIsComboPickerOpen(false)}
+          groupIconUrl={documentComboGroupIconUrl}
+          recordNoun="document"
+        />
+      )}
       <BusyOverlay
         isBusy={busyMessage !== undefined}
         message={busyMessage ?? ""}

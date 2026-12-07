@@ -7,12 +7,14 @@ import { Button } from "@/components/button";
 import { CollapsibleCard } from "@/components/collapsible-card";
 import { FileDropzone } from "@/components/file-dropzone";
 import { notifyResult, notifySuccess, notifyWarning } from "@/components/toast-notify";
+import { TaxonomyComboPicker } from "@/components/taxonomy-combo-picker";
 import { TokenPicker } from "@/components/token-picker";
 import { TreeIcon } from "@/components/tree-icons";
 import { IMAGE_UPLOAD_MIME_TYPES, type ImageUploadInput } from "@/lib/shared/image-upload";
 import { formatBytes } from "@/lib/system-info/format-bytes";
 import { videoStreamUrl } from "@/lib/video/stream";
 // Pure leaves, not the barrel — see the note in video-library-main-view.tsx.
+import { applyVideoCombo, type VideoTaxonomyCombo } from "@/lib/video-library/combos";
 import { applyVideoPrefillTemplate, type VideoPrefillTemplate } from "@/lib/video-library/prefill";
 import {
   VIDEO_LANGUAGES,
@@ -45,7 +47,7 @@ import {
 } from "./video-library-actions";
 import { VideoLibraryAlbumDialog } from "./video-library-album-dialog";
 import { NewPartsPanel, VideoPartsPanel } from "./video-library-parts-panel";
-import { videoLibraryEditHref, videoLibrarySectionHref } from "./video-library-sections";
+import { videoComboGroupIconUrl, videoLibraryEditHref, videoLibrarySectionHref } from "./video-library-sections";
 
 // The Video Library's form, in two modes:
 //
@@ -120,6 +122,7 @@ export function VideoLibraryEditorView({
   libraryFolder,
   categories,
   tags,
+  combos = [],
 }: {
   /** New mode: what the server worked out about the intake file(s). */
   prefill?: IntakePrefill;
@@ -142,6 +145,8 @@ export function VideoLibraryEditorView({
   libraryFolder: string;
   categories: VideoTaxonomyItem[];
   tags: VideoTaxonomyItem[];
+  /** Saved taxonomy combos (migration 0198), for the "Prefill Category/Tags Combo" button. */
+  combos?: VideoTaxonomyCombo[];
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -162,6 +167,7 @@ export function VideoLibraryEditorView({
   const [busyMessage, setBusyMessage] = useState<string>();
 
   const [templateId, setTemplateId] = useState("");
+  const [isComboPickerOpen, setIsComboPickerOpen] = useState(false);
   // New mode: pictures chosen before the video exists, saved right after it is filed.
   const [pendingThumbnail, setPendingThumbnail] = useState<ImageUploadInput>();
   const [pendingScreenshots, setPendingScreenshots] = useState<ImageUploadInput[]>([]);
@@ -239,6 +245,18 @@ export function VideoLibraryEditorView({
     setLanguage(next.language);
     setIsVr(next.isVr);
     setHasCaptions(next.hasCaptions);
+  }
+
+  /**
+   * Applies a combo by the library's rule: REPLACE both lists, straight away and without
+   * asking (Min, 2026-12-06) — nothing is saved until Save, so a wrong pick is undone by
+   * picking again or leaving the form.
+   */
+  function pickCombo(combo: VideoTaxonomyCombo) {
+    const next = applyVideoCombo(combo);
+    setChosenCategories(next.categories);
+    setChosenTags(next.tags);
+    setIsComboPickerOpen(false);
   }
 
   function save() {
@@ -399,6 +417,19 @@ export function VideoLibraryEditorView({
             </label>
           </div>
 
+          {/* Above the two fields it rewrites. Hidden when there are no combos — Meta Data
+              is where they are made. On File a video and on Edit alike. */}
+          {combos.length > 0 && (
+            <div className="flex flex-col items-start gap-1">
+              <Button size="sm" variant="secondary" onClick={() => setIsComboPickerOpen(true)}>
+                Prefill Category/Tags Combo
+              </Button>
+              <span className="text-xs text-muted">
+                Replaces both fields with a saved combo. Unlike a prefill template, this overwrites what is there.
+              </span>
+            </div>
+          )}
+
           <TokenPicker
             label="Categories"
             hint="What kind of video this is."
@@ -484,6 +515,15 @@ export function VideoLibraryEditorView({
         </Button>
       </div>
 
+      {isComboPickerOpen && (
+        <TaxonomyComboPicker
+          combos={combos}
+          onPick={pickCombo}
+          onClose={() => setIsComboPickerOpen(false)}
+          groupIconUrl={videoComboGroupIconUrl}
+          recordNoun="video"
+        />
+      )}
       <BusyOverlay isBusy={busyMessage !== undefined} message={busyMessage ?? ""} progress="indeterminate" />
     </div>
   );

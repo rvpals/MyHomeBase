@@ -7,6 +7,7 @@
 // clips-sections.ts, household-sections.ts and journal-sections.ts.
 
 import type { TreeIconConcept } from "@/lib/icons/tree-icon-names";
+import type { TaxonomyComboGroupRef } from "@/lib/shared/taxonomy-combos";
 
 /**
  * `configuration` is last on purpose — the usual "settings at the bottom" place,
@@ -182,4 +183,10 @@ export function documentsSectionHref(section: DocumentsSection): string {
  */
 export function documentsEditorHref(documentId?: number): string {
   return documentId === undefined ? `${BASE_PATH}/new` : `${BASE_PATH}/edit?edit=${documentId}`;
+}
+
+/** Where a combo group's icon is served from (migration 0199), or undefined when it has none. */
+export function documentComboGroupIconUrl(group: TaxonomyComboGroupRef): string | undefined {
+  if (!group.iconMimeType) return undefined;
+  return `/api/documents/combo-groups/${group.id}/icon?v=${encodeURIComponent(group.updatedAt)}`;
 }

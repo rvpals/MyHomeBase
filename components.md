@@ -149,6 +149,9 @@ belongs in `src/components/` as usual.
 | [`InsightCard`](#insightcard) | **One ranked plain-English finding** — info / warning / alert, with a drill-down link | [src/components/insight-card.tsx](src/components/insight-card.tsx) | yes |
 | [`TaxonomyIcon`](#taxonomyicon) | **A tag/category/vendor's uploaded icon** — plus `TaxonomyChip` and `TaxonomyChipRow` for the labelled forms | [src/components/taxonomy-icon.tsx](src/components/taxonomy-icon.tsx) | no |
 | [`TaxonomyManager`](#taxonomymanager) | **A module's managed category or tag list** — add, delete, and optionally rename, per-row icons and usage counts | [src/components/taxonomy-manager.tsx](src/components/taxonomy-manager.tsx) | yes |
+| [`TaxonomyComboManager`](#taxonomycombomanager) | **A module's saved category + tag combos** — groups with icons, the combo list, edit and add | [src/components/taxonomy-combo-manager.tsx](src/components/taxonomy-combo-manager.tsx) | yes |
+| [`TaxonomyComboPicker`](#taxonomycombopicker) | **Pick a saved combo** to replace a record's categories and tags — group tiles, then combos, with search | [src/components/taxonomy-combo-picker.tsx](src/components/taxonomy-combo-picker.tsx) | yes |
+| [`ComboGroupTile`](#combogrouptile) | A combo group's square tile — its icon, or its initial | [src/components/combo-group-tile.tsx](src/components/combo-group-tile.tsx) | yes |
 | [`JournalViewer`](#journalviewer) | Full detail sheet for one journal entry | [src/components/journal-viewer.tsx](src/components/journal-viewer.tsx) | yes |
 | [`EncryptionPrompt`](#encryptionprompt) | **Password prompt for an encrypted journal entry** — unlock, encrypt, or confirm-before-decrypting | [src/components/encryption-prompt.tsx](src/components/encryption-prompt.tsx) | yes |
 | [`EntryEncryptionExplainer`](#entryencryptionexplainer) | **The one account of how entry encryption works** — prose, rendered in three places | [src/components/entry-encryption-explainer.tsx](src/components/entry-encryption-explainer.tsx) | no |
@@ -4315,8 +4318,7 @@ value lives in the chips.
 **Used by:** the journal's Categories and Tags fields, in the one entry form for creating and editing,
 [journal-entry-editor.tsx](src/app/(protected)/modules/[slug]/journal-entry-editor.tsx)
 (both now inside a *Categories & Tags* group box) and in the combo editor those
-two fields' saved pairings are built in,
-[journal-taxonomy-combos-view.tsx](src/app/(protected)/modules/[slug]/journal-taxonomy-combos-view.tsx)
+two fields' saved pairings are built in, [`TaxonomyComboManager`](#taxonomycombomanager)
 — deliberately the same control in both, so building a combo feels like tagging an entry;
 and the Documents library's New / Edit document screen
 [documents-editor-view.tsx](src/app/(protected)/modules/[slug]/documents-editor-view.tsx),
@@ -4773,6 +4775,111 @@ this once per list.
 3 clips, which will lose it"). Every action refreshes the route on success and toasts
 either way. **Not used by Journal**, whose `TaxonomyList` lives inside its statistics view
 and does a different job.
+
+## TaxonomyComboManager
+
+**Source:** [src/components/taxonomy-combo-manager.tsx](src/components/taxonomy-combo-manager.tsx)
+· **Used by:** My Journal, Video Library and Documents → Meta Data → *Prefill Tags &
+Category Combo* tab ([journal-taxonomy-view.tsx](src/app/(protected)/modules/[slug]/journal-taxonomy-view.tsx),
+[video-library-metadata-view.tsx](src/app/(protected)/modules/[slug]/video-library-metadata-view.tsx),
+[documents-metadata-view.tsx](src/app/(protected)/modules/[slug]/documents-metadata-view.tsx)).
+
+A module's saved **taxonomy combos** — named sets of categories *and* tags — and the
+optional **groups** they gather into: a Groups card (each group with an uploadable icon,
+edit, delete — deleting moves its combos to Ungrouped), the combos listed under group
+headings, an edit card, and an always-open *Add New Combo* card. The two chip pickers are
+[`TokenPicker`](#tokenpicker), the same control the record form uses. Extracted on
+2026-12-06 from three near-identical per-module copies.
+
+Every write goes through the `actions` the module passes — its **own server actions**,
+each authorising against its own slug — so the component holds no access rule. The data
+types and rules are `@/lib/shared/taxonomy-combos`; Journal's own lib types have the same
+shape and are passed as-is.
+
+```tsx
+const COMBO_ACTIONS: TaxonomyComboManagerActions = {
+  saveCombo: saveVideoComboAction,
+  deleteCombo: deleteVideoComboAction,
+  saveGroup: saveVideoComboGroupAction,
+  deleteGroup: deleteVideoComboGroupAction,
+  saveGroupIcon: saveVideoComboGroupIconAction,
+  clearGroupIcon: clearVideoComboGroupIconAction,
+};
+
+<TaxonomyComboManager
+  combos={combos}
+  groups={comboGroups}
+  categoryOptions={categories.map((item) => item.name)}
+  tagOptions={tags.map((item) => item.name)}
+  actions={COMBO_ACTIONS}
+  groupIconUrl={videoComboGroupIconUrl}
+  recordNoun="video"
+  examples={{ group: "Travel", combo: "Beach trip" }}
+/>
+```
+
+| Prop | Type | Notes |
+|---|---|---|
+| `combos` | `TaxonomyCombo[]` | Every combo, each carrying its group. |
+| `groups` | `TaxonomyComboGroup[]` | Every group, **empty ones included**, so an empty group can be filled. |
+| `categoryOptions` / `tagOptions` | `string[]` | The module's names, for the chip pickers. |
+| `actions` | `TaxonomyComboManagerActions` | Six server actions. `saveGroup` must return the group's `id` — the icon uploads after it. |
+| `groupIconUrl` | `(group) => string \| undefined` | The module's icon route, with a `?v=` cache-buster. |
+| `recordNoun` | `string` | "entry", "video", "document" — used in the helper text. |
+| `examples` | `{ group; combo }` | Placeholder examples in the module's vocabulary. |
+| `introNote?` | `ReactNode` | A module-specific sentence for the opening paragraph. |
+| `className?` | `string` | Merged onto the wrapper. |
+
+Narrow: every two-column grid drops to one below `sm`, and the icon tile stacks above its
+dropzone. Each write refreshes the route on success.
+
+## TaxonomyComboPicker
+
+**Source:** [src/components/taxonomy-combo-picker.tsx](src/components/taxonomy-combo-picker.tsx)
+· **Used by:** the *Prefill Category/Tags Combo* button in My Journal's entry editors
+([journal-entry-editor-parts.tsx](src/app/(protected)/modules/[slug]/journal-entry-editor-parts.tsx)),
+the Video Library editor ([video-library-editor-view.tsx](src/app/(protected)/modules/[slug]/video-library-editor-view.tsx))
+and the Documents editor ([documents-editor-view.tsx](src/app/(protected)/modules/[slug]/documents-editor-view.tsx)).
+
+A `Modal` over the saved combos: **group tiles first**, then the open group's combos;
+typing searches every combo in every group (names, groups, categories and tags). With
+every combo Ungrouped it skips the tiles and lists flat. It only reports the pick — the
+caller applies it, which by the shared rule `applyTaxonomyCombo` **replaces** both lists,
+**without asking first** (Min, 2026-12-06), and closes the dialog.
+
+```tsx
+<TaxonomyComboPicker
+  combos={combos}
+  onPick={(combo) => { const next = applyVideoCombo(combo); /* set both lists */ }}
+  onClose={() => setIsComboPickerOpen(false)}
+  groupIconUrl={videoComboGroupIconUrl}
+  recordNoun="video"
+/>
+```
+
+| Prop | Type | Notes |
+|---|---|---|
+| `combos` | `T extends TaxonomyCombo` `[]` | Generic, so `onPick` hands back the caller's own type. |
+| `onPick` | `(combo: T) => void` | The dialog does not close itself. |
+| `onClose` | `() => void` | Cancel / Escape / backdrop. |
+| `groupIconUrl` | `(group) => string \| undefined` | The module's icon route. |
+| `recordNoun` | `string` | In the description: "replaces this video's categories and tags". |
+| `className?` | `string` | Merged onto the dialog body. |
+
+Narrow: the tile grid drops to two columns below 1024px, and both lists scroll inside the
+dialog so Cancel stays on screen.
+
+## ComboGroupTile
+
+**Source:** [src/components/combo-group-tile.tsx](src/components/combo-group-tile.tsx)
+· **Used by:** [`TaxonomyComboPicker`](#taxonomycombopicker) and
+[`TaxonomyComboManager`](#taxonomycombomanager).
+
+A group's square tile: the uploaded icon, or the group's initial on a brass tile when it
+has none — never blank. `group: null` is Ungrouped, which shows a dash. Decorative
+(`aria-hidden`); the caller labels it. Props: `group`, `iconUrl?`, `pendingUrl?` (an
+object URL for a chosen file not yet uploaded, shown in its place), `className?` (size —
+defaults to `h-10 w-10`). User-uploaded art, so **not** an icon slot.
 
 ## TaxonomyIcon
 

@@ -77,10 +77,12 @@ import { clipsCommand } from "./clips";
 import { codeLibraryCommand } from "./code-library";
 import { documentsBackfillHashesCommand } from "./documents-backfill-hashes";
 import { documentsDuplicatesCommand } from "./documents-duplicates";
+import { documentsCombosCommand } from "./documents-combos";
 import { documentsTemplatesCommand } from "./documents-templates";
 import { documentsIndexTextCommand } from "./documents-index-text";
 import { listDocumentsCommand } from "./list-documents";
 import { videoLibraryCommand } from "./video-library";
+import { videoLibraryCombosCommand } from "./video-library-combos";
 import { todoCommand } from "./todo";
 import { taxLotsCommand } from "./tax-lots";
 import { tbillsCommand } from "./t-bills";
@@ -160,9 +162,11 @@ const commands: Record<string, Command> = {
   "code-library": codeLibraryCommand,
   "list-documents": listDocumentsCommand,
   "video-library": videoLibraryCommand,
+  "video-library-combos": videoLibraryCombosCommand,
   "documents-backfill-hashes": documentsBackfillHashesCommand,
   "documents-duplicates": documentsDuplicatesCommand,
   "documents-templates": documentsTemplatesCommand,
+  "documents-combos": documentsCombosCommand,
   "documents-index-text": documentsIndexTextCommand,
   todo: todoCommand,
   "take-attendance": takeAttendanceCommand,

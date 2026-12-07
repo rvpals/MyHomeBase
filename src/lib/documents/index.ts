@@ -97,6 +97,41 @@ export type {
 
 export { SqliteDocumentsRepository } from "./repository";
 
+// Taxonomy combos (migration 0199): the editor's "Prefill Category/Tags Combo".
+export {
+  MAX_DOCUMENT_COMBO_GROUP_ICON_BYTES,
+  UNGROUPED_DOCUMENT_COMBO_LABEL,
+  applyDocumentCombo,
+  describeDocumentCombo,
+  documentComboPickerNeedsGroupStep,
+  groupDocumentCombos,
+  parseStoredComboNames,
+  saveDocumentComboGroupSchema,
+  saveDocumentComboSchema,
+  searchDocumentCombos,
+  withoutComboName,
+  type DocumentComboGroup,
+  type DocumentComboGroupRef,
+  type DocumentComboSection,
+  type DocumentTaxonomyCombo,
+  type SaveDocumentComboGroupInput,
+  type SaveDocumentComboInput,
+} from "./combos";
+
+export {
+  clearDocumentComboGroupIcon,
+  deleteDocumentCombo,
+  deleteDocumentComboGroup,
+  getDocumentComboByName,
+  getDocumentComboGroupByName,
+  getDocumentComboGroupIcon,
+  listDocumentComboGroups,
+  listDocumentCombos,
+  saveDocumentCombo,
+  saveDocumentComboGroup,
+  setDocumentComboGroupIcon,
+} from "./taxonomy-combos";
+
 export {
   MAX_DOCUMENT_ICON_BYTES,
   addAttachment,

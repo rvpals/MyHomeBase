@@ -93,38 +93,6 @@ export function journalComboGroupIconUrl(
 }
 
 /**
- * A combo group's icon tile (migration 0197): the uploaded image, or the group's
- * initial when it has none — so a tile is never blank. `name` is null for the
- * Ungrouped bucket, which shows a dash. Decorative; the caller labels it.
- */
-export function ComboGroupIconTile({
-  group,
-  pendingUrl,
-  className = "h-10 w-10",
-}: {
-  group: JournalTaxonomyComboGroupRef | null;
-  /** An object URL for a chosen-but-not-uploaded file, shown in its place. */
-  pendingUrl?: string;
-  className?: string;
-}) {
-  const url = pendingUrl ?? (group ? journalComboGroupIconUrl(group) : undefined);
-  if (url) {
-    return (
-      // eslint-disable-next-line @next/next/no-img-element -- icon bytes are served from our own DB-backed route, not a static asset next/image can optimize.
-      <img src={url} alt="" aria-hidden className={`${className} shrink-0 rounded-lg border border-line object-cover`} />
-    );
-  }
-  return (
-    <span
-      aria-hidden
-      className={`${className} flex shrink-0 items-center justify-center rounded-lg border border-line bg-brass-soft font-semibold text-brass-dark`}
-    >
-      {group ? group.name.trim().charAt(0).toUpperCase() : "–"}
-    </span>
-  );
-}
-
-/**
  * Where a category's or tag's icon is served from, or undefined when it has
  * none. Bytes come from a route, not the page payload; `updatedAt` busts the
  * cache when the icon is replaced. The name is the key, so it's URL-encoded.
