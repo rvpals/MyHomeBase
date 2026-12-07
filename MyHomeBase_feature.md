@@ -283,7 +283,10 @@ for existing entries.
 
 - **CSV Import** — idempotent, with an overwrite mode that shows the plan before it writes.
 - **Calendar Import** — a Google or Outlook `.ics` becomes journal entries, with review
-  before import and duplicate handling.
+  before import and duplicate handling. Remembers the latest event any import wrote and
+  starts the next import's From date a week before it (CLI: `--since-last`). Or skip the
+  export: paste the calendar's Google *secret iCal address* and the server fetches it
+  directly (pasted each time, never saved; CLI: `--url`).
 
 ### Data management
 

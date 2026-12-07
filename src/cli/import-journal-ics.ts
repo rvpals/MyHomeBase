@@ -3,9 +3,13 @@ import {
   applyIcsReviewDecision,
   buildIcsImportReview,
   emptyIcsFilter,
+  fetchCalendarFeed,
+  getIcsImportMark,
   importIcsEvents,
   planIcsImport,
   readIcsFile,
+  recordIcsImportMark,
+  suggestIcsFromDate,
 } from "@/lib/journal";
 import { deps } from "@/lib/wiring";
 import { parseFlags } from "./parse-flags";
@@ -18,13 +22,17 @@ import { parseFlags } from "./parse-flags";
 export async function importJournalIcsCommand(args: string[]): Promise<void> {
   const flags = parseFlags(args);
   const filePath = flags.file;
+  // Google's secret iCal address, in place of --file. Used for one fetch and not
+  // stored -- but it lands in shell history, so prefer --file on a shared machine.
+  const feedUrl = flags.url;
 
-  if (!filePath) {
+  if (!filePath === !feedUrl) {
     console.error(
-      "Usage: import-journal-ics --file <path.ics> [--from YYYY-MM-DD] [--to YYYY-MM-DD] "
+      "Usage: import-journal-ics (--file <path.ics> | --url <secret iCal address>) "
+        + "[--from YYYY-MM-DD] [--to YYYY-MM-DD] "
         + "[--contains <text>] [--excludes <text>] [--no-all-day] [--require-title] "
         + "[--categories <a,b>] [--tags <a,b>] [--place <name>] [--note <text>] "
-        + "[--replace] [--review] [--skip-dates <YYYY-MM-DD,...>] [--dry-run]",
+        + "[--replace] [--review] [--skip-dates <YYYY-MM-DD,...>] [--since-last] [--dry-run]",
     );
     process.exitCode = 1;
     return;
@@ -40,11 +48,26 @@ export async function importJournalIcsCommand(args: string[]): Promise<void> {
   }
 
   try {
-    const fileText = readFileSync(filePath, "utf8");
+    // Either way the same .ics text reaches readIcsFile, as on the web screen.
+    const fileText = feedUrl
+      ? await fetchCalendarFeed(deps.calendarFeedClient, feedUrl)
+      : readFileSync(filePath as string, "utf8");
+
+    // --since-last starts where the web screen does: a week before the latest
+    // event any import recorded (sys_app_state, 0200). An explicit --from wins.
+    const lastImportedEventDate = getIcsImportMark(deps.appStateRepo);
+    const sinceLastFrom = "since-last" in flags ? suggestIcsFromDate(lastImportedEventDate) : "";
+    if ("since-last" in flags && flags.from === undefined) {
+      console.log(
+        lastImportedEventDate
+          ? `Last imported event: ${lastImportedEventDate}; reading from ${sinceLastFrom}.`
+          : "No import recorded yet; reading the whole file.",
+      );
+    }
 
     const filter = {
       ...emptyIcsFilter(),
-      fromDate: flags.from ?? "",
+      fromDate: flags.from ?? sinceLastFrom,
       toDate: flags.to ?? "",
       summaryContains: flags.contains ?? "",
       summaryExcludes: flags.excludes ?? "",
@@ -180,6 +203,9 @@ export async function importJournalIcsCommand(args: string[]): Promise<void> {
     for (const result of summary.results) {
       if (result.status === "skipped") console.log(`  Event ${result.rowNumber}: ${result.reason}`);
     }
+
+    const mark = recordIcsImportMark(deps.appStateRepo, events, summary);
+    if (mark) console.log(`Last imported event is now ${mark}.`);
   } catch (error) {
     console.error(error instanceof Error ? error.message : "Failed to import journal .ics.");
     process.exitCode = 1;

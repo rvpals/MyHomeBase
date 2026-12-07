@@ -22,7 +22,8 @@ const GROUPS: TableReferenceGroup[] = [
     tables: [
       ["sys_modules", "The module registry behind the nav rail and home carousel — slug, names, description, sequence, visibility, icon and carousel image."],
       ["sys_app_settings", "Application-wide key/value settings shared by every user (application name, colour theme, icon set, startup message, home widgets)."],
-      ["sys_module_settings", "Per-module settings shared by all users, one row per module and key — the Stocks auto-refresh interval, the music scan extensions, and so on."],
+      ["sys_app_state", "Facts the application records about itself, one row per namespaced key (migrations/0200) — e.g. `journal.ics.last_event_date`, the latest calendar event any import wrote. Not settings: written one key at a time, never reset, no edit screen."],
+      ["sys_module_settings","Per-module settings shared by all users, one row per module and key — the Stocks auto-refresh interval, the music scan extensions, and so on."],
       ["sys_user_preferences", "Per-user preferences, one row per user and key — favourite module, whether to open it at startup."],
       ["sys_calculator_history", "The Floating Calculator's tape: one row per completed calculation, per person, capped at the newest 50 each. The result is stored as the formatted string that was displayed, not as a number."],
       ["sys_users", "User accounts: username, full name, password hash, role, disabled flag, Google email and avatar."],

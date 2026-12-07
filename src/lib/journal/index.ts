@@ -402,6 +402,16 @@ export type {
 // Calendar (.ics) import — the Calendar Import section. `ics-parse` is a pure
 // format reader with no opinion about journals; `ics-import` is the use-case.
 export { parseIcsEvents, parseIcsDateTime, type IcsDateTime } from "./ics-parse";
+// Google's secret iCal address, pasted per fetch and never stored.
+export {
+  CALENDAR_FEED_MAX_BYTES,
+  CalendarFeedError,
+  CalendarFeedTooLargeError,
+  calendarFeedUrlSchema,
+  fetchCalendarFeed,
+  parseCalendarFeedUrl,
+} from "./ics-feed";
+export type { CalendarFeedClient, CalendarFeedResponse } from "./ports";
 export {
   ICS_SOURCE,
   emptyIcsFilter,
@@ -414,6 +424,16 @@ export {
   planIcsImport,
   readIcsFile,
 } from "./ics-import";
+
+// The calendar import's high-water mark, kept in sys_app_state (migration 0200).
+export {
+  ICS_FROM_DATE_OVERLAP_DAYS,
+  ICS_LAST_EVENT_DATE_KEY,
+  getIcsImportMark,
+  latestImportedEventDate,
+  recordIcsImportMark,
+  suggestIcsFromDate,
+} from "./ics-import-mark";
 
 // Reviewing the dates an import would land on, before it writes — the
 // `reviewBeforeCalendarImport` preference. See ./import-review.ts for why this

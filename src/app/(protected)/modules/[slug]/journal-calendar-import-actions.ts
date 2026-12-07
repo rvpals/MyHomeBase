@@ -5,6 +5,8 @@ import type { ImportSummary } from "@/lib/csv-import";
 import {
   applyIcsReviewDecision,
   buildIcsImportReview,
+  CalendarFeedError,
+  fetchCalendarFeed,
   getEntry,
   icsExcludedDatesSchema,
   icsImportFilterSchema,
@@ -13,6 +15,8 @@ import {
   importIcsEvents,
   planIcsImport,
   readIcsFile,
+  recordIcsImportMark,
+  suggestIcsFromDate,
   updateEntry,
   type IcsImportReview,
   type JournalEntry,
@@ -177,6 +181,35 @@ export async function readIcsFileAction(formData: FormData): Promise<ReadIcsResu
   }
 }
 
+export interface CalendarFeedResult extends ActionResult {
+  /** The feed's .ics text, for the screen to send on as if it were a chosen file. */
+  text?: string;
+}
+
+/**
+ * Fetches the calendar behind a pasted secret iCal address and returns its text.
+ *
+ * Returns the text rather than parsing it here: the screen wraps it as a `File`
+ * and sends it through `readIcsFileAction` and the rest exactly as an upload,
+ * so the preview, the review and the import all read **one** snapshot. Fetching
+ * again on each step would let the ticked indexes point at different events if
+ * the calendar changed in between.
+ *
+ * The address is used for this one request and not kept, logged or echoed.
+ * `fetchCalendarFeed` throws only `CalendarFeedError`, whose message is written
+ * to be shown and never contains the address.
+ */
+export async function fetchCalendarFeedAction(url: string): Promise<CalendarFeedResult> {
+  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  try {
+    return { ok: true, text: await fetchCalendarFeed(deps.calendarFeedClient, url) };
+  } catch (error) {
+    if (error instanceof CalendarFeedError) return { ok: false, error: error.message };
+    // Not expected; the error is logged without the address, which it never held.
+    return toErrorResult(error, "Failed to fetch the calendar.");
+  }
+}
+
 export interface IcsReviewResult extends ActionResult {
   review?: IcsImportReview;
 }
@@ -228,6 +261,10 @@ export interface IcsImportResult extends ActionResult {
   rows?: IcsPreviewRow[];
   /** How many ticked events the reader's review decision dropped. */
   excludedByReviewCount?: number;
+  /** The recorded latest imported event date after this run (sys_app_state, 0200). */
+  lastImportedEventDate?: string;
+  /** The From date the next import should start with — the mark minus the overlap. */
+  suggestedFromDate?: string;
 }
 
 /**
@@ -285,13 +322,29 @@ export async function runIcsImportAction(formData: FormData): Promise<IcsImportR
       selection && effectiveSelection ? selection.length - effectiveSelection.length : 0;
 
     const summary = importIcsEvents(deps.journalRepo, events, parsedPresets, effectiveSelection);
+    // Same `events` list the importer numbered its results against. A failure
+    // here must not report the import itself as failed -- the entries are
+    // already written -- so it is logged and the mark is simply left unknown.
+    let lastImportedEventDate: string | undefined;
+    try {
+      lastImportedEventDate = recordIcsImportMark(deps.appStateRepo, events, summary);
+    } catch (markError) {
+      console.error("[journal/calendar-import] could not record the import mark", markError);
+    }
     revalidatePath(JOURNAL_MODULE_PATH);
 
     // Re-plan against the just-written entries so the grid stops offering the
     // imported rows as new.
     const plan = planIcsImport(deps.journalRepo, events, parsedPresets);
 
-    return { ok: true, summary, rows: toPreviewRows(plan), excludedByReviewCount };
+    return {
+      ok: true,
+      summary,
+      rows: toPreviewRows(plan),
+      excludedByReviewCount,
+      lastImportedEventDate,
+      suggestedFromDate: suggestIcsFromDate(lastImportedEventDate),
+    };
   } catch (error) {
     return toErrorResult(error, "Failed to import the calendar events.");
   }

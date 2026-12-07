@@ -559,3 +559,24 @@ export interface JournalPersonRepository {
   /** The date of a live entry, or undefined when there is none at that id. */
   getEntryDate(entryId: number): string | undefined;
 }
+
+/** What one GET of a calendar feed came back with. */
+export interface CalendarFeedResponse {
+  status: number;
+  text: string;
+}
+
+/**
+ * Fetches a calendar feed (Google's secret iCal address) over HTTPS.
+ *
+ * A port so `fetchCalendarFeed` stays testable offline, like `LyricsClient`.
+ * The adapter must **not** follow redirects and must stop reading at
+ * `maxBytes`: the URL has already been checked against Google's host, and a
+ * redirect would take the request somewhere that check never saw.
+ *
+ * Throws `CalendarFeedTooLargeError` past `maxBytes`; any other throw is a
+ * network failure or timeout.
+ */
+export interface CalendarFeedClient {
+  get(url: string, limits: { timeoutMs: number; maxBytes: number }): Promise<CalendarFeedResponse>;
+}

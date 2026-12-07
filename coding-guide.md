@@ -11,7 +11,7 @@ module is obvious from the name alone. New tables must follow this.
 
 | Prefix | Module | Example tables |
 |---|---|---|
-| `sys_` | Platform — not a feature module | `sys_modules`, `sys_app_settings`, `sys_module_settings`, `sys_user_preferences`, `sys_users`, `sys_user_module_access`, `sys_sessions`, `sys_schema_migrations`, `sys_daily_quotes`, `sys_scheduled_runs`, `sys_dashboard_texture`, `sys_dashboard_textures`, `sys_module_texture`, `sys_fav_photo`, `sys_deployments`, `sys_auth_events`, `sys_site_visits`, `sys_ip_allowlist`, `sys_ip_blacklist`, `sys_messages`, `sys_saved_sql_queries`, `sys_locations`, `sys_location_categories`, `sys_location_tags`, `sys_location_category_links`, `sys_location_tag_links` |
+| `sys_` | Platform — not a feature module | `sys_modules`, `sys_app_settings`, `sys_app_state`, `sys_module_settings`, `sys_user_preferences`, `sys_users`, `sys_user_module_access`, `sys_sessions`, `sys_schema_migrations`, `sys_daily_quotes`, `sys_scheduled_runs`, `sys_dashboard_texture`, `sys_dashboard_textures`, `sys_module_texture`, `sys_fav_photo`, `sys_deployments`, `sys_auth_events`, `sys_site_visits`, `sys_ip_allowlist`, `sys_ip_blacklist`, `sys_messages`, `sys_saved_sql_queries`, `sys_locations`, `sys_location_categories`, `sys_location_tags`, `sys_location_category_links`, `sys_location_tag_links` |
 | `inv_` | Investments (brokerage accounts **and** per-stock tables — one prefix) | `inv_investment_accounts`, `inv_stock_positions`, `inv_stock_transactions`, `inv_stock_watch_lists`, `inv_stock_volatility_cache`, `inv_ticker_risk_cache`, `inv_ticker_logos`, `inv_index_logos`, `inv_daily_snapshots`, `inv_tax_lots`, `inv_tbill_purchases`, `inv_ticker_monitors` |
 | `csv_` | CSV Analysis (incl. user-generated per-entry tables from `buildTableName`) | `csv_analytics_entries`, `csv_chart_presets`, `csv_govee` |
 | `jrn_` | MyJournal | `jrn_entries`, `jrn_categories`, `jrn_tags`, `jrn_entry_categories`, `jrn_entry_tags`, `jrn_entry_locations`, `jrn_entry_images`, `jrn_saved_filters`, `jrn_reports`, `jrn_report_details` |
@@ -229,6 +229,22 @@ it is what the admin Application Configuration screen posts and blanking
 `application_name` there would leave the UI with no wordmark. A setting that is
 legitimately blankable gets its own schema and its own repository write
 (`setValue`, an upsert) rather than loosening the shared one for everything.
+
+### Settings vs state
+
+Three key/value tables, and they are not interchangeable:
+
+| Table | Holds | Can be wiped by |
+|---|---|---|
+| `sys_app_settings` | App-wide **choices** (theme, name, paths) | Admin → *Reset to defaults* (deletes every row, reinserts `DEFAULT_APP_SETTINGS`) |
+| `sys_module_settings` | Per-module **choices** | A module's settings screen saving through `saveModuleSettings`, which replaces the module's rows wholesale |
+| `sys_app_state` (0200) | **Facts the code records** — "the latest calendar event imported is 2026-11-30" | Nothing: written one key at a time, no reset, no seeds of defaults |
+
+If a person picks the value, it is a setting. If the code writes it as a by-product of
+doing something, it is state, and it goes in `sys_app_state` through `@/lib/app-state`
+(`getState`, `setState`, `clearState`, `advanceDateState`). Keys are namespaced
+`<area>.<thing>.<fact>` (enforced by `appStateKeySchema`) and, like icon slot ids, are
+permanent once a row exists. A missing key means "never recorded".
 
 ### Per-row images
 

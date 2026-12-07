@@ -64,6 +64,7 @@ import { SharpIconImageProcessor } from "./icons/image-processor";
 import { SqliteIconOverridesRepository } from "./icons/repository";
 import { SqliteJournalRepository } from "./journal/repository";
 import { SqliteJournalPersonRepository } from "./journal/person-repository";
+import { HttpCalendarFeedClient } from "./journal/http-calendar-feed-client";
 import { SqliteSavedLocationRepository as SqliteSysLocationRepository } from "./sys-locations/repository";
 import { SqliteJournalReportRepository } from "./journal-reports/repository";
 import { NodePhotoFileStore } from "./journal-photos/file-store";
@@ -90,6 +91,7 @@ import {
 } from "./music-magic/repository";
 import { SqliteScheduledRunRepository } from "./scheduled-jobs/repository";
 import { SqliteSettingsRepository } from "./settings/repository";
+import { SqliteAppStateRepository } from "./app-state/repository";
 import { SqliteSystemLogRepository, createSystemLogger } from "./system-log";
 import { withSystemLog } from "./scheduled-jobs/logged-repository";
 import { SqliteSavedQueryRepository, SqliteSqlExplorerRepository } from "./sql-explorer/repository";
@@ -245,6 +247,9 @@ const systemLogger = createSystemLogger({
 export const deps = {
   moduleRepo: new SqliteModuleRepository(db),
   settingsRepo: settingsRepoForLogger,
+  // Facts the app records about itself (migrations/0200) -- written one key at a
+  // time, never reset. Not settings; see coding-guide.md -> Settings vs state.
+  appStateRepo: new SqliteAppStateRepository(db),
   // The system log's storage (migrations/0167) -- reading and clearing, for the admin
   // screen and the CLI. Writing goes through `systemLogger` below instead.
   systemLogRepo,
@@ -296,6 +301,9 @@ export const deps = {
   // lazily imported — see the class comment for why that matters on the NAS.
   carouselImageProcessor: new SharpCarouselImageProcessor(),
   journalRepo: new SqliteJournalRepository(db),
+  // Calendar Import's "From Google Calendar" tab: one GET of the secret iCal
+  // address the reader pastes. Free, no key; the address is never stored.
+  calendarFeedClient: new HttpCalendarFeedClient(),
   // Journal persons and their entry links (migration 0189). Its own port: person
   // links are not part of the entry aggregate, so entry writes never touch it.
   journalPersonRepo: new SqliteJournalPersonRepository(db),

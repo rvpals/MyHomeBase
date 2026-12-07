@@ -1,5 +1,28 @@
 # Change History
 
+## 2026-12-07 — Journal Calendar Import: fetch from Google directly; next import starts where the last stopped
+
+**Migration `0200_create_app_state`** — new table `sys_app_state` (facts the app records
+about itself, not settings), backfilled with the calendar import's mark. No
+`DEFAULT_MODULES` change, no new dependency (Node's built-in `fetch`).
+
+- **From Google Calendar tab.** Step 1 of Calendar Import now has two tabs: *From a
+  file* (as before) and *From Google Calendar*, where you paste the calendar's **secret
+  iCal address** and press Fetch. A numbered how-to explains where to find it. The
+  address is used for that one fetch and never saved, logged or echoed back.
+- **The fetch is fenced:** `https://calendar.google.com` only, no redirects followed,
+  30 s timeout, 20 MB cap. The fetched text then goes through exactly the same preview,
+  review and import as an uploaded file — one snapshot for every step.
+- **The next import starts where the last stopped.** Every import records the latest
+  event date it imported or refreshed (`journal.ics.last_event_date`, only ever moving
+  forward), and the From date starts **7 days** before it. The migration backfills the
+  mark from the calendar entries already imported.
+- CLI: `import-journal-ics` takes `--url <secret address>` in place of `--file`, and
+  `--since-last` to start from the recorded mark (an explicit `--from` wins).
+- New reusable component **`StepsCard`** (numbered how-to), new `@/lib/app-state` with
+  its *Settings vs state* rule in `coding-guide.md`; `sys_app_state` is described in
+  Admin → SQL Explorer's table reference.
+
 ## 2026-12-07 — Video Library: files under a category folder; a category is required
 
 No migration, no `DEFAULT_MODULES` change, no new dependency.

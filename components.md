@@ -123,6 +123,7 @@ belongs in `src/components/` as usual.
 | [`PersonHeadshot`](#personheadshot) | A **journal person's** headshot, or a two-initials circle | [src/components/person-headshot.tsx](src/components/person-headshot.tsx) | no |
 | [`TickerLogo`](#tickerlogo) | A stock/ETF logo, or a monogram fallback | [src/components/ticker-logo.tsx](src/components/ticker-logo.tsx) | yes |
 | [`FileDropzone`](#filedropzone) | Drag-and-drop file picker — **one** file | [src/components/file-dropzone.tsx](src/components/file-dropzone.tsx) | yes |
+| [`StepsCard`](#stepscard) | **Numbered how-to** — steps the reader does elsewhere, then returns | [src/components/steps-card.tsx](src/components/steps-card.tsx) | no |
 | [`MultiFileDropzone`](#multifiledropzone) | **Several files at once** — drop zone plus the chosen list, each removable | [src/components/multi-file-dropzone.tsx](src/components/multi-file-dropzone.tsx) | yes |
 | [`FileUploaderZone`](#fileuploaderzone) | **An attachment editor** — the files a record already holds, above a dropzone for new ones | [src/components/file-uploader-zone.tsx](src/components/file-uploader-zone.tsx) | yes |
 | [`CsvMappingTable`](#csvmappingtable) | Map a CSV's columns to target fields | [src/components/csv-mapping-table.tsx](src/components/csv-mapping-table.tsx) | yes |
@@ -3859,6 +3860,41 @@ MyJournal import [journal-import-view.tsx](src/app/(protected)/modules/[slug]/jo
 
 **Notes:** hands you a raw `File` and never reads it — the caller decides how
 (`FileReader.readAsText`, upload, etc.).
+
+---
+
+## StepsCard
+
+A numbered how-to: the steps a reader follows somewhere else (another app's settings, a
+device) before coming back to finish on this screen. A calm card (hairline border, no
+hover), each step behind a brass-soft number chip.
+
+- **Source:** [src/components/steps-card.tsx](src/components/steps-card.tsx)
+- **Import:** `import { StepsCard } from "@/components/steps-card";`
+- **Client component:** no
+
+| Prop | Type | Notes |
+|------|------|-------|
+| `steps` | `ReactNode[]` | In order. Each may hold inline markup (bold, a code span, a link). |
+| `title?` | `ReactNode` | Heading above the steps. |
+| `note?` | `ReactNode` | A caution or a "why" under the steps, in muted text. |
+| `className?` | `string` | |
+
+```tsx
+<StepsCard
+  title="Get the calendar's secret address"
+  steps={[<>Open <b>Google Calendar</b> → Settings and sharing.</>, <>Paste it below.</>]}
+  note="Anyone with this address can read the calendar."
+/>
+```
+
+**Used by:** Journal → Calendar Import, *From Google Calendar* tab
+[journal-calendar-import-view.tsx](src/app/(protected)/modules/[slug]/journal-calendar-import-view.tsx).
+
+**Notes:** for instructions that *must* be read, not a tip. A tip parked beside a
+feature is [`Comments`](#comments). Phone: unchanged in shape (one column already);
+padding steps down via `max-lg:`. Long unbroken text such as a URL wraps
+(`overflow-wrap:anywhere`).
 
 ---
 

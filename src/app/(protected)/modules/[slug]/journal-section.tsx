@@ -15,6 +15,8 @@ import {
   countEntriesPerSavedLocation,
   hasLinkedEntries,
   getEntry,
+  getIcsImportMark,
+  suggestIcsFromDate,
   listCategories,
   listEntries,
   listEnabledPrefillTemplates,
@@ -425,11 +427,16 @@ function SectionBody({
           ? listModuleSettingsFor(deps.moduleSettingsRepo, calendarImportModule.id)
           : [],
       );
+      // Where the last import stopped (sys_app_state, 0200), and the From date
+      // the screen starts with because of it.
+      const lastImportedEventDate = getIcsImportMark(deps.appStateRepo);
       return (
         <JournalCalendarImportView
           categories={listCategories(deps.journalRepo)}
           tags={listTags(deps.journalRepo)}
           reviewBeforeImport={calendarImportPreferences.reviewBeforeCalendarImport}
+          lastImportedEventDate={lastImportedEventDate}
+          suggestedFromDate={suggestIcsFromDate(lastImportedEventDate)}
         />
       );
     }

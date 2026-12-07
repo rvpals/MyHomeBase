@@ -8,9 +8,12 @@ import { Comments } from "@/components/comments";
 import { DataGrid, type DataGridColumn } from "@/components/data-grid";
 import { Modal } from "@/components/modal";
 import { Progress3D } from "@/components/progress-3d";
+import { StepsCard } from "@/components/steps-card";
+import { Tabs } from "@/components/tabs";
 import { TokenPicker } from "@/components/token-picker";
 import {
   ENCRYPTED_TITLE_PLACEHOLDER,
+  ICS_FROM_DATE_OVERLAP_DAYS,
   excerptContent,
   icsReviewIndexesForDates,
 } from "@/lib/journal";
@@ -25,6 +28,7 @@ import type {
   JournalTag,
 } from "@/lib/journal";
 import {
+  fetchCalendarFeedAction,
   getIcsReviewEntryAction,
   quickUpdateIcsReviewEntryAction,
   readIcsFileAction,
@@ -102,6 +106,13 @@ export interface JournalCalendarImportViewProps {
    * write into, so a date can be dropped from the run.
    */
   reviewBeforeImport: boolean;
+  /**
+   * The latest event date any import has written or refreshed (sys_app_state,
+   * 0200), or undefined if none has been recorded.
+   */
+  lastImportedEventDate?: string;
+  /** The From date to start with — the mark minus the overlap, or `""`. */
+  suggestedFromDate?: string;
 }
 
 /**
@@ -164,6 +175,8 @@ export function JournalCalendarImportView({
   categories,
   tags,
   reviewBeforeImport,
+  lastImportedEventDate: initialLastImportedEventDate,
+  suggestedFromDate = "",
 }: JournalCalendarImportViewProps) {
   const router = useRouter();
 
@@ -181,6 +194,13 @@ export function JournalCalendarImportView({
   const [isDraggingOver, setIsDraggingOver] = useState(false);
   /** The chosen file itself, re-sent on import as a FormData blob. */
   const [file, setFile] = useState<File | undefined>(undefined);
+  /**
+   * The pasted secret iCal address. Held only until a fetch succeeds, then
+   * cleared: it is a credential, and nothing on this screen needs it afterwards
+   * because the fetched text becomes `file` and every later step uses that.
+   */
+  const [feedUrl, setFeedUrl] = useState("");
+  const [isFeedUrlShown, setIsFeedUrlShown] = useState(false);
   const [calendarName, setCalendarName] = useState("");
   const [totalCount, setTotalCount] = useState(0);
   const [matchedCount, setMatchedCount] = useState(0);
@@ -190,8 +210,15 @@ export function JournalCalendarImportView({
    *  server re-derives the same list the ticked indexes refer to. */
   const [appliedFilter, setAppliedFilter] = useState<IcsImportFilter>({});
 
+  /** Where the last import stopped; updated from the action after each import. */
+  const [lastImportedEventDate, setLastImportedEventDate] = useState(
+    initialLastImportedEventDate,
+  );
+
   const [filter, setFilter] = useState<IcsImportFilter>({
-    fromDate: "",
+    // Starts a week before where the last import stopped, so a re-import skips
+    // the years already in the journal. The reader can change or clear it.
+    fromDate: suggestedFromDate,
     toDate: "",
     summaryContains: "",
     summaryExcludes: "",
@@ -385,6 +412,38 @@ export function JournalCalendarImportView({
   }
 
   /**
+   * Fetches the calendar behind the pasted secret address, then reads it exactly
+   * as a chosen file: the server returns the .ics text, it is wrapped as a `File`,
+   * and `readFile` takes over. From here on the screen can't tell the two apart,
+   * which is the point — one import path, one snapshot for preview and import.
+   */
+  async function fetchFeed() {
+    setIsBusy(true);
+    setError("");
+    setNotice("");
+    let fetched: File | undefined;
+    try {
+      const result = await fetchCalendarFeedAction(feedUrl);
+      if (!result.ok || result.text === undefined) {
+        setError(result.error ?? "Failed to fetch the calendar.");
+        return;
+      }
+      const fetchedAt = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      fetched = new File([result.text], `Google Calendar, fetched ${fetchedAt}`, {
+        type: "text/calendar",
+      });
+      setFeedUrl("");
+      setIsFeedUrlShown(false);
+    } catch {
+      setError("Fetching the calendar failed on the server. The reason is in the server log.");
+      return;
+    } finally {
+      setIsBusy(false);
+    }
+    if (fetched) await readFile(fetched, filter);
+  }
+
+  /**
    * Accepts a dropped file, refusing anything that isn't a calendar.
    *
    * The extension is checked rather than the MIME type: a `.ics` dropped from
@@ -457,6 +516,7 @@ export function JournalCalendarImportView({
       // The action hands back refreshed rows, so the grid stops offering the
       // imported ones as new. Its own ticks are cleared by `clearSelection`.
       if (result.rows) setRows(result.rows);
+      if (result.lastImportedEventDate) setLastImportedEventDate(result.lastImportedEventDate);
       router.refresh();
       return true;
     } catch (caught) {
@@ -785,20 +845,30 @@ export function JournalCalendarImportView({
       {notice && <p className="text-sm text-muted">{notice}</p>}
 
       <CollapsibleCard
-        title="1. Choose a calendar file"
+        title="1. Choose a calendar"
         defaultOpen
         headerAction={
           <Comments
             title="About"
             content={
-              "Export your calendar from Google Calendar (Settings → Import & export → Export), " +
-              "unzip it, and pick one of the .ics files. Nothing is sent anywhere — the file is " +
-              "read on your own server, and no Google account or API key is involved.\n\n" +
+              "From a file: export your calendar from Google Calendar (Settings → Import & " +
+              "export → Export), unzip it, and pick one of the .ics files. The file is read on " +
+              "your own server.\n\n" +
+              "From Google Calendar: paste the calendar's secret iCal address and your server " +
+              "fetches the same .ics directly. The address is used for that one fetch and is " +
+              "not saved. Neither way needs a Google sign-in or an API key.\n\n" +
               "A repeating event imports as a single entry, its first occurrence only."
             }
           />
         }
       >
+        <div className="flex flex-col gap-3">
+          <Tabs
+            items={[
+              {
+                key: "file",
+                label: "From a file",
+                content: (
         <div className="flex flex-col gap-3">
           {/* The input itself is never seen: it carries the file dialog, and the
               button below opens it. `hidden` rather than `sr-only` — it is not
@@ -854,6 +924,78 @@ export function JournalCalendarImportView({
               or drag a <span className="text-ink">.ics</span> file here
             </p>
           </div>
+        </div>
+                ),
+              },
+              {
+                key: "google",
+                label: "From Google Calendar",
+                content: (
+                  <div className="flex flex-col gap-3">
+                    <StepsCard
+                      title="Get the calendar's secret address"
+                      steps={[
+                        <>
+                          Open <span className="font-medium">Google Calendar</span> on a computer
+                          and, under <span className="font-medium">My calendars</span>, hover the
+                          calendar and choose <span className="font-medium">⋮ → Settings and
+                          sharing</span>.
+                        </>,
+                        <>
+                          Scroll to <span className="font-medium">Integrate calendar</span>.
+                        </>,
+                        <>
+                          Under <span className="font-medium">Secret address in iCal format</span>,
+                          press the copy button. It ends in{" "}
+                          <span className="font-mono text-xs">/private-…/basic.ics</span>. Not the
+                          public address above it.
+                        </>,
+                        <>Paste it below and press Fetch.</>,
+                      ]}
+                      note={
+                        "Anyone with this address can read the calendar, so don't share it. It's " +
+                        "used for this one fetch and not saved, so paste it again next time. " +
+                        "Reset in Google makes the old address stop working."
+                      }
+                    />
+                    <form
+                      className="flex items-center gap-2 max-lg:flex-col max-lg:items-stretch"
+                      onSubmit={(submitEvent) => {
+                        submitEvent.preventDefault();
+                        if (!isBusy && feedUrl.trim() !== "") void fetchFeed();
+                      }}
+                    >
+                      <input
+                        type={isFeedUrlShown ? "text" : "password"}
+                        value={feedUrl}
+                        onChange={(changeEvent) => setFeedUrl(changeEvent.target.value)}
+                        placeholder="https://calendar.google.com/calendar/ical/…/private-…/basic.ics"
+                        aria-label="Secret address in iCal format"
+                        autoComplete="off"
+                        spellCheck={false}
+                        disabled={isBusy}
+                        className={`${INPUT_CLASS} min-w-0 flex-1`}
+                      />
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          type="button"
+                          disabled={feedUrl === ""}
+                          onClick={() => setIsFeedUrlShown((shown) => !shown)}
+                        >
+                          {isFeedUrlShown ? "Hide" : "Show"}
+                        </Button>
+                        <Button size="sm" type="submit" disabled={isBusy || feedUrl.trim() === ""}>
+                          Fetch
+                        </Button>
+                      </div>
+                    </form>
+                  </div>
+                ),
+              },
+            ]}
+          />
 
           {fileName !== "" && (
             <p className="text-xs text-muted">
@@ -875,6 +1017,13 @@ export function JournalCalendarImportView({
             A calendar export often covers years. Narrow it to the events worth keeping, then
             re-apply.
           </p>
+          {lastImportedEventDate && (
+            <p className="text-xs text-muted">
+              Last imported event: <span className="text-ink">{lastImportedEventDate}</span>.
+              From date starts {ICS_FROM_DATE_OVERLAP_DAYS} days before it, so anything added or
+              moved since is caught; already-imported events are refreshed, not duplicated.
+            </p>
+          )}
 
           <div className="grid grid-cols-2 gap-3 max-lg:grid-cols-1">
             <label className="flex flex-col gap-1 text-xs text-muted">
