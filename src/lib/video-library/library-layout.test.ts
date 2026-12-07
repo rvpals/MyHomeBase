@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_VIDEO_CATEGORY,
+  categoryFolderFor,
+  categoryFolderName,
+  folderOfPath,
+  videoFolderFor,
+  withDefaultCategory,
   fileNameLooksVr,
   guessDescriptionFromFileName,
   guessTitleFromFileName,
@@ -33,20 +39,51 @@ describe("videoCodePrefix / libraryFolderFor", () => {
   });
 });
 
+describe("the category folder", () => {
+  it("defaults an empty category list to MISC and keeps a chosen one", () => {
+    expect(withDefaultCategory([])).toEqual([DEFAULT_VIDEO_CATEGORY]);
+    expect(DEFAULT_VIDEO_CATEGORY).toBe("MISC");
+    expect(withDefaultCategory(["Drama", "Sea"])).toEqual(["Drama", "Sea"]);
+  });
+
+  it("files under the FIRST category, then the code's prefix", () => {
+    expect(categoryFolderFor(["Drama", "Sea"])).toBe("Drama");
+    expect(categoryFolderFor([])).toBe("MISC");
+    expect(videoFolderFor(["Drama"], "3DVR-344")).toBe("Drama/3DVR");
+    expect(videoFolderFor(["Family"], "")).toBe("Family/MISC");
+    expect(videoFolderFor([], "3DVR-344")).toBe("MISC/3DVR");
+  });
+
+  it("makes a category name safe as a folder on the share", () => {
+    expect(categoryFolderName('Tax/2026: "Q1"?')).toBe("Tax_2026_ _Q1__");
+    expect(categoryFolderName("Notes.. ")).toBe("Notes");
+    expect(categoryFolderName("  ")).toBe("MISC");
+    // Never the screenshots folder, whatever the case.
+    expect(categoryFolderName("images")).toBe("images_");
+    expect(categoryFolderName("IMAGES")).toBe("IMAGES_");
+  });
+
+  it("reads the folder back from a filed path", () => {
+    expect(folderOfPath("Drama/3DVR/3DVR-344.mp4")).toBe("Drama/3DVR");
+    expect(folderOfPath("3DVR/3DVR-344.mp4")).toBe("3DVR");
+    expect(folderOfPath("loose.mp4")).toBe("");
+  });
+});
+
 describe("libraryPathFor", () => {
   it("names the file after the code, or keeps the intake name when there is none", () => {
-    expect(libraryPathFor("3DVR-344", "whatever [8K].mp4")).toBe("3DVR/3DVR-344.mp4");
-    expect(libraryPathFor("", "holiday 2026.mp4")).toBe("MISC/holiday 2026.mp4");
-    expect(libraryPathFor("ABC123", "x.mp4")).toBe("MISC/ABC123.mp4");
+    expect(libraryPathFor("Drama/3DVR", "3DVR-344", "whatever [8K].mp4")).toBe("Drama/3DVR/3DVR-344.mp4");
+    expect(libraryPathFor("Family/MISC", "", "holiday 2026.mp4")).toBe("Family/MISC/holiday 2026.mp4");
+    expect(libraryPathFor("MISC/MISC", "ABC123", "x.mp4")).toBe("MISC/MISC/ABC123.mp4");
   });
 });
 
 describe("libraryPartPathFor / siblingPartNames", () => {
   it("names a one-part video after the code, and parts -part1, -part2", () => {
-    expect(libraryPartPathFor("3DVR-344", "x.mp4", 1, false)).toBe("3DVR/3DVR-344.mp4");
-    expect(libraryPartPathFor("3dvr-344", "x.mp4", 2, true)).toBe("3DVR/3DVR-344-part2.mp4");
+    expect(libraryPartPathFor("Drama/3DVR", "3DVR-344", "x.mp4", 1, false)).toBe("Drama/3DVR/3DVR-344.mp4");
+    expect(libraryPartPathFor("Drama/3DVR", "3dvr-344", "x.mp4", 2, true)).toBe("Drama/3DVR/3DVR-344-part2.mp4");
     // No code: each part keeps its own intake name, which already tells them apart.
-    expect(libraryPartPathFor("", "trip b.mp4", 2, true)).toBe("MISC/trip b.mp4");
+    expect(libraryPartPathFor("Family/MISC", "", "trip b.mp4", 2, true)).toBe("Family/MISC/trip b.mp4");
   });
 
   it("finds the other intake files carrying the same guessed code", () => {

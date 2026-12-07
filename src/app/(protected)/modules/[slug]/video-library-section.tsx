@@ -30,7 +30,7 @@ import { VideoLibraryConfigurationView } from "./video-library-configuration-vie
 import { VideoLibraryAlbumsView } from "./video-library-albums-view";
 import { VideoLibraryEditorView } from "./video-library-editor-view";
 import { VideoLibraryFavoritesView } from "./video-library-favorites-view";
-import { VideoLibraryInstructions } from "./video-library-instructions";
+import { VideoLibraryFilingGuide, VideoLibraryInstructions } from "./video-library-instructions";
 import { VideoLibraryIntakeView } from "./video-library-intake-view";
 import { VideoLibraryKeywordsView } from "./video-library-keywords-view";
 import { VideoLibraryReviewView } from "./video-library-review-view";
@@ -206,6 +206,16 @@ export async function VideoLibrarySection({
           <CollapsibleCard title="Instruction">
             <VideoLibraryInstructions section={view} />
           </CollapsibleCard>
+        )}
+
+        {/* Intake only: where filing puts each file, in full (2026-12-07). Closed by default,
+            like the Instruction card above. */}
+        {view === "intake" && (
+          <div className="mt-4">
+            <CollapsibleCard title="How filing works">
+              <VideoLibraryFilingGuide libraryFolder={settings.libraryFolder} />
+            </CollapsibleCard>
+          </div>
         )}
 
         <div className="mt-4">

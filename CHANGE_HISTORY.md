@@ -1,5 +1,24 @@
 # Change History
 
+## 2026-12-07 — Video Library: files under a category folder; a category is required
+
+No migration, no `DEFAULT_MODULES` change, no new dependency.
+
+- **Filing now goes to `CATEGORY/PREFIX/CODE.mp4`** — the video's **first** category is
+  the top folder, then the ID's prefix (`Drama/3DVR/3DVR-344.mp4`); no clear prefix gives
+  `CATEGORY/MISC/<own name>`. Videos filed before this keep their old paths.
+- **A category is required.** Filing or saving a video with none gives it **MISC**, in
+  the browser form and the CLI alike. The Categories hint says so.
+- **A category name is made safe as a folder**: characters SMB refuses become `_`,
+  trailing dots/spaces are trimmed, and `images` (any case) becomes `images_` so a video
+  never lands among the screenshots.
+- **The location stays fixed once filed** — changing the ID or categories never moves a
+  file, and parts added later join the first part's folder.
+- **Intake has a "How filing works" card** (collapsed by default) that spells out the
+  layout, and the parts panel previews each file's destination with the category folder.
+- New `docs/Video_library.md`: the module's full reference (sections, filing layout,
+  screens, CLI).
+
 ## 2026-12-06 — Category/Tags combos for Video Library and Documents; one shared combo component
 
 **Migrations `0198_video_library_taxonomy_combos` and `0199_document_taxonomy_combos`** —

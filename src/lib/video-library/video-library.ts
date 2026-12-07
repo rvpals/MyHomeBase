@@ -19,6 +19,7 @@ import { inspectMp4 } from "@/lib/video";
 import { decodeImageUpload, type ImageUploadInput } from "@/lib/shared/image-upload";
 import {
   fileNameLooksVr,
+  folderOfPath,
   guessDescriptionFromFileName,
   guessTitleFromFileName,
   guessVideoCodeFromFileName,
@@ -26,7 +27,9 @@ import {
   nextScreenshotSlot,
   screenshotFolderFor,
   screenshotRelativePath,
+  videoFolderFor,
   withCollisionSuffix,
+  withDefaultCategory,
 } from "./library-layout";
 import type {
   VideoImageProcessor,
@@ -202,18 +205,22 @@ export async function prefillFromIntake(files: VideoLibraryFiles, rawFileNames: 
   };
 }
 
-/** Where each part will land: the layout rule, suffixed past anything already taken. */
+/**
+ * Where each part will land: the layout rule inside `folder` (`<category>/<prefix>` for a
+ * new video, the first part's folder for added parts), suffixed past anything taken.
+ */
 async function chooseLibraryPaths(
   repo: VideoLibraryRepository,
   files: VideoLibraryFiles,
   libraryRoot: string,
+  folder: string,
   videoCode: string,
   parts: { intakeFileName: string; partNumber: number }[],
   isMultiPart: boolean,
 ): Promise<string[]> {
   const chosen: string[] = [];
   for (const part of parts) {
-    const preferred = libraryPartPathFor(videoCode, part.intakeFileName, part.partNumber, isMultiPart);
+    const preferred = libraryPartPathFor(folder, videoCode, part.intakeFileName, part.partNumber, isMultiPart);
     let found: string | undefined;
     for (let n = 1; n <= MAX_COLLISION_ATTEMPTS && found === undefined; n += 1) {
       const candidate = withCollisionSuffix(preferred, n);
@@ -294,6 +301,9 @@ export async function fileVideoFromIntake(
   const intakeRoot = requireIntakeRoot(files);
   const libraryRoot = requireLibraryRoot(files);
   assertCodeIsFree(repo, parsed.videoCode);
+  // A category is mandatory (Min, 2026-12-07): none chosen means MISC — both on the row
+  // and as the folder, which is the first category's.
+  const categories = withDefaultCategory(parsed.categories);
 
   // Every header read before anything moves: a vanished file stops the filing here.
   const parts: (IntakePartPrefill & { headerSaysVr: boolean })[] = [];
@@ -304,6 +314,7 @@ export async function fileVideoFromIntake(
     repo,
     files,
     libraryRoot,
+    videoFolderFor(categories, parsed.videoCode),
     parsed.videoCode,
     parts.map((part, index) => ({ intakeFileName: part.fileName, partNumber: index + 1 })),
     isMultiPart,
@@ -320,7 +331,7 @@ export async function fileVideoFromIntake(
       isVr: parsed.isVr,
       language: parsed.language,
       hasCaptions: parsed.hasCaptions,
-      categories: parsed.categories,
+      categories,
       tags: parsed.tags,
       files: parts.map((part, index) => ({
         relativePath: paths[index],
@@ -365,6 +376,9 @@ export async function addVideoPartsFromIntake(
     repo,
     files,
     libraryRoot,
+    // Next to the video's first part, wherever that is — not recomputed from the code
+    // or categories, which may have changed since filing.
+    folderOfPath(video.files[0]?.relativePath ?? "") || videoFolderFor(video.categories, video.videoCode),
     video.videoCode,
     parts.map((part, index) => ({ intakeFileName: part.fileName, partNumber: firstPart + index })),
     true,
@@ -447,7 +461,9 @@ export function updateVideo(repo: VideoLibraryRepository, input: UpdateVideoInpu
     isVr: parsed.isVr,
     language: parsed.language,
     hasCaptions: parsed.hasCaptions,
-    categories: parsed.categories,
+    // Mandatory on an edit too (Min, 2026-12-07): removing every category gives MISC
+    // back. The file does not move — the path was fixed at filing.
+    categories: withDefaultCategory(parsed.categories),
     tags: parsed.tags,
   });
 }

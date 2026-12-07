@@ -35,8 +35,10 @@ import { parseFlags } from "./parse-flags";
  *        [--length 1:30:05] [--description "..."] [--categories "A,B"] [--tags "C,D"]
  *
  * `file` MOVES the intake file into the library folder, exactly as the browser's
- * File video button does. Any field not given takes what `prefillFromIntake` worked out
- * (code, title, VR, length), the same starting point the New Video form shows.
+ * File video button does — to `CATEGORY/PREFIX/CODE.mp4`, the first of `--categories`
+ * being the folder; with no `--categories` the video is filed (and saved) as MISC. Any
+ * other field not given takes what `prefillFromIntake` worked out (code, title, VR,
+ * length), the same starting point the New Video form shows.
  */
 export async function videoLibraryCommand(args: string[]): Promise<void> {
   const [subcommand, ...rest] = args;

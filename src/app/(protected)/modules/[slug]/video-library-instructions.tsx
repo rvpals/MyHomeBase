@@ -32,8 +32,9 @@ export function VideoLibraryInstructions({ section }: { section: VideoLibrarySec
             you can change on the form.
           </li>
           <li>
-            Filing moves the files into the library folder: <code>PREFIX/CODE.mp4</code> (or <code>CODE-part1.mp4</code>,
-            <code>-part2</code>… for several), or <code>MISC/</code> when there is no clear prefix.
+            Filing moves the files into the library folder, under the video&apos;s first category:{" "}
+            <code>CATEGORY/PREFIX/CODE.mp4</code>. A category is required — left empty, it is MISC. The{" "}
+            <strong>How filing works</strong> card below has the details.
           </li>
         </ul>
       );
@@ -117,4 +118,95 @@ export function VideoLibraryInstructions({ section }: { section: VideoLibrarySec
         </ul>
       );
   }
+}
+
+const CODE_CLASS = "rounded bg-paper px-1 py-0.5 text-xs text-ink";
+
+/**
+ * The Intake screen's second card, "How filing works": exactly where filing moves a file
+ * and what it is named. The rules themselves are `src/lib/video-library/library-layout.ts`
+ * (category folder: Min, 2026-12-07); this card describes them and must follow any change.
+ */
+export function VideoLibraryFilingGuide({ libraryFolder }: { libraryFolder: string }) {
+  const root = libraryFolder === "" ? "<library folder>" : libraryFolder;
+  return (
+    <div className="flex flex-col gap-3 text-sm text-muted">
+      <p>
+        Filing <strong className="text-ink">moves</strong> each file out of the intake folder into the library folder
+        {libraryFolder === "" ? " (not set yet — Configuration)" : ""}:{" "}
+        <code className={`${CODE_CLASS} break-all`}>{root}</code>. On one volume that is instant whatever the size;
+        across volumes it is a copy, then the intake file is deleted.
+      </p>
+
+      <div>
+        <p className="mb-1 font-medium text-ink">The path</p>
+        <p>
+          <code className={`${CODE_CLASS} break-all`}>CATEGORY / PREFIX / NAME.mp4</code>
+        </p>
+        <ul className={`${LIST_CLASS} mt-1`}>
+          <li>
+            <strong className="text-ink">CATEGORY</strong> — the video&apos;s <em>first</em> category. A category is
+            required: left empty, the video gets <strong className="text-ink">MISC</strong>. Characters a Windows share
+            refuses (<code className={CODE_CLASS}>\ / : * ? &quot; &lt; &gt; |</code>) become <code className={CODE_CLASS}>_</code>,
+            and a category called <code className={CODE_CLASS}>images</code> files as <code className={CODE_CLASS}>images_</code>,
+            because <code className={CODE_CLASS}>images/</code> holds the screenshots.
+          </li>
+          <li>
+            <strong className="text-ink">PREFIX</strong> — the video ID before its first dash (<code className={CODE_CLASS}>3DVR-344</code>{" "}
+            → <code className={CODE_CLASS}>3DVR</code>): 2–10 letters and digits with at least one letter. No ID, or no
+            clear prefix, gives <code className={CODE_CLASS}>MISC</code>.
+          </li>
+          <li>
+            <strong className="text-ink">NAME</strong> — the video ID (<code className={CODE_CLASS}>3DVR-344.mp4</code>), or the
+            intake file&apos;s own name when there is no ID.
+          </li>
+        </ul>
+      </div>
+
+      <div>
+        <p className="mb-1 font-medium text-ink">Examples</p>
+        <ul className={LIST_CLASS}>
+          <li>
+            ID <code className={CODE_CLASS}>3DVR-344</code>, categories Drama, Sea →{" "}
+            <code className={`${CODE_CLASS} break-all`}>Drama/3DVR/3DVR-344.mp4</code>
+          </li>
+          <li>
+            Same, in three parts → <code className={`${CODE_CLASS} break-all`}>Drama/3DVR/3DVR-344-part1.mp4</code>,{" "}
+            <code className={CODE_CLASS}>-part2</code>, <code className={CODE_CLASS}>-part3</code>
+          </li>
+          <li>
+            No ID, file <code className={CODE_CLASS}>holiday.mp4</code>, category Family →{" "}
+            <code className={`${CODE_CLASS} break-all`}>Family/MISC/holiday.mp4</code>
+          </li>
+          <li>
+            ID <code className={CODE_CLASS}>3DVR-344</code>, no category →{" "}
+            <code className={`${CODE_CLASS} break-all`}>MISC/3DVR/3DVR-344.mp4</code> (and the video is saved with MISC)
+          </li>
+        </ul>
+      </div>
+
+      <div>
+        <p className="mb-1 font-medium text-ink">Rules</p>
+        <ul className={LIST_CLASS}>
+          <li>
+            A name already taken gets <code className={CODE_CLASS}>-2</code>, <code className={CODE_CLASS}>-3</code>… (
+            <code className={CODE_CLASS}>3DVR-344-2.mp4</code>) — nothing is ever overwritten.
+          </li>
+          <li>
+            The form shows where each part will land, and updates as you change the ID or the first category.
+          </li>
+          <li>
+            <strong className="text-ink">The path is fixed once filed.</strong> Editing the ID or the categories later
+            never moves the file. Parts added later go into the folder the first part is in.
+          </li>
+          <li>
+            If the entry cannot be saved after the move, the files are moved back to the intake folder.
+          </li>
+          <li>
+            Screenshots are kept apart, in <code className={CODE_CLASS}>images/vid_&lt;id&gt;/</code>.
+          </li>
+        </ul>
+      </div>
+    </div>
+  );
 }

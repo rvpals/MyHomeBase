@@ -617,9 +617,13 @@ filing one **moves** it into the **library folder**.
   length (read from the mp4 header) and a guessed video ID, title and VR flag. The form
   also takes the thumbnail and screenshots — uploaded, or grabbed from the intake file —
   and saves them as soon as the video is filed.
-- **Filing** moves the file(s) to `PREFIX/CODE.mp4` — grouped by the video ID's prefix
-  (`3DVR/3DVR-344.mp4`) — or to `MISC/` under their own names when there is no clear
-  prefix. A clash gets `-2`. The location is fixed once filed.
+- **Filing** moves the file(s) to `CATEGORY/PREFIX/CODE.mp4` — under the video's first
+  category, then grouped by the video ID's prefix (`Drama/3DVR/3DVR-344.mp4`), or into
+  `CATEGORY/MISC/` under their own names when there is no clear prefix. **A category is
+  required**: a video filed or saved with none gets **MISC**. A category name is made safe
+  as a folder name. A clash gets `-2`. The location is fixed once filed — changing the ID
+  or the categories never moves a file, and parts added later join the first part's
+  folder. The Intake screen's **How filing works** card spells all of this out.
 - Each video has a **video ID** (unique, optional), **title**, **description**, **length**,
   **VR** flag, **language** (Japanese, Chinese, English), **captions** flag, its **parts**
   (each with its original name, size and length), **categories and tags** (managed, with

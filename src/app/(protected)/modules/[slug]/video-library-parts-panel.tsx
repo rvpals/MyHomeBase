@@ -7,7 +7,7 @@ import { CollapsibleCard } from "@/components/collapsible-card";
 import { notifyResult } from "@/components/toast-notify";
 import { formatBytes } from "@/lib/system-info/format-bytes";
 // Pure leaves, not the barrel.
-import { libraryPartPathFor } from "@/lib/video-library/library-layout";
+import { libraryPartPathFor, videoFolderFor } from "@/lib/video-library/library-layout";
 import { VIDEO_MAX_PARTS, formatDuration } from "@/lib/video-library/schema";
 import type { IntakeFile, IntakePartPrefill, Video } from "@/lib/video-library/types";
 import { addPartsAction, removePartAction, reorderPartsAction } from "./video-library-actions";
@@ -78,6 +78,7 @@ export function NewPartsPanel({
   onAdd,
   onDrop,
   videoCode,
+  categories,
   libraryFolder,
   disabled,
 }: {
@@ -94,6 +95,8 @@ export function NewPartsPanel({
   onDrop: (fileName: string) => void;
   /** The code as typed, so the destinations update as the reader types. */
   videoCode: string;
+  /** The categories as chosen — the first decides the folder (none: MISC). */
+  categories: string[];
   libraryFolder: string;
   disabled: boolean;
 }) {
@@ -115,7 +118,9 @@ export function NewPartsPanel({
           {order.map((fileName, index) => {
             const part = byName.get(fileName);
             const destination =
-              libraryFolder === "" ? "— no library folder is set" : libraryPartPathFor(videoCode, fileName, index + 1, isMultiPart);
+              libraryFolder === ""
+                ? "— no library folder is set"
+                : libraryPartPathFor(videoFolderFor(categories, videoCode), videoCode, fileName, index + 1, isMultiPart);
             return (
               <li key={fileName} className="flex flex-wrap items-center gap-2 rounded-md border border-line bg-paper px-3 py-1.5">
                 <span className="flex min-w-0 flex-1 flex-col">

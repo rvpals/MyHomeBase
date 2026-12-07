@@ -1,23 +1,69 @@
 // Where a filed video lands inside the library folder, and where its screenshots go.
 // Pure: every rule here is decided from strings, so it is tested without a disk.
 //
-// The layout (decided with Min, 2026-12-04; parts 2026-12-05):
+// The layout (decided with Min, 2026-12-04; parts 2026-12-05; category folder 2026-12-07):
 //
-//   <library>/3DVR/3DVR-344.mp4        grouped by the code's prefix, named after the code
-//   <library>/3DVR/3DVR-344-part2.mp4  one part of a several-part video
-//   <library>/MISC/holiday.mp4         no code, or no clear prefix: MISC, original name
+//   <library>/Drama/3DVR/3DVR-344.mp4        the FIRST category, then the code's prefix,
+//                                            named after the code
+//   <library>/Drama/3DVR/3DVR-344-part2.mp4  one part of a several-part video
+//   <library>/Drama/MISC/holiday.mp4         no code, or no clear prefix: MISC, original name
+//   <library>/MISC/3DVR/3DVR-344.mp4         no category chosen: the MISC category
 //   <library>/images/vid_17/screenshot-1.jpg
 //
-// Grouped by prefix because commercial codes already group that way and a folder of
-// thousands of files is slow to browse in File Station. The path is fixed when the
-// video is filed: editing the code later does not move the file, which keeps an edit
-// instant and means no edit can fail half-way through a multi-GB move.
+// A video always has a category — filing or saving one with none gives it MISC
+// (DEFAULT_VIDEO_CATEGORY) — so every filed path starts with a category folder. With
+// several categories, the first one (chip order) decides the folder.
+//
+// Grouped by prefix under the category because commercial codes already group that way
+// and a folder of thousands of files is slow to browse in File Station. The path is
+// fixed when the video is filed: editing the code or the categories later does not move
+// the file, which keeps an edit instant and means no edit can fail half-way through a
+// multi-GB move. Parts added later join the folder the video's first part is in.
 
 /** Where a video with no code, or no clear prefix, is filed. */
 export const MISC_FOLDER = "MISC";
 
 /** Where screenshots live, under the library folder. Reserved: no prefix may claim it. */
 export const IMAGES_FOLDER = "images";
+
+/**
+ * The category a video gets when none was chosen (Min, 2026-12-07). Filing and saving
+ * both apply it, so every video has a category and every filed path a category folder.
+ */
+export const DEFAULT_VIDEO_CATEGORY = "MISC";
+
+/**
+ * The categories a video is saved with: the ones given, or `[MISC]` when there are none.
+ * Pure, so the browser form, the CLI and a test all get the same answer.
+ */
+export function withDefaultCategory(categories: readonly string[]): string[] {
+  return categories.length > 0 ? [...categories] : [DEFAULT_VIDEO_CATEGORY];
+}
+
+/**
+ * A category name as a folder name on the share.
+ *
+ * The characters Windows/SMB refuses in a name (`\ / : * ? " < > |` and control
+ * characters) become `_`; trailing dots and spaces, which SMB silently strips, are
+ * trimmed. A name that ends up empty, or that is the screenshots folder (`images`, any
+ * case — on SMB `IMAGES/` and `images/` are one folder), becomes `<name>_` / `MISC` so a
+ * video can never land among the screenshots.
+ */
+export function categoryFolderName(category: string): string {
+  const cleaned = category
+    // Control characters too: SMB refuses them in a name.
+    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_")
+    .trim()
+    .replace(/[. ]+$/, "");
+  if (cleaned === "") return DEFAULT_VIDEO_CATEGORY;
+  if (cleaned.toLowerCase() === IMAGES_FOLDER) return `${cleaned}_`;
+  return cleaned;
+}
+
+/** The category folder a video files into: its first category, or MISC. */
+export function categoryFolderFor(categories: readonly string[]): string {
+  return categoryFolderName(withDefaultCategory(categories)[0]);
+}
 
 /**
  * The code's prefix, upper-cased — or `undefined` when it has no clear one.
@@ -35,10 +81,11 @@ export function videoCodePrefix(videoCode: string): string | undefined {
 }
 
 /**
- * The folder a video is filed into: its prefix, or `MISC`.
+ * The prefix sub-folder, under the category folder: the code's prefix, or `MISC`.
  *
- * A prefix of `IMAGES` also goes to `MISC`: on the SMB share `IMAGES/` and `images/`
- * are the same folder, and a video landing among the screenshots would be lost there.
+ * A prefix of `IMAGES` also goes to `MISC`. Before the category folder (2026-12-07) this
+ * kept videos out of the top-level screenshots folder; it is kept so an `images` folder
+ * never appears anywhere in the video tree, which would read as screenshots in File Station.
  */
 export function libraryFolderFor(videoCode: string): string {
   const prefix = videoCodePrefix(videoCode);
@@ -63,27 +110,50 @@ export function withCollisionSuffix(relativePath: string, n: number): string {
   return `${relativePath.slice(0, dot)}-${n}${relativePath.slice(dot)}`;
 }
 
+/**
+ * The folder a NEW video's files go into: `<category>/<prefix>`. `categories` are the
+ * video's, in chip order; an empty list files under MISC.
+ */
+export function videoFolderFor(categories: readonly string[], videoCode: string): string {
+  return `${categoryFolderFor(categories)}/${libraryFolderFor(videoCode)}`;
+}
+
+/**
+ * The folder a filed video's files are in — that of its FIRST part. Where parts added
+ * later go, so one video's parts never split across folders even after its code or
+ * categories change. A path with no folder (never written by this layout) gives `""`.
+ */
+export function folderOfPath(relativePath: string): string {
+  const slash = relativePath.lastIndexOf("/");
+  return slash < 0 ? "" : relativePath.slice(0, slash);
+}
+
 /** The first-choice path for a one-part video, before any collision suffix. */
-export function libraryPathFor(videoCode: string, intakeFileName: string): string {
-  return `${libraryFolderFor(videoCode)}/${libraryFileNameFor(videoCode, intakeFileName)}`;
+export function libraryPathFor(folder: string, videoCode: string, intakeFileName: string): string {
+  const name = libraryFileNameFor(videoCode, intakeFileName);
+  return folder === "" ? name : `${folder}/${name}`;
 }
 
 /**
  * The first-choice path for one part (migration 0195), before any collision suffix.
+ * `folder` is `videoFolderFor(...)` for a new video, or `folderOfPath(part 1)` for parts
+ * added to a filed one.
  *
- * A one-part video keeps `PREFIX/CODE.mp4`. A part of a several-part video is
- * `PREFIX/CODE-part2.mp4` — `-part`, not a bare `-2`, so a part can never be mistaken
- * for the `-2` a name clash gets. With no code, each part keeps its own intake name in
- * MISC, which already tells the parts apart.
+ * A one-part video keeps `<folder>/CODE.mp4`. A part of a several-part video is
+ * `<folder>/CODE-part2.mp4` — `-part`, not a bare `-2`, so a part can never be mistaken
+ * for the `-2` a name clash gets. With no code, each part keeps its own intake name,
+ * which already tells the parts apart.
  */
 export function libraryPartPathFor(
+  folder: string,
   videoCode: string,
   intakeFileName: string,
   partNumber: number,
   isMultiPart: boolean,
 ): string {
-  if (!isMultiPart || videoCode === "") return libraryPathFor(videoCode, intakeFileName);
-  return `${libraryFolderFor(videoCode)}/${videoCode.toUpperCase()}-part${partNumber}.mp4`;
+  if (!isMultiPart || videoCode === "") return libraryPathFor(folder, videoCode, intakeFileName);
+  const name = `${videoCode.toUpperCase()}-part${partNumber}.mp4`;
+  return folder === "" ? name : `${folder}/${name}`;
 }
 
 /**

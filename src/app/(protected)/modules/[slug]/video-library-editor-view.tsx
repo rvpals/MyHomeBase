@@ -432,7 +432,11 @@ export function VideoLibraryEditorView({
 
           <TokenPicker
             label="Categories"
-            hint="What kind of video this is."
+            hint={
+              isEditing
+                ? "What kind of video this is. Required — left empty, it is saved as MISC. Changing it does not move the file."
+                : "What kind of video this is. Required — left empty, it is filed as MISC. The first one is the folder it is filed into."
+            }
             value={chosenCategories}
             onChange={setChosenCategories}
             options={categories.map((item) => item.name)}
@@ -460,6 +464,7 @@ export function VideoLibraryEditorView({
               onAdd={(fileName) => void addPart(fileName)}
               onDrop={dropPart}
               videoCode={trimmedCode}
+              categories={chosenCategories}
               libraryFolder={libraryFolder}
               disabled={isPending || isReadingPart}
             />

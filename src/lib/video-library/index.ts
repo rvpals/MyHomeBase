@@ -65,8 +65,14 @@ export {
 } from "./schema";
 
 export {
+  DEFAULT_VIDEO_CATEGORY,
   IMAGES_FOLDER,
   MISC_FOLDER,
+  categoryFolderFor,
+  categoryFolderName,
+  folderOfPath,
+  videoFolderFor,
+  withDefaultCategory,
   guessDescriptionFromFileName,
   guessTitleFromFileName,
   guessVideoCodeFromFileName,

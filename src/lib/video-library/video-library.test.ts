@@ -148,15 +148,34 @@ describe("prefillFromIntake", () => {
 });
 
 describe("fileVideoFromIntake", () => {
-  it("moves the file to <PREFIX>/<CODE>.mp4 and records it", async () => {
+  it("moves the file to <CATEGORY>/<PREFIX>/<CODE>.mp4 (MISC when none) and records it", async () => {
     const { repo, files, store } = setup();
     const video = await fileOne(repo, files, "whatever.mp4", "3dvr-344");
     expect(video).toMatchObject({ videoCode: "3DVR-344", fileSizeBytes: 11, createdBy: 7, language: "japanese" });
     expect(video.files).toMatchObject([
-      { partNumber: 1, relativePath: "3DVR/3DVR-344.mp4", originalFileName: "whatever.mp4", fileSizeBytes: 11 },
+      { partNumber: 1, relativePath: "MISC/3DVR/3DVR-344.mp4", originalFileName: "whatever.mp4", fileSizeBytes: 11 },
     ]);
     expect(store.has(INTAKE, "whatever.mp4")).toBe(false);
-    expect(store.has(LIBRARY, "3DVR/3DVR-344.mp4")).toBe(true);
+    expect(store.has(LIBRARY, "MISC/3DVR/3DVR-344.mp4")).toBe(true);
+  });
+
+  it("files under the FIRST category, made safe as a folder name", async () => {
+    const { repo, files, store } = setup();
+    store.put(INTAKE, "a.mp4");
+    const video = await fileVideoFromIntake(
+      repo,
+      files,
+      { intakeFileNames: ["a.mp4"], videoCode: "3DVR-9", title: "A", categories: ["Tax/2026", "Drama"] },
+      null,
+    );
+    expect(onlyPath(video)).toBe("Tax_2026/3DVR/3DVR-9.mp4");
+    expect(video.categories).toEqual(["Tax/2026", "Drama"]);
+  });
+
+  it("saves a video filed with no category as MISC", async () => {
+    const { repo, files } = setup();
+    const video = await fileOne(repo, files, "a.mp4");
+    expect(video.categories).toEqual(["MISC"]);
   });
 
   it("files several files as one video's parts, named -part1, -part2 in the order given", async () => {
@@ -170,18 +189,18 @@ describe("fileVideoFromIntake", () => {
       null,
     );
     expect(video.files.map((file) => [file.partNumber, file.relativePath, file.originalFileName])).toEqual([
-      [1, "3DVR/3DVR-344-part1.mp4", "b.mp4"],
-      [2, "3DVR/3DVR-344-part2.mp4", "a.mp4"],
+      [1, "MISC/3DVR/3DVR-344-part1.mp4", "b.mp4"],
+      [2, "MISC/3DVR/3DVR-344-part2.mp4", "a.mp4"],
     ]);
     expect(video.fileSizeBytes).toBe(3);
-    expect(store.has(LIBRARY, "3DVR/3DVR-344-part2.mp4")).toBe(true);
+    expect(store.has(LIBRARY, "MISC/3DVR/3DVR-344-part2.mp4")).toBe(true);
   });
 
-  it("files a video without a code under MISC with its own name, suffixing a clash", async () => {
+  it("files a video without a code under MISC/MISC with its own name, suffixing a clash", async () => {
     const { repo, files, store } = setup();
-    store.put(LIBRARY, "MISC/holiday.mp4", "someone else's");
+    store.put(LIBRARY, "MISC/MISC/holiday.mp4", "someone else's");
     const video = await fileOne(repo, files, "holiday.mp4");
-    expect(onlyPath(video)).toBe("MISC/holiday-2.mp4");
+    expect(onlyPath(video)).toBe("MISC/MISC/holiday-2.mp4");
   });
 
   it("refuses a code another video already holds, and leaves the file in intake", async () => {
@@ -204,7 +223,7 @@ describe("fileVideoFromIntake", () => {
     ).rejects.toThrow("disk full");
     expect(store.has(INTAKE, "a.mp4")).toBe(true);
     expect(store.has(INTAKE, "b.mp4")).toBe(true);
-    expect(store.has(LIBRARY, "MISC/a.mp4")).toBe(false);
+    expect(store.has(LIBRARY, "MISC/MISC/a.mp4")).toBe(false);
   });
 
   it("moves nothing when one of several files has gone", async () => {
@@ -234,10 +253,19 @@ describe("parts", () => {
     store.put(INTAKE, "b.mp4", "bbb");
     const updated = await addVideoPartsFromIntake(repo, files, { videoId: video.id, intakeFileNames: ["b.mp4"] });
     expect(updated.files.map((file) => [file.partNumber, file.relativePath])).toEqual([
-      [1, "3DVR/3DVR-1.mp4"],
-      [2, "3DVR/3DVR-1-part2.mp4"],
+      [1, "MISC/3DVR/3DVR-1.mp4"],
+      [2, "MISC/3DVR/3DVR-1-part2.mp4"],
     ]);
     expect(store.has(INTAKE, "b.mp4")).toBe(false);
+  });
+
+  it("puts added parts beside the first part, even after its categories change", async () => {
+    const { repo, files, store } = setup();
+    const video = await fileOne(repo, files, "a.mp4", "3DVR-1");
+    updateVideo(repo, { id: video.id, videoCode: "3DVR-1", title: "A", categories: ["Drama"] });
+    store.put(INTAKE, "b.mp4");
+    const updated = await addVideoPartsFromIntake(repo, files, { videoId: video.id, intakeFileNames: ["b.mp4"] });
+    expect(updated.files[1].relativePath).toBe("MISC/3DVR/3DVR-1-part2.mp4");
   });
 
   it("reorders the parts, and refuses an order that is not every part once", async () => {
@@ -284,8 +312,8 @@ describe("updateVideo", () => {
       tags: [" Beach ", ""],
     });
     expect(updated).toMatchObject({ videoCode: "XYZ-9", language: "chinese", tags: ["Beach"] });
-    expect(onlyPath(updated)).toBe("ABC/ABC-1.mp4");
-    expect(repo.listCategories().map((item) => item.name)).toEqual(["Drama"]);
+    expect(onlyPath(updated)).toBe("MISC/ABC/ABC-1.mp4");
+    expect(repo.listCategories().map((item) => item.name)).toEqual(["MISC", "Drama"]);
   });
 
   it("refuses a code that belongs to another video", async () => {
@@ -293,6 +321,14 @@ describe("updateVideo", () => {
     await fileOne(repo, files, "a.mp4", "ABC-1");
     const second = await fileOne(repo, files, "b.mp4", "ABC-2");
     expect(() => updateVideo(repo, { id: second.id, videoCode: "ABC-1", title: "B" })).toThrow("already used");
+  });
+
+  it("gives back MISC when every category is removed, without moving the file", async () => {
+    const { repo, files } = setup();
+    const video = await fileOne(repo, files, "a.mp4", "ABC-1");
+    const updated = updateVideo(repo, { id: video.id, videoCode: "ABC-1", title: "A", categories: [] });
+    expect(updated.categories).toEqual(["MISC"]);
+    expect(onlyPath(updated)).toBe("MISC/ABC/ABC-1.mp4");
   });
 });
 
@@ -317,7 +353,7 @@ describe("deleteVideo", () => {
     expect(result.outcome).toBe("recycled");
     expect(repo.getVideoById(video.id)).toBeUndefined();
     expect(repo.listRecycledVideos()).toHaveLength(1);
-    expect(store.has(LIBRARY, "ABC/ABC-1.mp4")).toBe(true);
+    expect(store.has(LIBRARY, "MISC/ABC/ABC-1.mp4")).toBe(true);
   });
 
   it("ticked: removes entry, file and screenshots for good, skipping the bin", async () => {
@@ -327,7 +363,7 @@ describe("deleteVideo", () => {
     await addVideoScreenshot(repo, files, processor, { videoId: video.id, image: png });
     const result = await deleteVideo(repo, files, { id: video.id, deleteFile: true });
     expect(result).toEqual({ outcome: "purged", leftBehind: [] });
-    expect(store.has(LIBRARY, "ABC/ABC-1.mp4")).toBe(false);
+    expect(store.has(LIBRARY, "MISC/ABC/ABC-1.mp4")).toBe(false);
     expect(store.has(LIBRARY, `images/vid_${video.id}/screenshot-1.jpg`)).toBe(false);
     expect(store.removedFolders).toEqual([`images/vid_${video.id}`]);
     expect(repo.listRecycledVideos()).toHaveLength(0);
@@ -336,9 +372,9 @@ describe("deleteVideo", () => {
   it("reports a file it could not delete rather than hiding it", async () => {
     const { repo, files, store } = setup();
     const video = await fileOne(repo, files, "a.mp4", "ABC-1");
-    store.undeletable.add("ABC/ABC-1.mp4");
+    store.undeletable.add("MISC/ABC/ABC-1.mp4");
     const result = await deleteVideo(repo, files, { id: video.id, deleteFile: true });
-    expect(result.leftBehind).toEqual(["ABC/ABC-1.mp4"]);
+    expect(result.leftBehind).toEqual(["MISC/ABC/ABC-1.mp4"]);
     expect(repo.getVideoById(video.id)).toBeUndefined();
   });
 
@@ -376,7 +412,7 @@ describe("the recycle bin", () => {
     await deleteVideo(repo, files, { id: video.id });
     files.store.files.clear();
     const again = await fileOne(repo, files, "a.mp4");
-    expect(onlyPath(again)).toBe("MISC/a-2.mp4");
+    expect(onlyPath(again)).toBe("MISC/MISC/a-2.mp4");
   });
 
   it("purges with or without the files", async () => {
@@ -387,10 +423,10 @@ describe("the recycle bin", () => {
     await deleteVideo(repo, files, { id: gone.id });
     const [binnedGone, binnedKept] = repo.listRecycledVideos().sort((a, b) => b.videoId - a.videoId);
     await purgeRecycledVideos(repo, files, { recycledIds: [binnedKept.id] });
-    expect(store.has(LIBRARY, "ABC/ABC-1.mp4")).toBe(true);
+    expect(store.has(LIBRARY, "MISC/ABC/ABC-1.mp4")).toBe(true);
     const result = await purgeRecycledVideos(repo, files, { recycledIds: [binnedGone.id], deleteFiles: true });
     expect(result.purgedCount).toBe(1);
-    expect(store.has(LIBRARY, "ABC/ABC-2.mp4")).toBe(false);
+    expect(store.has(LIBRARY, "MISC/ABC/ABC-2.mp4")).toBe(false);
     expect(repo.listRecycledVideos()).toHaveLength(0);
   });
 });
