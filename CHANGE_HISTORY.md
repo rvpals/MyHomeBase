@@ -1,5 +1,22 @@
 # Change History
 
+## 2026-12-06 — Video player: seek bar and skip inside the headset
+
+No migration, no `DEFAULT_MODULES` change, no new dependency.
+
+### Video Library / Code Tester (the shared player)
+
+- **A seek bar in the headset.** The page can't be seen in a headset, so the controls are
+  now drawn into the scene: pausing with the trigger stands a seek bar for the current
+  file in front of you, showing the time and a one-line hint, with a ray from each
+  controller. Aim at the bar and pull the trigger to jump there (it stays paused); pull it
+  anywhere else to play on. A jump stops a second short of the end, so it never rolls a
+  split video on to its next part.
+- **Thumbstick skips ±10 s.** One flick of either stick (or the touchpad) skips once,
+  however long it's held, and shows the bar for a moment. The grip still exits.
+- The aim-to-time and flick logic are pure functions in `src/lib/code-test/vr-video.ts`,
+  with tests.
+
 ## 2026-12-06 — Video Library: upload to intake, and a Cards view
 
 No migration, no `DEFAULT_MODULES` change, no new dependency.

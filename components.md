@@ -2001,7 +2001,12 @@ reaches the lower-right quarter of the screen** (Min's call: corner only, so wat
 dragging a VR sphere never pops it up). Keys: Space pause, ← / → ±10 s, Escape exit.
 A window playback asks for **browser full screen**; leaving full screen by any route
 (Escape, the browser's control) closes the player. In a headset the toolbar stays on the
-page for whoever is at the screen; **trigger pauses, grip exits**.
+page for whoever is at the screen, and the controls are drawn **into the scene**
+(2026-12-06): **trigger pauses**, and pausing stands a seek bar for the current file in
+front of the viewer with a ray from each controller — trigger aimed at the bar jumps
+there, trigger elsewhere plays/pauses; a **thumbstick flick skips ±10 s** (and flashes
+the bar); **grip exits**. The aim-to-time and flick maths are the pure `vrSeekTarget` /
+`vrThumbstickFlick` in [src/lib/code-test/vr-video.ts](src/lib/code-test/vr-video.ts).
 
 Modes are `VIDEO_MODES` in [src/lib/video/formats.ts](src/lib/video/formats.ts);
 `guessVrFormatFromName` reads the usual file-name markers.

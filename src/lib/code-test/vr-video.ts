@@ -303,6 +303,38 @@ function decodeAdvice(fourcc: string, width: number): string {
   return "Try an H.264 (4K) or HEVC encode.";
 }
 
+// --- The headset seek bar -------------------------------------------------------------
+
+/**
+ * Where a pointer that hit the headset's seek bar jumps to. `x` is the hit's distance
+ * from the bar's centre along it (negative is left), in the same units as `width`.
+ * Hits just past either end count as the end. The time stops a second short of the
+ * finish, so a jump never lands on `ended` (which would roll a split video on to its
+ * next part). Undefined while the length is unknown: nothing to jump within yet.
+ */
+export function vrSeekTarget(x: number, width: number, duration: number): { fraction: number; seconds: number } | undefined {
+  if (!Number.isFinite(x) || !Number.isFinite(duration) || duration <= 0 || !(width > 0)) return undefined;
+  const fraction = Math.min(1, Math.max(0, x / width + 0.5));
+  return { fraction, seconds: Math.min(fraction * duration, Math.max(0, duration - 1)) };
+}
+
+/** How far a thumbstick must go over to count as a flick, and come back to re-arm. */
+const FLICK_ON = 0.7;
+const FLICK_OFF = 0.3;
+
+/**
+ * One thumbstick reading → whether it is a new flick. One push skips once however long
+ * it is held: a flick latches until the stick comes back near the centre. Feed the
+ * returned `latched` into the next reading. `direction` is -1 (left), 1 (right) or 0.
+ */
+export function vrThumbstickFlick(x: number, latched: boolean): { direction: -1 | 0 | 1; latched: boolean } {
+  if (!Number.isFinite(x)) return { direction: 0, latched: false };
+  if (latched) return { direction: 0, latched: Math.abs(x) > FLICK_OFF };
+  if (x >= FLICK_ON) return { direction: 1, latched: true };
+  if (x <= -FLICK_ON) return { direction: -1, latched: true };
+  return { direction: 0, latched: false };
+}
+
 // --- The copyable report --------------------------------------------------------------
 
 /** The file's facts as label/value rows, for the card and the report alike. */

@@ -17,7 +17,13 @@
 // between parts of a split video, the seek bar, the time, ✕ — that fades a few seconds
 // after playback starts and comes back only when the pointer (or a tap) reaches the
 // lower-right corner. A window playback goes browser full screen; leaving full screen
-// by any route leaves the player. In a headset, trigger pauses and grip exits.
+// by any route leaves the player.
+//
+// IN A HEADSET (2026-12-06) the page can't be seen, so the controls are drawn into the
+// scene: pausing (trigger) stands a seek bar for the current file in front of the
+// viewer, with a ray from each controller. Trigger aimed at the bar jumps there (still
+// paused); trigger anywhere else plays or pauses. A thumbstick flick skips ±10 s and
+// shows the bar for a moment. Grip exits.
 //
 // Pure presentation over browser APIs: it decides nothing about which file or format;
 // those arrive as props. `readVrBrowserCapabilities` gathers what the browser says
@@ -25,19 +31,29 @@
 
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import {
+  BufferGeometry,
+  CanvasTexture,
   Euler,
+  Group,
+  Line,
+  LineBasicMaterial,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   PerspectiveCamera,
+  PlaneGeometry,
   Quaternion,
+  Raycaster,
   SRGBColorSpace,
   Scene,
   SphereGeometry,
   Vector3,
   VideoTexture,
   WebGLRenderer,
+  type XRTargetRaySpace,
 } from "three";
 import { Button } from "@/components/button";
+import { vrSeekTarget, vrThumbstickFlick } from "@/lib/code-test/vr-video";
 
 export type VrStereoLayout = "mono" | "top-bottom" | "side-by-side";
 
@@ -188,6 +204,19 @@ const TOOLBAR_HIDE_MS = 3000;
  * dragging to look around a VR video) never pops it up.
  */
 const REVEAL_CORNER_FRACTION = 0.75;
+
+// The headset's seek bar, in metres. It is drawn into the 3D scene, since the page
+// can't be seen in a headset; it stands where the viewer was looking when it appeared.
+const BAR_WIDTH = 1.6;
+const BAR_HEIGHT = 0.05;
+const BAR_DISTANCE = 2;
+/** How far below eye level, so it sits under the picture rather than across it. */
+const BAR_DROP = 0.45;
+/** How long the bar stays after a thumbstick skip while playing, in ms. */
+const BAR_FLASH_MS = 2000;
+const RAY_LENGTH = 4;
+/** The bar's hover accent. WebGL can't read the theme's CSS variables, so a literal. */
+const BAR_ACCENT = "#38bdf8";
 
 /** Whether a pointer at (x, y) is in the reveal corner of a `width` × `height` screen. */
 function isInRevealCorner(x: number, y: number, width: number, height: number): boolean {
@@ -522,7 +551,7 @@ export function VrVideoPlayer({
           <span className="min-w-0 flex-1 truncate text-sm">
             {mode === "starting"
               ? "Starting the headset session…"
-              : "Playing in the headset — trigger pauses, grip exits. Or Exit here."}
+              : "Playing in the headset — trigger pauses (then aim at the bar to jump), stick skips ±10 s, grip exits. Or Exit here."}
           </span>
         )}
         <ToolbarButton label="Exit" onClick={exit}>
@@ -748,8 +777,113 @@ function createEngine(
     }
   }
 
+  // --- The headset's own controls: a seek bar in the scene, and a ray per controller ---
+  // The bar shows while paused (and for a moment after a thumbstick skip). Trigger on the
+  // bar jumps within the current file; trigger anywhere else plays or pauses; a
+  // thumbstick flick skips ±10 s; grip exits.
+  const seekBar = createHeadsetSeekBar();
+  scene.add(seekBar.group);
+  const rayGeometry = new BufferGeometry().setFromPoints([new Vector3(0, 0, 0), new Vector3(0, 0, -1)]);
+  const rayMaterial = new LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7 });
+  const raycaster = new Raycaster();
+  const rayRotation = new Matrix4();
+  const hitLocal = new Vector3();
+  const headPosition = new Vector3();
+  const headForward = new Vector3();
+  let barFlashUntil = 0;
+  const flickLatches = new WeakMap<XRInputSource, boolean>();
+
+  type SeekHit = { fraction: number; seconds: number; distance: number };
+  const controllers = [0, 1].map((index) => {
+    const controller = renderer.xr.getController(index);
+    const ray = new Line(rayGeometry, rayMaterial);
+    ray.visible = false;
+    controller.add(ray);
+    scene.add(controller);
+    const pointer = { controller, ray, hit: undefined as SeekHit | undefined };
+    controller.addEventListener("select", () => onControllerSelect(pointer.hit));
+    return pointer;
+  });
+
+  function videoDuration(): number {
+    return Number.isFinite(video.duration) ? video.duration : 0;
+  }
+
+  function togglePlay() {
+    if (video.paused) void video.play().catch(() => undefined);
+    else video.pause();
+  }
+
+  function onControllerSelect(hit: SeekHit | undefined) {
+    if (seekBar.group.visible && hit !== undefined) {
+      video.currentTime = hit.seconds;
+      barFlashUntil = performance.now() + BAR_FLASH_MS;
+    } else {
+      togglePlay();
+    }
+  }
+
+  function skipBy(seconds: number) {
+    const duration = Number.isFinite(video.duration) ? video.duration : Infinity;
+    video.currentTime = Math.max(0, Math.min(duration, video.currentTime + seconds));
+    barFlashUntil = performance.now() + BAR_FLASH_MS;
+  }
+
+  /** One skip per flick of either thumbstick (the touchpad on controllers without one). */
+  function pollThumbsticks() {
+    if (activeSession === undefined) return;
+    for (const source of activeSession.inputSources) {
+      const axes = source.gamepad?.axes;
+      if (axes === undefined || axes.length === 0) continue;
+      // xr-standard mapping: axes 2/3 are the thumbstick, 0/1 a touchpad.
+      const flick = vrThumbstickFlick(axes.length >= 4 ? axes[2] : axes[0], flickLatches.get(source) ?? false);
+      flickLatches.set(source, flick.latched);
+      if (flick.direction !== 0) skipBy(flick.direction * SKIP_SECONDS);
+    }
+  }
+
+  /** Stands the bar in front of where the viewer is looking now, level, facing them. */
+  function placeSeekBar() {
+    camera.getWorldPosition(headPosition);
+    camera.getWorldDirection(headForward);
+    headForward.y = 0;
+    if (headForward.lengthSq() < 1e-6) headForward.set(0, 0, -1);
+    headForward.normalize();
+    seekBar.group.position.copy(headPosition).addScaledVector(headForward, BAR_DISTANCE);
+    seekBar.group.position.y = headPosition.y - BAR_DROP;
+    seekBar.group.lookAt(headPosition.x, seekBar.group.position.y, headPosition.z);
+    seekBar.group.updateMatrixWorld(true);
+  }
+
+  function hitSeekBar(controller: XRTargetRaySpace): SeekHit | undefined {
+    controller.updateMatrixWorld(true);
+    rayRotation.identity().extractRotation(controller.matrixWorld);
+    raycaster.ray.origin.setFromMatrixPosition(controller.matrixWorld);
+    raycaster.ray.direction.set(0, 0, -1).applyMatrix4(rayRotation);
+    const [hit] = raycaster.intersectObject(seekBar.hitArea, false);
+    if (hit === undefined) return undefined;
+    const target = vrSeekTarget(seekBar.group.worldToLocal(hitLocal.copy(hit.point)).x, BAR_WIDTH, videoDuration());
+    return target === undefined ? undefined : { ...target, distance: hit.distance };
+  }
+
+  function updateHeadsetControls() {
+    pollThumbsticks();
+    const visible = video.paused || performance.now() < barFlashUntil;
+    if (visible && !seekBar.group.visible) placeSeekBar();
+    seekBar.group.visible = visible;
+    let hover: SeekHit | undefined;
+    for (const pointer of controllers) {
+      pointer.hit = visible ? hitSeekBar(pointer.controller) : undefined;
+      pointer.ray.visible = visible;
+      pointer.ray.scale.z = pointer.hit?.distance ?? RAY_LENGTH;
+      hover ??= pointer.hit;
+    }
+    if (visible) seekBar.update(video.currentTime, videoDuration(), hover);
+  }
+
   renderer.setAnimationLoop(() => {
     if (mode === "window") updateWindowCamera();
+    else updateHeadsetControls();
     renderer.render(scene, camera);
   });
 
@@ -758,7 +892,6 @@ function createEngine(
   renderer.domElement.addEventListener("webglcontextlost", () => hooks.emit("fail", "The GPU dropped the WebGL context (out of video memory?)."));
 
   // --- The headset session, if one was asked for ---
-  const onSelect = () => (video.paused ? void video.play().catch(() => undefined) : video.pause());
   // The grip ends the session: the page's toolbar can't be seen inside the headset, so
   // this is the way out that needs no headset menu. Ending fires `end`, which exits.
   const onSqueeze = () => void activeSession?.end().catch(() => undefined);
@@ -774,10 +907,13 @@ function createEngine(
         await renderer.xr.setSession(session);
         mode = "headset";
         hooks.onMode("headset");
-        session.addEventListener("select", onSelect);
+        // The trigger ("select") is heard on the controllers above, which know where they point.
         session.addEventListener("squeeze", onSqueeze);
         session.addEventListener("end", onSessionEnd);
-        hooks.emit("info", "Headset session started (immersive-vr). Trigger pauses and resumes; grip exits.");
+        hooks.emit(
+          "info",
+          "Headset session started (immersive-vr). Trigger pauses and resumes, or jumps when aimed at the bar; thumbstick skips ±10 s; grip exits.",
+        );
       })
       .catch((error: unknown) => {
         mode = "window";
@@ -813,11 +949,104 @@ function createEngine(
     dispose() {
       window.removeEventListener("deviceorientation", onOrientation);
       renderer.setAnimationLoop(null);
+      for (const pointer of controllers) scene.remove(pointer.controller);
+      rayGeometry.dispose();
+      rayMaterial.dispose();
+      seekBar.dispose();
       texture.dispose();
       material.dispose();
       for (const geometry of geometries) geometry.dispose();
       renderer.dispose();
       renderer.domElement.remove();
+    },
+  };
+}
+
+/**
+ * The headset's seek bar: a dark panel holding the track, the played part, a marker
+ * under the pointer, and a label (time, jump target, a one-line hint). Its local +Z
+ * faces the viewer; `hitArea` is a taller invisible strip so it's easy to aim at.
+ */
+function createHeadsetSeekBar() {
+  const group = new Group();
+  group.visible = false;
+  const disposables: { dispose: () => void }[] = [];
+
+  function plane(width: number, height: number, color: number | string, opacity: number, z: number): Mesh {
+    const geometry = new PlaneGeometry(width, height);
+    const material = new MeshBasicMaterial({ color, transparent: true, opacity, depthTest: false });
+    disposables.push(geometry, material);
+    const mesh = new Mesh(geometry, material);
+    mesh.position.z = z;
+    mesh.renderOrder = 10;
+    group.add(mesh);
+    return mesh;
+  }
+
+  const LABEL_HEIGHT = (BAR_WIDTH * 160) / 1024;
+  const panel = plane(BAR_WIDTH + 0.12, LABEL_HEIGHT + BAR_HEIGHT + 0.12, 0x000000, 0.6, -0.003);
+  panel.position.y = (LABEL_HEIGHT + 0.01) / 2;
+  const track = plane(BAR_WIDTH, BAR_HEIGHT, 0xffffff, 0.3, -0.002);
+  const fill = plane(1, BAR_HEIGHT, 0xffffff, 0.95, -0.001);
+  fill.geometry.translate(0.5, 0, 0);
+  fill.position.x = -BAR_WIDTH / 2;
+  const marker = plane(0.012, BAR_HEIGHT * 2.2, BAR_ACCENT, 1, 0);
+
+  const hitGeometry = new PlaneGeometry(BAR_WIDTH + 0.06, 0.2);
+  const hitMaterial = new MeshBasicMaterial({ visible: false });
+  disposables.push(hitGeometry, hitMaterial);
+  const hitArea = new Mesh(hitGeometry, hitMaterial);
+  group.add(hitArea);
+
+  const canvas = document.createElement("canvas");
+  canvas.width = 1024;
+  canvas.height = 160;
+  const context = canvas.getContext("2d");
+  const labelTexture = new CanvasTexture(canvas);
+  labelTexture.colorSpace = SRGBColorSpace;
+  const labelGeometry = new PlaneGeometry(BAR_WIDTH, LABEL_HEIGHT);
+  const labelMaterial = new MeshBasicMaterial({ map: labelTexture, transparent: true, depthTest: false });
+  disposables.push(labelTexture, labelGeometry, labelMaterial);
+  const label = new Mesh(labelGeometry, labelMaterial);
+  label.position.set(0, BAR_HEIGHT / 2 + 0.01 + LABEL_HEIGHT / 2, 0);
+  label.renderOrder = 10;
+  group.add(label);
+  let drawnText = "";
+
+  function drawLabel(left: string, right: string) {
+    const text = `${left}|${right}`;
+    if (context === null || text === drawnText) return;
+    drawnText = text;
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    context.textBaseline = "middle";
+    context.font = "600 56px system-ui, sans-serif";
+    context.fillStyle = "#ffffff";
+    context.textAlign = "left";
+    context.fillText(left, 8, 50);
+    context.fillStyle = BAR_ACCENT;
+    context.textAlign = "right";
+    context.fillText(right, canvas.width - 8, 50);
+    context.font = "32px system-ui, sans-serif";
+    context.fillStyle = "rgba(255,255,255,0.7)";
+    context.textAlign = "center";
+    context.fillText("Trigger on the bar: jump · elsewhere: play/pause · stick: ±10 s · grip: exit", canvas.width / 2, 125);
+    labelTexture.needsUpdate = true;
+  }
+
+  return {
+    group,
+    hitArea,
+    /** The played part and the label for `current` of `duration`, and the marker at `hover`. */
+    update(current: number, duration: number, hover: { fraction: number; seconds: number } | undefined) {
+      const fraction = duration > 0 ? Math.min(1, Math.max(0, current / duration)) : 0;
+      fill.scale.x = Math.max(0.0001, fraction * BAR_WIDTH);
+      (track.material as MeshBasicMaterial).opacity = hover === undefined ? 0.3 : 0.45;
+      marker.visible = hover !== undefined;
+      if (hover !== undefined) marker.position.x = (hover.fraction - 0.5) * BAR_WIDTH;
+      drawLabel(`${clock(current)} / ${clock(duration)}`, hover === undefined ? "" : `Jump to ${clock(hover.seconds)}`);
+    },
+    dispose() {
+      for (const item of disposables) item.dispose();
     },
   };
 }

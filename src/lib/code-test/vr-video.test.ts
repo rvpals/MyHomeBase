@@ -7,6 +7,8 @@ import {
   formatVrVideoReport,
   judgeVrPlayback,
   toVrRelativePath,
+  vrSeekTarget,
+  vrThumbstickFlick,
   type VrBrowserCapabilities,
   type VrVideoFileStore,
 } from "./vr-video";
@@ -182,5 +184,46 @@ describe("formatVrVideoReport", () => {
     });
     expect(text).toContain("First frame: never played");
     expect(text).toContain("frame counts unavailable");
+  });
+});
+
+describe("vrSeekTarget", () => {
+  it("maps a hit across the bar onto the video's length", () => {
+    expect(vrSeekTarget(0, 1.6, 600)).toEqual({ fraction: 0.5, seconds: 300 });
+    expect(vrSeekTarget(-0.4, 1.6, 600)).toEqual({ fraction: 0.25, seconds: 150 });
+    expect(vrSeekTarget(-0.8, 1.6, 600)).toEqual({ fraction: 0, seconds: 0 });
+  });
+
+  it("clamps hits past either end, and stops a second short of the finish", () => {
+    expect(vrSeekTarget(-5, 1.6, 600)).toEqual({ fraction: 0, seconds: 0 });
+    expect(vrSeekTarget(5, 1.6, 600)).toEqual({ fraction: 1, seconds: 599 });
+    expect(vrSeekTarget(0.8, 1.6, 0.5)).toEqual({ fraction: 1, seconds: 0 });
+  });
+
+  it("has nothing to jump to while the length or the hit is unknown", () => {
+    expect(vrSeekTarget(0, 1.6, 0)).toBeUndefined();
+    expect(vrSeekTarget(0, 1.6, Number.NaN)).toBeUndefined();
+    expect(vrSeekTarget(0, 1.6, Infinity)).toBeUndefined();
+    expect(vrSeekTarget(Number.NaN, 1.6, 600)).toBeUndefined();
+    expect(vrSeekTarget(0, 0, 600)).toBeUndefined();
+  });
+});
+
+describe("vrThumbstickFlick", () => {
+  it("flicks once per push, either way", () => {
+    expect(vrThumbstickFlick(0.9, false)).toEqual({ direction: 1, latched: true });
+    expect(vrThumbstickFlick(-0.9, false)).toEqual({ direction: -1, latched: true });
+  });
+
+  it("does not repeat while held, and re-arms only near the centre", () => {
+    expect(vrThumbstickFlick(1, true)).toEqual({ direction: 0, latched: true });
+    expect(vrThumbstickFlick(0.5, true)).toEqual({ direction: 0, latched: true });
+    expect(vrThumbstickFlick(0.1, true)).toEqual({ direction: 0, latched: false });
+    expect(vrThumbstickFlick(0.9, false).direction).toBe(1);
+  });
+
+  it("ignores a small drift and a missing reading", () => {
+    expect(vrThumbstickFlick(0.5, false)).toEqual({ direction: 0, latched: false });
+    expect(vrThumbstickFlick(Number.NaN, true)).toEqual({ direction: 0, latched: false });
   });
 });

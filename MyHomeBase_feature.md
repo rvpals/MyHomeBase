@@ -650,7 +650,9 @@ filing one **moves** it into the **library folder**.
 - **The player** opens full screen with one toolbar — back 10 s, play/pause, forward 10 s,
   previous/next part, seek, time, exit — that hides a few seconds after playback starts
   and comes back when the pointer (or a tap) reaches the lower-right corner. Escape or ✕
-  leaves; in a headset, the trigger pauses and the grip exits.
+  leaves. In a headset, the trigger pauses, and pausing shows a seek bar for the current
+  file in front of you: aim a controller at it and pull the trigger to jump there, or pull
+  it anywhere else to play on. A thumbstick flick skips ±10 s; the grip exits.
 - **On a phone** (Compact layout) the module works as everywhere else and flat videos play;
   VR videos say to use the Full layout.
 
