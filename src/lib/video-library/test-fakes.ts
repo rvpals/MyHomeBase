@@ -15,7 +15,7 @@ import type {
   VideoWriteData,
 } from "./ports";
 import type { VideoPrefillTemplate, VideoPrefillTemplateWriteData } from "./prefill";
-import type { VideoFilterInput } from "./schema";
+import { VideoUploadTooLargeError, type VideoFilterInput } from "./schema";
 import type {
   IntakeFile,
   RecycledVideo,
@@ -509,6 +509,27 @@ export class FakeVideoLibraryFileStore implements VideoLibraryFileStore {
     if (this.has(toRoot, toRelative)) throw new Error(`${toRelative} already exists in the destination folder.`);
     this.files.delete(this.key(fromRoot, fromRelative));
     this.files.set(this.key(toRoot, toRelative), data);
+  }
+
+  async saveIntakeUpload(intakeRoot: string, fileName: string, stream: ReadableStream<Uint8Array>, maxBytes: number) {
+    if (this.has(intakeRoot, fileName)) throw new Error(`“${fileName}” is already in the intake folder.`);
+    const chunks: Buffer[] = [];
+    let byteSize = 0;
+    const reader = stream.getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      byteSize += value.byteLength;
+      // Like the real store: refused mid-stream, and nothing is left behind.
+      if (byteSize > maxBytes) {
+        await reader.cancel();
+        throw new VideoUploadTooLargeError(maxBytes);
+      }
+      chunks.push(Buffer.from(value));
+    }
+    if (byteSize === 0) throw new Error("That file is empty.");
+    this.put(intakeRoot, fileName, Buffer.concat(chunks));
+    return { byteSize };
   }
 
   async deleteFile(root: string, relativePath: string) {

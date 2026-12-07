@@ -2647,7 +2647,12 @@ are all meaningful. Music → Library — the **Columns 1 / 2 / 3** switcher ove
 lists
 [music-library-view.tsx](src/app/(protected)/modules/[slug]/music-library-view.tsx), the
 one caller passing `compact="segments"`, persisted in the URL as `?cols=` beside the
-existing `?view=`.
+existing `?view=`. Video Library — the Home screen's **List / Cards** switch
+[video-library-main-view.tsx](src/app/(protected)/modules/[slug]/video-library-main-view.tsx)
+(per device, `localStorage` `video-library:view-mode`) and the Intake screen's **NAS intake
+folder / Upload a file** source switch
+[video-library-intake-view.tsx](src/app/(protected)/modules/[slug]/video-library-intake-view.tsx),
+both `compact="segments"`.
 
 ---
 

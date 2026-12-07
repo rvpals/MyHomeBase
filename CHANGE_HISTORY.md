@@ -1,5 +1,27 @@
 # Change History
 
+## 2026-12-06 — Video Library: upload to intake, and a Cards view
+
+No migration, no `DEFAULT_MODULES` change, no new dependency.
+
+### Video Library
+
+- **Upload a file on Intake.** A new **Source** switch offers **NAS intake folder** (the
+  list) or **Upload a file**: one .mp4 of up to **500 MB** from this device goes into the
+  intake folder, with a progress bar and Cancel, then you're back on the list to file it.
+  The cap is checked before sending and enforced again by the server as the bytes arrive.
+  A name that's already in the folder is refused, and a half-written upload is never listed.
+  The upload streams through its own route rather than a server action, because a server
+  action is capped at 16 MB.
+- **List or Cards on Home.** A **View** switch, remembered per device, shows the videos
+  as cards: thumbnail with length, VR and favourite marks, then title, ID, description,
+  categories, tags and Play, with the row actions on each card. Bulk actions stay on the
+  List.
+
+### Docs
+
+- `lessons_learned.md` records the Node 26 deploy outage and the rules it left.
+
 ## 2026-12-05 — NAS on Node 26
 
 No migration, no `DEFAULT_MODULES` change. Dependency bump: `better-sqlite3` 12.9.0 →

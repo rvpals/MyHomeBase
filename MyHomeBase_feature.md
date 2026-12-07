@@ -590,10 +590,16 @@ A shelf of reusable code snippets, kept as plain text so a snippet comes back by
 
 ## Video Library
 
-A catalogue of the .mp4 videos on the NAS, modelled on Documents — but nothing is
-uploaded: videos are dropped into an **intake folder** and filing one **moves** it into the
-**library folder**.
+A catalogue of the .mp4 videos on the NAS, modelled on Documents. Videos arrive in an
+**intake folder** — dropped there on the NAS, or uploaded from the Intake screen — and
+filing one **moves** it into the **library folder**.
 
+- **Intake** has a **Source** switch: **NAS intake folder** (the list below) or **Upload a
+  file**, which sends one .mp4 of at most **500 MB** from this device into the intake
+  folder, with a progress bar and Cancel, then returns to the list to file it. The cap is
+  checked before sending and enforced again by the server as the bytes arrive; a name
+  already in the folder is refused. The upload box warns that a NAS reverse proxy may
+  impose a lower limit of its own.
 - **Intake** lists the .mp4 files at the top of the intake folder, with a **Preview** that
   plays a file where it sits and **File it**, which opens the form already filled with the
   length (read from the mp4 header) and a guessed video ID, title and VR flag. The form
@@ -608,7 +614,11 @@ uploaded: videos are dropped into an **intake folder** and filing one **moves** 
   icons), a **thumbnail** and up to **three screenshots** — uploaded, or grabbed from a
   paused part, and shrunk.
 - **Home screen** lists every video with its thumbnail, filters by text, VR/flat, category
-  and tag, and plays it (VR opens in the headset where the browser offers it).
+  and tag, and plays it (VR opens in the headset where the browser offers it). A **View**
+  switch (remembered per device) shows the same videos as a **List** or as **Cards** — the
+  thumbnail with its length, VR and favourite marks, then title, video ID, description,
+  categories and tags, and Play; the row actions sit on each card. Bulk actions (tick
+  several, Favorite / Add to album) are on the List only.
 - **Delete** asks whether to also delete the files: unticked sends the entry to
   **Recycled Videos** with its files left in place; ticked removes entry, every part's file
   and screenshots for good. The bin restores, or deletes for good with the same question.

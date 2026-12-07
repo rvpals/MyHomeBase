@@ -115,6 +115,35 @@ export const intakeFileNameSchema = z
   .refine((value) => !/^\.\.?$/.test(value), "That is not a file in the intake folder.")
   .refine((value) => /\.mp4$/i.test(value), "Only .mp4 files can be filed.");
 
+/**
+ * The largest file the Intake screen's "Upload a file" accepts (Min, 2026-12-06). Bigger
+ * files go into the NAS intake folder directly. Enforced in the browser before sending,
+ * and again by the server as the bytes arrive — the server check is the one that counts.
+ */
+export const VIDEO_INTAKE_MAX_UPLOAD_BYTES = 500 * 1024 * 1024;
+
+/** An uploaded file is larger than the cap. Its own class so the route can answer 413. */
+export class VideoUploadTooLargeError extends Error {
+  constructor(readonly maxBytes: number) {
+    super(`That file is larger than the ${Math.round(maxBytes / (1024 * 1024))} MB upload limit.`);
+    this.name = "VideoUploadTooLargeError";
+  }
+}
+
+export function isVideoUploadTooLargeError(error: unknown): error is VideoUploadTooLargeError {
+  return error instanceof VideoUploadTooLargeError;
+}
+
+/**
+ * The name an uploaded file lands under in the intake folder: an intake file name that
+ * also does not start with a dot — the intake listing skips dotfiles (and the upload's
+ * own in-progress file is one), so a dotfile upload would arrive and never be listed.
+ */
+export const intakeUploadFileNameSchema = intakeFileNameSchema.refine(
+  (value) => !value.startsWith("."),
+  "A file name cannot start with a dot.",
+);
+
 /** The most parts one video may have. A VR release is 3–4; this is far past any real one. */
 export const VIDEO_MAX_PARTS = 20;
 

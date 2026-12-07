@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/button";
 import { DataGrid, type DataGridColumn } from "@/components/data-grid";
+import { ViewModeSwitch, type ViewModeOption } from "@/components/view-mode-switch";
 import { PenGlyph, XGlyph } from "@/components/document-action-icons";
 import { Modal } from "@/components/modal";
 import { RowActionBar, type RowAction } from "@/components/row-action-bar";
@@ -18,6 +19,7 @@ import type { Video, VideoAlbumSummary, VideoTaxonomyItem } from "@/lib/video-li
 import { PAGE_CONTAINER } from "../../page-container";
 import { deleteVideoAction, setFavoriteAction } from "./video-library-actions";
 import { VideoLibraryAlbumDialog } from "./video-library-album-dialog";
+import { VideoLibraryCard, VideoThumbnail } from "./video-library-card";
 import { VideoLibraryPlayButtons } from "./video-library-play-buttons";
 import { videoLibraryEditHref, videoLibrarySectionHref } from "./video-library-sections";
 
@@ -27,6 +29,10 @@ import { videoLibraryEditHref, videoLibrarySectionHref } from "./video-library-s
 //
 // Narrow: the grid's compact list layout — thumbnail leading, title and length on line
 // one, code / VR / taxonomy on line two — with the action bar static under the title.
+//
+// A View switch (List | Cards, per device) redraws the same filtered videos as
+// `VideoLibraryCard`s: a filling grid on a desktop, one full-width column on a phone.
+// Cards carry the row actions but no tick-boxes — bulk actions stay on the List.
 
 const INPUT_CLASS =
   "rounded-md border border-line bg-paper px-3 py-1.5 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass";
@@ -46,27 +52,55 @@ function iconUrls(items: VideoTaxonomyItem[], segment: "categories" | "tags"): M
   return urls;
 }
 
-/** The thumbnail, or a quiet placeholder of the same size so the column stays even. */
-function Thumbnail({ video, className }: { video: Video; className: string }) {
-  if (!video.hasThumbnail) {
-    return (
-      <span
-        aria-hidden="true"
-        className={`flex items-center justify-center rounded border border-dashed border-line text-[10px] uppercase tracking-wide text-muted ${className}`}
-      >
-        {video.isVr ? "VR" : "—"}
-      </span>
-    );
+// ---------------------------------------------------------------------------
+// List or Cards, remembered per device
+// ---------------------------------------------------------------------------
+//
+// `localStorage`, not the URL: how this screen looks is a per-device preference, and a
+// shared link to a filtered list should open in whichever shape the reader prefers. Read
+// through `useSyncExternalStore` — the arrangement `code-library-view-mode.tsx` explains
+// (no render with the wrong value, and safe during SSR).
+
+type VideoLibraryViewMode = "list" | "cards";
+
+const VIEW_MODE_KEY = "video-library:view-mode";
+
+const VIEW_MODE_OPTIONS: readonly ViewModeOption<VideoLibraryViewMode>[] = [
+  { key: "list", label: "List", hint: "One video per row, with sortable columns" },
+  { key: "cards", label: "Cards", hint: "A thumbnail card per video" },
+];
+
+const viewModeListeners = new Set<() => void>();
+
+function subscribeViewMode(onChange: () => void): () => void {
+  viewModeListeners.add(onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    viewModeListeners.delete(onChange);
+    window.removeEventListener("storage", onChange);
+  };
+}
+
+function readViewMode(): VideoLibraryViewMode {
+  try {
+    return window.localStorage.getItem(VIEW_MODE_KEY) === "cards" ? "cards" : "list";
+  } catch {
+    return "list";
   }
-  return (
-    // eslint-disable-next-line @next/next/no-img-element -- a private, session-guarded route; next/image would proxy it through the optimiser for nothing.
-    <img
-      src={`/api/video-library/${video.id}/thumbnail?v=${encodeURIComponent(video.updatedAt)}`}
-      alt=""
-      loading="lazy"
-      className={`rounded object-cover ${className}`}
-    />
-  );
+}
+
+function serverViewMode(): VideoLibraryViewMode {
+  return "list";
+}
+
+function chooseViewMode(next: VideoLibraryViewMode) {
+  try {
+    window.localStorage.setItem(VIEW_MODE_KEY, next);
+  } catch {
+    // Storage blocked: the choice just won't survive a reload.
+  }
+  // `storage` does not fire in the tab that wrote it.
+  for (const listener of viewModeListeners) listener();
 }
 
 export function VideoLibraryMainView({
@@ -95,6 +129,7 @@ export function VideoLibraryMainView({
   albums: VideoAlbumSummary[];
 }) {
   const router = useRouter();
+  const viewMode = useSyncExternalStore(subscribeViewMode, readViewMode, serverViewMode);
   const [isPending, startTransition] = useTransition();
   const [searchText, setSearchText] = useState(search);
   const [pendingDelete, setPendingDelete] = useState<Video>();
@@ -217,8 +252,8 @@ export function VideoLibraryMainView({
       compact: "leading",
       header: "",
       value: (row) => (row.hasThumbnail ? 1 : 0),
-      render: (row) => <Thumbnail video={row} className="h-12 w-20" />,
-      renderCompact: (row) => <Thumbnail video={row} className="h-10 w-16" />,
+      render: (row) => <VideoThumbnail video={row} className="h-12 w-20" />,
+      renderCompact: (row) => <VideoThumbnail video={row} className="h-10 w-16" />,
       excludeFromRecordView: true,
     },
     {
@@ -369,9 +404,19 @@ export function VideoLibraryMainView({
             )}
           </div>
 
-          <Button variant="primary" href={videoLibrarySectionHref("intake")}>
-            File from intake
-          </Button>
+          <div className="flex flex-wrap items-end gap-3 max-lg:w-full max-lg:justify-between">
+            <ViewModeSwitch
+              options={VIEW_MODE_OPTIONS}
+              value={viewMode}
+              onChange={chooseViewMode}
+              label="View"
+              // Two short labels: the segmented row fits a phone easily.
+              compact="segments"
+            />
+            <Button variant="primary" href={videoLibrarySectionHref("intake")}>
+              File from intake
+            </Button>
+          </div>
         </div>
 
         {!isLibraryConfigured && (
@@ -387,47 +432,72 @@ export function VideoLibraryMainView({
         )}
         {notice && <p className="rounded-md border border-line bg-paper px-3 py-2 text-sm text-muted">{notice}</p>}
 
-        <DataGrid
-          compactLayout="list"
-          columns={columns}
-          rows={videos}
-          getRowKey={(row) => row.id}
-          storageKey="video-library-list"
-          emptyMessage={
-            isFiltered ? "No videos match these filters." : "No videos yet. Use “File from intake” to add the first one."
-          }
-          exportFileName="videos"
-          enableSelection
-          renderSelectionActions={(selectedRows, clearSelection) => (
-            <div className="flex flex-wrap gap-2">
-              <Button
-                variant="secondary"
-                disabled={isPending}
-                onClick={() =>
-                  setFavorite(
-                    selectedRows.map((row) => row.id),
-                    true,
-                    clearSelection,
-                  )
-                }
-              >
-                ♥ Favorite
-              </Button>
-              <Button
-                variant="secondary"
-                disabled={isPending}
-                onClick={() =>
-                  setAlbumDialog({
-                    videoIds: selectedRows.map((row) => row.id),
-                    subject: selectedRows.length === 1 ? selectedRows[0].title : `${selectedRows.length} videos`,
-                  })
-                }
-              >
-                Add to album…
-              </Button>
-            </div>
-          )}
-        />
+        {viewMode === "cards" ? (
+          // No tick-boxes here by decision (Min, 2026-12-06): bulk Favorite / Add to
+          // album stay on the List view. Order is the server's, as the list's default.
+          videos.length === 0 ? (
+            <p className="rounded-md border border-line bg-paper px-3 py-6 text-center text-sm text-muted">
+              {isFiltered ? "No videos match these filters." : "No videos yet. Use “File from intake” to add the first one."}
+            </p>
+          ) : (
+            <ul className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-4 max-lg:grid-cols-1">
+              {videos.map((video) => (
+                <li key={video.id} className="flex">
+                  <VideoLibraryCard
+                    video={video}
+                    playPaths={playPaths[video.id] ?? []}
+                    isLibraryConfigured={isLibraryConfigured}
+                    categoryIcons={categoryIcons}
+                    tagIcons={tagIcons}
+                    actions={videoActions(video)}
+                  />
+                </li>
+              ))}
+            </ul>
+          )
+        ) : (
+          <DataGrid
+            compactLayout="list"
+            columns={columns}
+            rows={videos}
+            getRowKey={(row) => row.id}
+            storageKey="video-library-list"
+            emptyMessage={
+              isFiltered ? "No videos match these filters." : "No videos yet. Use “File from intake” to add the first one."
+            }
+            exportFileName="videos"
+            enableSelection
+            renderSelectionActions={(selectedRows, clearSelection) => (
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="secondary"
+                  disabled={isPending}
+                  onClick={() =>
+                    setFavorite(
+                      selectedRows.map((row) => row.id),
+                      true,
+                      clearSelection,
+                    )
+                  }
+                >
+                  ♥ Favorite
+                </Button>
+                <Button
+                  variant="secondary"
+                  disabled={isPending}
+                  onClick={() =>
+                    setAlbumDialog({
+                      videoIds: selectedRows.map((row) => row.id),
+                      subject: selectedRows.length === 1 ? selectedRows[0].title : `${selectedRows.length} videos`,
+                    })
+                  }
+                >
+                  Add to album…
+                </Button>
+              </div>
+            )}
+          />
+        )}
       </div>
 
       {albumDialog && (

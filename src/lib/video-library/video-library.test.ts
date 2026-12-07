@@ -14,7 +14,9 @@ import {
   restoreRecycledVideos,
   setVideoThumbnail,
   updateVideo,
+  uploadToIntake,
 } from "./video-library";
+import { VIDEO_INTAKE_MAX_UPLOAD_BYTES, VideoUploadTooLargeError } from "./schema";
 import {
   FakeVideoImageProcessor,
   FakeVideoLibraryRepository,
@@ -55,6 +57,64 @@ describe("listIntakeFiles", () => {
     store.put(INTAKE, "sub/b.mp4");
     expect((await listIntakeFiles(files)).map((file) => file.fileName)).toEqual(["a.mp4"]);
     await expect(listIntakeFiles({ ...files, intakeRoot: "" })).rejects.toThrow("No intake folder is set");
+  });
+});
+
+/** A request body of `size` bytes, in chunks of `chunk`. */
+function bodyOf(size: number, chunk = 4): ReadableStream<Uint8Array> {
+  let sent = 0;
+  return new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (sent >= size) {
+        controller.close();
+        return;
+      }
+      const length = Math.min(chunk, size - sent);
+      sent += length;
+      controller.enqueue(new Uint8Array(length).fill(7));
+    },
+  });
+}
+
+describe("uploadToIntake", () => {
+  it("puts the file in the intake folder, where the intake listing finds it", async () => {
+    const { files, store } = setup();
+    const result = await uploadToIntake(files, { fileName: "Trip.mp4", stream: bodyOf(10), declaredBytes: 10 }, 100);
+    expect(result).toEqual({ fileName: "Trip.mp4", byteSize: 10 });
+    expect(store.has(INTAKE, "Trip.mp4")).toBe(true);
+    expect((await listIntakeFiles(files)).map((file) => file.fileName)).toEqual(["trip.mp4"]);
+  });
+
+  it("refuses a file over the cap, by its declared size and by its counted bytes", async () => {
+    const { files, store } = setup();
+    await expect(
+      uploadToIntake(files, { fileName: "big.mp4", stream: bodyOf(1), declaredBytes: 101 }, 100),
+    ).rejects.toBeInstanceOf(VideoUploadTooLargeError);
+    // A sender that understates its size is still stopped as the bytes arrive.
+    await expect(
+      uploadToIntake(files, { fileName: "big.mp4", stream: bodyOf(101), declaredBytes: 5 }, 100),
+    ).rejects.toThrow("upload limit");
+    expect(store.has(INTAKE, "big.mp4")).toBe(false);
+  });
+
+  it("caps at 500 MB by default", () => {
+    expect(VIDEO_INTAKE_MAX_UPLOAD_BYTES).toBe(500 * 1024 * 1024);
+  });
+
+  it("refuses a non-.mp4, a path, a dot name, a taken name and a missing intake folder", async () => {
+    const { files, store } = setup();
+    store.put(INTAKE, "taken.mp4");
+    const upload = (fileName: string, target = files) => uploadToIntake(target, { fileName, stream: bodyOf(4) }, 100);
+    await expect(upload("notes.txt")).rejects.toThrow("Only .mp4 files");
+    await expect(upload("../escape.mp4")).rejects.toThrow("not a file in the intake folder");
+    await expect(upload(".hidden.mp4")).rejects.toThrow("cannot start with a dot");
+    await expect(upload("taken.mp4")).rejects.toThrow("already in the intake folder");
+    await expect(upload("a.mp4", { ...files, intakeRoot: "" })).rejects.toThrow("No intake folder is set");
+  });
+
+  it("refuses an empty file", async () => {
+    const { files } = setup();
+    await expect(uploadToIntake(files, { fileName: "empty.mp4", stream: bodyOf(0) }, 100)).rejects.toThrow("empty");
   });
 });
 

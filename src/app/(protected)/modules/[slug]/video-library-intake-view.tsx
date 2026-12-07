@@ -1,8 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/button";
 import { DataGrid, type DataGridColumn } from "@/components/data-grid";
+import { ViewModeSwitch, type ViewModeOption } from "@/components/view-mode-switch";
 import { useIsCompact } from "@/components/viewport-context";
 import { VideoPlayer } from "@/components/video-player";
 import { formatBytes } from "@/lib/system-info/format-bytes";
@@ -10,6 +12,7 @@ import { guessVrFormatFromName } from "@/lib/video/formats";
 import { fileNameLooksVr, siblingPartNames } from "@/lib/video-library/library-layout";
 import type { IntakeFile } from "@/lib/video-library/types";
 import { PAGE_CONTAINER } from "../../page-container";
+import { VideoLibraryIntakeUpload } from "./video-library-intake-upload";
 import { videoLibraryNewHref } from "./video-library-sections";
 
 // Video Library → Intake: the .mp4 files at the top of the intake folder, newest first.
@@ -24,6 +27,18 @@ import { videoLibraryNewHref } from "./video-library-sections";
 //
 // Narrow: the grid's compact list layout — name and size on line one, date on line two,
 // the buttons in the expansion; the selection bar works the same.
+
+/**
+ * Where new videos come from: the NAS intake folder as it stands, or an upload from this
+ * device into that same folder. One dataset either way — an upload lands in the folder
+ * and the screen returns to the list — so a `ViewModeSwitch`, not tabs.
+ */
+type IntakeSource = "nas" | "upload";
+
+const SOURCE_OPTIONS: readonly ViewModeOption<IntakeSource>[] = [
+  { key: "nas", label: "NAS intake folder", hint: "The .mp4 files already in the intake folder" },
+  { key: "upload", label: "Upload a file", hint: "Send an .mp4 from this device into the intake folder" },
+];
 
 /** Natural name order, so `part2` comes before `part10`. */
 function byName(left: string, right: string): number {
@@ -47,6 +62,8 @@ export function VideoLibraryIntakeView({
 }) {
   const router = useRouter();
   const isCompact = useIsCompact();
+  const [source, setSource] = useState<IntakeSource>("nas");
+  const [uploadedName, setUploadedName] = useState<string>();
   const allNames = files.map((file) => file.fileName);
 
   if (intakeFolder === "") {
@@ -125,44 +142,70 @@ export function VideoLibraryIntakeView({
   return (
     <div className={PAGE_CONTAINER}>
       <div className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-muted">
-            Watching <code className="break-all text-ink">{intakeFolder}</code> — top level only. Tick several files to
-            file them as one video&apos;s parts.
-          </p>
-          <Button variant="secondary" onClick={() => router.refresh()}>
-            Refresh
-          </Button>
-        </div>
-
-        {!isLibraryConfigured && (
-          <p className="rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink">
-            No library folder is set, so nothing can be filed yet. An administrator can set one in Video Library →
-            Configuration.
-          </p>
-        )}
-        {listError && (
-          <p role="alert" className="rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink">
-            {listError}
-          </p>
-        )}
-
-        <DataGrid
-          compactLayout="list"
-          columns={columns}
-          rows={files}
-          getRowKey={(row) => row.fileName}
-          storageKey="video-library-intake"
-          emptyMessage="The intake folder has no .mp4 files at its top level."
-          exportFileName="video-intake"
-          enableSelection
-          renderSelectionActions={(selectedRows) =>
-            fileButton(
-              selectedRows.map((row) => row.fileName).sort(byName),
-              selectedRows.length === 1 ? "File selected" : `File ${selectedRows.length} selected as one video`,
-            )
-          }
+        <ViewModeSwitch
+          options={SOURCE_OPTIONS}
+          value={source}
+          onChange={setSource}
+          label="Source"
+          // Two options that fit a 390px screen side by side.
+          compact="segments"
         />
+
+        {source === "upload" ? (
+          <VideoLibraryIntakeUpload
+            onUploaded={(fileName) => {
+              setUploadedName(fileName);
+              setSource("nas");
+              router.refresh();
+            }}
+          />
+        ) : (
+          <>
+            {uploadedName && (
+              <p className="rounded-md border border-line bg-paper px-3 py-2 text-sm text-muted">
+                “{uploadedName}” was uploaded to the intake folder — file it from the list below.
+              </p>
+            )}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm text-muted">
+                Watching <code className="break-all text-ink">{intakeFolder}</code> — top level only. Tick several files to
+                file them as one video&apos;s parts.
+              </p>
+              <Button variant="secondary" onClick={() => router.refresh()}>
+                Refresh
+              </Button>
+            </div>
+    
+            {!isLibraryConfigured && (
+              <p className="rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink">
+                No library folder is set, so nothing can be filed yet. An administrator can set one in Video Library →
+                Configuration.
+              </p>
+            )}
+            {listError && (
+              <p role="alert" className="rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink">
+                {listError}
+              </p>
+            )}
+    
+            <DataGrid
+              compactLayout="list"
+              columns={columns}
+              rows={files}
+              getRowKey={(row) => row.fileName}
+              storageKey="video-library-intake"
+              emptyMessage="The intake folder has no .mp4 files at its top level."
+              exportFileName="video-intake"
+              enableSelection
+              renderSelectionActions={(selectedRows) =>
+                fileButton(
+                  selectedRows.map((row) => row.fileName).sort(byName),
+                  selectedRows.length === 1 ? "File selected" : `File ${selectedRows.length} selected as one video`,
+                )
+              }
+            />
+          </>
+        )}
       </div>
     </div>
   );

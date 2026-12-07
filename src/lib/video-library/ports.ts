@@ -187,6 +187,19 @@ export interface VideoLibraryFileStore {
    * delete when they are not.
    */
   moveFile(fromRoot: string, fromRelative: string, toRoot: string, toRelative: string): Promise<void>;
+  /**
+   * Streams an upload into the TOP level of the intake folder as `fileName`, counting
+   * bytes as they arrive and throwing `VideoUploadTooLargeError` past `maxBytes`.
+   * Never overwrites. A half-written file is never listed (it is written under a dot
+   * name and renamed when complete) and is removed on any failure, including a sender
+   * who hangs up.
+   */
+  saveIntakeUpload(
+    intakeRoot: string,
+    fileName: string,
+    stream: ReadableStream<Uint8Array>,
+    maxBytes: number,
+  ): Promise<{ byteSize: number }>;
   /** Deletes one file. Not there is not an error. */
   deleteFile(root: string, relativePath: string): Promise<void>;
   writeFile(root: string, relativePath: string, data: Buffer): Promise<void>;

@@ -12,6 +12,73 @@ Newest first.
 
 ---
 
+## 2026-12-05 — Node was upgraded on the NAS, and the next deploy couldn't open the database
+
+**Date:** 2026-12-05
+**Module:** Platform (NAS deploy)
+**Files:** `scripts/publish-nas.mjs`, `package.json` (`better-sqlite3`), `ADMIN_MANUAL.md`,
+`INSTRUCTION_SETUP_SYNOLOGY.md`
+**Severity:** whole site down on the NAS. Migrations refused to run and the
+startup-failure page was served instead
+
+**What broke.** The publish after the Video Library release failed on the NAS at the
+first step of `start.sh`:
+
+```
+better_sqlite3.node was compiled against a different Node.js version using
+NODE_MODULE_VERSION 127. This version of Node.js requires NODE_MODULE_VERSION 147.
+...
+Node.js v26.13.1
+MIGRATION FAILED — not starting the app
+```
+
+The deploy the day before had started cleanly. Nothing in the code had changed the
+driver. In between, Node on the NAS had gone from v22 to **v26** in Package Center.
+
+**Why it happened.** Two things, and only the first was a known risk:
+
+- **The publish targets an ABI that is hard-coded, not read from the NAS.**
+  `publish-nas.mjs` downloads the `better-sqlite3` arm64 prebuild for `NODE_ABI`, which
+  defaulted to 127 (Node 22). The script's own comment, `ADMIN_MANUAL.md` and the setup
+  guide all said *"if you upgrade Node, change this"*. Nothing checked it, so the first
+  sign was a dead site. A warning in a comment is not a guard.
+- **Changing the ABI alone wasn't enough.** `better-sqlite3` 12.9.0 has **no** prebuild
+  for ABI 147: a release only carries builds for the Node versions that existed when it
+  was cut. `NAS_NODE_ABI=147` on 12.9.0 would have failed at the download. The fix also
+  needed a dependency bump: 12.10.0 is the first release with a linux-arm64 ABI-147 build.
+
+**The fix.** `better-sqlite3` pinned to **12.11.1** (with its `allowScripts` key).
+`publish-nas.mjs` now defaults to **ABI 147** and maps ABI → Node major for 18 through 26
+in one table, so both of its "built for Node …" messages name Node 26 rather than "?".
+The admin and setup guides list Node 26 = ABI 147, and say to check the prebuild URL
+before republishing after any Node upgrade.
+
+**No data was at risk.** `migrate.cjs` backs up the database and then fails while
+loading the driver, before it opens anything. The pending migrations (0195, 0196) simply
+waited for the next start that could load the driver.
+
+### The rules
+
+1. **Upgrading Node on the NAS is a deploy change, not housekeeping.** Before pressing
+   Update in Package Center, run `node -p process.versions.modules` on the NAS (the ABI,
+   not `node -v`), then republish for it. Or don't update Node until you're ready to
+   republish.
+2. **Check the prebuild exists before you republish.** Each native module's release
+   only carries builds for the ABIs that existed when it was cut:
+   `https://github.com/WiseLibs/better-sqlite3/releases/download/v<ver>/better-sqlite3-v<ver>-node-v<abi>-linux-arm64.tar.gz`
+   A 404 means bump the package first. `sharp` and `@napi-rs/canvas` use N-API and
+   don't care about the ABI. `better-sqlite3` is the only one that does.
+3. **Read the Node version line in a NAS crash log first.** `Node.js v26.13.1` at the
+   bottom of the trace said everything. A `NODE_MODULE_VERSION` mismatch after an
+   unchanged deploy means the runtime changed, not the code.
+4. **A known manual step that nothing checks will eventually be missed.** The
+   ABI-mismatch symptom had its own section in `ADMIN_MANUAL.md`, and it still took the
+   site down. If this happens again, make the publish ask the NAS for its ABI over SSH
+   (as `REBUILD_PUBLISH_NAS_START.bat` already reaches the NAS) and refuse to ship a
+   mismatch. Don't add another paragraph of warning.
+
+---
+
 ## 2026-11-28 — OCR worked on the dev box and hung on the NAS: the server loaded a different copy of tesseract.js
 
 **Date:** 2026-11-27 to 2026-11-28
@@ -396,3 +463,7 @@ Short pointers to things that have already cost real time. Full detail in
   publish patches later must be refreshed there too. A dependency that starts a
   `new Worker(path)` is invisible to file tracing. Check it with Admin → Code Tester →
   Dependency test on the NAS, not on the dev box.
+- **A Node upgrade in Package Center breaks the next deploy.** The publish ships a
+  `better-sqlite3` binary for one ABI (`NODE_ABI` in `publish-nas.mjs`, 147 = Node 26
+  today). Check the NAS's `node -p process.versions.modules`, and that a linux-arm64
+  prebuild exists for it, before republishing.

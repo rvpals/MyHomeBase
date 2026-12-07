@@ -11,8 +11,10 @@
 import { constants, createReadStream, createWriteStream } from "node:fs";
 import { access, mkdir, open, readdir, readFile, rename, rm, rmdir, stat, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { FolderListing, VideoFolderCheck, VideoLibraryFileStore } from "./ports";
+import { VideoUploadTooLargeError } from "./schema";
 import type { IntakeFile } from "./types";
 
 /** NAS housekeeping folders nobody files into. Same list as the Document Library's. */
@@ -116,6 +118,46 @@ export class NodeVideoLibraryFileStore implements VideoLibraryFileStore {
       }
       await unlink(from);
     }
+  }
+
+  async saveIntakeUpload(
+    intakeRoot: string,
+    fileName: string,
+    stream: ReadableStream<Uint8Array>,
+    maxBytes: number,
+  ): Promise<{ byteSize: number }> {
+    // `path.basename` as well as the schema's check: the name must land at the top level.
+    const safeName = path.basename(fileName);
+    const target = resolveInside(intakeRoot, safeName);
+    // A dot name, so the intake listing (which skips dotfiles) never shows it half-written.
+    const partial = resolveInside(intakeRoot, `.${safeName}.${process.pid}-${Date.now()}.uploading`);
+    if (await this.pathExists(target)) throw new Error(`“${safeName}” is already in the intake folder.`);
+
+    let byteSize = 0;
+    try {
+      // `Readable.fromWeb` + `pipeline`: backpressure, so the request is only read as fast
+      // as the share accepts it — the file never sits whole in memory.
+      await pipeline(
+        Readable.fromWeb(stream as Parameters<typeof Readable.fromWeb>[0]),
+        async function* (source: AsyncIterable<Buffer>) {
+          for await (const chunk of source) {
+            byteSize += chunk.byteLength;
+            // Counted per chunk, never trusting Content-Length — a claim the sender makes.
+            if (byteSize > maxBytes) throw new VideoUploadTooLargeError(maxBytes);
+            yield chunk;
+          }
+        },
+        createWriteStream(partial, { flags: "wx" }),
+      );
+      if (byteSize === 0) throw new Error("That file is empty.");
+      // Checked again: someone may have dropped a file with this name during the upload.
+      if (await this.pathExists(target)) throw new Error(`“${safeName}” is already in the intake folder.`);
+      await rename(partial, target);
+    } catch (error) {
+      await rm(partial, { force: true });
+      throw error;
+    }
+    return { byteSize };
   }
 
   async deleteFile(root: string, relativePath: string): Promise<void> {

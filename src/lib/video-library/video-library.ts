@@ -34,6 +34,7 @@ import type {
 } from "./ports";
 import {
   VIDEO_IMAGE_MAX_UPLOAD_BYTES,
+  VIDEO_INTAKE_MAX_UPLOAD_BYTES,
   VIDEO_MAX_PARTS,
   VIDEO_MAX_SCREENSHOTS,
   VIDEO_SCREENSHOT_MAX_EDGE,
@@ -41,7 +42,9 @@ import {
   addVideoPartsSchema,
   deleteVideoSchema,
   fileVideoSchema,
+  VideoUploadTooLargeError,
   intakeFileNamesSchema,
+  intakeUploadFileNameSchema,
   purgeRecycledVideosSchema,
   reorderVideoPartsSchema,
   updateVideoSchema,
@@ -117,6 +120,30 @@ export async function listIntakeFiles(files: VideoLibraryFiles): Promise<IntakeF
   const intakeRoot = requireIntakeRoot(files);
   const listed = await files.store.listIntake(intakeRoot);
   return [...listed].sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt) || a.fileName.localeCompare(b.fileName));
+}
+
+/**
+ * Puts an uploaded `.mp4` into the intake folder under its own name, where it is then
+ * listed and filed like any file dropped there on the NAS. The bytes stream straight to
+ * the share; `maxBytes` is enforced as they arrive.
+ *
+ * `declaredBytes` (the browser's `File.size`, sent alongside) refuses an oversized file
+ * before a byte is read — a courtesy only, since a sender can lie about it; the counted
+ * bytes are what actually enforce the cap.
+ */
+export async function uploadToIntake(
+  files: VideoLibraryFiles,
+  input: { fileName: string; stream: ReadableStream<Uint8Array>; declaredBytes?: number },
+  maxBytes: number = VIDEO_INTAKE_MAX_UPLOAD_BYTES,
+): Promise<{ fileName: string; byteSize: number }> {
+  const intakeRoot = requireIntakeRoot(files);
+  const fileName = intakeUploadFileNameSchema.parse(input.fileName);
+  if (input.declaredBytes !== undefined && input.declaredBytes > maxBytes) throw new VideoUploadTooLargeError(maxBytes);
+  if (await files.store.exists(intakeRoot, fileName)) {
+    throw new Error(`“${fileName}” is already in the intake folder. Rename the file and upload it again.`);
+  }
+  const { byteSize } = await files.store.saveIntakeUpload(intakeRoot, fileName, input.stream, maxBytes);
+  return { fileName, byteSize };
 }
 
 /** What one intake file's header says: its length, and whether it carries VR metadata. */
