@@ -307,6 +307,10 @@ export interface ResetAdminSettingsResult {
 }
 
 export async function resetAdminSettingsAction(): Promise<ResetAdminSettingsResult> {
+  // Was unguarded: it predated the admin check and leaned on the `/admin` layout's
+  // redirect, which protects the screen, not this POST endpoint. It resets every
+  // module and setting, so it throws for anyone but an admin.
+  await requireAdmin();
   const modules = resetModulesToDefaults(deps.moduleRepo);
   const settings = resetSettingsToDefaults(deps.settingsRepo);
 
