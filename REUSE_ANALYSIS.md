@@ -1,6 +1,48 @@
 # Reuse analysis — de-duplication and registry reuse
 
-Analysis only. No code has been changed. Date: 2026-12-08.
+The analysis (Phases 1–3) and the log of what has been built from it (Phase 4).
+Analysis date: 2026-12-08. **Progress last updated: 2026-12-08**, on branch
+`reuse-refactor-h1-h3`, which is not yet merged to `main`.
+
+## Progress
+
+| # | Proposal | State | Commit |
+|---|---|---|---|
+| H1 | Action errors: explained to the reader, recorded as ERROR | **Stage 1 done**: shared pieces, plus `journal-actions`, `documents-actions`, `admin/todo/actions`. Stage 2 (the other 39 action files) not started | `5911da7` |
+| H2 | `ModuleShell` | **Stage A done**: `tools-shell`, `expense-shell`. Stage B (12 shells) waits on Min's by-eye check of Tools and Expense; stage C (home and admin) after that | `d429b74` |
+| H3 | Shared taxonomy-combo store + CLI runner | **Done** | `2b67e09` |
+| — | **Security: `resetAdminSettingsAction` had no guard** (found while doing H4) | **Fixed** | `28b3c0f` |
+| H4 | One set of guards; actions reuse the guard's user | **Done** | `7f157c8` |
+| H5 | `LocationPickerField` takes each screen's actions (fixes B2) | **Done** | `bb63076` |
+| H6 | `readFileAsBase64` / `readFileAsText` | **Done** | `d6f8418` |
+| H7 | `useDismissable` | **Written and gated, not committed** | — |
+| M1–M19, L1–L9 | | Not started | |
+| B1, B3–B15 | | Not started. B2 is fixed by H5 | |
+
+**Gates, last full run 2026-12-08** (working tree = all of the above, plus Min's
+unrelated uncommitted edits):
+
+| Gate | Result |
+|---|---|
+| typecheck | pass |
+| lint | pass: 0 errors; 68 warnings, all from before this work |
+| lib-boundary | pass |
+| unit tests (`vitest --pool=vmThreads`, all 457 files) | **3 failed / 10,031 passed**. All 3 are in `src/lib/code-test/dependency-checks.test.ts`, which this work never touched (see **B16**) |
+| migration dry-run | not run: no migration changed |
+| browser smoke | never run (Min's rule) |
+
+**Not verified on screen yet:**
+- Tools and Expense chrome (H2).
+- The System Log tab's ERROR badge, and a failed action's toast and ref (H1).
+- A non-admin's place search in Journal bulk edit (H5).
+- One icon upload and one CSV import (H6).
+- Dismissing each kind of popover (H7).
+- The two `*-combos` CLI commands (H3).
+
+**To ship:** commit H7, fast-forward `main` to the branch, then `/release`. The security
+fix is not live until then.
+
+---
 
 **How this was produced:**
 - Four read-only sweeps, each over a different area:
@@ -60,7 +102,7 @@ None of these needs a migration, a `DEFAULT_MODULES` change, an icon slot or a n
 ### High priority
 
 #### H1. Create `src/lib/shared/action-result.ts`: `ActionResult`, `toErrorResult`, `errorMessage`
-- **Status (2026-12-08): approved and enhanced. Stage 1 is in progress.**
+- **Status (2026-12-08): approved and enhanced. Stage 1 is done (`5911da7`); stage 2 is not started.**
   - What was built instead of the sketch below: `classifyError` (user / system / bug), `failureResult`, an always-on System Log **ERROR** kind, `reportClassifiedError`, and `src/app/(protected)/action-errors.ts` → `actionErrorReporter(source)`.
   - `errorMessage` was dropped. A bug's ref only means something once it is logged, so there is deliberately no shortcut that skips the log.
   - Stage 1 converted `journal-actions`, `documents-actions` and `admin/todo/actions`. Stage 2 covers the other 39 files. `journal-calendar-import-actions` stays as it is on purpose.
@@ -91,7 +133,7 @@ None of these needs a migration, a `DEFAULT_MODULES` change, an icon slot or a n
 - **Priority: High.**
 
 #### H2. Create a module-shell helper, and use the `navTree.links` that is already computed
-- **Status (2026-12-08): approved. Stage A is written.**
+- **Status (2026-12-08): approved. Stage A is done (`d429b74`); stages B and C wait on a by-eye check of Tools and Expense.**
   - Built so far: `src/app/(protected)/module-shell.tsx` (`ModuleShell` + `toSectionNodes`), and `moduleTextureLayer` in `lib/app-texture` with a characterization test.
   - `tools-shell` and `expense-shell` are converted.
   - Stage B: the other 12 shells. Stage C: `home-shell` and `admin/layout` read `navTree.links`.
@@ -132,7 +174,7 @@ None of these needs a migration, a `DEFAULT_MODULES` change, an icon slot or a n
 - **Priority: High.** Suggestion: do it in two commits, first two flat shells, then the rest.
 
 #### H3. Enhance the shared combo helpers: one generic combo/taxonomy repository and use-cases for documents and video-library
-- **Status (2026-12-08): approved. Stages A (the library) and B (the CLI) are written.**
+- **Status (2026-12-08): approved and done (`2b67e09`). Stage A was the library, stage B the CLI.**
   - Stage B: `src/cli/taxonomy-combos-command.ts` (`runTaxonomyCombosCommand`). The two CLI files are about 25 lines each, and their help text and output are unchanged.
   - New module `src/lib/taxonomy-combo-store/`: the port, the use-cases, `SqliteTaxonomyComboStore(db, "doc" | "vid")`, `FakeTaxonomyComboStore`, and a SQL test over both prefixes.
   - Documents and Video Library keep their names as aliases; their repositories and fakes delegate to the shared ones.
@@ -162,7 +204,7 @@ None of these needs a migration, a `DEFAULT_MODULES` change, an icon slot or a n
 - **Priority: High.**
 
 #### H4. Reuse the existing guards: drop the private `requireAdmin`/`requireUser` copies
-- **Status (2026-12-08): approved and written.**
+- **Status (2026-12-08): approved and done.** The security fix is `28b3c0f`; the rest of H4 is `7f157c8`.
   - **Security fix:** `resetAdminSettingsAction` had no guard at all and now opens with `requireAdmin()`.
   - All seven private guard copies are gone; their files import the shared guards from `require-access.ts`.
   - The photo-archive helpers now return the guard's real refusal instead of "Not signed in.".
@@ -185,7 +227,7 @@ None of these needs a migration, a `DEFAULT_MODULES` change, an icon slot or a n
 - **Priority: High.** This is policy compliance, not cosmetics.
 
 #### H5. Enhance the admin `LocationPickerField` with action props, and delete the journal fork (fixes an auth bug)
-- **Status (2026-12-08): approved and written.**
+- **Status (2026-12-08): approved and done (`bb63076`).**
   - The field moved to `src/components/location-picker-field.tsx`, with required `searchPlaces` and `reverseGeocode` props. It imports no actions.
   - Admin → Locations passes the admin actions. Every Journal caller passes the Journal's, which fixes **B2**: the bulk-edit dialogs are open to any Journal user.
   - `journal-location-field.tsx` is deleted.
@@ -211,7 +253,7 @@ None of these needs a migration, a `DEFAULT_MODULES` change, an icon slot or a n
 - **Priority: High.**
 
 #### H6. Create `src/components/read-file.ts`: `readFileAsBase64`, `readFileAsText`
-- **Status (2026-12-08): approved and written.**
+- **Status (2026-12-08): approved and done (`d6f8418`).**
   - 17 copies replaced: 10 base64, including `journal-shared`'s exported one, and 7 text.
   - Each failure message is preserved through `{ message, preferReaderError }`.
   - CSV multi-import's `files.map(readFileAsText)` became an arrow, because `map` would have passed the index as the options argument.
@@ -248,6 +290,10 @@ None of these needs a migration, a `DEFAULT_MODULES` change, an icon slot or a n
 - **Priority: High** (many instances, trivial risk).
 
 #### H7. Create `useDismissable(ref, open, onClose)`
+- **Status (2026-12-08): approved and written. Gates pass (typecheck, lint with no new warnings, lib-boundary). Not yet committed.**
+  - `src/components/use-dismissable.ts` replaces 10 copies: the 7 listed here, plus `stock-favorites-menu`, `stock-ticker-search` and `journal-calendar-view`.
+  - Each copy's `touch` / `escape` behaviour is kept exactly. `nav-menus`' `useDropdown` is now built on the hook.
+  - Registered in `components.md`.
 - **Evidence:** the outside-click + Escape effect appears in 7 registry files:
   - `chart-toolbar.tsx:122-138`
   - `icon-select.tsx:134-146`
@@ -325,7 +371,7 @@ None of these needs a migration, a `DEFAULT_MODULES` change, an icon slot or a n
 | # | Where | What |
 |---|---|---|
 | B1 | `M/game-2048-view.tsx:316`, `game-battleship-view:660`, `game-blackjack-view:409`, `game-minesweeper-view:423,438`, `game-sudoku-view:394,550`, **`src/components/data-grid.tsx:905`** | `aria-pressed={…}` passed to `<Button>`, which takes only `ariaPressed` and has no rest spread. TypeScript doesn't check hyphenated props, so the attribute is silently dropped. Verified in `button.tsx:42,102`. |
-| B2 | `M/journal-entries-bulk-edit.tsx:31`, `journal-entries-bulk-overwrite.tsx:43` | Journal screens use the admin `LocationPickerField`, whose actions call `requireAdmin()`. A non-admin user's place search and reverse-geocode fail. Fixed by H5. |
+| B2 | `M/journal-entries-bulk-edit.tsx:31`, `journal-entries-bulk-overwrite.tsx:43` | Journal screens use the admin `LocationPickerField`, whose actions call `requireAdmin()`. A non-admin user's place search and reverse-geocode fail. **FIXED by H5 (`bb63076`).** Confirmed live first: nothing restricts the bulk dialogs to admins. |
 | B3 | `src/cli/import-csv-files.ts:98-103` | `labelColumnNames` claims to match the library's slugify, but it omits `slugifyIdentifier`'s length cap, empty fallback, `c_` digit prefix and `_2` repeat suffix. A label like "2nd floor" then misses its column. Fix: import `slugifyIdentifier` from `@/lib/csv-analytics`. |
 | B4 | `lib/journal-reports/journal-reports.ts:235`; `lib/stock-positions/stock-positions.ts:445-460` | A UTC date where local was meant. `toISOString().slice(0,10)` names a report with tomorrow's date on a US evening; the second file mixes local `setDate` with UTC formatting. |
 | B5 | `M/clips-entry-clips-dialog.tsx:71-109` | Hand-rolled `fixed inset-0` overlay: no `role="dialog"`, Esc, focus trap or scroll lock. It is the only one left in `src/app`, and it should be `Modal`. |
@@ -339,6 +385,7 @@ None of these needs a migration, a `DEFAULT_MODULES` change, an icon slot or a n
 | B13 | `lib/clips/sanitize-html.ts:253` | Decodes `&amp;` before `&lt;`, so `&amp;lt;` becomes `<` (double decode). |
 | B14 | `combo-group-tile.tsx:34`, `avatar.tsx:50` | `charAt(0)` splits emoji. `filter-tile.tsx:31-38` already documents and fixes this. `combo-group-tile.tsx:26` uses `object-cover`, which crops non-square icons; `TaxonomyIcon` explains why it uses `object-contain`. |
 | B15 | `lib/camera-roll/paths.ts:13-30` | `startsWith("..")` wrongly rejects a child folder named `..foo`. |
+| B16 | `src/lib/code-test/dependency-checks.test.ts` | **3 failing tests**, found by the full test run on 2026-12-08: `runDependencyProbe` "records a throw outside any step" (an extra `trace` field on the result), `runDependencyChecks` "takes the worst status" (`fail` where `warn` was expected), and `formatDependencyReport` "prints the runtime…" (output no longer matches). Not caused by this work: `src/lib/code-test` is identical to `main`, has no uncommitted edits, and `dependency-checks.ts` has no imports. The most recent commit to the module, `e447c7a` ("Dependency test DEBUG logging and full errors"), changed what a result carries, which looks like where the tests and the code diverged. **Unconfirmed**: this needs a look before deciding whether the tests or the code are right. |
 
 ### Auth/policy (for your review)
 - **FIXED 2026-12-08:** `P/admin/actions.ts` `resetAdminSettingsAction` was **unguarded**. It reset every module and setting, and anyone who could POST to it could call it. The first sweep missed it; a parser-based sweep found it. It now opens with `requireAdmin()`.
@@ -356,11 +403,11 @@ None of these needs a migration, a `DEFAULT_MODULES` change, an icon slot or a n
 ### Dead code / stale registry entries
 - **`DataGridCompact2` (`data-grid-compact-2.tsx`, 290 lines) is unreachable.** The only two `compactLayout="record"` matches in `src/` are comments. `components.md:886` still claims Journal home uses it. Candidate for removal (with the `"record"` branch, `data-grid.tsx:368-383`) if you approve.
 - **`ModuleRail` + `AdminIcon`** are reachable only when a shell passes no `tree`, which none do. `CLAUDE.md` already documents this as a kept revert, so leave them.
-- **`NavTreeData.links` is computed on every render and never read.** Its comment says it replaced ten copies that were never removed. Fixed by H2.
+- **`NavTreeData.links` is computed on every render and never read.** Its comment says it replaced ten copies that were never removed. **Partly fixed by H2:** `ModuleShell` reads it, so Tools and Expense no longer recompute it. The other 12 shells still do until H2 stage B.
 - **Stale statements:**
   - `components.md:964` calls `CompactDataGrid` "opt-in … being tried out", but it has about 50 callers.
   - `data-grid.tsx:290-292` says cards is "the only one that supports bulk selection". The list layout supports it too.
-  - `require-access.ts`'s header claims the admin files share it (see H4).
+  - `require-access.ts`'s header claimed the admin files shared it. **Fixed by H4**: they do now, and the header says so.
   - `journal-photos/paths.ts`' "unlike music" comment is out of date.
 - **Literal NUL bytes** in `lib/music/paths.ts` and `lib/photo-download/plan.ts` make grep treat them as binary.
 - **Each module shell's header comment cites a different shell it "mirrors"**, a copy chain: stock → journal → clips → documents → video-library.
@@ -368,9 +415,11 @@ None of these needs a migration, a `DEFAULT_MODULES` change, an icon slot or a n
 
 ---
 
-## How Phase 4 would run (once you pick)
+## How Phase 4 runs
 
-- **One proposal per commit.** Because of `CLAUDE.md`'s gate rule, I'll **ask before running gates** for each proposal and name them.
+What actually happened is in **Progress** at the top. The rules followed:
+
+- **One proposal per commit.** Gates run when Min approves them, or when Min runs them, never unprompted.
   - Lib proposals: typecheck, lib-boundary, `npx vitest run src/lib/<domain> --pool=vmThreads`.
   - UI proposals: add lint.
   - The browser smoke is **never** run.

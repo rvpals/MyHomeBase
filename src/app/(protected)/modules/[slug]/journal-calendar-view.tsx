@@ -15,6 +15,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useDismissable } from "@/components/use-dismissable";
 import Link from "next/link";
 import { Button } from "@/components/button";
 import { Comments } from "@/components/comments";
@@ -556,21 +557,7 @@ function JumpControl({
 
   // Escape closes, and so does a click outside — the same dismissal a reader
   // expects of any popover. Only wired while open.
-  useEffect(() => {
-    if (!isOpen) return;
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") setIsOpen(false);
-    }
-    function onPointerDown(event: MouseEvent) {
-      if (!containerRef.current?.contains(event.target as Node)) setIsOpen(false);
-    }
-    document.addEventListener("keydown", onKeyDown);
-    document.addEventListener("mousedown", onPointerDown);
-    return () => {
-      document.removeEventListener("keydown", onKeyDown);
-      document.removeEventListener("mousedown", onPointerDown);
-    };
-  }, [isOpen]);
+  useDismissable(containerRef, isOpen, () => setIsOpen(false), { touch: false });
 
   function chooseFormat(next: JournalDateFormat) {
     // Re-render the text in the new format rather than reinterpreting the digits:

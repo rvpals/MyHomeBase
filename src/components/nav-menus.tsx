@@ -16,7 +16,8 @@
 // pattern rather than two dropdowns that happen to sit in the same bar.
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { useDismissable } from "./use-dismissable";
 import { Avatar } from "./avatar";
 import { ModuleIcon } from "./module-icons";
 import { SlotIcon } from "./slot-icon";
@@ -62,23 +63,8 @@ function useDropdown() {
   const containerRef = useRef<HTMLDivElement>(null);
   const [isOpen, setIsOpen] = useState(false);
 
-  useEffect(() => {
-    if (!isOpen) return;
-
-    function handlePointerDown(event: MouseEvent) {
-      if (!containerRef.current?.contains(event.target as Node)) setIsOpen(false);
-    }
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") setIsOpen(false);
-    }
-
-    document.addEventListener("mousedown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [isOpen]);
+  // Mouse only, as before: touching the page to scroll must not close the menu.
+  useDismissable(containerRef, isOpen, () => setIsOpen(false), { touch: false });
 
   return { containerRef, isOpen, setIsOpen };
 }

@@ -14,6 +14,7 @@
 // persistence lives).
 
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useDismissable } from "./use-dismissable";
 import { Button } from "@/components/button";
 import { useIsCompact } from "@/components/viewport-context";
 import {
@@ -119,23 +120,7 @@ export function ChartToolbar({
 
   // Clicking elsewhere closes the panel. Registered only while open, so a
   // dashboard of charts doesn't keep a listener each.
-  useEffect(() => {
-    if (!isOpen) return;
-    function handlePointerDown(event: MouseEvent | TouchEvent) {
-      if (!containerRef.current?.contains(event.target as Node)) setIsOpen(false);
-    }
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") setIsOpen(false);
-    }
-    document.addEventListener("mousedown", handlePointerDown);
-    document.addEventListener("touchstart", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", handlePointerDown);
-      document.removeEventListener("touchstart", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [isOpen]);
+  useDismissable(containerRef, isOpen, () => setIsOpen(false));
 
   const isCapped =
     pointCount !== undefined && isPointLabelModeCapped(value.pointLabels, pointCount, maxPointLabels);

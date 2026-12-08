@@ -4,7 +4,8 @@
 // <datalist> can't do — that's the whole reason this exists. Props in, events out:
 // the caller supplies the options (label + optional icon URL) and owns the value.
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
+import { useDismissable } from "./use-dismissable";
 import { TaxonomyIcon } from "@/components/taxonomy-icon";
 
 export interface IconSelectOption {
@@ -132,18 +133,8 @@ export function IconSelect({
 
   // Clicking anywhere else closes the list. Registered only while open so a page
   // full of these doesn't keep a listener each.
-  useEffect(() => {
-    if (!isOpen) return;
-    function handlePointerDown(event: MouseEvent | TouchEvent) {
-      if (!containerRef.current?.contains(event.target as Node)) close();
-    }
-    document.addEventListener("mousedown", handlePointerDown);
-    document.addEventListener("touchstart", handlePointerDown);
-    return () => {
-      document.removeEventListener("mousedown", handlePointerDown);
-      document.removeEventListener("touchstart", handlePointerDown);
-    };
-  }, [isOpen]);
+  // Escape is the input's own (below), so not this hook's.
+  useDismissable(containerRef, isOpen, close, { escape: false });
 
   return (
     <div ref={containerRef} className="relative">

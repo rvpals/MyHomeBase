@@ -14,6 +14,7 @@
 // empty cards there, so it lands on the provider tab instead.
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useDismissable } from "@/components/use-dismissable";
 import { TickerLogo } from "@/components/ticker-logo";
 import { TreeIcon } from "@/components/tree-icons";
 import type { TickerPanelGroup } from "@/components/ticker-viewer";
@@ -73,18 +74,7 @@ export function StockTickerSearch() {
 
   // Clicking elsewhere closes the field. Registered only while open, so the
   // dashboard doesn't carry a listener for a control nobody is using.
-  useEffect(() => {
-    if (!isOpen) return;
-    function handlePointerDown(event: MouseEvent | TouchEvent) {
-      if (!containerRef.current?.contains(event.target as Node)) close();
-    }
-    document.addEventListener("mousedown", handlePointerDown);
-    document.addEventListener("touchstart", handlePointerDown);
-    return () => {
-      document.removeEventListener("mousedown", handlePointerDown);
-      document.removeEventListener("touchstart", handlePointerDown);
-    };
-  }, [isOpen, close]);
+  useDismissable(containerRef, isOpen, close, { escape: false });
 
   function openField() {
     setIsOpen(true);

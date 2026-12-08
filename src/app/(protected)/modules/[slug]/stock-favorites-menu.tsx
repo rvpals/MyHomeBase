@@ -20,6 +20,7 @@
 // dash — starring a watch candidate you don't own is the normal case.
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useDismissable } from "@/components/use-dismissable";
 import { TickerLogo } from "@/components/ticker-logo";
 import { TreeIcon } from "@/components/tree-icons";
 import { formatCents } from "@/lib/shared/money";
@@ -67,23 +68,7 @@ export function StockFavoritesMenu() {
     };
   }, [isOpen]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    function handlePointerDown(event: MouseEvent | TouchEvent) {
-      if (!containerRef.current?.contains(event.target as Node)) close();
-    }
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") close();
-    }
-    document.addEventListener("mousedown", handlePointerDown);
-    document.addEventListener("touchstart", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", handlePointerDown);
-      document.removeEventListener("touchstart", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [isOpen, close]);
+  useDismissable(containerRef, isOpen, close);
 
   function openViewer(ticker: string) {
     setOpenTicker(ticker);

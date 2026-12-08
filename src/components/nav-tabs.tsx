@@ -19,6 +19,7 @@
 // component only supplies the measurement, which is what keeps the rule testable.
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useDismissable } from "./use-dismissable";
 import { getIconSlot } from "@/lib/icons";
 import { splitTabs, type TreeModule, type TreeSection } from "@/lib/navigation";
 import { navTextureVars, type ResolvedNavTexture } from "@/lib/nav-texture";
@@ -135,21 +136,8 @@ export function NavTabs({
     return () => observer.disconnect();
   }, [measure]);
 
-  useEffect(() => {
-    if (!menuOpen) return;
-    const onPointerDown = (event: MouseEvent) => {
-      if (!menuRef.current?.contains(event.target as Node)) setMenuOpen(false);
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMenuOpen(false);
-    };
-    document.addEventListener("mousedown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [menuOpen]);
+  // Mouse only: touching the page to scroll must not close the menu.
+  useDismissable(menuRef, menuOpen, () => setMenuOpen(false), { touch: false });
 
   // Navigating closes the menu — it would otherwise still be open behind the
   // new route's first paint. Adjusted during render rather than in an effect,

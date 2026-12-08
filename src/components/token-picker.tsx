@@ -10,6 +10,7 @@
 // `value` until whatever saves the record decides what to do with it.
 
 import { useEffect, useId, useRef, useState } from "react";
+import { useDismissable } from "./use-dismissable";
 
 export interface TokenPickerProps {
   /** Field label, rendered above the control. */
@@ -119,18 +120,8 @@ export function TokenPicker({
 
   // Clicking anywhere else closes the list. Registered only while open so a page
   // full of these doesn't keep a listener each.
-  useEffect(() => {
-    if (!isOpen) return;
-    function handlePointerDown(event: MouseEvent | TouchEvent) {
-      if (!containerRef.current?.contains(event.target as Node)) close();
-    }
-    document.addEventListener("mousedown", handlePointerDown);
-    document.addEventListener("touchstart", handlePointerDown);
-    return () => {
-      document.removeEventListener("mousedown", handlePointerDown);
-      document.removeEventListener("touchstart", handlePointerDown);
-    };
-  }, [isOpen]);
+  // Escape is the input's own (it discards the draft), so not this hook's.
+  useDismissable(containerRef, isOpen, close, { escape: false });
 
   // Arrow keys can move the highlight past the visible rows; keep it on screen.
   useEffect(() => {

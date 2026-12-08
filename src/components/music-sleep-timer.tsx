@@ -13,7 +13,8 @@
 // of the window -- the player bar is pinned there, and the player screen's transport
 // row is low on a phone -- so a panel hanging below the button would open off-screen.
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
+import { useDismissable } from "./use-dismissable";
 import { Button } from "@/components/button";
 import {
   SLEEP_TIMER_PRESETS,
@@ -68,23 +69,7 @@ export function MusicSleepTimer({
   // Clicking elsewhere closes the panel. Registered only while open -- the player bar
   // is mounted on every page, so a permanent listener here would be one the whole app
   // carries to serve a panel that is almost never open.
-  useEffect(() => {
-    if (!isOpen) return;
-    function handlePointerDown(event: MouseEvent | TouchEvent) {
-      if (!containerRef.current?.contains(event.target as Node)) setIsOpen(false);
-    }
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") setIsOpen(false);
-    }
-    document.addEventListener("mousedown", handlePointerDown);
-    document.addEventListener("touchstart", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", handlePointerDown);
-      document.removeEventListener("touchstart", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [isOpen]);
+  useDismissable(containerRef, isOpen, () => setIsOpen(false));
 
   const start = (seconds: number) => {
     const clamped = clampTimerSeconds(seconds);

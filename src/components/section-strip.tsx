@@ -24,7 +24,8 @@
 // is the whole reason the strip is viable, and it is why `group` runs must stay
 // adjacent in a module's `*-sections.ts` — same requirement the tree has.
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { useDismissable } from "./use-dismissable";
 import { getIconSlot, sectionSlotId } from "@/lib/icons";
 import type { TreeSection } from "@/lib/navigation";
 import { slotNamespaceFor } from "./nav-slot-namespaces";
@@ -135,21 +136,8 @@ function SectionMenu({
   const wrapRef = useRef<HTMLDivElement>(null);
   const holdsActive = run.sections.some((section) => section.href === activeHref);
 
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (event: MouseEvent) => {
-      if (!wrapRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("mousedown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open]);
+  // Mouse only: touching the page to scroll must not close the menu.
+  useDismissable(wrapRef, open, () => setOpen(false), { touch: false });
 
   // Navigating closes it: the menu is a sibling of the page it links into, so
   // without this it would still be open behind the new route's first paint.

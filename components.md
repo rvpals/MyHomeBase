@@ -182,6 +182,7 @@ belongs in `src/components/` as usual.
 | [`IconOverrideProvider`](#iconoverrideprovider--useiconoverrides) / `useIconOverrides` | Per-slot icon overrides for the active set (context) | [src/components/icon-override-context.tsx](src/components/icon-override-context.tsx) | yes |
 | [`ModuleCustomIconProvider`](#modulecustomiconprovider--usemodulecustomicons) / `useModuleCustomIcons` | Per-module uploaded icons, keyed by slug (context) | [src/components/module-icon-context.tsx](src/components/module-icon-context.tsx) | yes |
 | `useBodyScrollLock` | Stop the page behind an overlay from scrolling — counted, so stacked overlays can close in any order (hook). Every overlay uses this; never set `document.body.style.overflow` directly | [src/components/body-scroll-lock.ts](src/components/body-scroll-lock.ts) | yes |
+| [`useDismissable`](#usedismissable) | Close a popover on an outside press or Escape (hook) | [src/components/use-dismissable.ts](src/components/use-dismissable.ts) | yes |
 | [`useCurrentPosition`](#usecurrentposition) | Read the device's GPS coordinates (hook) | [src/components/use-current-position.ts](src/components/use-current-position.ts) | yes |
 | [`useGameSounds`](#usegamesounds) | Synthesized game sound effects — Web Audio tones, no files (hook) | [src/components/use-game-sounds.ts](src/components/use-game-sounds.ts) | yes |
 | [`AppVersionWatch`](#appversionwatch) | Prompts a stale installed PWA to reload after a deploy — mount in the layout | [src/components/app-version-watch.tsx](src/components/app-version-watch.tsx) | yes |
@@ -7180,6 +7181,32 @@ module chrome, and /login has no nav to put an icon in.
 SVG markup is in the map (it must be inlined to inherit `currentColor`); raster bytes
 are **not** — the browser fetches those from `/api/modules/<slug>/icon`. Empty outside a
 provider, so a `ModuleIcon` rendered standalone still draws its glyph.
+
+---
+
+## useDismissable
+
+**Close a popover on a press outside it, or on Escape.** Use this whenever a dropdown,
+menu or panel should close the way any popover does. Don't wire `document` listeners by
+hand: ten components did until 2026-12-08.
+
+- **Source:** [src/components/use-dismissable.ts](src/components/use-dismissable.ts)
+- **Client-only:** yes
+
+```ts
+useDismissable(containerRef, isOpen, () => setIsOpen(false));
+useDismissable(containerRef, isOpen, close, { escape: false }); // the input handles Escape itself
+useDismissable(menuRef, menuOpen, () => setMenuOpen(false), { touch: false }); // a nav menu
+```
+
+| Option | Default | Notes |
+| --- | --- | --- |
+| `touch` | `true` | Also close on `touchstart` outside. The nav menus (`NavMenus`, `NavTabs`, `SectionStrip`) and the journal calendar's format menu pass `false`, so touching the page to scroll doesn't close them. |
+| `escape` | `true` | Close on Escape. `IconSelect`, `TokenPicker` and the ticker search pass `false`: their input already handles Escape, or the field deliberately ignores it. |
+
+Listeners exist only while `open`. `onDismiss` may be a new closure every render. Escape
+is heard on bubble, and `Modal` listens on capture, so Escape in a popover inside a
+dialog closes the dialog too. That was the behaviour before this hook as well.
 
 ---
 
