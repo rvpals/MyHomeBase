@@ -14,7 +14,13 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { CHART_CATEGORICAL_COLORS, CHART_CHROME } from "./chart-colors";
+import {
+  CHART_AXIS_PROPS,
+  CHART_LINE_CURSOR,
+  CHART_X_AXIS_LINE,
+  chartSeriesColor,
+} from "./chart-chrome";
+import { CHART_CHROME } from "./chart-colors";
 import { pointLabelContent } from "./chart-point-labels";
 import { ChartToolbar, useChartDisplay } from "./chart-toolbar";
 import {
@@ -203,16 +209,12 @@ export function ChartLine({
                         reader is actually following. */}
                     <stop
                       offset="0%"
-                      stopColor={
-                        item.color ?? CHART_CATEGORICAL_COLORS[index % CHART_CATEGORICAL_COLORS.length]
-                      }
+                      stopColor={chartSeriesColor(index, item.color)}
                       stopOpacity={0.25}
                     />
                     <stop
                       offset="100%"
-                      stopColor={
-                        item.color ?? CHART_CATEGORICAL_COLORS[index % CHART_CATEGORICAL_COLORS.length]
-                      }
+                      stopColor={chartSeriesColor(index, item.color)}
                       stopOpacity={0}
                     />
                   </linearGradient>
@@ -223,28 +225,23 @@ export function ChartLine({
             <XAxis
               dataKey={xKey}
               tickFormatter={formatX}
-              stroke={CHART_CHROME.axis}
-              tick={{ fill: CHART_CHROME.mutedText, fontSize: 12 }}
-              tickLine={false}
-              axisLine={{ stroke: CHART_CHROME.axis }}
+              {...CHART_AXIS_PROPS}
+              axisLine={CHART_X_AXIS_LINE}
             />
             <YAxis
               tickFormatter={(value: number) => formatValue(value)}
-              stroke={CHART_CHROME.axis}
-              tick={{ fill: CHART_CHROME.mutedText, fontSize: 12 }}
-              tickLine={false}
+              {...CHART_AXIS_PROPS}
               axisLine={false}
               width={72}
             />
             <Tooltip
               formatter={(value, name) => [formatValue(Number(value)), String(name)]}
               labelFormatter={(label) => formatX(label as string | number)}
-              cursor={{ stroke: CHART_CHROME.axis, strokeWidth: 1 }}
+              cursor={CHART_LINE_CURSOR}
             />
             {display.showLegend && <Legend />}
             {series.map((item, index) => {
-              const color =
-                item.color ?? CHART_CATEGORICAL_COLORS[index % CHART_CATEGORICAL_COLORS.length];
+              const color = chartSeriesColor(index, item.color);
               const labeledIndexes = selectLabeledIndexes(
                 data.map((row) => row[item.key]),
                 display.pointLabels,

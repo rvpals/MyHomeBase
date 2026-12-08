@@ -25,6 +25,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { CHART_AXIS_PROPS, CHART_X_AXIS_LINE } from "./chart-chrome";
 import { CHART_CHROME, CHART_STATUS_COLORS } from "./chart-colors";
 import { pointLabelContent } from "./chart-point-labels";
 import { ChartToolbar, useChartDisplay } from "./chart-toolbar";
@@ -180,17 +181,13 @@ export function ChartCandle({
             <XAxis
               dataKey="x"
               tickFormatter={formatX}
-              stroke={CHART_CHROME.axis}
-              tick={{ fill: CHART_CHROME.mutedText, fontSize: 12 }}
-              tickLine={false}
-              axisLine={{ stroke: CHART_CHROME.axis }}
+              {...CHART_AXIS_PROPS}
+              axisLine={CHART_X_AXIS_LINE}
             />
             <YAxis
               domain={domain}
               tickFormatter={(value: number) => formatValue(value)}
-              stroke={CHART_CHROME.axis}
-              tick={{ fill: CHART_CHROME.mutedText, fontSize: 12 }}
-              tickLine={false}
+              {...CHART_AXIS_PROPS}
               axisLine={false}
               width={72}
               allowDataOverflow={false}

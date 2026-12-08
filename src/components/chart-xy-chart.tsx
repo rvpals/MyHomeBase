@@ -31,7 +31,13 @@ import {
 import { Button } from "@/components/button";
 import { FullscreenStage } from "@/components/fullscreen-stage";
 import { useIsCompact } from "@/components/viewport-context";
-import { CHART_CATEGORICAL_COLORS, CHART_CHROME } from "./chart-colors";
+import {
+  CHART_AXIS_PROPS,
+  CHART_LINE_CURSOR,
+  CHART_X_AXIS_LINE,
+  chartSeriesColor,
+} from "./chart-chrome";
+import { CHART_CHROME } from "./chart-colors";
 import { pointLabelContent } from "./chart-point-labels";
 import { ChartToolbar, useChartDisplay } from "./chart-toolbar";
 import {
@@ -201,16 +207,6 @@ function ChartXYComponent({
   // Drives the icon-only zoom controls below — see the toolbar.
   const isCompact = useIsCompact();
 
-  const axisProps = {
-    stroke: CHART_CHROME.axis,
-    tick: { fill: CHART_CHROME.mutedText, fontSize: 12 },
-    tickLine: false,
-  } as const;
-
-  function colorFor(index: number, override?: string) {
-    return override ?? CHART_CATEGORICAL_COLORS[index % CHART_CATEGORICAL_COLORS.length];
-  }
-
   // Grid + axes + tooltip + legend, shared across chart types. Scatter passes its
   // own synthetic x/y axis keys ("__x"/"__y"); the others key the x-axis off `xKey`
   // and let each series' mark supply the y via its own dataKey.
@@ -224,8 +220,8 @@ function ChartXYComponent({
           dataKey={xAxisDataKey}
           type={encoding === "scatter" ? "number" : "category"}
           tickFormatter={(value) => formatX(value as string | number)}
-          axisLine={{ stroke: CHART_CHROME.axis }}
-          {...axisProps}
+          axisLine={CHART_X_AXIS_LINE}
+          {...CHART_AXIS_PROPS}
         />
         <YAxis
           dataKey={yAxisDataKey}
@@ -233,12 +229,12 @@ function ChartXYComponent({
           tickFormatter={(value: number) => formatValue(value)}
           axisLine={false}
           width={72}
-          {...axisProps}
+          {...CHART_AXIS_PROPS}
         />
         <Tooltip
           formatter={(value, name) => [formatValue(Number(value)), String(name)]}
           labelFormatter={(label) => formatX(label as string | number)}
-          cursor={{ stroke: CHART_CHROME.axis, strokeWidth: 1 }}
+          cursor={CHART_LINE_CURSOR}
         />
         {display.showLegend && <Legend />}
         {/* Annotation, not data — absent from the legend and outside the categorical
@@ -305,7 +301,7 @@ function ChartXYComponent({
           <BarChart data={visibleData} margin={margin}>
             {commonChildren(xKey)}
             {series.map((item, index) => (
-              <Bar key={item.key} dataKey={item.key} name={item.label} fill={colorFor(index, item.color)} radius={[4, 4, 0, 0]} isAnimationActive={false}>
+              <Bar key={item.key} dataKey={item.key} name={item.label} fill={chartSeriesColor(index, item.color)} radius={[4, 4, 0, 0]} isAnimationActive={false}>
                 {labelsFor(item.key)}
               </Bar>
             ))}
@@ -321,13 +317,13 @@ function ChartXYComponent({
                 type={curve}
                 dataKey={item.key}
                 name={item.label}
-                stroke={colorFor(index, item.color)}
-                fill={colorFor(index, item.color)}
+                stroke={chartSeriesColor(index, item.color)}
+                fill={chartSeriesColor(index, item.color)}
                 fillOpacity={0.2}
                 strokeWidth={2}
                 // Explicit fill: Recharts defaults a dot to white, which reads as a
                 // dashed line once the points are dense.
-                dot={display.showDots ? { r: 4, strokeWidth: 0, fill: colorFor(index, item.color) } : false}
+                dot={display.showDots ? { r: 4, strokeWidth: 0, fill: chartSeriesColor(index, item.color) } : false}
                 activeDot={{ r: 6 }}
                 isAnimationActive={false}
               >
@@ -345,7 +341,7 @@ function ChartXYComponent({
                 key={item.key}
                 name={item.label}
                 data={visibleData.map((row) => ({ __x: row[xKey], __y: row[item.key] }))}
-                fill={colorFor(index, item.color)}
+                fill={chartSeriesColor(index, item.color)}
                 isAnimationActive={false}
               />
             ))}
@@ -362,11 +358,11 @@ function ChartXYComponent({
                 type={curve}
                 dataKey={item.key}
                 name={item.label}
-                stroke={colorFor(index, item.color)}
+                stroke={chartSeriesColor(index, item.color)}
                 strokeWidth={2}
                 // Explicit fill: Recharts defaults a dot to white, which reads as a
                 // dashed line once the points are dense.
-                dot={display.showDots ? { r: 4, strokeWidth: 0, fill: colorFor(index, item.color) } : false}
+                dot={display.showDots ? { r: 4, strokeWidth: 0, fill: chartSeriesColor(index, item.color) } : false}
                 activeDot={{ r: 6 }}
                 isAnimationActive={false}
               >
