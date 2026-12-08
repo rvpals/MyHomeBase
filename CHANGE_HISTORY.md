@@ -1,6 +1,69 @@
 # Change History
 
-## 2026-12-07 — Video Library: AVI files, catalogue only
+## 2026-12-08 — Refactoring all H items: shared pieces in place of copies, one security fix
+
+No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot. Mostly
+internal: seven high-priority proposals from `REUSE_ANALYSIS.md` (H1–H7) swap copied code
+for one shared version each. The visible changes are listed first.
+
+**Security — Reset to defaults now requires an administrator**
+
+- The Administration screen's *Reset all administration settings* action did no check of
+  its own. Because a server action is its own endpoint, anyone able to post to it could
+  reset every module and setting. It now refuses anyone but an admin.
+
+**Journal — place search works for every Journal user in bulk edit**
+
+- Bulk edit and bulk overwrite used the Administration location picker, which searched
+  with admin-only actions, so a non-admin saw "Administrators only." The picker now uses
+  the Journal's own search on every Journal screen.
+
+**Failed actions explain themselves, and are recorded**
+
+- A screen action that fails for a reason the reader could not fix is now worded plainly.
+  For a database, file, NAS or network failure that is the action's message plus one
+  sentence, e.g. "Could not save the tag. Something with that name already exists." For a
+  code bug it is the action's message plus "Something went wrong on the server
+  (ref 7KQ2XA)."
+- A validation failure shows its first message instead of a block of JSON.
+- Messages written for the reader ("Name is required.") are unchanged.
+- Converted so far: Journal, Documents and Administration → TODO Lists. Other screens
+  follow.
+
+**System Log — a third kind, ERROR, always on**
+
+- Those failures are written to the System Log as **ERROR** lines even when DEBUG and
+  OPERATIONAL are off, with the raw error and stack. A bug's line carries the same ref the
+  reader was shown, so searching the log for it finds it.
+- The System Log tab shows a red ERROR badge, an error count and **Clear ERROR**.
+- The CLI takes `error` as a kind: `system-log tail 50 error`, `system-log find 7KQ2XA`.
+
+**Sign-in and access messages**
+
+- Refusals now read the same everywhere: "Administrators only." and "You must be signed
+  in." A signed-in reader without the photo-archive grant is told "You don't have access
+  to this module." instead of "Not signed in."
+
+**Journal — ages for birthdays on the 29th–31st**
+
+- A person's age on an entry now counts from their real month-anniversary, so it never
+  shows negative days or counts backwards from one day to the next. A day the month
+  doesn't have rolls to the 1st of the next: 31 Jan + 1 month is 1 Mar.
+
+**Video Library — phones always get the list**
+
+- On a phone the Videos screen always shows the compact list, with no Cards/List switch,
+  so a "cards" choice saved on a desktop no longer turns a phone into a column of
+  full-width cards.
+
+**Internal — one shared version instead of copies**
+
+- `ModuleShell`: Tools and Expense render the shared module chrome; the other modules
+  follow.
+- One taxonomy-combo store and CLI runner for Documents and Video Library.
+- One set of access guards for every server action.
+- One `LocationPickerField`, one pair of file readers, and one `useDismissable` hook for
+  closing popovers, each replacing between 2 and 17 copies.
 
 No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.
 
