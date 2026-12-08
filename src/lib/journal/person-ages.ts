@@ -49,27 +49,44 @@ function compareDates(a: YearMonthDay, b: YearMonthDay): number {
   return a.year - b.year || a.month - b.month || a.day - b.day;
 }
 
+/** Days since 1970-01-01, for day differences. UTC so no DST edge. */
+function epochDay(date: YearMonthDay): number {
+  return Date.UTC(date.year, date.month - 1, date.day) / 86_400_000;
+}
+
 /**
- * Calendar age from `birth` to `on` (on >= birth): whole years, then whole
- * months, then the leftover days. Borrowing days uses the length of the month
- * *before* `on`, so 31 Jan → 1 Mar is "1 month 1 day" in a leap year.
+ * The date `count` whole months after `birth`. A day the target month doesn't
+ * have rolls to the 1st of the month after (Min, 2026-12-08): 31 Jan + 1 month
+ * is 1 Mar, and a Feb 29 birthday falls on 1 Mar in a non-leap year.
+ */
+function monthAnniversary(birth: YearMonthDay, count: number): YearMonthDay {
+  const zeroBased = birth.month - 1 + count;
+  const year = birth.year + Math.floor(zeroBased / 12);
+  const month = (zeroBased % 12) + 1;
+  if (birth.day <= daysInMonth(year, month)) return { year, month, day: birth.day };
+  return month === 12 ? { year: year + 1, month: 1, day: 1 } : { year, month: month + 1, day: 1 };
+}
+
+/**
+ * Calendar age from `birth` to `on` (on >= birth): whole months up to the last
+ * month-anniversary on or before `on`, split into years and months, then the
+ * days since that anniversary. Counting from the real anniversary (rather than
+ * borrowing the previous month's length) keeps days never negative and never
+ * running backwards when the birth day is the 29th-31st.
  *
- * A Feb 29 birthday in a non-leap year turns over on 1 Mar: on 28 Feb the
- * person is still "11 months 30 days" past their last birthday.
+ * So born 31 Jan: on 1 Mar it is "1 month 0 days", and a Feb 29 birthday in a
+ * non-leap year turns over on 1 Mar — on 28 Feb the person is still "11 months
+ * 30 days" past their last birthday.
  */
 function calendarAge(birth: YearMonthDay, on: YearMonthDay) {
-  let years = on.year - birth.year;
-  let months = on.month - birth.month;
-  let days = on.day - birth.day;
-  if (days < 0) {
-    months -= 1;
-    days += daysInMonth(on.year, on.month - 1);
-  }
-  if (months < 0) {
-    years -= 1;
-    months += 12;
-  }
-  return { years, months, days };
+  let totalMonths = (on.year - birth.year) * 12 + (on.month - birth.month);
+  if (totalMonths > 0 && compareDates(monthAnniversary(birth, totalMonths), on) > 0) totalMonths -= 1;
+  const anniversary = monthAnniversary(birth, totalMonths);
+  return {
+    years: Math.floor(totalMonths / 12),
+    months: totalMonths % 12,
+    days: epochDay(on) - epochDay(anniversary),
+  };
 }
 
 /**

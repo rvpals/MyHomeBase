@@ -23,10 +23,28 @@ describe("personAgesOnDate", () => {
     expect(age).toMatchObject({ years: 7, months: 3, days: 12, isBirthday: false });
   });
 
-  it("borrows days from the month before the entry date", () => {
-    // 31 Jan → 1 Mar 2024 (leap year): Feb has 29 days.
-    const [age] = personAgesOnDate([person("A", "2000-01-31")], "2024-03-01");
-    expect(age).toMatchObject({ years: 24, months: 1, days: 1 });
+  it("rolls a month-anniversary on a missing day to the 1st", () => {
+    // "31 Feb" doesn't exist, so the 1-month mark after 31 Jan is 1 Mar.
+    const born = person("A", "2000-01-31");
+    expect(personAgesOnDate([born], "2024-02-29")[0]).toMatchObject({ years: 24, months: 0, days: 29 });
+    expect(personAgesOnDate([born], "2024-03-01")[0]).toMatchObject({ years: 24, months: 1, days: 0 });
+    expect(personAgesOnDate([born], "2025-03-01")[0]).toMatchObject({ years: 25, months: 1, days: 0 });
+  });
+
+  it("never gives negative days, and never counts backwards day to day", () => {
+    // The old borrow-a-month count gave 31 Jan → 1 Mar 2024 as "1 month −1 day", and
+    // 30 Jan as "1 month 1 day" on 1 Mar 2025 but "1 month 0 days" on 2 Mar.
+    for (const birth of ["2000-01-29", "2000-01-30", "2000-01-31", "2000-03-31", "2000-02-29"]) {
+      let previous = -1;
+      for (let day = 0; day < 120; day += 1) {
+        const date = new Date(Date.UTC(2025, 0, 15 + day)).toISOString().slice(0, 10);
+        const [age] = personAgesOnDate([person("P", birth)], date);
+        expect(age.days).toBeGreaterThanOrEqual(0);
+        const totalDays = (age.years * 12 + age.months) * 100 + age.days;
+        expect(totalDays).toBeGreaterThan(previous);
+        previous = totalDays;
+      }
+    }
   });
 
   it("leaves out anyone not yet born on the entry date", () => {

@@ -103,11 +103,12 @@ describe("uploadToIntake", () => {
     expect(VIDEO_INTAKE_MAX_UPLOAD_BYTES).toBe(500 * 1024 * 1024);
   });
 
-  it("refuses a non-.mp4, a path, a dot name, a taken name and a missing intake folder", async () => {
+  it("refuses a non-video, a path, a dot name, a taken name and a missing intake folder", async () => {
     const { files, store } = setup();
     store.put(INTAKE, "taken.mp4");
     const upload = (fileName: string, target = files) => uploadToIntake(target, { fileName, stream: bodyOf(4) }, 100);
-    await expect(upload("notes.txt")).rejects.toThrow("Only .mp4 files");
+    // Every video container is accepted now (V19 and .avi), so the message lists them all.
+    await expect(upload("notes.txt")).rejects.toThrow("files can be filed");
     await expect(upload("../escape.mp4")).rejects.toThrow("not a file in the intake folder");
     await expect(upload(".hidden.mp4")).rejects.toThrow("cannot start with a dot");
     await expect(upload("taken.mp4")).rejects.toThrow("already in the intake folder");

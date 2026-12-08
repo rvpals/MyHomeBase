@@ -220,8 +220,25 @@ export function SystemRandomPhoto() {
     setBusy(false);
   }
 
+  // The first draw: `busy` already starts true, so only the result is set — in the
+  // promise callbacks, never synchronously in the effect.
   useEffect(() => {
-    void draw();
+    let isCancelled = false;
+    drawRandomPhotoAction().then(
+      (next) => {
+        if (isCancelled) return;
+        setPick(next);
+        setBusy(false);
+      },
+      () => {
+        if (isCancelled) return;
+        setPick(undefined);
+        setBusy(false);
+      },
+    );
+    return () => {
+      isCancelled = true;
+    };
   }, []);
 
   if (!busy && (!pick?.isAvailable || !pick.relativePath)) return null;

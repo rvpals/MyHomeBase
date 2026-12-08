@@ -146,7 +146,7 @@ describe("parseFilterQuery — errors", () => {
     expect(() => parseFilterQuery("catgory = TRIP")).toThrow(/Unknown field "catgory"/);
     // The suggestions must be spellings that actually parse — pointing someone at
     // "placeName"/"isPinned" would send them to write the thing that fails.
-    expect(() => parseFilterQuery("catgory = TRIP")).toThrow(/place, category, tags, pinned/);
+    expect(() => parseFilterQuery("catgory = TRIP")).toThrow(/place, category, tags, person, pinned/);
     expect(() => parseFilterQuery("catgory = TRIP")).not.toThrow(/placeName|isPinned/);
   });
 

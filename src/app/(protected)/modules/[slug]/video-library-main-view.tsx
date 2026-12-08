@@ -12,6 +12,7 @@ import { RowActionBar, type RowAction } from "@/components/row-action-bar";
 import { TaxonomyChipRow } from "@/components/taxonomy-icon";
 import { TreeIcon } from "@/components/tree-icons";
 import { notifyResult } from "@/components/toast-notify";
+import { useIsCompact } from "@/components/viewport-context";
 import { formatBytes } from "@/lib/system-info/format-bytes";
 // Pure leaves, not the barrels: `@/lib/video` and `@/lib/video-library` re-export
 // server-only code (the repository, the roots' settings readers).
@@ -33,8 +34,10 @@ import { videoLibraryEditHref, videoLibrarySectionHref } from "./video-library-s
 // one, code / VR / taxonomy on line two — with the action bar static under the title.
 //
 // A View switch (List | Cards, per device) redraws the same filtered videos as
-// `VideoLibraryCard`s: a filling grid on a desktop, one full-width column on a phone.
-// Cards carry the row actions but no tick-boxes — bulk actions stay on the List.
+// `VideoLibraryCard`s in a filling grid. Cards carry the row actions but no
+// tick-boxes — bulk actions stay on the List. Desktop only: a phone always gets the
+// compact list (the same `compactLayout="list"` other modules use) and no switch, so
+// a stored "cards" choice never turns a phone into a stack of full-width cards.
 
 const INPUT_CLASS =
   "rounded-md border border-line bg-paper px-3 py-1.5 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass";
@@ -134,7 +137,9 @@ export function VideoLibraryMainView({
   albums: VideoAlbumSummary[];
 }) {
   const router = useRouter();
-  const viewMode = useSyncExternalStore(subscribeViewMode, readViewMode, serverViewMode);
+  const isCompact = useIsCompact();
+  const storedViewMode = useSyncExternalStore(subscribeViewMode, readViewMode, serverViewMode);
+  const viewMode: VideoLibraryViewMode = isCompact ? "list" : storedViewMode;
   const [isPending, startTransition] = useTransition();
   const [searchText, setSearchText] = useState(search);
   const [pendingDelete, setPendingDelete] = useState<Video>();
@@ -417,14 +422,9 @@ export function VideoLibraryMainView({
           </div>
 
           <div className="flex flex-wrap items-end gap-3 max-lg:w-full max-lg:justify-between">
-            <ViewModeSwitch
-              options={VIEW_MODE_OPTIONS}
-              value={viewMode}
-              onChange={chooseViewMode}
-              label="View"
-              // Two short labels: the segmented row fits a phone easily.
-              compact="segments"
-            />
+            {!isCompact && (
+              <ViewModeSwitch options={VIEW_MODE_OPTIONS} value={viewMode} onChange={chooseViewMode} label="View" />
+            )}
             <Button variant="primary" href={videoLibrarySectionHref("intake")}>
               File from intake
             </Button>
@@ -452,7 +452,7 @@ export function VideoLibraryMainView({
               {isFiltered ? "No videos match these filters." : "No videos yet. Use “File from intake” to add the first one."}
             </p>
           ) : (
-            <ul className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-4 max-lg:grid-cols-1">
+            <ul className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-4">
               {videos.map((video) => (
                 <li key={video.id} className="flex">
                   <VideoLibraryCard

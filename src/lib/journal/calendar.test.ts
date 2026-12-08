@@ -570,7 +570,12 @@ describe("maskJumpDate", () => {
     // Everything parseJumpDate accepted by hand still lands on the same day.
     expect(maskJumpDate("8/1/2026", "MM/DD/YYYY")).toBe("08/01/2026");
     expect(maskJumpDate("1.2.2026", "DD/MM/YYYY")).toBe("01/02/2026");
-    expect(maskJumpDate("2026-8-1", "YYYY-MM-DD")).toBe("2026-08-01");
+    // The LAST group has no separator after it to close it, so it stays as typed:
+    // padding "1" to "01" mid-typing would stop the reader going on to type "15".
+    // It still lands on the same day.
+    expect(maskJumpDate("2026-8-1", "YYYY-MM-DD")).toBe("2026-08-1");
+    expect(parseJumpDate("2026-08-1", "YYYY-MM-DD")).toEqual({ ok: true, date: "2026-08-01" });
+    expect(maskJumpDate("2026-8-15", "YYYY-MM-DD")).toBe("2026-08-15");
   });
 
   it("does not pad a four-wide group — a two-digit year is wrong, not short", () => {

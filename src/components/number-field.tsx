@@ -7,7 +7,7 @@
 
 "use client";
 
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 
 export interface NumberFieldProps {
   /** The current value. Controlled. */
@@ -44,8 +44,14 @@ export function NumberField({
   const inputId = useId();
   const descriptionId = useId();
   // What is in the box while typing. Synced from `value` whenever the caller changes it.
+  // Adjusted during render rather than in an effect, so there is no extra render with a
+  // stale box (React's "storing information from previous renders" pattern).
   const [text, setText] = useState(String(value));
-  useEffect(() => setText(String(value)), [value]);
+  const [syncedValue, setSyncedValue] = useState(value);
+  if (value !== syncedValue) {
+    setSyncedValue(value);
+    setText(String(value));
+  }
 
   const clamp = (next: number) => Math.min(max, Math.max(min, Math.round(next)));
 
