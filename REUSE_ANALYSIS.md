@@ -1,21 +1,22 @@
 # Reuse analysis — de-duplication and registry reuse
 
 The analysis (Phases 1–3) and the log of what has been built from it (Phase 4).
-Analysis date: 2026-12-08. **Progress last updated: 2026-12-08**, on branch
-`reuse-refactor-h1-h3`, which is not yet merged to `main`.
+Analysis date: 2026-12-08. **Progress last updated: 2026-12-08.** H1–H7 are on `main`
+and released (`b0315a6`). **The High list is closed**: Min ruled H done as it stands.
+H1 stage 2 and H2 stages B/C are not being pursued.
 
 ## Progress
 
 | # | Proposal | State | Commit |
 |---|---|---|---|
-| H1 | Action errors: explained to the reader, recorded as ERROR | **Stage 1 done**: shared pieces, plus `journal-actions`, `documents-actions`, `admin/todo/actions`. Stage 2 (the other 39 action files) not started | `5911da7` |
-| H2 | `ModuleShell` | **Stage A done**: `tools-shell`, `expense-shell`. Stage B (12 shells) waits on Min's by-eye check of Tools and Expense; stage C (home and admin) after that | `d429b74` |
+| H1 | Action errors: explained to the reader, recorded as ERROR | **Closed after stage 1**: shared pieces, plus `journal-actions`, `documents-actions`, `admin/todo/actions`. The other action files keep their private `toErrorResult`; convert one only when it is touched anyway | `5911da7` |
+| H2 | `ModuleShell` | **Closed after stage A**: `tools-shell`, `expense-shell`. The other 12 shells, `home-shell` and `admin/layout` keep their copied chrome | `d429b74` |
 | H3 | Shared taxonomy-combo store + CLI runner | **Done** | `2b67e09` |
 | — | **Security: `resetAdminSettingsAction` had no guard** (found while doing H4) | **Fixed** | `28b3c0f` |
 | H4 | One set of guards; actions reuse the guard's user | **Done** | `7f157c8` |
 | H5 | `LocationPickerField` takes each screen's actions (fixes B2) | **Done** | `bb63076` |
 | H6 | `readFileAsBase64` / `readFileAsText` | **Done** | `d6f8418` |
-| H7 | `useDismissable` | **Written and gated, not committed** | — |
+| H7 | `useDismissable` | **Done** | `38f3ed4` |
 | M1–M19, L1–L9 | | Not started | |
 | B1, B3–B15 | | Not started. B2 is fixed by H5 | |
 
@@ -39,8 +40,7 @@ unrelated uncommitted edits):
 - Dismissing each kind of popover (H7).
 - The two `*-combos` CLI commands (H3).
 
-**To ship:** commit H7, fast-forward `main` to the branch, then `/release`. The security
-fix is not live until then.
+**Shipped:** released in `b0315a6`, the security fix included. **Next: the Medium list.**
 
 ---
 
