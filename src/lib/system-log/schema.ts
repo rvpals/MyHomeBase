@@ -23,7 +23,7 @@ export const SYSTEM_LOG_DETAIL_MAX = 8000;
 /** How long a source label may be. It is a code location, not prose. */
 export const SYSTEM_LOG_SOURCE_MAX = 120;
 
-export const systemLogKindSchema = z.enum(["debug", "operational"]);
+export const systemLogKindSchema = z.enum(["debug", "operational", "error"]);
 
 /**
  * What a writer supplies.

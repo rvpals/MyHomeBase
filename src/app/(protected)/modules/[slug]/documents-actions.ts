@@ -43,6 +43,8 @@ import type { ImageUploadInput } from "@/lib/shared/image-upload";
 import { cookies } from "next/headers";
 import { deps } from "@/lib/wiring";
 import { requireAdmin, requireModuleAccess } from "../../require-access";
+import { actionErrorReporter } from "../../action-errors";
+import type { ActionResult } from "@/lib/shared/action-result";
 import { documentFiles, documentTextDeps } from "./documents-root";
 
 /** The module these actions belong to, matched exactly by `requireModuleAccess`. */
@@ -50,14 +52,9 @@ const ACCESS_MODULE_SLUG = "documents";
 
 const DOCUMENTS_PATH = "/modules/documents";
 
-export interface ActionResult {
-  ok: boolean;
-  error?: string;
-}
+export type { ActionResult };
 
-function toErrorResult(error: unknown, fallback: string): ActionResult {
-  return { ok: false, error: error instanceof Error ? error.message : fallback };
-}
+const toErrorResult = actionErrorReporter("documents-actions");
 
 // Every export below opens with `requireModuleAccess`, INSIDE the try so a denial
 // renders as an inline error rather than an unhandled rejection. A server action is

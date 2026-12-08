@@ -54,8 +54,9 @@ export class FakeSystemLogRepository implements SystemLogRepository {
 
   counts(): SystemLogCounts {
     const debug = this.entries.filter((entry) => entry.kind === "debug").length;
-    const operational = this.entries.length - debug;
-    return { debug, operational, total: this.entries.length };
+    const error = this.entries.filter((entry) => entry.kind === "error").length;
+    const operational = this.entries.length - debug - error;
+    return { debug, operational, error, total: this.entries.length };
   }
 
   clear(kind?: SystemLogKind): number {
@@ -82,7 +83,9 @@ export class FakeSystemLogger implements SystemLogger {
   /** How many times a message thunk was actually invoked. The cost-when-off assertion. */
   thunkCalls = 0;
 
-  constructor(private readonly enabledKinds: Set<SystemLogKind> = new Set(["debug", "operational"])) {}
+  constructor(
+    private readonly enabledKinds: Set<SystemLogKind> = new Set(["debug", "operational", "error"]),
+  ) {}
 
   enabled(kind: SystemLogKind): boolean {
     return this.enabledKinds.has(kind);
@@ -98,6 +101,10 @@ export class FakeSystemLogger implements SystemLogger {
     detail?: string | (() => string),
   ): void {
     this.write("operational", source, message, detail);
+  }
+
+  error(source: string, message: string | (() => string), detail?: string | (() => string)): void {
+    this.write("error", source, message, detail);
   }
 
   /** Every line of one kind, as plain strings — what most assertions want. */

@@ -90,6 +90,36 @@ describe("createSystemLogger — writing", () => {
     expect(repo.entries).toHaveLength(1);
     expect(repo.entries[0].kind).toBe("debug");
   });
+
+  it("writes an ERROR line with both switches off — ERROR has no switch", () => {
+    const { logger, repo } = build();
+
+    logger.error("journal-actions", "Could not save the entry.", "stack");
+
+    expect(repo.entries).toHaveLength(1);
+    expect(repo.entries[0]).toMatchObject({
+      kind: "error",
+      source: "journal-actions",
+      message: "Could not save the entry.",
+      detail: "stack",
+    });
+    expect(logger.enabled("error")).toBe(true);
+  });
+
+  it("still writes an ERROR line when the settings cannot be read", () => {
+    const repo = new FakeSystemLogRepository();
+    const logger = createSystemLogger({
+      repo,
+      readSettings: () => {
+        throw new Error("no database");
+      },
+    });
+
+    logger.error("a", "recorded anyway");
+
+    expect(repo.entries).toHaveLength(1);
+    expect(repo.entries[0].kind).toBe("error");
+  });
 });
 
 describe("createSystemLogger — cost when off", () => {
@@ -179,13 +209,14 @@ describe("createSystemLogger — never throws", () => {
           throw new Error("the table is missing");
         },
         list: () => [],
-        counts: () => ({ debug: 0, operational: 0, total: 0 }),
+        counts: () => ({ debug: 0, operational: 0, error: 0, total: 0 }),
         clear: () => 0,
       },
       readSettings: source.rows,
     });
 
     expect(() => logger.operational("a", "one")).not.toThrow();
+    expect(() => logger.error("a", "one")).not.toThrow();
   });
 
   it("swallows a settings read that throws, and writes nothing", () => {
@@ -237,5 +268,6 @@ describe("noopSystemLogger", () => {
     expect(noopSystemLogger.enabled("debug")).toBe(false);
     expect(noopSystemLogger.enabled("operational")).toBe(false);
     expect(() => noopSystemLogger.debug("a", "one")).not.toThrow();
+    expect(() => noopSystemLogger.error("a", "one")).not.toThrow();
   });
 });

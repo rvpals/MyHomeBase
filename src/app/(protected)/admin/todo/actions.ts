@@ -31,6 +31,7 @@ import {
 } from "@/lib/todo";
 import { deps } from "@/lib/wiring";
 import { requireAdmin } from "../../require-access";
+import { actionErrorReporter } from "../../action-errors";
 
 export interface TodoCategoriesResult {
   ok: boolean;
@@ -56,9 +57,7 @@ function revalidateEverywhere(): void {
   revalidatePath(HOME_PATH);
 }
 
-function toErrorResult(error: unknown, fallback: string): TodoCategoriesResult {
-  return { ok: false, error: error instanceof Error ? error.message : fallback };
-}
+const toErrorResult = actionErrorReporter("admin/todo/actions");
 
 export async function createTodoListAction(name: string): Promise<TodoCategoriesResult> {
   try {

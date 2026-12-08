@@ -56,12 +56,14 @@ export function describeSystemLogCounts(counts: SystemLogCounts): string {
   if (counts.total === 0) return "The system log is empty.";
 
   const parts: string[] = [];
+  if (counts.error > 0) parts.push(`${counts.error.toLocaleString()} error`);
   if (counts.operational > 0) parts.push(`${counts.operational.toLocaleString()} operational`);
   if (counts.debug > 0) parts.push(`${counts.debug.toLocaleString()} debug`);
   return `${counts.total.toLocaleString()} lines — ${parts.join(", ")}.`;
 }
 
-/** "OPERATIONAL" / "DEBUG" — how a kind is labelled on screen and in the CLI. */
+/** "ERROR" / "OPERATIONAL" / "DEBUG" — how a kind is labelled on screen and in the CLI. */
 export function describeSystemLogKind(kind: SystemLogKind): string {
+  if (kind === "error") return "ERROR";
   return kind === "debug" ? "DEBUG" : "OPERATIONAL";
 }

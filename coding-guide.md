@@ -389,7 +389,7 @@ the mistake worth preventing, so start here:
 |---|---|---|---|
 | `sys_messages` | What does somebody still have to act on? | Low | Yes — the header bell |
 | `sys_scheduled_run_history` | Did the job run, and how did the pass go? | One row per pass | No |
-| `sys_system_log` | What was the code doing while it ran? | High, when switched on | No |
+| `sys_system_log` | What was the code doing while it ran? Which action failed, and why? | High when switched on; ERROR is rare and always on | No |
 
 **A line in the system log never reaches the bell**, and nothing prunes the message
 queue on a timer. Those two facts are why diagnostics do not go in `sys_messages`:
@@ -433,6 +433,61 @@ Three rules the implementation enforces, worth knowing before you plant a line:
 **`source` is free text** (`"documents/text-index"`), deliberately unlike
 `sys_messages.module`, which is a fixed enum. A new file must be able to log a line
 without a schema edit, or lines do not get planted when they are needed.
+
+### ERROR: the kind with no switch
+
+A third kind, **ERROR**, is always written, whatever the two switches say. It records
+a server action that failed for a reason the reader couldn't fix. It is never
+written by calling `log.error(...)` from a `catch`; it comes from the action-failure
+path below. A failure recorded only while somebody happened to have a switch on is a
+failure nobody can diagnose afterwards. ERROR lines are rare by construction, because
+an expected message such as "Name is required." is never logged.
+
+### Server actions: how a failure reaches the reader and the log
+
+Every action file binds one reporter and keeps the call-site name it always had:
+
+```ts
+import { actionErrorReporter } from "../../action-errors";
+import type { ActionResult } from "@/lib/shared/action-result";
+
+export type { ActionResult };
+const toErrorResult = actionErrorReporter("journal-actions"); // the file's name
+
+export async function saveThingAction(input: unknown): Promise<ActionResult> {
+  try {
+    await requireModuleAccess(SLUG);
+    // ...
+    return { ok: true };
+  } catch (error) {
+    return toErrorResult(error, "Could not save the thing.");
+  }
+}
+```
+
+**Never declare a local `ActionResult` or `toErrorResult` again.** Extend the shared
+`ActionResult` for actions that return data. `classifyError`
+(`src/lib/shared/action-result.ts`) sorts every thrown value three ways:
+
+| Kind | Recognised by | The reader sees | Logged as ERROR |
+|---|---|---|---|
+| user | a plain `Error`, a domain error class, a `ZodError` | the message unchanged (a zod failure as its first issue, never its JSON) | no |
+| system | a SQLite code, a Node file/network code, a timeout, Node's `fetch failed` | the fallback plus one plain sentence ("…Something with that name already exists.") | yes |
+| bug | `TypeError`, `ReferenceError`, `RangeError`, `SyntaxError`, or a thrown non-Error | the fallback plus `(ref 7KQ2XA)` | yes, under the same ref |
+
+Two consequences:
+- **Write a `throw new Error("…")` in `lib/` as a sentence for the reader.** It is shown
+  verbatim. That is the default, so the several hundred existing ones did not change.
+- **The fallback is the first thing the reader reads** whenever the raw message isn't
+  fit to show. Write it as a whole sentence: "Could not save the entry.", not "save".
+
+The **source** is the action file's name, so the System Log's search for
+`journal-actions` finds every failure from that file. A **ref** is searchable too,
+because it is in the message.
+
+`journal-calendar-import-actions.ts` keeps its own `toErrorResult` on purpose. It
+logs to the server console and deliberately shows the fallback for a zod failure.
+That screen's reader picked a file and never saw a form.
 
 ### Background jobs are already instrumented — do not add it per runner
 

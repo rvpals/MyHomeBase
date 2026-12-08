@@ -84,6 +84,8 @@ import {
 } from "@/lib/sys-locations";
 import { deps } from "@/lib/wiring";
 import { requireModuleAccess } from "../../require-access";
+import { actionErrorReporter } from "../../action-errors";
+import type { ActionResult } from "@/lib/shared/action-result";
 import { diagnosePhotoArchive, type PhotoArchiveDiagnosis } from "@/lib/journal-photos";
 import { configuredPhotoRoot, isPhotoRootFromSetting } from "./journal-photo-root";
 import { configuredSubstantialMinWords } from "./journal-substantial";
@@ -96,10 +98,9 @@ const JOURNAL_MODULE_SLUG = "journal";
 const SEARCH_RESULT_LIMIT = 500;
 const ENTRIES_RESULT_LIMIT = 500;
 
-export interface ActionResult {
-  ok: boolean;
-  error?: string;
-}
+export type { ActionResult };
+
+const toErrorResult = actionErrorReporter("journal-actions");
 
 /** `ActionResult` plus the counts, for the batch icon fill. */
 export interface GenerateIconsResult extends ActionResult {
@@ -130,10 +131,6 @@ export interface DeleteTaxonomyResult extends ActionResult {
   deleted?: number;
   /** Names that could not be deleted, each with why — the rest still went. */
   failures?: Array<{ name: string; error: string }>;
-}
-
-function toErrorResult(error: unknown, fallback: string): ActionResult {
-  return { ok: false, error: error instanceof Error ? error.message : fallback };
 }
 
 // What the New Journal form collects. Categories and tags arrive as arrays —

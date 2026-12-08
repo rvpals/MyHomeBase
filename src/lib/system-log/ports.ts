@@ -73,4 +73,12 @@ export interface SystemLogger {
     message: string | (() => string),
     detail?: string | (() => string),
   ): void;
+  /**
+   * Writes an ERROR line. **Always** — ERROR has no switch.
+   *
+   * Reserved for a failure nobody could have fixed from the screen: use
+   * `reportClassifiedError`, which decides that, rather than calling this directly
+   * from a `catch`. A validation message is not an error line.
+   */
+  error(source: string, message: string | (() => string), detail?: string | (() => string)): void;
 }

@@ -17,15 +17,21 @@
 /**
  * Which switch a line is written under.
  *
- * Two independent kinds, not two levels of one scale. `debug` does not imply
- * `operational` and neither outranks the other — they answer different questions and
- * are switched on at different times. See migrations/0167 for why a severity ladder
- * was rejected.
+ * Independent kinds, not levels of one scale. `debug` does not imply `operational`
+ * and neither outranks the other — they answer different questions and are switched
+ * on at different times. See migrations/0167 for why a severity ladder was rejected.
+ *
+ * `error` is the exception to "behind a switch": it has **no** switch and is always
+ * written. It records a server action that failed for a reason the reader could not
+ * fix — a database or file-system failure, or a bug — via
+ * `reportClassifiedError`. Those are rare by construction (an expected "Name is
+ * required." is never logged), and a failure recorded only while somebody happened
+ * to have a switch on is a failure nobody can diagnose afterwards.
  */
-export type SystemLogKind = "debug" | "operational";
+export type SystemLogKind = "debug" | "operational" | "error";
 
-/** Both kinds, in the order the screen's filter lists them. */
-export const SYSTEM_LOG_KINDS: readonly SystemLogKind[] = ["operational", "debug"];
+/** Every kind, in the order the screen's filter lists them. */
+export const SYSTEM_LOG_KINDS: readonly SystemLogKind[] = ["error", "operational", "debug"];
 
 /** One line in the log, as read back. */
 export interface SystemLogEntry {
@@ -81,5 +87,6 @@ export interface SystemLogFilter {
 export interface SystemLogCounts {
   debug: number;
   operational: number;
+  error: number;
   total: number;
 }

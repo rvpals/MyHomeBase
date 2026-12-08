@@ -46,7 +46,9 @@ src/
       ports.ts               # the interface(s) a use-case needs (e.g. PortfolioRepository)
       index.ts               # the public surface of this module — import from here, not internals
       <domain>.test.ts       # unit tests, colocated with the code they cover
-    shared/                  # cross-cutting pure helpers (dates, money, result types)
+    shared/                  # cross-cutting pure helpers (dates, money, result types:
+                             #   action-result.ts = ActionResult + classifyError; see
+                             #   coding-guide.md → "Server actions: how a failure reaches…")
     wiring.ts                # composition root: builds real deps and hands them to use-cases
 
   app/                       # PRESENTATION (web). Next.js App Router. Renders only.

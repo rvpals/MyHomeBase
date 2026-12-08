@@ -78,10 +78,17 @@ export function resolveSystemLogSettings(
  * relationship migrations/0167 chose over a severity ladder.
  */
 export function isKindEnabled(settings: SystemLogSettings, kind: SystemLogKind): boolean {
+  // ERROR has no switch: see `SystemLogKind` for why it is always written.
+  if (kind === "error") return true;
   return kind === "debug" ? settings.debugEnabled : settings.operationalEnabled;
 }
 
-/** Whether anything at all is being written — for the screen's "log is off" notice. */
+/**
+ * Whether either switch is on — for the screen's "switches are off" notice.
+ *
+ * Ignores ERROR, which is always written: this answers "is routine activity being
+ * recorded", which is what the notice is about.
+ */
 export function isSystemLogEnabled(settings: SystemLogSettings): boolean {
   return settings.debugEnabled || settings.operationalEnabled;
 }
@@ -92,7 +99,7 @@ export function describeSystemLogState(settings: SystemLogSettings): string {
   if (settings.debugEnabled) on.push("DEBUG");
   if (settings.operationalEnabled) on.push("OPERATIONAL");
 
-  if (on.length === 0) return "The system log is off — nothing is being written.";
+  if (on.length === 0) return "DEBUG and OPERATIONAL are off — only errors are being written.";
   if (on.length === 1) return `${on[0]} is on. Keeping ${settings.maxRows.toLocaleString()} lines.`;
   return `${on.join(" and ")} are on. Keeping ${settings.maxRows.toLocaleString()} lines.`;
 }

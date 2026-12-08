@@ -3790,13 +3790,15 @@ npm run cli -- system-log tail
 npm run cli -- system-log tail 50
 npm run cli -- system-log tail 50 debug
 npm run cli -- system-log find "text-index"
+npm run cli -- system-log find "7KQ2XA"        # the ref a failed action showed the reader
+npm run cli -- system-log tail 50 error
 npm run cli -- system-log status
 npm run cli -- system-log clear
 npm run cli -- system-log clear debug
 ```
 
 **Input** — a positional action. `tail` takes an optional limit (default 200, max
-5000) and an optional kind (`debug` or `operational`), **in either order** — a number
+5000) and an optional kind (`debug`, `operational` or `error`), **in either order**. A number
 is read as the limit and anything else as the kind. `find` takes a search string,
 matched case-insensitively against the source and the message, plus an optional
 limit. `clear` takes an optional kind; with none it clears everything.

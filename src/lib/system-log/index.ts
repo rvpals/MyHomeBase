@@ -8,7 +8,9 @@
 //   `@/lib/scheduled-jobs`  one record PER PASS of a background job: when it ran and
 //                           how it went. Written by the run repository itself.
 //   `@/lib/system-log`      what the code was DOING. Two switches, both off by
-//                           default, neither reaching the reader. Here.
+//                           default, neither reaching the reader — plus ERROR, which
+//                           has no switch and records a failed server action
+//                           (`reportClassifiedError`). Here.
 //
 // ## Writing a line
 //
@@ -77,3 +79,4 @@ export {
   describeSystemLogKind,
   listSystemLog,
 } from "./system-log";
+export { reportClassifiedError } from "./report-error";

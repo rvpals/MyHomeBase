@@ -120,6 +120,7 @@ export function createSystemLogger(
     enabled,
     debug: (source, message, detail) => write("debug", source, message, detail),
     operational: (source, message, detail) => write("operational", source, message, detail),
+    error: (source, message, detail) => write("error", source, message, detail),
   };
 }
 
@@ -134,4 +135,5 @@ export const noopSystemLogger: SystemLogger = {
   enabled: () => false,
   debug: () => {},
   operational: () => {},
+  error: () => {},
 };

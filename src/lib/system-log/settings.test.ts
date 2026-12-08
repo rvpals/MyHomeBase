@@ -111,6 +111,10 @@ describe("isKindEnabled", () => {
     expect(isKindEnabled(operationalOnly, "operational")).toBe(true);
     expect(isKindEnabled(operationalOnly, "debug")).toBe(false);
   });
+
+  it("always enables ERROR, even with both switches off", () => {
+    expect(isKindEnabled(resolveSystemLogSettings([]), "error")).toBe(true);
+  });
 });
 
 describe("isSystemLogEnabled", () => {
@@ -125,9 +129,9 @@ describe("isSystemLogEnabled", () => {
 });
 
 describe("describeSystemLogState", () => {
-  it("says so plainly when nothing is being written", () => {
+  it("says so plainly when only errors are being written", () => {
     expect(describeSystemLogState(resolveSystemLogSettings([]))).toBe(
-      "The system log is off — nothing is being written.",
+      "DEBUG and OPERATIONAL are off — only errors are being written.",
     );
   });
 

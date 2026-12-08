@@ -150,11 +150,14 @@ export class SqliteSystemLogRepository implements SystemLogRepository {
 
     let debug = 0;
     let operational = 0;
+    let error = 0;
     for (const row of rows) {
-      if (readKind(row.kind) === "debug") debug += row.count;
+      const kind = readKind(row.kind);
+      if (kind === "debug") debug += row.count;
+      else if (kind === "error") error += row.count;
       else operational += row.count;
     }
-    return { debug, operational, total: debug + operational };
+    return { debug, operational, error, total: debug + operational + error };
   }
 
   clear(kind?: SystemLogKind): number {

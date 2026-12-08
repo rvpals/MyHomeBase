@@ -33,21 +33,21 @@ import { deps } from "@/lib/wiring";
 import { messageOf } from "./error-message";
 
 const USAGE = `Usage:
-  system-log tail [limit] [debug|operational]
+  system-log tail [limit] [debug|operational|error]
   system-log find <text> [limit]
   system-log status
-  system-log clear [debug|operational]`;
+  system-log clear [debug|operational|error]`;
 
 /** A kind argument, or `undefined` when the slot was empty. Throws on a bad one. */
 function readKind(value: string | undefined): SystemLogKind | undefined {
   if (value === undefined) return undefined;
   if ((SYSTEM_LOG_KINDS as readonly string[]).includes(value)) return value as SystemLogKind;
-  throw new Error(`Unknown kind "${value}". Use debug or operational.`);
+  throw new Error(`Unknown kind "${value}". Use debug, operational or error.`);
 }
 
 function printEntry(entry: SystemLogEntry): void {
   // Padded so the kind column lines up — a tail is read by scanning down it.
-  const kind = entry.kind === "debug" ? "DEBUG" : "OPER ";
+  const kind = entry.kind === "debug" ? "DEBUG" : entry.kind === "error" ? "ERROR" : "OPER ";
   const source = entry.source === "" ? "" : ` ${entry.source}:`;
   console.log(`${entry.createdAt}  ${kind}${source} ${entry.message}`);
   if (entry.detail !== "") {

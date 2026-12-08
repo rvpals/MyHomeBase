@@ -24,7 +24,7 @@ import { clearSystemLogAction } from "./system-log-actions";
  * were folded into one. Only the chrome moved — the page container, the eyebrow and
  * the `<h1>` belong to `SystemMessagesView` now, and this returns a bare body.
  *
- * One grid over both kinds, interleaved by time. The kind is a column rather than
+ * One grid over every kind, interleaved by time. The kind is a column rather than
  * two tabs on purpose: an OPERATIONAL line saying a job started and the DEBUG lines
  * underneath it explain each other, and splitting them would hide exactly the
  * sequence a reader came here to follow. `DataGrid`'s per-column filter narrows to
@@ -36,19 +36,22 @@ import { clearSystemLogAction } from "./system-log-actions";
 
 /** How a kind reads on screen, and the colour it carries. */
 const KIND_LABEL: Record<SystemLogKind, string> = {
+  error: "ERROR",
   operational: "OPERATIONAL",
   debug: "DEBUG",
 };
 
 /**
- * A state glyph, not an icon slot — the contrast between the two badges IS the
+ * A state glyph, not an icon slot — the contrast between the badges IS the
  * information, which is the case `coding-guide.md` says must not become a slot.
  */
 function KindBadge({ kind }: { kind: SystemLogKind }) {
   const tone =
-    kind === "operational"
-      ? "border-brass/40 bg-brass-soft text-brass-dark"
-      : "border-line bg-paper-raised text-muted";
+    kind === "error"
+      ? "border-danger/40 bg-danger/10 text-danger"
+      : kind === "operational"
+        ? "border-brass/40 bg-brass-soft text-brass-dark"
+        : "border-line bg-paper-raised text-muted";
   return (
     <span
       className={`inline-block whitespace-nowrap rounded border px-1.5 py-0.5 font-mono text-[0.65rem] font-medium uppercase tracking-wider ${tone}`}
@@ -98,7 +101,7 @@ export function SystemLogTab({
       header: "Kind",
       value: (row) => row.kind,
       render: (row) => <KindBadge kind={row.kind} />,
-      hint: "OPERATIONAL is routine activity such as a job running; DEBUG is detail planted while something is being diagnosed.",
+      hint: "ERROR is a screen action that failed for a reason the reader couldn't fix, always recorded; OPERATIONAL is routine activity such as a job running; DEBUG is detail planted while something is being diagnosed.",
       minWidth: 120,
     },
     {
@@ -144,7 +147,7 @@ export function SystemLogTab({
         // Without this an empty table reads as "nothing happened", which is the one
         // thing it does not mean.
         <p className="mt-4 rounded-md border border-line bg-paper-raised px-3 py-2 text-sm text-muted">
-          Both switches are off, so nothing is being written. Turn them on under{" "}
+          Both switches are off, so only ERROR lines are being written. Turn them on under{" "}
           <span className="font-medium text-ink">
             Configuration → Application
           </span>
@@ -158,7 +161,7 @@ export function SystemLogTab({
             "The log is empty."
           ) : (
             <>
-              {counts.total.toLocaleString()} lines —{" "}
+              {counts.total.toLocaleString()} lines — {counts.error.toLocaleString()} error,{" "}
               {counts.operational.toLocaleString()} operational, {counts.debug.toLocaleString()}{" "}
               debug. Keeping the newest {settings.maxRows.toLocaleString()}.
             </>
@@ -166,6 +169,13 @@ export function SystemLogTab({
         </span>
 
         <span className="ml-auto flex flex-wrap gap-2">
+          <Button
+            variant="secondary"
+            disabled={isClearing || counts.error === 0}
+            onClick={() => void clear("error")}
+          >
+            Clear ERROR
+          </Button>
           <Button
             variant="secondary"
             disabled={isClearing || counts.debug === 0}

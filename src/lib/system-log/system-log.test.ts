@@ -93,15 +93,17 @@ describe("countSystemLog", () => {
       { kind: "operational", source: "jobs", message: "one" },
       { kind: "operational", source: "jobs", message: "two" },
       { kind: "debug", source: "documents", message: "three" },
+      { kind: "error", source: "journal-actions", message: "four" },
     ]);
 
-    expect(countSystemLog(repo)).toEqual({ operational: 2, debug: 1, total: 3 });
+    expect(countSystemLog(repo)).toEqual({ operational: 2, debug: 1, error: 1, total: 4 });
   });
 
   it("is all zeroes for an empty log", () => {
     expect(countSystemLog(new FakeSystemLogRepository())).toEqual({
       operational: 0,
       debug: 0,
+      error: 0,
       total: 0,
     });
   });
@@ -117,7 +119,7 @@ describe("clearSystemLog", () => {
     const removed = clearSystemLog(repo, { kind: "debug" });
 
     expect(removed).toBe(1);
-    expect(countSystemLog(repo)).toEqual({ operational: 1, debug: 0, total: 1 });
+    expect(countSystemLog(repo)).toEqual({ operational: 1, debug: 0, error: 0, total: 1 });
   });
 
   it("clears everything when no kind is named", () => {
@@ -155,24 +157,23 @@ describe("the row cap", () => {
 
 describe("describeSystemLogCounts", () => {
   it("says so plainly when the log is empty", () => {
-    expect(describeSystemLogCounts({ debug: 0, operational: 0, total: 0 })).toBe(
+    expect(describeSystemLogCounts({ debug: 0, operational: 0, error: 0, total: 0 })).toBe(
       "The system log is empty.",
     );
   });
 
   it("names only the kinds that have lines", () => {
-    const line = describeSystemLogCounts({ debug: 0, operational: 12, total: 12 });
+    const line = describeSystemLogCounts({ debug: 0, operational: 12, error: 0, total: 12 });
 
     expect(line).toContain("12 operational");
     expect(line).not.toContain("debug");
+    expect(line).not.toContain("error");
   });
 
-  it("names both kinds when both have lines", () => {
-    const line = describeSystemLogCounts({ debug: 3, operational: 12, total: 15 });
+  it("names every kind that has lines, errors first", () => {
+    const line = describeSystemLogCounts({ debug: 3, operational: 12, error: 2, total: 17 });
 
-    expect(line).toContain("15 lines");
-    expect(line).toContain("12 operational");
-    expect(line).toContain("3 debug");
+    expect(line).toBe("17 lines — 2 error, 12 operational, 3 debug.");
   });
 });
 
@@ -180,5 +181,6 @@ describe("describeSystemLogKind", () => {
   it("labels each kind as the screen and the CLI show it", () => {
     expect(describeSystemLogKind("debug")).toBe("DEBUG");
     expect(describeSystemLogKind("operational")).toBe("OPERATIONAL");
+    expect(describeSystemLogKind("error")).toBe("ERROR");
   });
 });
