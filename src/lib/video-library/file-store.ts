@@ -8,11 +8,17 @@
 // Every relative path goes through `resolveInside`, which refuses one that escapes its
 // root, so a crafted path cannot read, move or delete elsewhere on the share.
 
-import { constants, createReadStream, createWriteStream } from "node:fs";
-import { access, mkdir, open, readdir, readFile, rename, rm, rmdir, stat, unlink, writeFile } from "node:fs/promises";
+import { createReadStream, createWriteStream } from "node:fs";
+import { mkdir, open, readdir, readFile, rename, rm, rmdir, stat, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import {
+  checkWritableRoot,
+  errorCode,
+  listChildFolders,
+  resolveInsideRoot,
+} from "@/lib/shared/file-root";
 import { isVideoFileName } from "@/lib/video/formats";
 import type { FolderListing, VideoFolderCheck, VideoLibraryFileStore } from "./ports";
 import { VideoUploadTooLargeError } from "./schema";
@@ -23,17 +29,10 @@ const SKIPPED_FOLDERS = new Set(["@eadir", ".@__thumb", "#recycle", "#snapshot",
 
 /** Resolves `relativePath` inside `root`, refusing one that escapes it. */
 export function resolveInside(root: string, relativePath: string): string {
-  if (root.trim() === "") throw new Error("That folder is not set.");
-  const base = path.resolve(root);
-  const target = path.resolve(base, relativePath);
-  if (target !== base && !target.startsWith(base + path.sep)) {
-    throw new Error("That path is outside its folder.");
-  }
-  return target;
-}
-
-function errorCode(error: unknown): string | undefined {
-  return (error as NodeJS.ErrnoException)?.code;
+  return resolveInsideRoot(root, relativePath, {
+    notSet: "That folder is not set.",
+    outside: "That path is outside its folder.",
+  });
 }
 
 export class NodeVideoLibraryFileStore implements VideoLibraryFileStore {
@@ -215,51 +214,12 @@ export class NodeVideoLibraryFileStore implements VideoLibraryFileStore {
   }
 
   async checkFolder(folder: string): Promise<VideoFolderCheck> {
-    const trimmed = folder.trim();
-    if (trimmed === "") return { kind: "not-configured" };
-    try {
-      const stats = await stat(trimmed);
-      if (!stats.isDirectory()) return { kind: "not-a-directory", path: trimmed };
-    } catch (error) {
-      if (errorCode(error) === "ENOENT") return { kind: "missing", path: trimmed };
-      return { kind: "not-writable", path: trimmed, reason: errorCode(error) ?? String(error) };
-    }
-    // A probe write, not `access(W_OK)` alone: on an SMB share or a Synology ACL that
-    // can report writable for a folder that then refuses the write.
-    const probe = path.join(trimmed, `.myhomebase-write-test-${process.pid}-${Date.now()}`);
-    try {
-      await access(trimmed, constants.W_OK);
-      await writeFile(probe, "ok");
-      await rm(probe, { force: true });
-      return { kind: "ok", path: trimmed };
-    } catch (error) {
-      return { kind: "not-writable", path: trimmed, reason: errorCode(error) ?? String(error) };
-    }
+    // A probe write, not `access(W_OK)` alone. See `probeWritableFolder`.
+    return checkWritableRoot(folder, ".myhomebase-write-test-");
   }
 
   async listFolders(absolutePath: string): Promise<FolderListing> {
-    const start = absolutePath.trim() === "" ? path.parse(process.cwd()).root : absolutePath.trim();
-    const resolved = path.resolve(start);
-    let entries;
-    try {
-      entries = await readdir(resolved, { withFileTypes: true });
-    } catch (error) {
-      const code = errorCode(error);
-      throw new Error(
-        code === "ENOENT"
-          ? `There is no folder at ${resolved}.`
-          : code === "ENOTDIR"
-            ? `${resolved} is a file, not a folder.`
-            : `The server cannot open ${resolved} (${code ?? "unknown error"}).`,
-      );
-    }
-    const folders = entries
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => entry.name)
-      .filter((name) => !name.startsWith(".") && !SKIPPED_FOLDERS.has(name.toLowerCase()))
-      .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
-    const parent = path.dirname(resolved);
-    return { path: resolved, parent: parent === resolved ? null : parent, folders };
+    return listChildFolders(absolutePath, SKIPPED_FOLDERS);
   }
 
   private async pathExists(absolute: string): Promise<boolean> {

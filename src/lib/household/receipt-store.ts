@@ -5,9 +5,14 @@
 // root and is resolved through `resolveInside`, which refuses anything that would land
 // outside it, so a crafted path can't write or delete elsewhere on the share.
 
-import { access, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
-import { constants } from "node:fs";
+import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+import {
+  checkWritableRoot,
+  errorCode,
+  listChildFolders,
+  resolveInsideRoot,
+} from "@/lib/shared/file-root";
 
 /** One level of the folder browser. */
 export interface FolderListing {
@@ -52,17 +57,10 @@ const SKIPPED_FOLDERS = new Set(["@eadir", ".@__thumb", "#recycle", ".ds_store"]
  * `receipt_path` and the rest of the share.
  */
 export function resolveInside(root: string, relativePath: string): string {
-  if (root.trim() === "") throw new Error("No receipt folder is set.");
-  const base = path.resolve(root);
-  const target = path.resolve(base, relativePath);
-  if (target !== base && !target.startsWith(base + path.sep)) {
-    throw new Error("That receipt path is outside the receipt folder.");
-  }
-  return target;
-}
-
-function errorCode(error: unknown): string | undefined {
-  return (error as NodeJS.ErrnoException)?.code;
+  return resolveInsideRoot(root, relativePath, {
+    notSet: "No receipt folder is set.",
+    outside: "That receipt path is outside the receipt folder.",
+  });
 }
 
 export class NodeReceiptFileStore implements ReceiptFileStore {
@@ -104,51 +102,11 @@ export class NodeReceiptFileStore implements ReceiptFileStore {
   }
 
   async checkRoot(root: string): Promise<ReceiptRootCheck> {
-    const trimmed = root.trim();
-    if (trimmed === "") return { kind: "not-configured" };
-    try {
-      const stats = await stat(trimmed);
-      if (!stats.isDirectory()) return { kind: "not-a-directory", path: trimmed };
-    } catch (error) {
-      if (errorCode(error) === "ENOENT") return { kind: "missing", path: trimmed };
-      return { kind: "not-writable", path: trimmed, reason: errorCode(error) ?? String(error) };
-    }
-    // `access(W_OK)` alone is not trusted: on an SMB share or a Synology ACL it can
-    // report writable for a folder that then refuses the write. Writing and removing a
-    // probe file is the only honest answer.
-    const probe = path.join(trimmed, `.myhomebase-write-test-${process.pid}-${Date.now()}`);
-    try {
-      await access(trimmed, constants.W_OK);
-      await writeFile(probe, "ok");
-      await rm(probe, { force: true });
-      return { kind: "ok", path: trimmed };
-    } catch (error) {
-      return { kind: "not-writable", path: trimmed, reason: errorCode(error) ?? String(error) };
-    }
+    // A probe write, not `access(W_OK)` alone. See `probeWritableFolder`.
+    return checkWritableRoot(root, ".myhomebase-write-test-");
   }
 
   async listFolders(absolutePath: string): Promise<FolderListing> {
-    const start = absolutePath.trim() === "" ? path.parse(process.cwd()).root : absolutePath.trim();
-    const resolved = path.resolve(start);
-    let entries;
-    try {
-      entries = await readdir(resolved, { withFileTypes: true });
-    } catch (error) {
-      const code = errorCode(error);
-      throw new Error(
-        code === "ENOENT"
-          ? `There is no folder at ${resolved}.`
-          : code === "ENOTDIR"
-            ? `${resolved} is a file, not a folder.`
-            : `The server cannot open ${resolved} (${code ?? "unknown error"}).`,
-      );
-    }
-    const folders = entries
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => entry.name)
-      .filter((name) => !name.startsWith(".") && !SKIPPED_FOLDERS.has(name.toLowerCase()))
-      .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
-    const parent = path.dirname(resolved);
-    return { path: resolved, parent: parent === resolved ? null : parent, folders };
+    return listChildFolders(absolutePath, SKIPPED_FOLDERS);
   }
 }

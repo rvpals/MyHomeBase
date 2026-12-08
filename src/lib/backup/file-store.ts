@@ -5,30 +5,20 @@
 // boundary, so the use-cases compare `notes/receipt.pdf` on every platform while
 // Windows still gets a real `\` path.
 
-import { constants } from "node:fs";
-import { access, copyFile, mkdir, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { errorCode, probeWritableFolder, resolveInsideRoot } from "@/lib/shared/file-root";
 import type { BackupFileInfo, BackupFileStore, RootCheck } from "./ports";
-
-function errorCode(error: unknown): string | undefined {
-  return (error as NodeJS.ErrnoException)?.code;
-}
 
 /**
  * Resolves a relative path inside a root, refusing anything that escapes it.
  *
- * The same guard as `resolveInside` in `src/lib/household/receipt-store.ts`. These
- * paths come from the names of files on disk rather than from a request, but a
- * symlinked or oddly-named entry must still not let a copy land outside the folder
- * the reader chose.
+ * These paths come from the names of files on disk rather than from a request, but
+ * a symlinked or oddly-named entry must still not let a copy land outside the folder
+ * the reader chose. No blank-root check, as before: see `resolveInsideRoot`.
  */
 function resolveInside(root: string, relativePath: string): string {
-  const base = path.resolve(root);
-  const target = path.resolve(base, relativePath);
-  if (target !== base && !target.startsWith(base + path.sep)) {
-    throw new Error("That path is outside the backup folder.");
-  }
-  return target;
+  return resolveInsideRoot(root, relativePath, { outside: "That path is outside the backup folder." });
 }
 
 /** Folders a NAS keeps for itself, never worth backing up. Mirrors receipt-store.ts. */
@@ -117,26 +107,8 @@ export class NodeBackupFileStore implements BackupFileStore {
   }
 
   async checkRoot(root: string): Promise<RootCheck> {
-    const trimmed = root.trim();
-    try {
-      const stats = await stat(trimmed);
-      if (!stats.isDirectory()) return { kind: "not-a-directory", path: trimmed };
-    } catch (error) {
-      if (errorCode(error) === "ENOENT") return { kind: "missing", path: trimmed };
-      return { kind: "not-writable", path: trimmed, reason: errorCode(error) ?? String(error) };
-    }
-
-    // `access(W_OK)` alone is not trusted: on an SMB share or a Synology ACL it can
-    // report writable for a folder that then refuses the write. Writing and removing
-    // a probe file is the only honest answer. Same test as receipt-store.ts.
-    const probe = path.join(trimmed, `.myhomebase-backup-test-${process.pid}-${Date.now()}`);
-    try {
-      await access(trimmed, constants.W_OK);
-      await writeFile(probe, "ok");
-      await rm(probe, { force: true });
-      return { kind: "ok", path: trimmed };
-    } catch (error) {
-      return { kind: "not-writable", path: trimmed, reason: errorCode(error) ?? String(error) };
-    }
+    // A probe write, not `access(W_OK)` alone. See `probeWritableFolder`. No blank
+    // check here: a blank root has always been probed as-is (and reports "missing").
+    return probeWritableFolder(root.trim(), ".myhomebase-backup-test-");
   }
 }
