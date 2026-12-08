@@ -14,9 +14,16 @@ import { deps } from "@/lib/wiring";
  * module from the rail therefore does nothing to stop a caller invoking that
  * module's actions directly, which is what these guards close.
  *
- * `requireAdmin` here is the same rule the four admin action files each declared
- * privately; they now share this one. See `src/app/(protected)/admin/actions.ts`
- * for the comment that first described the hole.
+ * These are the ONLY guards. Several action files used to carry private copies
+ * (`admin/actions.ts`, `background-tasks`, `user-management`, `account`, `widgets`,
+ * `security`, `music`), each re-reading the session with its own wording; all now
+ * import these (2026-12-08, reuse proposal H4). One of the copies' files also had an
+ * export with no guard at all — `resetAdminSettingsAction` — which is the hole this
+ * file exists to close. Don't declare a local `requireAdmin` again.
+ *
+ * Every guard returns the user it resolved. An action that needs the reader's id
+ * keeps that return value — `const reader = await requireModuleAccess(SLUG)` — rather
+ * than reading the session a second time.
  */
 
 /**

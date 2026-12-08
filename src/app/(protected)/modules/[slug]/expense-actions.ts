@@ -1,8 +1,6 @@
 "use server";
 
-import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
-import { SESSION_COOKIE_NAME, getCurrentUser } from "@/lib/auth";
 import {
   createNamedMapping,
   deleteNamedMapping,
@@ -87,12 +85,6 @@ export interface ActionResult {
 
 function toErrorResult(error: unknown, fallback: string): ActionResult {
   return { ok: false, error: error instanceof Error ? error.message : fallback };
-}
-
-/** The signed-in user's id, recorded as the creator of a transaction. */
-async function currentUserId(): Promise<number | undefined> {
-  const sessionId = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
-  return getCurrentUser(sessionId, deps.sessionRepo, deps.userRepo)?.id;
 }
 
 // --- expenses around a date -------------------------------------------------
@@ -357,11 +349,10 @@ export async function saveTransactionAction(
   id: number | undefined,
   input: SaveTransactionInput,
 ): Promise<ActionResult> {
-  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  const reader = await requireModuleAccess(ACCESS_MODULE_SLUG);
   try {
     if (id === undefined) {
-      const userId = await currentUserId();
-      if (userId === undefined) return { ok: false, error: "You must be signed in." };
+      const userId = reader.id;
       createTransaction(deps.expenseRepo, input, userId);
     } else {
       updateTransaction(deps.expenseRepo, id, input);
@@ -739,10 +730,9 @@ export async function runExpenseImportAction(
   fieldOptions: FieldOptionsMap,
   options: { transactionAccountId: number; invertAmounts: boolean; skipDuplicates: boolean; applyRules: boolean },
 ): Promise<ExpenseImportResult> {
-  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  const reader = await requireModuleAccess(ACCESS_MODULE_SLUG);
   try {
-    const userId = await currentUserId();
-    if (userId === undefined) return { ok: false, error: "You must be signed in." };
+    const userId = reader.id;
 
     const summary = importExpenseCsv(
       deps.expenseRepo,

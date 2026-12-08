@@ -38,9 +38,7 @@ import {
   type RecycledDocument,
   type UpdateDocumentInput,
 } from "@/lib/documents";
-import { SESSION_COOKIE_NAME, getCurrentUser } from "@/lib/auth";
 import type { ImageUploadInput } from "@/lib/shared/image-upload";
-import { cookies } from "next/headers";
 import { deps } from "@/lib/wiring";
 import { requireAdmin, requireModuleAccess } from "../../require-access";
 import { actionErrorReporter } from "../../action-errors";
@@ -55,19 +53,6 @@ const DOCUMENTS_PATH = "/modules/documents";
 export type { ActionResult };
 
 const toErrorResult = actionErrorReporter("documents-actions");
-
-// Every export below opens with `requireModuleAccess`, INSIDE the try so a denial
-// renders as an inline error rather than an unhandled rejection. A server action is
-// its own POST endpoint: neither the `(protected)` layout nor the page's own access
-// check runs before one fires, so hiding the module from the tree does nothing to
-// stop these being invoked directly. The slug is matched exactly — never a prefix,
-// never a route path.
-
-/** Who is filing this, for attribution. `null` when the session has gone stale. */
-async function currentUserId(): Promise<number | null> {
-  const sessionId = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
-  return getCurrentUser(sessionId, deps.sessionRepo, deps.userRepo)?.id ?? null;
-}
 
 // ---------------------------------------------------------------------------
 // Documents
@@ -88,8 +73,8 @@ export async function createDocumentAction(
   input: CreateDocumentInput,
 ): Promise<ActionResult & { id?: number }> {
   try {
-    await requireModuleAccess(ACCESS_MODULE_SLUG);
-    const document = createDocument(deps.documentsRepo, input, await currentUserId());
+    const reader = await requireModuleAccess(ACCESS_MODULE_SLUG);
+    const document = createDocument(deps.documentsRepo, input, reader.id);
     revalidatePath(DOCUMENTS_PATH);
     // The id goes back so the editor can attach files to the document it just made —
     // an upload needs a document to hang from, so filing comes first.

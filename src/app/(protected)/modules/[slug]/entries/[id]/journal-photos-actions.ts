@@ -45,7 +45,8 @@ export interface PhotoContentsResult {
 
 /** Which folders in the archive hold photos for an entry's date. Cheap: names only. */
 export async function findPhotoFoldersAction(date: string): Promise<PhotoFoldersResult> {
-  if (!(await hasModuleAccess())) return { ok: false, error: "Not signed in." };
+  const denied = await moduleAccessDenied();
+  if (denied) return { ok: false, error: denied };
 
   const parsed = photoFolderLookupSchema.safeParse({ date });
   if (!parsed.success) return { ok: false, error: "Not a valid entry date." };
@@ -75,7 +76,8 @@ export async function listPhotosInFolderAction(
   relativePath: string,
   includeAll = false,
 ): Promise<PhotoContentsResult> {
-  if (!(await hasModuleAccess())) return { ok: false, error: "Not signed in." };
+  const denied = await moduleAccessDenied();
+  if (denied) return { ok: false, error: denied };
 
   const parsed = photoFolderContentsSchema.safeParse({ date, relativePath, includeAll });
   if (!parsed.success) return { ok: false, error: "Not a valid photo folder." };
@@ -96,16 +98,18 @@ export async function listPhotosInFolderAction(
 /**
  * A session *and* a grant for the Journal module.
  *
- * Returns a boolean rather than throwing, because every caller here reports the
- * refusal through its own `{ ok: false }` result. The slug is matched exactly by
- * `requireModuleAccess`.
+ * Returns the guard's own refusal ("You must be signed in." / "You don't have access
+ * to this module."), or `null` when allowed, rather than throwing — every caller here
+ * reports it through its own `{ ok: false }` result. It used to collapse both refusals
+ * into "Not signed in.", which misdescribed a signed-in reader without the grant. The
+ * slug is matched exactly by `requireModuleAccess`.
  */
-async function hasModuleAccess(): Promise<boolean> {
+async function moduleAccessDenied(): Promise<string | null> {
   try {
     await requireModuleAccess(JOURNAL_MODULE_SLUG);
-    return true;
-  } catch {
-    return false;
+    return null;
+  } catch (error) {
+    return error instanceof Error ? error.message : "Not signed in.";
   }
 }
 
@@ -120,7 +124,8 @@ export async function findPhotoFoldersInRangeAction(
   from: string,
   to: string,
 ): Promise<PhotoFoldersResult> {
-  if (!(await hasModuleAccess())) return { ok: false, error: "Not signed in." };
+  const denied = await moduleAccessDenied();
+  if (denied) return { ok: false, error: denied };
 
   const parsed = photoRangeSchema.safeParse({ from, to });
   if (!parsed.success) {
@@ -153,7 +158,8 @@ export async function listPhotosInFolderForRangeAction(
   relativePath: string,
   includeAll = false,
 ): Promise<PhotoContentsResult> {
-  if (!(await hasModuleAccess())) return { ok: false, error: "Not signed in." };
+  const denied = await moduleAccessDenied();
+  if (denied) return { ok: false, error: denied };
 
   const parsed = photoRangeContentsSchema.safeParse({ from, to, relativePath, includeAll });
   if (!parsed.success) {

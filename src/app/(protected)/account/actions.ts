@@ -1,8 +1,6 @@
 "use server";
 
-import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
-import { SESSION_COOKIE_NAME, getCurrentUser } from "@/lib/auth";
 import {
   clearCalculations,
   listCalculations,
@@ -46,7 +44,6 @@ import {
   type FloatingStateUpdate,
   type UserPreferencesUpdate,
 } from "@/lib/user-preferences";
-import type { User } from "@/lib/user";
 import { deps } from "@/lib/wiring";
 import { requireUser } from "../require-access";
 
@@ -55,24 +52,13 @@ export interface ActionResult {
   error?: string;
 }
 
-async function getActingUser(): Promise<User> {
-  const sessionId = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
-  const currentUser = getCurrentUser(sessionId, deps.sessionRepo, deps.userRepo);
-  if (!currentUser) throw new Error("Not authenticated.");
-  return currentUser;
-}
-
-async function getActingUserId(): Promise<number> {
-  return (await getActingUser()).id;
-}
-
 function toErrorResult(error: unknown, fallback: string): ActionResult {
   return { ok: false, error: error instanceof Error ? error.message : fallback };
 }
 
 export async function uploadOwnAvatarAction(formData: FormData): Promise<ActionResult> {
   try {
-    const userId = await getActingUserId();
+    const userId = (await requireUser()).id;
     const file = formData.get("avatar");
     if (!(file instanceof File) || file.size === 0) {
       return { ok: false, error: "Choose an image first." };
@@ -89,7 +75,7 @@ export async function uploadOwnAvatarAction(formData: FormData): Promise<ActionR
 
 export async function removeOwnAvatarAction(): Promise<ActionResult> {
   try {
-    const userId = await getActingUserId();
+    const userId = (await requireUser()).id;
     clearUserAvatar(userId, deps.userRepo);
   } catch (error) {
     return toErrorResult(error, "Failed to remove image.");
@@ -101,7 +87,7 @@ export async function removeOwnAvatarAction(): Promise<ActionResult> {
 
 export async function changeOwnPasswordAction(password: string): Promise<ActionResult> {
   try {
-    const userId = await getActingUserId();
+    const userId = (await requireUser()).id;
     setUserPassword(userId, { password }, deps.userRepo);
   } catch (error) {
     return toErrorResult(error, "Failed to change password.");
@@ -117,7 +103,7 @@ export async function saveOwnPreferencesAction(
     // a user id. The allowed favorites are re-derived here for the same reason:
     // the picker's option list arrived from the server, but a hand-rolled request
     // needn't have used it.
-    const currentUser = await getActingUser();
+    const currentUser = await requireUser();
     const accessibleModules = getAccessibleModules(
       currentUser,
       listModules(deps.moduleRepo),

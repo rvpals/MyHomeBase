@@ -54,15 +54,14 @@ function toErrorResult(error: unknown, fallback: string): ActionResult {
 }
 
 /**
- * Admin check, then the target account.
+ * The target account, once the caller has already passed `requireAdmin()`.
  *
- * Both halves matter and they fail differently: a non-admin caller throws out of
- * `requireAdmin` (caught by each action as an error result), while an unknown id
- * returns `undefined` so the action can say "that user no longer exists" rather than
- * reporting a permission problem for what is really a stale page.
+ * The admin check is NOT here: each export makes it on its own first line, so the rule
+ * is visible where the endpoint is. An unknown id returns `undefined` so the action can
+ * say "that user no longer exists" rather than reporting a permission problem for what
+ * is really a stale page.
  */
 async function resolveTarget(userId: number): Promise<User | undefined> {
-  await requireAdmin();
   if (!Number.isInteger(userId) || userId <= 0) return undefined;
   return getUserById(userId, deps.userRepo);
 }
@@ -75,6 +74,7 @@ function revalidateFor(userId: number): void {
 
 export async function adminUploadAvatarAction(formData: FormData): Promise<ActionResult> {
   try {
+    await requireAdmin();
     // The id rides in the form body rather than as a second argument, because the
     // caller is a `<form>` submit handing over its own `FormData` — the same shape
     // the user-list uploader uses.
@@ -109,6 +109,7 @@ export async function adminUploadAvatarAction(formData: FormData): Promise<Actio
 
 export async function adminRemoveAvatarAction(userId: number): Promise<ActionResult> {
   try {
+    await requireAdmin();
     const target = await resolveTarget(userId);
     if (!target) return { ok: false, error: "That user no longer exists." };
 
@@ -135,6 +136,7 @@ export async function adminChangePasswordAction(
   password: string,
 ): Promise<ActionResult> {
   try {
+    await requireAdmin();
     const target = await resolveTarget(userId);
     if (!target) return { ok: false, error: "That user no longer exists." };
 
@@ -162,6 +164,7 @@ export async function adminSavePreferencesAction(
   input: UserPreferencesUpdate,
 ): Promise<ActionResult> {
   try {
+    await requireAdmin();
     const target = await resolveTarget(userId);
     if (!target) return { ok: false, error: "That user no longer exists." };
 
@@ -200,6 +203,7 @@ export async function adminSaveFloatingStateAction(
   input: FloatingStateUpdate,
 ): Promise<ActionResult> {
   try {
+    await requireAdmin();
     const target = await resolveTarget(userId);
     if (!target) return { ok: false, error: "That user no longer exists." };
 
@@ -217,6 +221,7 @@ export async function adminSaveFloatingCornerAction(
   input: FloatingCornerUpdate,
 ): Promise<ActionResult> {
   try {
+    await requireAdmin();
     const target = await resolveTarget(userId);
     if (!target) return { ok: false, error: "That user no longer exists." };
 

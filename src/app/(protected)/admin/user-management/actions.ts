@@ -1,14 +1,12 @@
 "use server";
 
-import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
-import { SESSION_COOKIE_NAME, getCurrentUser, invalidateSessionsForUser } from "@/lib/auth";
+import { invalidateSessionsForUser } from "@/lib/auth";
 import {
   MAX_AVATAR_BYTES,
   clearUserAvatar,
   createUser,
   deleteUser,
-  isAdmin,
   setUserAvatar,
   setUserDisabled,
   setUserGoogleEmail,
@@ -19,25 +17,17 @@ import {
   type UserRole,
 } from "@/lib/user";
 import { deps } from "@/lib/wiring";
+import { requireAdmin } from "../../require-access";
 
 export interface ActionResult {
   ok: boolean;
   error?: string;
 }
 
-/**
- * Every action here acts on *someone else's* account, so the guard is both
- * checks: authenticated and an admin. The route layout already redirects
- * non-admins, but a server action is its own endpoint — callable without ever
- * rendering the page — so the check has to live on this side too.
- */
-async function getActingAdminId(): Promise<number> {
-  const sessionId = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
-  const currentUser = getCurrentUser(sessionId, deps.sessionRepo, deps.userRepo);
-  if (!currentUser) throw new Error("Not authenticated.");
-  if (!isAdmin(currentUser)) throw new Error("Only an admin can manage users.");
-  return currentUser.id;
-}
+// Every action here acts on *someone else's* account, so each opens with the shared
+// `requireAdmin()` (require-access.ts): authenticated and an admin. The route layout
+// already redirects non-admins, but a server action is its own endpoint — callable
+// without ever rendering the page — so the check has to live on this side too.
 
 function toErrorResult(error: unknown, fallback: string): ActionResult {
   return { ok: false, error: error instanceof Error ? error.message : fallback };
@@ -45,7 +35,7 @@ function toErrorResult(error: unknown, fallback: string): ActionResult {
 
 export async function createUserAction(input: CreateUserInput): Promise<ActionResult> {
   try {
-    await getActingAdminId();
+    await requireAdmin();
     createUser(input, deps.userRepo);
   } catch (error) {
     return toErrorResult(error, "Failed to create user.");
@@ -56,7 +46,7 @@ export async function createUserAction(input: CreateUserInput): Promise<ActionRe
 
 export async function setUserPasswordAction(userId: number, password: string): Promise<ActionResult> {
   try {
-    await getActingAdminId();
+    await requireAdmin();
     setUserPassword(userId, { password }, deps.userRepo);
     invalidateSessionsForUser(userId, deps.sessionRepo);
   } catch (error) {
@@ -68,7 +58,7 @@ export async function setUserPasswordAction(userId: number, password: string): P
 
 export async function setUserRoleAction(userId: number, role: UserRole): Promise<ActionResult> {
   try {
-    const actingUserId = await getActingAdminId();
+    const actingUserId = (await requireAdmin()).id;
     setUserRole(actingUserId, userId, role, deps.userRepo);
     invalidateSessionsForUser(userId, deps.sessionRepo);
   } catch (error) {
@@ -80,7 +70,7 @@ export async function setUserRoleAction(userId: number, role: UserRole): Promise
 
 export async function setUserDisabledAction(userId: number, isDisabled: boolean): Promise<ActionResult> {
   try {
-    const actingUserId = await getActingAdminId();
+    const actingUserId = (await requireAdmin()).id;
     setUserDisabled(actingUserId, userId, isDisabled, deps.userRepo);
     invalidateSessionsForUser(userId, deps.sessionRepo);
   } catch (error) {
@@ -92,7 +82,7 @@ export async function setUserDisabledAction(userId: number, isDisabled: boolean)
 
 export async function deleteUserAction(userId: number): Promise<ActionResult> {
   try {
-    const actingUserId = await getActingAdminId();
+    const actingUserId = (await requireAdmin()).id;
     deleteUser(actingUserId, userId, deps.userRepo);
     invalidateSessionsForUser(userId, deps.sessionRepo);
   } catch (error) {
@@ -107,7 +97,7 @@ export async function setUserGoogleEmailAction(
   googleEmail: string | null,
 ): Promise<ActionResult> {
   try {
-    await getActingAdminId();
+    await requireAdmin();
     setUserGoogleEmail(userId, { googleEmail: googleEmail ?? undefined }, deps.userRepo);
   } catch (error) {
     return toErrorResult(error, "Failed to update Google account link.");
@@ -125,7 +115,7 @@ export async function setUserGoogleEmailAction(
  */
 export async function setUserAvatarAction(formData: FormData): Promise<ActionResult> {
   try {
-    await getActingAdminId();
+    await requireAdmin();
 
     const userId = Number(formData.get("userId"));
     if (!Number.isInteger(userId) || userId <= 0) return { ok: false, error: "Unknown user." };
@@ -155,7 +145,7 @@ export async function setUserAvatarAction(formData: FormData): Promise<ActionRes
 
 export async function clearUserAvatarAction(userId: number): Promise<ActionResult> {
   try {
-    await getActingAdminId();
+    await requireAdmin();
     clearUserAvatar(userId, deps.userRepo);
   } catch (error) {
     return toErrorResult(error, "Failed to clear avatar.");
@@ -170,7 +160,7 @@ export async function setUserModuleAccessAction(
   moduleIds: number[],
 ): Promise<ActionResult> {
   try {
-    await getActingAdminId();
+    await requireAdmin();
     setUserModuleAccess(userId, moduleIds, deps.userRepo);
   } catch (error) {
     return toErrorResult(error, "Failed to update module access.");

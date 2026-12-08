@@ -1,8 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { cookies } from "next/headers";
-import { SESSION_COOKIE_NAME, getCurrentUser } from "@/lib/auth";
 import { listModuleSettingsFor, saveModuleSettings } from "@/lib/module-settings";
 import {
   getModuleTexture,
@@ -72,13 +70,6 @@ function readMusicSettings() {
       ? []
       : listModuleSettingsFor(deps.moduleSettingsRepo, musicModule.id),
   );
-}
-
-async function requireUser() {
-  const sessionId = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
-  const currentUser = getCurrentUser(sessionId, deps.sessionRepo, deps.userRepo);
-  if (!currentUser) throw new Error("Not signed in.");
-  return currentUser;
 }
 
 export interface StoryActionResult {
@@ -763,9 +754,9 @@ export async function listMostPlayedAction(input: { limit?: number; offset?: num
  * definition of a play -- see migrations/0056 for what that does and does not measure.
  */
 export async function recordPlayAction(trackId: number): Promise<void> {
-  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  // The guard already resolved the reader; reused rather than read from the session twice.
+  const currentUser = await requireModuleAccess(ACCESS_MODULE_SLUG);
   try {
-    const currentUser = await requireUser();
     deps.musicRepo.recordPlay(trackIdSchema.parse(trackId), currentUser.id);
   } catch {
     // Deliberately silent.

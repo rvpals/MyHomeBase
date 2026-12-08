@@ -1,8 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { cookies } from "next/headers";
-import { SESSION_COOKIE_NAME, getCurrentUser } from "@/lib/auth";
 import {
   BACKUP_SETTING_KEYS,
   backupScheduleInputSchema,
@@ -35,8 +33,8 @@ import {
 } from "@/lib/scheduled-refresh";
 import { toHistoryViews, type ScheduledRunHistoryView } from "@/lib/scheduled-jobs";
 import { updateSettings } from "@/lib/settings";
-import { isAdmin } from "@/lib/user";
 import { deps } from "@/lib/wiring";
+import { requireAdmin } from "../../require-access";
 
 const BACKGROUND_TASKS_PATH = "/admin/background-tasks";
 const EXPENSE_MODULE_SLUG = "expense";
@@ -55,13 +53,9 @@ export interface ActionResult {
  * NOTE this is a permissions change from where these controls used to live: the
  * Expense switch was previously on the module's own settings screen, so any user
  * with Expense access could arm or disarm the importer. Now only an admin can.
+ *
+ * The guard is the shared `requireAdmin()` from require-access.ts.
  */
-async function requireAdmin(): Promise<void> {
-  const sessionId = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
-  const currentUser = getCurrentUser(sessionId, deps.sessionRepo, deps.userRepo);
-  if (!currentUser) throw new Error("Not authenticated.");
-  if (!isAdmin(currentUser)) throw new Error("Only an admin can configure background tasks.");
-}
 
 function toErrorResult(error: unknown, fallback: string): ActionResult {
   return { ok: false, error: error instanceof Error ? error.message : fallback };

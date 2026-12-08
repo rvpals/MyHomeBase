@@ -926,11 +926,9 @@ export interface JournalSqlResult extends ActionResult {
  * `canRunSql` prop only hides the button and is not a security boundary.
  */
 export async function runJournalSqlAction(sql: string): Promise<JournalSqlResult> {
-  await requireModuleAccess(JOURNAL_MODULE_SLUG);
+  const currentUser = await requireModuleAccess(JOURNAL_MODULE_SLUG);
   try {
-    const sessionId = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
-    const currentUser = getCurrentUser(sessionId, deps.sessionRepo, deps.userRepo);
-    if (!currentUser || !isAdmin(currentUser)) {
+    if (!isAdmin(currentUser)) {
       return { ok: false, error: "Running SQL requires an administrator account." };
     }
 

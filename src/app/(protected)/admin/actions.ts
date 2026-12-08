@@ -1,8 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { cookies } from "next/headers";
-import { SESSION_COOKIE_NAME, getCurrentUser } from "@/lib/auth";
 import {
   addDashboardTexture,
   deleteDashboardTexture,
@@ -72,8 +70,8 @@ import {
   NO_NAV_TEXTURE,
   resolveNavTextureOpacity,
 } from "@/lib/nav-texture";
-import { isAdmin } from "@/lib/user";
 import { deps } from "@/lib/wiring";
+import { requireAdmin } from "../require-access";
 
 export interface SaveAdminSettingsInput {
   modules: ModuleUpdate[];
@@ -323,20 +321,10 @@ export async function resetAdminSettingsAction(): Promise<ResetAdminSettingsResu
 // The home dashboard's background picture (migrations/0063).
 // ---------------------------------------------------------------------------
 
-/**
- * Rejects a caller who isn't an admin.
- *
- * The actions above predate this and lean on the `/admin` layout's redirect,
- * which is fine for the screen but not for the endpoint: a server action is
- * reachable by anyone who can post to it, layout or no layout. The texture
- * actions check for themselves. (Reading the picture is deliberately not gated —
- * every signed-in reader already sees it rendered; see the serving route.)
- */
-async function requireAdmin(): Promise<void> {
-  const sessionId = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
-  const currentUser = getCurrentUser(sessionId, deps.sessionRepo, deps.userRepo);
-  if (!currentUser || !isAdmin(currentUser)) throw new Error("Administrators only.");
-}
+// Every export in this file opens with the shared `requireAdmin()` (require-access.ts):
+// a server action is reachable by anyone who can post to it, layout or no layout.
+// (Reading the picture is deliberately not gated — every signed-in reader already sees
+// it rendered; see the serving route.)
 
 /** Mirrors `ModuleImageResult` — the texture screen handles both uniformly. */
 export interface DashboardTextureResult {

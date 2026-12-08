@@ -13,8 +13,6 @@
 // happened to refresh it.
 
 import { revalidatePath } from "next/cache";
-import { cookies } from "next/headers";
-import { SESSION_COOKIE_NAME, getCurrentUser } from "@/lib/auth";
 import {
   clearCompleted,
   createCategory,
@@ -56,18 +54,6 @@ function toErrorResult(error: unknown, fallback: string): ActionResult {
 function revalidateTodo(): void {
   revalidatePath(TODO_PATH);
   revalidatePath(HOME_PATH);
-}
-
-/**
- * Who is adding an item, for `created_by`.
- *
- * Attribution only — the guard above already decided whether the caller may act, and
- * every item is actionable by everyone granted the module. A failure to resolve the
- * session therefore costs the attribution, not the write.
- */
-async function currentUserId(): Promise<number | undefined> {
-  const sessionId = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
-  return getCurrentUser(sessionId, deps.sessionRepo, deps.userRepo)?.id;
 }
 
 export async function createTodoCategoryAction(input: { name: string }): Promise<ActionResult> {
@@ -131,8 +117,8 @@ export async function createTodoItemAction(input: {
   notes?: string;
 }): Promise<ActionResult> {
   try {
-    await requireModuleAccess(ACCESS_MODULE_SLUG);
-    const result = createItem(todoDeps, input, await currentUserId());
+    const reader = await requireModuleAccess(ACCESS_MODULE_SLUG);
+    const result = createItem(todoDeps, input, reader.id);
     if (!result.ok) return { ok: false, error: result.message };
     revalidateTodo();
     return { ok: true };

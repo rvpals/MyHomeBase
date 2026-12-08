@@ -99,7 +99,8 @@ export async function cullGalleryPhotosAction(
   // too and a journal reader need not hold a Picture Gallery grant. Not a bare session
   // either: since the 2026-12-01 audit (C1) the image route refuses a reader without
   // one of these grants, and this must not hand such a reader what the route won't.
-  if (!(await hasPhotoArchiveAccess())) return { ok: false, error: "Not signed in." };
+  const denied = await photoArchiveAccessDenied();
+  if (denied) return { ok: false, error: denied };
 
   const parsed = gallerycullSchema.safeParse({ relativePaths, keepCount });
   if (!parsed.success) {
@@ -194,7 +195,8 @@ export async function inspectGalleryPhotoAction(
   relativePath: string,
 ): Promise<GalleryInspectResult> {
   // Journal OR Picture Gallery, for the reason `cullGalleryPhotosAction` above records.
-  if (!(await hasPhotoArchiveAccess())) return { ok: false, error: "Not signed in." };
+  const denied = await photoArchiveAccessDenied();
+  if (denied) return { ok: false, error: denied };
 
   const parsed = photoRelativePathSchema.safeParse(relativePath);
   if (!parsed.success) {
@@ -231,14 +233,17 @@ export async function inspectGalleryPhotoAction(
 /**
  * A session *and* a grant for Journal or Picture Gallery — the photo archive's rule.
  *
- * Returns a boolean rather than throwing, because the caller reports the refusal
- * through its own `{ ok: false }` result. Slugs are matched exactly.
+ * Returns the guard's own refusal ("You must be signed in." / "You don't have access
+ * to this module."), or `null` when allowed, rather than throwing — the caller reports
+ * it through its own `{ ok: false }` result. It used to collapse both refusals into
+ * "Not signed in.", which misdescribed a signed-in reader without either grant. Slugs
+ * are matched exactly.
  */
-async function hasPhotoArchiveAccess(): Promise<boolean> {
+async function photoArchiveAccessDenied(): Promise<string | null> {
   try {
     await requireAnyModuleAccess(...PHOTO_ARCHIVE_MODULE_SLUGS);
-    return true;
-  } catch {
-    return false;
+    return null;
+  } catch (error) {
+    return error instanceof Error ? error.message : "Not signed in.";
   }
 }

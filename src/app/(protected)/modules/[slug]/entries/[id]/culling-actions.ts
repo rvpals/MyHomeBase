@@ -66,7 +66,8 @@ export async function cullPhotosAction(
   folder: string,
   names: string[],
 ): Promise<CullResultForUi> {
-  if (!(await hasModuleAccess())) return { ok: false, error: "Not signed in." };
+  const denied = await moduleAccessDenied();
+  if (denied) return { ok: false, error: denied };
 
   const parsed = cullRequestSchema.safeParse({ folder, names });
   if (!parsed.success) {
@@ -117,14 +118,17 @@ function baseNameOf(relativePath: string): string {
 /**
  * A session *and* a grant for the Journal module.
  *
- * Returns a boolean rather than throwing, because the caller reports the refusal
- * through its own `{ ok: false }` result. The slug is matched exactly.
+ * Returns the guard's own refusal ("You must be signed in." / "You don't have access
+ * to this module."), or `null` when allowed, rather than throwing — the caller reports
+ * it through its own `{ ok: false }` result. It used to collapse both refusals into
+ * "Not signed in.", which misdescribed a signed-in reader without the grant. The slug
+ * is matched exactly.
  */
-async function hasModuleAccess(): Promise<boolean> {
+async function moduleAccessDenied(): Promise<string | null> {
   try {
     await requireModuleAccess(JOURNAL_MODULE_SLUG);
-    return true;
-  } catch {
-    return false;
+    return null;
+  } catch (error) {
+    return error instanceof Error ? error.message : "Not signed in.";
   }
 }

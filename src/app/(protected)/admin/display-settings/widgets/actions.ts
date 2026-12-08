@@ -1,8 +1,6 @@
 "use server";
 
-import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
-import { SESSION_COOKIE_NAME, getCurrentUser } from "@/lib/auth";
 import {
   CONTROL_CENTER_SETTING_KEY,
   HOME_WIDGETS_SETTING_KEY,
@@ -12,22 +10,11 @@ import {
   type HomeWidgetsInput,
 } from "@/lib/home-dashboard";
 import { updateSettings } from "@/lib/settings";
-import { isAdmin } from "@/lib/user";
 import { deps } from "@/lib/wiring";
-import { requireAdmin as requireAdminUser } from "../../../require-access";
-
-/**
- * Rejects a caller who isn't an admin.
- *
- * The `/admin` layout already redirects a non-admin, which covers the screen but not
- * this endpoint: a server action is reachable by anyone who can post to it, layout or
- * no layout. Same check, and same reasoning, as the texture actions.
- */
-async function requireAdmin(): Promise<void> {
-  const sessionId = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
-  const currentUser = getCurrentUser(sessionId, deps.sessionRepo, deps.userRepo);
-  if (!currentUser || !isAdmin(currentUser)) throw new Error("Administrators only.");
-}
+// The `/admin` layout redirects a non-admin, which covers the screen but not these
+// endpoints: a server action is reachable by anyone who can post to it. Each export
+// opens with the shared guard.
+import { requireAdmin } from "../../../require-access";
 
 export interface SaveHomeWidgetsResult {
   ok: boolean;
@@ -75,7 +62,7 @@ export async function saveControlCenterConfigAction(
   config: ControlCenterConfig,
 ): Promise<SaveHomeWidgetsResult> {
   try {
-    await requireAdminUser();
+    await requireAdmin();
     updateSettings(deps.settingsRepo, [
       { key: CONTROL_CENTER_SETTING_KEY, value: controlCenterConfigToValue(config) },
     ]);

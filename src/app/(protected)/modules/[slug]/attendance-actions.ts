@@ -4,7 +4,6 @@
 // call a lib use-case, revalidate. No business logic here.
 
 import { revalidatePath } from "next/cache";
-import { cookies } from "next/headers";
 import {
   addStudent,
   attendanceSettingsToEntries,
@@ -36,7 +35,6 @@ import {
   type CreateStudentInput,
   type SaveAttendanceInput,
 } from "@/lib/attendance";
-import { SESSION_COOKIE_NAME, getCurrentUser } from "@/lib/auth";
 import type { ImageUploadInput } from "@/lib/shared/image-upload";
 import { saveModuleSettings } from "@/lib/module-settings";
 import { getModuleBySlug } from "@/lib/modules";
@@ -236,12 +234,8 @@ export interface SaveAttendanceResult extends ActionResult {
 export async function saveAttendanceAction(
   input: Omit<SaveAttendanceInput, "recordedByUserId">,
 ): Promise<SaveAttendanceResult> {
-  await requireModuleAccess(CLASSROOM_MODULE_SLUG);
+  const currentUser = await requireModuleAccess(CLASSROOM_MODULE_SLUG);
   try {
-    const sessionId = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
-    const currentUser = getCurrentUser(sessionId, deps.sessionRepo, deps.userRepo);
-    if (!currentUser) throw new Error("You must be signed in to save attendance.");
-
     const record = saveAttendance(deps.attendanceRepo, {
       ...input,
       recordedByUserId: currentUser.id,

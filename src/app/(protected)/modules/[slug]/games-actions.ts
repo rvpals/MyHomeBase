@@ -1,8 +1,6 @@
 "use server";
 
-import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
-import { SESSION_COOKIE_NAME, getCurrentUser } from "@/lib/auth";
 import {
   PICTIONARY_TIERS,
   autosaveChessGame,
@@ -62,12 +60,8 @@ export async function saveScoreAction(
   score: number,
   moves: number,
 ): Promise<SaveScoreResult> {
-  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  const currentUser = await requireModuleAccess(ACCESS_MODULE_SLUG);
   try {
-    const sessionId = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
-    const currentUser = getCurrentUser(sessionId, deps.sessionRepo, deps.userRepo);
-    if (!currentUser) return { ok: false, error: "Sign in to save a score." };
-
     // Read the board's best BEFORE inserting, so the new row can't be its own
     // predecessor and every game would report itself as a record.
     const previousBest = deps.gamesRepo.getBestScore(gameKey)?.score ?? -1;
@@ -108,12 +102,8 @@ export type ImportWordsResult =
  * what was already there and which lines were rejected. See `importWords`.
  */
 export async function importWordsAction(text: string, tier: string): Promise<ImportWordsResult> {
-  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  const currentUser = await requireModuleAccess(ACCESS_MODULE_SLUG);
   try {
-    const sessionId = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
-    const currentUser = getCurrentUser(sessionId, deps.sessionRepo, deps.userRepo);
-    if (!currentUser) return { ok: false, error: "Sign in to add words." };
-
     const summary = importWords(deps.pictionaryWordsRepo, {
       text,
       tier,
@@ -184,12 +174,6 @@ export async function clearWordsAction(tier?: string): Promise<ClearWordsResult>
    by a server-rendered page, so there is nothing to refresh.
 --------------------------------------------------------------------------------- */
 
-/** The signed-in user's id, or undefined when the session has expired. */
-async function sessionUserId(): Promise<number | undefined> {
-  const sessionId = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
-  return getCurrentUser(sessionId, deps.sessionRepo, deps.userRepo)?.id;
-}
-
 /** A zod error's first message, or the error's own message, or a fallback. */
 function errorText(error: unknown, fallback: string): string {
   const issues = (error as { issues?: { message?: string }[] }).issues;
@@ -201,10 +185,9 @@ export type SaveArrowRunResult = { ok: true; savedAt: string } | { ok: false; er
 
 /** Stores the player's Arrows run for its tier, replacing any earlier one. */
 export async function saveArrowRunAction(save: unknown): Promise<SaveArrowRunResult> {
-  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  const reader = await requireModuleAccess(ACCESS_MODULE_SLUG);
   try {
-    const userId = await sessionUserId();
-    if (!userId) return { ok: false, error: "Sign in to save your run." };
+    const userId = reader.id;
     return { ok: true, ...saveArrowRun(deps.savedRunsRepo, { userId, save }) };
   } catch (error) {
     return { ok: false, error: errorText(error, "Could not save this run.") };
@@ -217,10 +200,9 @@ export type LoadArrowRunResult =
 
 /** The player's saved run for one Arrows tier, if there is one. */
 export async function loadArrowRunAction(difficulty: string): Promise<LoadArrowRunResult> {
-  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  const reader = await requireModuleAccess(ACCESS_MODULE_SLUG);
   try {
-    const userId = await sessionUserId();
-    if (!userId) return { ok: true, run: undefined };
+    const userId = reader.id;
     return { ok: true, run: loadArrowRun(deps.savedRunsRepo, { userId, difficulty }) };
   } catch (error) {
     return { ok: false, error: errorText(error, "Could not load the saved run.") };
@@ -231,10 +213,9 @@ export async function loadArrowRunAction(difficulty: string): Promise<LoadArrowR
 export async function discardArrowRunAction(
   difficulty: string,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
-  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  const reader = await requireModuleAccess(ACCESS_MODULE_SLUG);
   try {
-    const userId = await sessionUserId();
-    if (!userId) return { ok: true };
+    const userId = reader.id;
     discardArrowRun(deps.savedRunsRepo, { userId, difficulty });
     return { ok: true };
   } catch (error) {
@@ -264,10 +245,9 @@ export async function saveChessGameAction(
   name: string,
   save: unknown,
 ): Promise<SaveChessGameResult> {
-  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  const reader = await requireModuleAccess(ACCESS_MODULE_SLUG);
   try {
-    const userId = await sessionUserId();
-    if (!userId) return { ok: false, error: "Sign in to save a game." };
+    const userId = reader.id;
     return { ok: true, ...saveChessGame(deps.chessSavesRepo, { userId, name, save }) };
   } catch (error) {
     return { ok: false, error: errorText(error, "Could not save this game.") };
@@ -280,10 +260,9 @@ export type ListChessGamesResult =
 
 /** The player's saved games, newest first. */
 export async function listChessGamesAction(): Promise<ListChessGamesResult> {
-  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  const reader = await requireModuleAccess(ACCESS_MODULE_SLUG);
   try {
-    const userId = await sessionUserId();
-    if (!userId) return { ok: true, games: [] };
+    const userId = reader.id;
     return { ok: true, games: listChessGames(deps.chessSavesRepo, { userId }) };
   } catch (error) {
     return { ok: false, error: errorText(error, "Could not read your saved games.") };
@@ -296,10 +275,9 @@ export type LoadChessGameResult =
 
 /** One of the player's saved games, replayed through the rules. */
 export async function loadChessGameAction(id: number): Promise<LoadChessGameResult> {
-  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  const reader = await requireModuleAccess(ACCESS_MODULE_SLUG);
   try {
-    const userId = await sessionUserId();
-    if (!userId) return { ok: false, error: "Sign in to load a game." };
+    const userId = reader.id;
     return { ok: true, loaded: loadChessGame(deps.chessSavesRepo, { userId, id }) };
   } catch (error) {
     return { ok: false, error: errorText(error, "Could not load that game.") };
@@ -310,10 +288,9 @@ export async function loadChessGameAction(id: number): Promise<LoadChessGameResu
 export async function deleteChessGameAction(
   id: number,
 ): Promise<{ ok: true; removed: boolean } | { ok: false; error: string }> {
-  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  const reader = await requireModuleAccess(ACCESS_MODULE_SLUG);
   try {
-    const userId = await sessionUserId();
-    if (!userId) return { ok: false, error: "Sign in to delete a game." };
+    const userId = reader.id;
     return { ok: true, removed: deleteChessGame(deps.chessSavesRepo, { userId, id }) };
   } catch (error) {
     return { ok: false, error: errorText(error, "Could not delete that game.") };
@@ -324,10 +301,9 @@ export type AutosaveChessResult = { ok: true; savedAt: string } | { ok: false; e
 
 /** Writes the player's autosave, replacing whatever was there. */
 export async function autosaveChessAction(save: unknown): Promise<AutosaveChessResult> {
-  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  const reader = await requireModuleAccess(ACCESS_MODULE_SLUG);
   try {
-    const userId = await sessionUserId();
-    if (!userId) return { ok: false, error: "Sign in to save your game." };
+    const userId = reader.id;
     return { ok: true, ...autosaveChessGame(deps.savedRunsRepo, { userId, save }) };
   } catch (error) {
     return { ok: false, error: errorText(error, "Could not save this game.") };
@@ -340,10 +316,9 @@ export type LoadChessAutosaveResult =
 
 /** The player's autosave, if there is one that can still be resumed. */
 export async function loadChessAutosaveAction(): Promise<LoadChessAutosaveResult> {
-  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  const reader = await requireModuleAccess(ACCESS_MODULE_SLUG);
   try {
-    const userId = await sessionUserId();
-    if (!userId) return { ok: true, run: undefined };
+    const userId = reader.id;
     return { ok: true, run: loadChessAutosave(deps.savedRunsRepo, { userId }) };
   } catch (error) {
     return { ok: false, error: errorText(error, "Could not load the saved game.") };
@@ -354,10 +329,9 @@ export async function loadChessAutosaveAction(): Promise<LoadChessAutosaveResult
 export async function discardChessAutosaveAction(): Promise<
   { ok: true } | { ok: false; error: string }
 > {
-  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  const reader = await requireModuleAccess(ACCESS_MODULE_SLUG);
   try {
-    const userId = await sessionUserId();
-    if (!userId) return { ok: true };
+    const userId = reader.id;
     discardChessAutosave(deps.savedRunsRepo, { userId });
     return { ok: true };
   } catch (error) {
@@ -371,10 +345,9 @@ export type ChessRecordsResult =
 
 /** The player's win/loss/draw record against each level. */
 export async function listChessRecordsAction(): Promise<ChessRecordsResult> {
-  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  const reader = await requireModuleAccess(ACCESS_MODULE_SLUG);
   try {
-    const userId = await sessionUserId();
-    if (!userId) return { ok: true, records: [] };
+    const userId = reader.id;
     return { ok: true, records: listChessRecords(deps.chessResultsRepo, { userId }) };
   } catch (error) {
     return { ok: false, error: errorText(error, "Could not read your record.") };
@@ -395,10 +368,9 @@ export async function recordChessResultAction(
   moves: number,
   score: number,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
-  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  const reader = await requireModuleAccess(ACCESS_MODULE_SLUG);
   try {
-    const userId = await sessionUserId();
-    if (!userId) return { ok: false, error: "Sign in to keep a record." };
+    const userId = reader.id;
     recordChessResult(deps.chessResultsRepo, { userId, level, result, moves, score });
     return { ok: true };
   } catch (error) {

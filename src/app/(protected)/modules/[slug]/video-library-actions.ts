@@ -8,9 +8,7 @@
 // rejection. A server action is its own POST endpoint: no layout or page check runs
 // before it, so the guard is the only thing protecting it. The slug is matched exactly.
 
-import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
-import { SESSION_COOKIE_NAME, getCurrentUser } from "@/lib/auth";
 import type { ImageUploadInput } from "@/lib/shared/image-upload";
 import {
   addVideoPartsFromIntake,
@@ -96,12 +94,6 @@ function refreshModule(): void {
   revalidatePath(VIDEO_LIBRARY_PATH, "layout");
 }
 
-/** Who is filing this, for attribution. `null` when the session has gone stale. */
-async function currentUserId(): Promise<number | null> {
-  const sessionId = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
-  return getCurrentUser(sessionId, deps.sessionRepo, deps.userRepo)?.id ?? null;
-}
-
 // ---------------------------------------------------------------------------
 // Videos
 // ---------------------------------------------------------------------------
@@ -109,8 +101,8 @@ async function currentUserId(): Promise<number | null> {
 /** Files one intake .mp4: moves it into the library and writes its entry. */
 export async function fileVideoAction(input: FileVideoInput): Promise<ActionResult & { id?: number }> {
   try {
-    await requireModuleAccess(ACCESS_MODULE_SLUG);
-    const video = await fileVideoFromIntake(deps.videoLibraryRepo, videoLibraryFiles(), input, await currentUserId());
+    const reader = await requireModuleAccess(ACCESS_MODULE_SLUG);
+    const video = await fileVideoFromIntake(deps.videoLibraryRepo, videoLibraryFiles(), input, reader.id);
     refreshModule();
     // The id goes back so the form can open the editor, where pictures are added.
     return { ok: true, id: video.id };

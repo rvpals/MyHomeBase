@@ -1,8 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { cookies } from "next/headers";
-import { SESSION_COOKIE_NAME, getCurrentUser } from "@/lib/auth";
 import { deleteAuthEvents, markFailuresReviewed } from "@/lib/auth-events";
 import {
   allowIpAddress,
@@ -12,9 +10,8 @@ import {
   markSuspiciousReviewed,
   unblockIpAddress,
 } from "@/lib/site-visits";
-import { isAdmin } from "@/lib/user";
 import { deps } from "@/lib/wiring";
-import { requireAdmin as requireAdminUser } from "../../require-access";
+import { requireAdmin } from "../../require-access";
 
 export interface ActionResult {
   ok: boolean;
@@ -26,17 +23,9 @@ export interface CountResult extends ActionResult {
   count: number;
 }
 
-/**
- * The sign-in log is admin-only. The route layout already redirects non-admins, but a
- * server action is its own endpoint — callable without ever rendering the page — so
- * the check has to live on this side too (same reasoning as user-management).
- */
-async function requireAdmin(): Promise<void> {
-  const sessionId = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
-  const currentUser = getCurrentUser(sessionId, deps.sessionRepo, deps.userRepo);
-  if (!currentUser) throw new Error("Not authenticated.");
-  if (!isAdmin(currentUser)) throw new Error("Only an admin can review sign-in activity.");
-}
+// The sign-in log is admin-only. The route layout already redirects non-admins, but a
+// server action is its own endpoint — callable without ever rendering the page — so
+// each export opens with the shared `requireAdmin()` (same reasoning as user-management).
 
 /** Both halves of the Security tab, plus the home-screen alerts that read them. */
 function revalidateSecurity(): void {
@@ -73,7 +62,7 @@ export async function markFailuresReviewedAction(): Promise<ActionResult> {
  */
 export async function deleteAuthEventsAction(ids: number[]): Promise<CountResult> {
   try {
-    await requireAdminUser();
+    await requireAdmin();
     const count = deleteAuthEvents(ids, deps.authEventRepo);
     revalidateSecurity();
     return { ok: true, count };
@@ -89,7 +78,7 @@ export async function deleteAuthEventsAction(ids: number[]): Promise<CountResult
 /** Acknowledges every suspicious arrival that exists right now. */
 export async function markVisitsReviewedAction(): Promise<ActionResult> {
   try {
-    await requireAdminUser();
+    await requireAdmin();
     markSuspiciousReviewed(deps.siteVisitRepo);
     revalidateSecurity();
     return { ok: true };
@@ -104,7 +93,7 @@ export async function markVisitsReviewedAction(): Promise<ActionResult> {
 /** Deletes selected arrivals. Same reasoning as `deleteAuthEventsAction`. */
 export async function deleteSiteVisitsAction(ids: number[]): Promise<CountResult> {
   try {
-    await requireAdminUser();
+    await requireAdmin();
     const count = deleteSiteVisits(ids, deps.siteVisitRepo);
     revalidateSecurity();
     return { ok: true, count };
@@ -131,7 +120,7 @@ export async function allowIpAddressesAction(
   addresses: { ipAddress: string; label?: string }[],
 ): Promise<CountResult> {
   try {
-    const currentUser = await requireAdminUser();
+    const currentUser = await requireAdmin();
 
     const seen = new Set<string>();
     for (const address of addresses) {
@@ -166,7 +155,7 @@ export async function disallowIpAddressAction(
   ipAddress: string,
 ): Promise<CountResult> {
   try {
-    await requireAdminUser();
+    await requireAdmin();
     const count = disallowIpAddress(id, ipAddress, deps.ipAllowlistRepo, deps.siteVisitRepo);
     revalidateSecurity();
     return { ok: true, count };
@@ -201,7 +190,7 @@ export async function blockIpAddressesAction(
   addresses: { ipAddress: string; label?: string }[],
 ): Promise<CountResult> {
   try {
-    const currentUser = await requireAdminUser();
+    const currentUser = await requireAdmin();
 
     const seen = new Set<string>();
     for (const address of addresses) {
@@ -236,7 +225,7 @@ export async function unblockIpAddressAction(
   ipAddress: string,
 ): Promise<CountResult> {
   try {
-    await requireAdminUser();
+    await requireAdmin();
     const count = unblockIpAddress(id, ipAddress, deps.ipBlacklistRepo, deps.siteVisitRepo);
     revalidateSecurity();
     return { ok: true, count };
