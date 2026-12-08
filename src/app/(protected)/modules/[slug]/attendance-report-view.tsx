@@ -21,6 +21,7 @@ import type {
   AttendanceReport,
   AttendanceReportFormat,
 } from "@/lib/attendance";
+import { EmptyState } from "@/components/empty-state";
 
 const INPUT_CLASS =
   "rounded-md border border-line bg-paper px-3 py-1.5 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass";
@@ -177,21 +178,21 @@ export function AttendanceReportView({
       </div>
 
       {!selectedClassId ? (
-        <p className="rounded-xl border border-dashed border-line p-8 text-center text-sm text-muted">
+        <EmptyState>
           Pick a class to see its report.
-        </p>
+        </EmptyState>
       ) : format === "detail" ? (
         !detailReport || detailReport.dates.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-line p-8 text-center text-sm text-muted">
+          <EmptyState>
             No attendance has been taken for this class yet.
-          </p>
+          </EmptyState>
         ) : (
           <DetailSheet report={detailReport} />
         )
       ) : !report ? (
-        <p className="rounded-xl border border-dashed border-line p-8 text-center text-sm text-muted">
+        <EmptyState>
           No attendance was taken for this class on {selectedDate}.
-        </p>
+        </EmptyState>
       ) : (
         <ReportSheet report={report} />
       )}

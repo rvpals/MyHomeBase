@@ -49,6 +49,7 @@ import type {
   TickerTimelinePoint,
   TickerTradeTimeline,
 } from "@/lib/ticker-overview";
+import { gainToneClass } from "@/components/gain-tone";
 
 // The Market tab's card badges. Resolved once at module scope — `getIconSlot` reads the
 // static registry, so this is not I/O. The non-null assertions are safe because the ids
@@ -263,16 +264,6 @@ function isOlderThanDays(value: string, days: number): boolean {
   return Date.now() - parsed.getTime() > days * 24 * 60 * 60 * 1000;
 }
 
-/**
- * Red/green for gain/loss is a semantic color, not a theme accent — see
- * design.md. Zero stays neutral so a flat day doesn't read as a win.
- */
-function moveClass(value: number): string {
-  if (value > 0) return "text-emerald-400";
-  if (value < 0) return "text-red-400";
-  return "text-muted";
-}
-
 // ---------------------------------------------------------------------------
 // Small presentational pieces, local to this dialog.
 // ---------------------------------------------------------------------------
@@ -297,7 +288,7 @@ function StatTile({
     <div className="rounded-xl border border-line p-4">
       <div className="text-xs font-medium uppercase tracking-wide text-muted">{label}</div>
       <div
-        className={`font-display text-xl ${moveValue != null ? moveClass(moveValue) : "text-ink"}`}
+        className={`font-display text-xl ${moveValue != null ? gainToneClass(moveValue) : "text-ink"}`}
       >
         {value}
       </div>
@@ -314,7 +305,7 @@ function signedCents(cents: number): string {
 /** A signed figure whose color carries the sign. */
 function Move({ cents, pct }: { cents: number; pct?: number }) {
   return (
-    <span className={moveClass(cents)}>
+    <span className={gainToneClass(cents)}>
       {cents >= 0 ? "+" : "−"}
       {formatCents(Math.abs(cents))}
       {pct != null && <span className="ml-1 text-xs">({formatPct(pct)})</span>}
@@ -2378,7 +2369,7 @@ export function TickerViewer({
             <span className="font-mono text-ink">{formatCents(headerPriceCents)}</span>
           )}
           {headerChangePct != null && (
-            <span className={moveClass(headerChangePct)}>{formatPct(headerChangePct)}</span>
+            <span className={gainToneClass(headerChangePct)}>{formatPct(headerChangePct)}</span>
           )}
           {ownData.data?.isHeld === false && ownData.data.isWatched && (
             <span className="rounded bg-brass-soft px-1.5 py-0.5 text-xs font-medium text-brass-dark">

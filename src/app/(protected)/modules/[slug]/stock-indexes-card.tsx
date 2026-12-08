@@ -28,18 +28,13 @@ import { getIconSlot } from "@/lib/icons";
 import { rangePosition, type IndexBoard, type IndexQuote, type IndexUnit } from "@/lib/market-indexes";
 import { centsToDollars, formatCents } from "@/lib/shared/money";
 import { loadIndexBoardAction } from "./stock-indexes-actions";
+import { gainToneClass } from "@/components/gain-tone";
+import { EmptyState } from "@/components/empty-state";
 
 // Module scope: the registry is a static table, so this is a lookup, not I/O. The
 // non-null assertion is safe for an id that ships in the repo — an unregistered one
 // is a build-time mistake, not a runtime condition.
 const INDEXES_SLOT = getIconSlot("stock_card_indexes")!;
-
-/** Red down, green up, neutral flat — the dashboard's convention. */
-function moveClass(cents: number): string {
-  if (cents < 0) return "text-red-400";
-  if (cents > 0) return "text-emerald-400";
-  return "text-muted";
-}
 
 /**
  * A level in the unit it's actually quoted in.
@@ -249,10 +244,10 @@ function IndexRow({
         </span>
       ) : (
         <>
-          <span className={`text-right font-mono text-sm ${moveClass(quote.changeCents)} max-lg:hidden`}>
+          <span className={`text-right font-mono text-sm ${gainToneClass(quote.changeCents)} max-lg:hidden`}>
             {formatMove(quote)}
           </span>
-          <span className={`text-right font-mono text-sm ${moveClass(quote.changeCents)}`}>
+          <span className={`text-right font-mono text-sm ${gainToneClass(quote.changeCents)}`}>
             {/* Narrow screens get both figures in one cell — two columns of
                 numbers beside a wrapping label was unreadable at 390px. */}
             <span className="hidden max-lg:inline">{formatMove(quote)} </span>
@@ -409,11 +404,11 @@ export function StockIndexesCard() {
         </div>
       ) : (
         !error && (
-          <p className="rounded-md border border-dashed border-line p-4 text-center text-sm text-muted">
+          <EmptyState size="card">
             {loading
               ? "Fetching the major indexes…"
               : "No index levels yet — press Refresh to fetch them."}
-          </p>
+          </EmptyState>
         )
       )}
 

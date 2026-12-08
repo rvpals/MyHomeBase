@@ -2730,7 +2730,101 @@ existing `?view=`. Video Library — the Home screen's **List / Cards** switch
 (per device, `localStorage` `video-library:view-mode`) and the Intake screen's **NAS intake
 folder / Upload a file** source switch
 [video-library-intake-view.tsx](src/app/(protected)/modules/[slug]/video-library-intake-view.tsx),
-both `compact="segments"`.
+both `compact="segments"`. Investments — the Daily Glance card's **Measure by Total value /
+Per share** switch
+[stock-daily-glance.tsx](src/app/(protected)/modules/[slug]/stock-daily-glance.tsx)
+(rendered twice, in the title bar on a desktop and at the top of the body on a phone, one
+shown at a time) and the AI Export **Format: Markdown / JSON** switch
+[stock-ai-export-view.tsx](src/app/(protected)/modules/[slug]/stock-ai-export-view.tsx).
+Classroom — the register's **View: List / Card** switch
+[attendance-home-view.tsx](src/app/(protected)/modules/[slug]/attendance-home-view.tsx)
+(per device, `localStorage`). All three `compact="segments"`.
+
+**Not every `aria-pressed` pair is one of these.** Journal's filter-row **AND / OR** is a
+value inside a filter, and the location picker's **Search or map / From location
+database** swaps between two different panels (that is `Tabs`' job); both stay hand-built.
+
+---
+
+## EmptyState
+
+**The dashed "nothing here yet" box.** Shown in place of a screen's, a section's or a
+card's content when there is none, with a sentence saying why and what fixes it.
+
+- **Source:** [src/components/empty-state.tsx](src/components/empty-state.tsx)
+- **Import:** `import { EmptyState } from "@/components/empty-state";`
+- **Client component:** no (works in either)
+
+| Prop | Type | Notes |
+|------|------|-------|
+| `children` | `ReactNode` | The message. Renders a `<p>`, so inline markup only (`<span className="text-ink">`). |
+| `size?` | `"page" \| "card"` | `page` (default): `rounded-xl p-8`, for an empty screen or section. `card`: `rounded-md p-4`, inside one card. |
+| `className?` | `string` | A margin (`mt-2`). |
+
+```tsx
+<EmptyState>No purchase lots recorded yet. Add one to see its basis.</EmptyState>
+<EmptyState size="card" className="mt-2">{emptyMessage}</EmptyState>
+```
+
+**Used by:** Classroom — attendance home, edit and report; Investments — dashboard (4),
+Daily Glance, Indexes, Biggest changes, Tax Lots.
+
+**Not converted, on purpose:** the many dashed boxes in other radii and paddings
+(`p-6`, `px-3 py-6`, `text-xs`), and the `p-8` boxes holding a heading and links. Moving
+those onto a size here would change how they look; add a size only when a design calls
+for one.
+
+---
+
+## gainToneClass
+
+**Green up, red down — and each screen's own answer for exactly zero.** The text colour
+for a signed money or percent move.
+
+- **Source:** [src/components/gain-tone.ts](src/components/gain-tone.ts)
+- **Import:** `import { gainToneClass } from "@/components/gain-tone";`
+
+`gainToneClass(value, { zero? })` returns `text-emerald-400` above zero, `text-red-400`
+below, and at zero: `"muted"` (default, `text-muted`), `"gain"` (`text-emerald-400`) or
+`"ink"` (`text-ink`). Literal colours on purpose — `design.md` keeps semantic gain/loss
+fixed on every theme.
+
+**The zero rule is not unified, deliberately.** Tax Lots, the Daily Glance, Indexes,
+Currencies, the home Systems card and the ticker viewer show flat as muted; the
+dashboard, Biggest changes, Favorites and Playback count zero with the gains; the
+simulation shows it as body text. Pass the screen's existing answer. Expense's
+`changeClass` is inverted (spending up is bad) and is not this.
+
+---
+
+## TextureTileGrid
+
+**The tile grid a texture picker chooses from:** a "None" tile, then one thumbnail per
+picture in the dashboard texture library.
+
+- **Source:** [src/components/texture-tile-grid.tsx](src/components/texture-tile-grid.tsx)
+- **Import:** `import { TextureTileGrid } from "@/components/texture-tile-grid";`
+- **Client component:** yes
+
+| Prop | Type | Notes |
+|------|------|-------|
+| `textures` | `readonly DashboardTextureItem[]` | Render your own empty-library message when this is empty. |
+| `selectedId` | `number \| undefined` | `undefined` is "None". A setting stored as `null` converts at its edge. |
+| `onSelect` | `(id: number \| undefined) => void` | |
+| `disabled?` | `boolean` | |
+| `noneTitle?` | `string` | The None tile's tooltip. Default "No texture". |
+| `className?` | `string` | A top margin. |
+
+**Only the grid.** The heading, the empty-library text and the Strength slider stay with
+each picker: their wording, labels and when the slider shows genuinely differ per screen.
+
+**Used by:** Admin → Configuration → App Texture's navigation texture
+[nav-texture-control.tsx](src/app/(protected)/admin/configuration/texture/nav-texture-control.tsx),
+Admin → Display settings → Toolbars
+[toolbars/view.tsx](src/app/(protected)/admin/display-settings/toolbars/view.tsx), and
+Journal → Preferences' content texture
+[journal-preferences-view.tsx](src/app/(protected)/modules/[slug]/journal-preferences-view.tsx).
+The module and music texture controls are laid out differently and keep their own.
 
 ---
 
@@ -4647,6 +4741,16 @@ nothing else and would otherwise reset itself. Fixed swatch width by design — 
 stretching swatch reads as a banner, and the hex is what needs the room.
 
 ---
+
+## Shared chart chrome
+
+**How the cartesian charts draw their frame.**
+[src/components/chart-chrome.ts](src/components/chart-chrome.ts) holds what `ChartLine`,
+`ChartXY` and `ChartCandle` all use: `CHART_AXIS_PROPS` (spread onto both axes),
+`CHART_X_AXIS_LINE`, `CHART_LINE_CURSOR` (the tooltip's vertical rule) and
+`chartSeriesColor(index, override?)`. Colours themselves stay in `chart-colors.ts`. A new
+cartesian chart spreads these rather than copying the props; `ChartBar` and `ChartPie`
+frame themselves differently and don't.
 
 ## Shared chart display props
 

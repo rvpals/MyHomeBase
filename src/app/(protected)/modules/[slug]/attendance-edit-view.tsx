@@ -36,14 +36,12 @@ import {
 import { describeDayOffset } from "@/lib/shared/date";
 import { deleteAttendanceRecordsAction } from "./attendance-actions";
 import { RegisterPanel } from "./attendance-home-view";
+import { EmptyState } from "@/components/empty-state";
 
 const SELECT_CLASS =
   "rounded-md border border-line bg-paper px-3 py-1.5 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass";
 
 const LABEL_CLASS = "text-xs font-medium uppercase tracking-wide text-muted";
-
-const EMPTY_CLASS =
-  "rounded-xl border border-dashed border-line p-8 text-center text-sm text-muted";
 
 /** A class's weekday for the picker, or "" when it has none. Mirrors the home view. */
 function weekdayLabel(classWeekday: number): string {
@@ -176,14 +174,14 @@ export function AttendanceEditView({
           picked, and a class with nothing ever recorded. Each names the screen
           that can actually fix it. */}
       {classes.length === 0 ? (
-        <p className={EMPTY_CLASS}>No classes yet — create one on the Classes screen first.</p>
+        <EmptyState>No classes yet — create one on the Classes screen first.</EmptyState>
       ) : selectedClassId === undefined ? (
-        <p className={EMPTY_CLASS}>Pick a class above to see the days it has registers for.</p>
+        <EmptyState>Pick a class above to see the days it has registers for.</EmptyState>
       ) : sessions.length === 0 ? (
-        <p className={EMPTY_CLASS}>
+        <EmptyState>
           This class has no attendance recorded yet — there is nothing to correct. Take a
           register on the Home screen first.
-        </p>
+        </EmptyState>
       ) : (
         <DataGrid
           columns={columns}
@@ -232,9 +230,9 @@ export function AttendanceEditView({
       )}
 
       {selectedClassId !== undefined && sessions.length > 0 && !sheet && (
-        <p className={EMPTY_CLASS}>
+        <EmptyState>
           Pick a day above to correct its register.
-        </p>
+        </EmptyState>
       )}
     </div>
   );

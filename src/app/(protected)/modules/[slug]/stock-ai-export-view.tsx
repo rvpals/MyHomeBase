@@ -12,6 +12,7 @@ import { Button } from "@/components/button";
 import { CollapsibleCard } from "@/components/collapsible-card";
 import { Modal } from "@/components/modal";
 import { SlotIcon } from "@/components/slot-icon";
+import { ViewModeSwitch, type ViewModeOption } from "@/components/view-mode-switch";
 import { getIconSlot } from "@/lib/icons";
 import { ANALYSIS_FOCUSES, ANALYSIS_FOCUS_INFO, type AnalysisFocus } from "@/lib/portfolio-export";
 import {
@@ -23,6 +24,11 @@ import {
 const AI_EXPORT_SLOT = getIconSlot("stock_section_ai_export")!;
 
 type Format = "markdown" | "json";
+
+const FORMAT_OPTIONS: readonly ViewModeOption<Format>[] = [
+  { key: "markdown", label: "Markdown" },
+  { key: "json", label: "JSON" },
+];
 
 /** How long the copy button stays in its confirmed state. */
 const COPIED_FEEDBACK_MS = 2000;
@@ -246,24 +252,13 @@ export function StockAiExportView({
         >
           <div className="flex flex-col gap-5">
             <div className="flex flex-col gap-2">
-              <span className="text-xs font-medium uppercase tracking-wide text-muted">Format</span>
-              <div className="flex gap-2">
-                {(["markdown", "json"] as const).map((option) => (
-                  <button
-                    key={option}
-                    type="button"
-                    onClick={() => chooseFormat(option)}
-                    aria-pressed={format === option}
-                    className={`rounded-full border px-4 py-1.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass ${
-                      format === option
-                        ? "border-brass bg-brass text-paper"
-                        : "border-line bg-paper text-ink"
-                    }`}
-                  >
-                    {option === "markdown" ? "Markdown" : "JSON"}
-                  </button>
-                ))}
-              </div>
+              <ViewModeSwitch
+                label="Format"
+                options={FORMAT_OPTIONS}
+                value={format}
+                onChange={chooseFormat}
+                compact="segments"
+              />
               <p className="text-xs text-muted">
                 {format === "markdown"
                   ? "Tables and bullets — best for pasting straight into a chat."

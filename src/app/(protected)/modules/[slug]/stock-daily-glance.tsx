@@ -33,21 +33,24 @@ import {
 } from "./stock-glance-refresh";
 import { fetchTopStoryAction } from "./stock-news-actions";
 import { TickerCell, TickerViewerHost } from "./ticker-viewer-host";
+import { gainToneClass } from "@/components/gain-tone";
+import { EmptyState } from "@/components/empty-state";
+import { ViewModeSwitch, type ViewModeOption } from "@/components/view-mode-switch";
 
 // Resolved once at module scope; the registry is static, so this is not I/O.
 const GLANCE_SLOT = getIconSlot("stock_card_daily_glance");
 
-const MOVER_COUNT = 5;
+/** How the mover lists rank. Same rows either way, re-cut — so a ViewModeSwitch. */
+const MEASURE_OPTIONS: readonly ViewModeOption<MoverMeasure>[] = [
+  { key: "total", label: "Total value", hint: "Shares × price move — the effect on your portfolio" },
+  {
+    key: "perShare",
+    label: "Per share",
+    hint: "The move on one share — the security's own move, whatever you hold",
+  },
+];
 
-/**
- * Red down, green up — and **neutral at zero**. A flat day is not a win, and a
- * bucket you hold nothing in shouldn't render "+$0.00" in gain-green.
- */
-function gainClass(cents: number): string {
-  if (cents < 0) return "text-red-400";
-  if (cents > 0) return "text-emerald-400";
-  return "text-muted";
-}
+const MOVER_COUNT = 5;
 
 function signed(cents: number): string {
   return `${cents >= 0 ? "+" : ""}${formatCents(cents)}`;
@@ -83,10 +86,10 @@ function BucketTableRow({
         {label}
       </td>
       <td className="py-1.5 pl-2 text-right font-mono text-ink">{formatCents(move.valueCents)}</td>
-      <td className={`py-1.5 pl-2 text-right font-mono ${gainClass(move.gainLossCents)}`}>
+      <td className={`py-1.5 pl-2 text-right font-mono ${gainToneClass(move.gainLossCents)}`}>
         {signed(move.gainLossCents)}
       </td>
-      <td className={`py-1.5 pl-2 text-right font-mono ${gainClass(move.gainLossCents)}`}>
+      <td className={`py-1.5 pl-2 text-right font-mono ${gainToneClass(move.gainLossCents)}`}>
         {signedPct(move.changePct)}
       </td>
     </tr>
@@ -212,11 +215,11 @@ function MoverRow({
           <p className="truncate text-xs text-muted">{move.name || "—"}</p>
         </div>
         <div className="shrink-0 text-right">
-          <p className={`text-sm font-medium ${gainClass(leadCents)}`}>
+          <p className={`text-sm font-medium ${gainToneClass(leadCents)}`}>
             {signed(leadCents)}
             {measure === "perShare" && <span className="text-xs font-normal">/share</span>}
           </p>
-          <p className={`text-xs ${gainClass(move.gainLossCents)}`}>{signedPct(move.changePct)}</p>
+          <p className={`text-xs ${gainToneClass(move.gainLossCents)}`}>{signedPct(move.changePct)}</p>
           <p className="text-xs text-muted">{secondary}</p>
         </div>
         <button
@@ -256,9 +259,9 @@ function MoverList({
     <div>
       <h4 className="text-xs font-medium uppercase tracking-wide text-muted">{title}</h4>
       {moves.length === 0 ? (
-        <p className="mt-2 rounded-md border border-dashed border-line p-4 text-center text-sm text-muted">
+        <EmptyState size="card" className="mt-2">
           {emptyMessage}
-        </p>
+        </EmptyState>
       ) : (
         <ul className="mt-1">
           {moves.map((move) => (
@@ -370,29 +373,14 @@ export function StockDailyGlance({
               here, right-aligned to the left of the Explanation note that describes it,
               rather than at the top of the card body. `hidden max-lg:flex` below repeats
               it under the title on a phone, where the title bar has no room for it. */}
-          <div className="flex items-center gap-1 text-xs max-lg:hidden">
-            <span className="mr-1 text-muted">Measure by</span>
-            {(["total", "perShare"] as const).map((option) => (
-              <button
-                key={option}
-                type="button"
-                onClick={() => setMeasure(option)}
-                aria-pressed={measure === option}
-                title={
-                  option === "total"
-                    ? "Shares × price move — the effect on your portfolio"
-                    : "The move on one share — the security's own move, whatever you hold"
-                }
-                className={`rounded-md border px-2 py-1 font-medium transition-colors ${
-                  measure === option
-                    ? "border-brass bg-brass-soft text-brass-dark"
-                    : "border-line text-muted hover:bg-paper-raised"
-                }`}
-              >
-                {option === "total" ? "Total value" : "Per share"}
-              </button>
-            ))}
-          </div>
+          <ViewModeSwitch
+            className="max-lg:hidden"
+            label="Measure by"
+            options={MEASURE_OPTIONS}
+            value={measure}
+            onChange={setMeasure}
+            compact="segments"
+          />
           {/* Ahead of the note so the order reads action-then-explanation, and
               because the same refresh icon sits in the same relative spot on the
               Investments dashboard heading. */}
@@ -427,29 +415,14 @@ export function StockDailyGlance({
           carrying the title, the launch button, refresh and the Explanation note, so the
           selector drops out of it (`max-lg:hidden` there) and reappears here at the top
           of the body — where it can wrap freely instead of crowding the bar. */}
-      <div className="mb-4 hidden flex-wrap items-center gap-1 text-xs max-lg:flex">
-        <span className="mr-1 text-muted">Measure by</span>
-        {(["total", "perShare"] as const).map((option) => (
-          <button
-            key={option}
-            type="button"
-            onClick={() => setMeasure(option)}
-            aria-pressed={measure === option}
-            title={
-              option === "total"
-                ? "Shares × price move — the effect on your portfolio"
-                : "The move on one share — the security's own move, whatever you hold"
-            }
-            className={`rounded-md border px-2 py-1 font-medium transition-colors ${
-              measure === option
-                ? "border-brass bg-brass-soft text-brass-dark"
-                : "border-line text-muted hover:bg-paper-raised"
-            }`}
-          >
-            {option === "total" ? "Total value" : "Per share"}
-          </button>
-        ))}
-      </div>
+      <ViewModeSwitch
+        className="mb-4 hidden max-lg:block"
+        label="Measure by"
+        options={MEASURE_OPTIONS}
+        value={measure}
+        onChange={setMeasure}
+        compact="segments"
+      />
 
       <div className="rounded-xl border border-line p-4">
         <BucketTable moves={moves} />

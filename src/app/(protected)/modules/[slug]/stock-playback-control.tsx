@@ -24,6 +24,7 @@ import {
 } from "@/lib/stock-dashboard";
 import type { DailySnapshot } from "@/lib/stock-daily-snapshot";
 import { centsToDollars, formatCents } from "@/lib/shared/money";
+import { gainToneClass } from "@/components/gain-tone";
 
 const STEP_OPTIONS: readonly ViewModeOption<PlaybackStep>[] = [
   { key: "daily", label: "Daily", hint: "One frame per captured day" },
@@ -31,10 +32,6 @@ const STEP_OPTIONS: readonly ViewModeOption<PlaybackStep>[] = [
   { key: "monthly", label: "Monthly", hint: "One frame per month of history" },
   { key: "yearly", label: "Yearly", hint: "One frame per year of history" },
 ];
-
-function gainClass(cents: number): string {
-  return cents < 0 ? "text-red-400" : "text-emerald-400";
-}
 
 /** What one frame of each step is called, for the line under the chart. */
 const STEP_NOUN: Record<PlaybackStep, string> = {
@@ -144,7 +141,7 @@ export function StockPlaybackControl({ snapshots }: { snapshots: DailySnapshot[]
                 ? `${currentFrame.snapshotDate} · frame ${shownFrames.length} of ${frames.length}`
                 : undefined
             }
-            valueClassName={currentFrame ? gainClass(currentFrame.totalGainLossCents) : "text-ink"}
+            valueClassName={currentFrame ? gainToneClass(currentFrame.totalGainLossCents, { zero: "gain" }) : "text-ink"}
             live={isPlaying}
           />
 

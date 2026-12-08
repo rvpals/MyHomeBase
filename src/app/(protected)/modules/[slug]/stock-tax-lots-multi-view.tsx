@@ -24,39 +24,18 @@ import type {
   MultiTickerTotals,
   TickerAnalysisSection,
 } from "@/lib/tax-lots";
+import { gainToneClass } from "@/components/gain-tone";
+import {
+  formatDollars,
+  formatPercent,
+  formatRate,
+  formatShares,
+  formatSignedDollars,
+} from "./stock-format";
 
 export interface MultiTickerViewProps {
   sections: TickerAnalysisSection[];
   totals: MultiTickerTotals;
-}
-
-const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
-
-function formatDollars(value: number): string {
-  return currency.format(value);
-}
-
-function formatSignedDollars(value: number): string {
-  return `${value >= 0 ? "+" : "−"}${currency.format(Math.abs(value))}`;
-}
-
-function formatPercent(value: number, digits = 2): string {
-  return `${value >= 0 ? "+" : "−"}${Math.abs(value).toFixed(digits)}%`;
-}
-
-/** A rate stored as a fraction (0.15) shown as a percent (15.00%). */
-function formatRate(value: number): string {
-  return formatPercent(value * 100);
-}
-
-function formatShares(value: number): string {
-  return Number.isInteger(value) ? value.toLocaleString() : value.toFixed(4);
-}
-
-function gainClass(value: number): string {
-  if (value > 0) return "text-emerald-400";
-  if (value < 0) return "text-red-400";
-  return "text-muted";
 }
 
 /** Same card as the single-ticker screen. Local to each view rather than shared:
@@ -144,7 +123,7 @@ function lotColumns(): DataGridColumn<LotPerformance>[] {
       header: "Total Gain",
       value: (lot) => lot.unrealizedGainPercent,
       render: (lot) => (
-        <span className={`tabular-nums ${gainClass(lot.unrealizedGainDollars)}`}>
+        <span className={`tabular-nums ${gainToneClass(lot.unrealizedGainDollars)}`}>
           {formatPercent(lot.unrealizedGainPercent)}
           <span className="ml-2 text-xs opacity-80">
             {formatSignedDollars(lot.unrealizedGainDollars)}
@@ -217,7 +196,7 @@ function TickerSection({ section }: { section: TickerAnalysisSection }) {
             label="Total Gain"
             value={formatSignedDollars(summary.totalGainDollars)}
             hint={formatPercent(summary.totalGainPercent)}
-            valueClassName={gainClass(summary.totalGainDollars)}
+            valueClassName={gainToneClass(summary.totalGainDollars)}
           />
           <MetricCard
             label="Blended Cost Basis"
@@ -280,7 +259,7 @@ export function StockTaxLotsMultiView({ sections, totals }: MultiTickerViewProps
           label="Total Gain"
           value={formatSignedDollars(totals.totalGainDollars)}
           hint={formatPercent(totals.totalGainPercent)}
-          valueClassName={gainClass(totals.totalGainDollars)}
+          valueClassName={gainToneClass(totals.totalGainDollars)}
         />
         <MetricCard
           label="Combined XIRR"
@@ -290,7 +269,7 @@ export function StockTaxLotsMultiView({ sections, totals }: MultiTickerViewProps
               ? "needs purchases on more than one date"
               : "money-weighted, every purchase in the selection"
           }
-          valueClassName={totals.xirr === undefined ? "text-muted" : gainClass(totals.xirr)}
+          valueClassName={totals.xirr === undefined ? "text-muted" : gainToneClass(totals.xirr)}
         />
         <MetricCard
           label="Long-Term Value"

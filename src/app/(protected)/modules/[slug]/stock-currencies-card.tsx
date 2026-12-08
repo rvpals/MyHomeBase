@@ -17,6 +17,7 @@
 import { useState } from "react";
 import { Button } from "@/components/button";
 import { CollapsibleCard } from "@/components/collapsible-card";
+import { gainToneClass } from "@/components/gain-tone";
 import { SlotIcon } from "@/components/slot-icon";
 import { TreeIcon } from "@/components/tree-icons";
 import { rateFractionDigits, type CurrencyBoard, type CurrencyRate } from "@/lib/exchange-rates";
@@ -38,12 +39,9 @@ const CURRENCIES_SLOT = getIconSlot("stock_card_currencies")!;
  */
 const FRESH_FOR_MS = 60_000;
 
-/** Red down, green up, neutral flat — the dashboard's convention. */
+/** Red down, green up, neutral flat — and neutral when there is no move to show. */
 function moveClass(changePct: number | undefined): string {
-  if (changePct === undefined) return "text-muted";
-  if (changePct < 0) return "text-red-400";
-  if (changePct > 0) return "text-emerald-400";
-  return "text-muted";
+  return changePct === undefined ? "text-muted" : gainToneClass(changePct);
 }
 
 /**

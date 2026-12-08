@@ -17,7 +17,17 @@ H1 stage 2 and H2 stages B/C are not being pursued.
 | H5 | `LocationPickerField` takes each screen's actions (fixes B2) | **Done** | `bb63076` |
 | H6 | `readFileAsBase64` / `readFileAsText` | **Done** | `d6f8418` |
 | H7 | `useDismissable` | **Done** | `38f3ed4` |
-| M1–M19, L1–L9 | | Not started | |
+| M2 | `lib/shared/file-root.ts`: `errorCode`, `resolveInsideRoot`, `probeWritableFolder` / `checkWritableRoot`, `listChildFolders` | **Written**: Documents, HSA receipts, Video Library, Backup. Each keeps its messages, probe name and skip set; Backup still has no blank-root guard | — |
+| M3 | `lib/shared/relative-path.ts` | **Written**: music and journal-photos delegate; the 4 cross-module importers (video roots, 3 code-test files) import it directly. Music's literal NUL byte is gone | — |
+| M4 | `localDateTimeParts` in `lib/shared/date.ts` | **Written, built smaller than proposed**: parts instead of a `toLocalStamp` with separator flags, which couldn't express minutes-only or date-only. 7 callers; `journal/prefill` and `metadata-export` reuse `toIsoDateLocal` / `toLocalTimeLabel` | — |
+| M5 | `isRealIsoDate` in `lib/shared/date.ts` | **Written, built smaller than proposed**: only the real-date check is shared (photo-magic, journal-photos schema + `isPlausibleDate`, HSA). The 9 shape-only regexes are left: each has its own message, so a shared one saves nothing | — |
+| M6 | `EmptyState` | **Written**: the 16 exact copies of two layouts (`page` = `rounded-xl p-8`, `card` = `rounded-md p-4`) in Classroom attendance and Investments. Other radii/paddings left, so nothing looks different | — |
+| M7 | `TextureTileGrid` | **Written, built smaller than proposed**: the None tile + thumbnail grid only. The doc was wrong that the toolbars copy always shows its slider; the three copies' headings, empty text and sliders differ, so each keeps its own | — |
+| M10 | Reuse `ViewModeSwitch` | **Written**: Daily Glance Measure by (both copies), AI Export Format, Classroom register List/Card, all `compact="segments"`. Journal filter AND/OR and the location picker's source switch left (a value, and two panels). Visible: they take ViewModeSwitch's look and inline label | — |
+| M14 | `gainToneClass` + `M/stock-format.ts` | **Written**: 12 tone copies (each keeps its zero rule), and the two Tax Lots views' five formatters | — |
+| M16 | `requireModulePage` + `firstParam` | **Written**: the four module pages, and 40 first-element reads in the two page files | — |
+| M19 | `chart-chrome.ts` | **Written**: line, XY and candle charts. Bar and pie left (different frame) | — |
+| M1, M8, M9, M11–M13, M15, M17, M18, L1–L9 | | Not started | |
 | B1, B3–B15 | | Not started. B2 is fixed by H5 | |
 
 **Gates, last full run 2026-12-08** (working tree = all of the above, plus Min's

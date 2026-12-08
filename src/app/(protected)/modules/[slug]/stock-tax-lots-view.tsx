@@ -27,6 +27,15 @@ import {
   StockTaxLotsTickerPicker,
   type TaxLotTickerOption,
 } from "./stock-tax-lots-ticker-picker";
+import { gainToneClass } from "@/components/gain-tone";
+import {
+  formatDollars,
+  formatPercent,
+  formatRate,
+  formatShares,
+  formatSignedDollars,
+} from "./stock-format";
+import { EmptyState } from "@/components/empty-state";
 
 /** Everything the section loaded for one ticker. */
 export interface TaxLotsViewProps {
@@ -55,38 +64,6 @@ export interface TaxLotsViewProps {
    * the table half of this file can be rendered without it.
    */
   tickerOptions?: TaxLotTickerOption[];
-}
-
-const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
-
-function formatDollars(value: number): string {
-  return currency.format(value);
-}
-
-/** Signed to the cent, with an explicit + so a gain reads as one at a glance. */
-function formatSignedDollars(value: number): string {
-  return `${value >= 0 ? "+" : "−"}${currency.format(Math.abs(value))}`;
-}
-
-function formatPercent(value: number, digits = 2): string {
-  return `${value >= 0 ? "+" : "−"}${Math.abs(value).toFixed(digits)}%`;
-}
-
-/** A rate stored as a fraction (0.15) shown as a percent (15.00%). */
-function formatRate(value: number): string {
-  return formatPercent(value * 100);
-}
-
-function formatShares(value: number): string {
-  // Whole shares read better without trailing zeros; fractional ones need them.
-  return Number.isInteger(value) ? value.toLocaleString() : value.toFixed(4);
-}
-
-/** Green for a gain, red for a loss, muted at exactly flat. */
-function gainClass(value: number): string {
-  if (value > 0) return "text-emerald-400";
-  if (value < 0) return "text-red-400";
-  return "text-muted";
 }
 
 function MetricCard({
@@ -392,7 +369,7 @@ function buildLotColumns(
       // different sizes — the dollar amount rides along in the cell.
       value: (lot) => lot.unrealizedGainPercent,
       render: (lot) => (
-        <span className={`tabular-nums ${gainClass(lot.unrealizedGainDollars)}`}>
+        <span className={`tabular-nums ${gainToneClass(lot.unrealizedGainDollars)}`}>
           {formatPercent(lot.unrealizedGainPercent)}
           <span className="ml-2 text-xs opacity-80">
             {formatSignedDollars(lot.unrealizedGainDollars)}
@@ -405,7 +382,7 @@ function buildLotColumns(
       header: "CAGR",
       value: (lot) => lot.cagr,
       render: (lot) => (
-        <span className={`tabular-nums ${gainClass(lot.cagr)}`}>
+        <span className={`tabular-nums ${gainToneClass(lot.cagr)}`}>
           {lot.yearsHeld > 0 ? formatRate(lot.cagr) : "—"}
         </span>
       ),
@@ -724,10 +701,10 @@ export function StockTaxLotsSummary({
       </div>
 
       {!summary || lots.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-line p-8 text-center text-sm text-muted">
+        <EmptyState>
           No purchase lots recorded yet. Add one to see its split-adjusted basis, return
           and holding period.
-        </p>
+        </EmptyState>
       ) : (
         <>
           {/* The executive metric row: 1 column on a phone, 2 from `sm`, 3 from
@@ -751,7 +728,7 @@ export function StockTaxLotsSummary({
               label="Total Gain"
               value={formatSignedDollars(summary.totalGainDollars)}
               hint={formatPercent(summary.totalGainPercent)}
-              valueClassName={gainClass(summary.totalGainDollars)}
+              valueClassName={gainToneClass(summary.totalGainDollars)}
             />
             <MetricCard
               label="Blended Cost Basis"
@@ -767,7 +744,7 @@ export function StockTaxLotsSummary({
                   ? "needs purchases on more than one date"
                   : "money-weighted annual return"
               }
-              valueClassName={summary.xirr === undefined ? "text-muted" : gainClass(summary.xirr)}
+              valueClassName={summary.xirr === undefined ? "text-muted" : gainToneClass(summary.xirr)}
             />
             <MetricCard
               label="Blended Yield on Cost"

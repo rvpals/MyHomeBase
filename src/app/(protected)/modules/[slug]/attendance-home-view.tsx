@@ -43,6 +43,8 @@ import {
 import { describeDayOffset } from "@/lib/shared/date";
 import { saveAttendanceAction } from "./attendance-actions";
 import { hasStudentActionMark, studentActionIconUrl } from "./attendance-shared";
+import { EmptyState } from "@/components/empty-state";
+import { ViewModeSwitch, type ViewModeOption } from "@/components/view-mode-switch";
 
 const SELECT_CLASS =
   "rounded-md border border-line bg-paper px-3 py-1.5 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass";
@@ -65,6 +67,12 @@ const CARD_NAME_CLASS = "font-display text-base font-bold italic leading-tight t
 
 /** Which layout the register uses. Persisted, so it survives a reload. */
 type RegisterView = "list" | "card";
+
+/** The same register drawn two ways. Two short options, so segments at every width. */
+const REGISTER_VIEW_OPTIONS: readonly ViewModeOption<RegisterView>[] = [
+  { key: "list", label: "List" },
+  { key: "card", label: "Card" },
+];
 
 const VIEW_STORAGE_KEY = "myhomebase:attendance-register-view";
 
@@ -181,11 +189,11 @@ export function AttendanceHomeView({
           cardsUseLastNameFirst={cardsUseLastNameFirst}
         />
       ) : (
-        <p className="rounded-xl border border-dashed border-line p-8 text-center text-sm text-muted">
+        <EmptyState>
           {classes.length === 0
             ? "No classes yet — create one on the Classes screen first."
             : "Pick a class above to start taking attendance."}
-        </p>
+        </EmptyState>
       )}
     </div>
   );
@@ -449,7 +457,13 @@ export function RegisterPanel({
         <p className="text-sm text-muted">
           {presentIds.size} of {sheet.students.length} present
         </p>
-        <ViewSwitch view={view} onChange={chooseView} />
+        <ViewModeSwitch
+          label="View"
+          options={REGISTER_VIEW_OPTIONS}
+          value={view}
+          onChange={chooseView}
+          compact="segments"
+        />
       </header>
 
       <div className="flex flex-col gap-4 p-4">
@@ -513,35 +527,6 @@ export function RegisterPanel({
         />
       )}
     </section>
-  );
-}
-
-/** List ↔ Card. A two-button segmented control, not a select — there are two. */
-function ViewSwitch({
-  view,
-  onChange,
-}: {
-  view: RegisterView;
-  onChange: (next: RegisterView) => void;
-}) {
-  return (
-    <div className="flex overflow-hidden rounded-md border border-line">
-      {(["list", "card"] as const).map((option) => (
-        <button
-          key={option}
-          type="button"
-          onClick={() => onChange(option)}
-          aria-pressed={view === option}
-          className={`px-3 py-1.5 text-xs font-medium capitalize transition-colors ${
-            view === option
-              ? "bg-brass text-paper"
-              : "bg-paper text-muted hover:text-ink"
-          }`}
-        >
-          {option} view
-        </button>
-      ))}
-    </div>
   );
 }
 

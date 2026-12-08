@@ -23,6 +23,7 @@ import {
   type SimulationResult,
 } from "@/lib/stock-simulation";
 import { runSimulationAction } from "./stock-simulation-actions";
+import { gainToneClass } from "@/components/gain-tone";
 
 const INPUT_CLASS =
   "rounded-md border border-line bg-paper px-3 py-1.5 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass";
@@ -57,13 +58,6 @@ function formatDate(timestamp: number): string {
     month: "short",
     day: "numeric",
   });
-}
-
-/** Green for a gain, red for a loss — paired with a sign, never colour alone. */
-function toneFor(cents: number): string {
-  if (cents > 0) return "text-emerald-400";
-  if (cents < 0) return "text-red-400";
-  return "text-ink";
 }
 
 /**
@@ -130,7 +124,7 @@ function buildResultColumns(): DataGridColumn<RangeSimulation>[] {
       header: "Gain / Loss",
       value: (row) => row.gainLossCents,
       render: (row) => (
-        <span className={toneFor(row.gainLossCents)}>{formatSignedCents(row.gainLossCents)}</span>
+        <span className={gainToneClass(row.gainLossCents, { zero: "ink" })}>{formatSignedCents(row.gainLossCents)}</span>
       ),
     },
     {
@@ -138,7 +132,7 @@ function buildResultColumns(): DataGridColumn<RangeSimulation>[] {
       header: "Gain / Loss %",
       value: (row) => row.gainLossPct,
       render: (row) => (
-        <span className={toneFor(row.gainLossCents)}>{formatPct(row.gainLossPct)}</span>
+        <span className={gainToneClass(row.gainLossCents, { zero: "ink" })}>{formatPct(row.gainLossPct)}</span>
       ),
     },
   ];
@@ -196,7 +190,7 @@ function RangeChartCard({ simulation }: { simulation: RangeSimulation }) {
       title={`${SIMULATION_RANGE_LABELS[simulation.range]} — bought ${formatDate(simulation.buyTimestamp)}`}
       defaultOpen
       headerAction={
-        <span className={`text-sm ${toneFor(simulation.gainLossCents)}`}>
+        <span className={`text-sm ${gainToneClass(simulation.gainLossCents, { zero: "ink" })}`}>
           {formatSignedCents(simulation.gainLossCents)} ({formatPct(simulation.gainLossPct)})
         </span>
       }

@@ -23,23 +23,21 @@ import { StockIndexesCard } from "./stock-indexes-card";
 import { StockPlaybackControl } from "./stock-playback-control";
 import { StockBiggestChanges } from "./stock-biggest-changes";
 import { useStockRefreshProgress } from "./stock-refresh-progress-context";
+import { gainToneClass } from "@/components/gain-tone";
+import { EmptyState } from "@/components/empty-state";
 
 // Module scope: the registry is a static table, so this is a lookup, not I/O. The
 // non-null assertion is safe for an id that ships in the repo — an unregistered one
 // is a build-time mistake, not a runtime condition.
 const SUMMARY_SLOT = getIconSlot("stock_card_portfolio_summary")!;
 
-function gainClass(cents: number): string {
-  return cents < 0 ? "text-red-400" : "text-emerald-400";
-}
-
 /** Shown on History and Playback before the first snapshot exists. */
 function NoHistoryYet({ what }: { what: string }) {
   return (
-    <p className="rounded-md border border-dashed border-line p-4 text-center text-sm text-muted">
+    <EmptyState size="card">
       {what} appears once you&apos;ve captured a day. Press the{" "}
       <span className="text-ink">refresh icon</span> beside the heading to record today.
-    </p>
+    </EmptyState>
   );
 }
 
@@ -213,7 +211,7 @@ function PortfolioSummaryCard({
       header: "Day G/L",
       value: (row) => row.totalGainLossCents,
       render: (row) => (
-        <span className={gainClass(row.totalGainLossCents)}>{formatCents(row.totalGainLossCents)}</span>
+        <span className={gainToneClass(row.totalGainLossCents, { zero: "gain" })}>{formatCents(row.totalGainLossCents)}</span>
       ),
       // Summed across the filtered range, which makes the footer a period total:
       // filter to a month and this cell is that month's P&L.
@@ -227,7 +225,7 @@ function PortfolioSummaryCard({
       render: (row) => {
         const pct = snapshotChangePct(row);
         return (
-          <span className={gainClass(row.totalGainLossCents)}>
+          <span className={gainToneClass(row.totalGainLossCents, { zero: "gain" })}>
             {pct >= 0 ? "+" : ""}
             {pct.toFixed(2)}%
           </span>
@@ -360,7 +358,7 @@ function PortfolioSummaryCard({
       >
         {formatCents(shown.totalValueCents)}
       </p>
-      <p className={`mt-1 text-sm font-medium tabular-nums ${gainClass(shown.totalDayGainLossCents)}`}>
+      <p className={`mt-1 text-sm font-medium tabular-nums ${gainToneClass(shown.totalDayGainLossCents, { zero: "gain" })}`}>
         {shown.totalDayGainLossCents >= 0 ? "▲" : "▼"} {formatCents(shown.totalDayGainLossCents)} (
         {shown.dayChangePct >= 0 ? "+" : ""}
         {shown.dayChangePct.toFixed(2)}%) today
@@ -429,11 +427,11 @@ function PortfolioAllocationCard({
           {sectorsPending ? (
             <div>
               <h3 className="font-display text-lg text-ink">Allocation by sector</h3>
-              <p className="mt-2 rounded-md border border-dashed border-line p-4 text-center text-sm text-muted">
+              <EmptyState size="card" className="mt-2">
                 Sectors are looked up per ticker. Press{" "}
                 <span className="text-ink">Refresh All</span> to fetch them — it happens once per
                 symbol, not on every visit.
-              </p>
+              </EmptyState>
             </div>
           ) : (
             <AllocationChart
@@ -444,10 +442,10 @@ function PortfolioAllocationCard({
           )}
         </div>
       ) : (
-        <p className="rounded-md border border-dashed border-line p-4 text-center text-sm text-muted">
+        <EmptyState size="card">
           Nothing to split up yet — import a positions CSV and the three allocation charts appear
           here.
-        </p>
+        </EmptyState>
       )}
     </CollapsibleCard>
   );
@@ -471,7 +469,7 @@ function PeriodTile({ label, summary }: { label: string; summary: PeriodSummary 
   return (
     <div className="rounded-xl border border-line p-4">
       <p className="text-xs font-medium uppercase tracking-wide text-muted">{label}</p>
-      <p className={`mt-1 font-display text-xl ${gainClass(summary.gainLossCents)}`}>
+      <p className={`mt-1 font-display text-xl ${gainToneClass(summary.gainLossCents, { zero: "gain" })}`}>
         {formatCents(summary.gainLossCents)} ({summary.gainLossPct.toFixed(2)}%)
       </p>
       <p className="mt-1 text-xs text-muted">
@@ -557,10 +555,10 @@ export function StockDashboardView({
         <div key={id}>{widgetContent[id]}</div>
       ))}
       {widgets.length === 0 && (
-        <p className="rounded-xl border border-dashed border-line p-8 text-center text-sm text-muted">
+        <EmptyState>
           Every dashboard widget is hidden. Turn one back on under{" "}
           <span className="text-ink">Configuration &rarr; Dashboard widgets</span>.
-        </p>
+        </EmptyState>
       )}
     </div>
   );
@@ -599,7 +597,7 @@ function StatTiles({
               : "—"
           }
           hint={hasCostBasis ? `on ${formatCents(summary.totalCostCents)} cost` : "import a positions CSV with cost basis"}
-          valueClassName={hasCostBasis ? gainClass(summary.totalUnrealizedGainLossCents) : "text-muted"}
+          valueClassName={hasCostBasis ? gainToneClass(summary.totalUnrealizedGainLossCents, { zero: "gain" }) : "text-muted"}
           description="Unrealized gain or loss since original purchase, as a dollar amount and percentage"
         />
         <StatTile

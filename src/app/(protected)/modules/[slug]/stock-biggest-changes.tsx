@@ -8,13 +8,11 @@ import { TreeIcon } from "@/components/tree-icons";
 import type { PositionChange, PeriodType } from "@/lib/stock-positions";
 import type { StockPosition } from "@/lib/stock-positions";
 import { formatCents } from "@/lib/shared/money";
+import { gainToneClass } from "@/components/gain-tone";
+import { EmptyState } from "@/components/empty-state";
 
 interface StockBiggestChangesProps {
   positions: StockPosition[];
-}
-
-function gainClass(cents: number): string {
-  return cents < 0 ? "text-red-400" : "text-emerald-400";
 }
 
 function PeriodSelector({
@@ -60,9 +58,9 @@ function ChangeTable({
 }) {
   if (changes.length === 0) {
     return (
-      <div className="rounded-md border border-dashed border-line p-4 text-center text-sm text-muted">
+      <EmptyState size="card">
         No {isGainer ? "gainers" : "losers"} found for this period.
-      </div>
+      </EmptyState>
     );
   }
 
@@ -95,7 +93,7 @@ function ChangeTable({
       header: "Change",
       value: (row) => row.periodGainLossCents,
       render: (row) => (
-        <span className={`font-mono font-medium ${gainClass(row.periodGainLossCents)}`}>
+        <span className={`font-mono font-medium ${gainToneClass(row.periodGainLossCents, { zero: "gain" })}`}>
           {row.periodGainLossCents >= 0 ? "+" : ""}
           {formatCents(row.periodGainLossCents)}
         </span>
@@ -106,7 +104,7 @@ function ChangeTable({
       header: "Change %",
       value: (row) => row.periodGainLossPct,
       render: (row) => (
-        <span className={`font-mono font-medium ${gainClass(row.periodGainLossCents)}`}>
+        <span className={`font-mono font-medium ${gainToneClass(row.periodGainLossCents, { zero: "gain" })}`}>
           {row.periodGainLossPct >= 0 ? "+" : ""}
           {row.periodGainLossPct.toFixed(2)}%
         </span>

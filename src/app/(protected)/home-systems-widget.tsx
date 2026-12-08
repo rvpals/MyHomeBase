@@ -34,6 +34,7 @@ import {
   type HomeRecipePick,
   type HomeTopTrack,
 } from "./home-system-blocks";
+import { gainToneClass } from "@/components/gain-tone";
 
 // Resolved once at module scope; the registry is static, so this is not I/O.
 const SYSTEMS_SLOT = getIconSlot("homescreen_card_systems");
@@ -153,17 +154,6 @@ export interface HomeSystemPanel {
   randomPhoto?: boolean;
 }
 
-/**
- * Red down, green up, neutral at zero — the same rule (and the same reason) as
- * the Daily Glance card: a flat day is not a win. Semantic colour, deliberately
- * not a theme token; design.md says so explicitly.
- */
-function gainClass(cents: number): string {
-  if (cents < 0) return "text-red-400";
-  if (cents > 0) return "text-emerald-400";
-  return "text-muted";
-}
-
 function signed(cents: number): string {
   return `${cents >= 0 ? "+" : ""}${formatCents(cents)}`;
 }
@@ -190,7 +180,7 @@ function chipFor(
   if (activity.kind === "money") {
     return {
       text: `${signed(activity.gainLossCents)} today`,
-      className: gainClass(activity.gainLossCents),
+      className: gainToneClass(activity.gainLossCents),
     };
   }
   if (activity.kind === "todo") {
@@ -222,7 +212,7 @@ function MoverList({ title, movers }: { title: string; movers: HomeSystemMover[]
           {movers.map((mover) => (
             <li key={mover.ticker} className="flex items-baseline justify-between gap-2" title={mover.name}>
               <span className="truncate font-semibold">{mover.ticker}</span>
-              <span className={`shrink-0 ${gainClass(mover.gainLossCents)}`}>
+              <span className={`shrink-0 ${gainToneClass(mover.gainLossCents)}`}>
                 {signed(mover.gainLossCents)}{" "}
                 <span className="text-xs">({signedPct(mover.changePct)})</span>
               </span>
@@ -240,7 +230,7 @@ function ActivityStrip({ activity }: { activity: HomeSystemActivity }) {
       <div className="mt-3 border-t border-line pt-3 text-sm">
         <div>
           <span className="text-muted">Today&rsquo;s move</span>{" "}
-          <span className={gainClass(activity.gainLossCents)}>
+          <span className={gainToneClass(activity.gainLossCents)}>
             {signed(activity.gainLossCents)} ({signedPct(activity.changePct)})
           </span>
         </div>

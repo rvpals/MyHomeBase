@@ -27,12 +27,7 @@ import { formatCents } from "@/lib/shared/money";
 import type { FavoriteQuote } from "@/lib/ticker-favorites";
 import { listFavoriteQuotesAction } from "./ticker-favorites-actions";
 import { TickerViewerHost } from "./ticker-viewer-host";
-
-// Same rule as the dashboard's tiles: red is down, green is up. A flat day reads
-// as green, which is what the positions table already does.
-function gainClass(cents: number): string {
-  return cents < 0 ? "text-red-400" : "text-emerald-400";
-}
+import { gainToneClass } from "@/components/gain-tone";
 
 export function StockFavoritesMenu() {
   const listboxId = useId();
@@ -142,7 +137,7 @@ export function StockFavoritesMenu() {
                         {/* Both halves fit at every width: the popover is w-72 on
                             desktop, and below 1024px the menu is a full-width
                             block, which is roomier still. */}
-                        <span className={`text-xs ${gainClass(favorite.dayGainLossCents ?? 0)}`}>
+                        <span className={`text-xs ${gainToneClass(favorite.dayGainLossCents ?? 0, { zero: "gain" })}`}>
                           {(favorite.dayChangePct ?? 0) >= 0 ? "+" : ""}
                           {(favorite.dayChangePct ?? 0).toFixed(2)}%
                         </span>
