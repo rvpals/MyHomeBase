@@ -1,10 +1,7 @@
-import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
-import { SESSION_COOKIE_NAME, getCurrentUser } from "@/lib/auth";
-import { getModuleBySlug } from "@/lib/modules";
-import { isAdmin, userHasModuleAccess } from "@/lib/user";
-import { deps } from "@/lib/wiring";
+import { isAdmin } from "@/lib/user";
 import { PAGE_CONTAINER } from "../../../page-container";
+import { firstParam, requireModulePage } from "../../../require-access";
 import { ClassroomSection } from "../classroom-section";
 import { isClassroomSection } from "../classroom-sections";
 import { CsvSection } from "../csv-section";
@@ -443,28 +440,28 @@ export default async function ModuleSectionPage({
   } = await searchParams;
   // Same first-element rule for the Video Library's params. `video` is a row id, so
   // anything but a positive integer is simply absent.
-  const videoKind = Array.isArray(kind) ? kind[0] : kind;
+  const videoKind = firstParam(kind);
   // `file` is the one param here that is MEANT to repeat: one `?file=` per part of a split
   // video, in play order. So every value is kept, unlike the first-element rule above.
   const videoIntakeFiles = Array.isArray(file) ? file : file ? [file] : [];
-  const videoIntakeFolder = (Array.isArray(folder) ? folder[0] : folder) || undefined;
-  const parsedTreeVideoId = Number(Array.isArray(video) ? video[0] : video);
+  const videoIntakeFolder = (firstParam(folder)) || undefined;
+  const parsedTreeVideoId = Number(firstParam(video));
   const videoTreeId = Number.isInteger(parsedTreeVideoId) && parsedTreeVideoId > 0 ? parsedTreeVideoId : undefined;
   // The Video Library Albums screen's open album: a row id, same rule.
-  const parsedAlbumId = Number(Array.isArray(album) ? album[0] : album);
+  const parsedAlbumId = Number(firstParam(album));
   const videoAlbumId = Number.isInteger(parsedAlbumId) && parsedAlbumId > 0 ? parsedAlbumId : undefined;
   // A repeated ?filter= yields an array; take the first rather than joining, so a
   // crafted URL can't smuggle a second expression in.
-  const filterQuery = Array.isArray(filter) ? filter[0] : filter;
-  const rawClassId = Array.isArray(classId) ? classId[0] : classId;
+  const filterQuery = firstParam(filter);
+  const rawClassId = firstParam(classId);
   const requestedClassId = Number(rawClassId) || undefined;
-  const requestedDate = Array.isArray(date) ? date[0] : date;
+  const requestedDate = firstParam(date);
   // Same first-element rule. Parsed to a number here rather than left raw, since
   // "not a number" is not a width any screen could interpret — it is simply
   // absent, and the Expense module's own default then applies. A width that *is*
   // a number but an absurd one stays: the library clamps it, so `?days=9999`
   // shows a month rather than 404ing a link someone typed by hand.
-  const rawDateWindowDays = Array.isArray(days) ? days[0] : days;
+  const rawDateWindowDays = firstParam(days);
   const parsedDateWindowDays = Number(rawDateWindowDays);
   const requestedDateWindowDays =
     rawDateWindowDays !== undefined && Number.isFinite(parsedDateWindowDays)
@@ -473,17 +470,15 @@ export default async function ModuleSectionPage({
   // Which report shape to render. Left as a raw string here -- the section
   // validates it against ATTENDANCE_REPORT_FORMATS, so an unknown value falls
   // back to "brief" rather than 404ing a legitimate URL.
-  const requestedFormat = Array.isArray(format) ? format[0] : format;
+  const requestedFormat = firstParam(format);
   // Same first-element rule as ?filter=: a repeated param must not concatenate
   // into a value neither branch would accept.
-  const calendarScope = Array.isArray(scope) ? scope[0] : scope;
-  const calendarAnchor = Array.isArray(anchor) ? anchor[0] : anchor;
+  const calendarScope = firstParam(scope);
+  const calendarAnchor = firstParam(anchor);
   // Same first-element rule again: a repeated ?name= must not concatenate.
-  const prefillRuleName = Array.isArray(name) ? name[0] : name;
-  const prefillRuleDescription = Array.isArray(description) ? description[0] : description;
-  const prefillRulePattern = Array.isArray(vendorDescription)
-    ? vendorDescription[0]
-    : vendorDescription;
+  const prefillRuleName = firstParam(name);
+  const prefillRuleDescription = firstParam(description);
+  const prefillRulePattern = firstParam(vendorDescription);
   // Same first-element rule once more. Both stay raw strings: the Transactions
   // view validates the grouping against TRANSACTION_GROUP_BYS and matches the
   // key against the groups it actually built, so a stale or crafted URL falls
@@ -491,61 +486,61 @@ export default async function ModuleSectionPage({
   // Same first-element rule, and both stay raw strings: the Report section
   // resolves each against the reports that actually exist, so a stale link lands
   // on the list rather than 404ing.
-  const requestedReportEdit = Array.isArray(edit) ? edit[0] : edit;
-  const requestedReportRun = Array.isArray(run) ? run[0] : run;
-  const requestedGroupBy = Array.isArray(groupBy) ? groupBy[0] : groupBy;
-  const requestedGroupKey = Array.isArray(group) ? group[0] : group;
+  const requestedReportEdit = firstParam(edit);
+  const requestedReportRun = firstParam(run);
+  const requestedGroupBy = firstParam(groupBy);
+  const requestedGroupKey = firstParam(group);
   // Same first-element rule. Left raw: the section resolves it against the
   // tickers that actually have lots, so a stale URL falls back to the first
   // stored ticker rather than 404ing.
-  const requestedTicker = Array.isArray(ticker) ? ticker[0] : ticker;
+  const requestedTicker = firstParam(ticker);
   // Same first-element rule. Also left raw: the section decodes it with the Tax
   // Lots module's own function, and an unusable payload falls back to the stored
   // lots rather than 404ing.
-  const requestedLots = Array.isArray(lots) ? lots[0] : lots;
+  const requestedLots = firstParam(lots);
   // Same first-element rule, same fallback: the section decodes both and drops to
   // the stored view on anything it can't use.
-  const requestedTickerLots = Array.isArray(tickers) ? tickers[0] : tickers;
-  const requestedSeedTickers = Array.isArray(seedTickers) ? seedTickers[0] : seedTickers;
+  const requestedTickerLots = firstParam(tickers);
+  const requestedSeedTickers = firstParam(seedTickers);
   // Same first-element rule. Both stay raw: the Household module parses them with
   // its own `recipeQuerySchema`, which trims and lower-cases, so a stale or crafted
   // value narrows the list to nothing rather than 404ing.
-  const recipeSearch = Array.isArray(search) ? search[0] : search;
-  const recipeCategory = Array.isArray(category) ? category[0] : category;
-  const recipeTag = Array.isArray(tag) ? tag[0] : tag;
+  const recipeSearch = firstParam(search);
+  const recipeCategory = firstParam(category);
+  const recipeTag = firstParam(tag);
   // The Document Library's "search inside files" toggle (migration 0165). Present in
   // the URL only when on, so every other module's links are unchanged.
-  const documentsContents = (Array.isArray(contents) ? contents[0] : contents) === "1";
+  const documentsContents = (firstParam(contents)) === "1";
   // Same first-element rule, so a repeated ?keyword= can't concatenate two words into
   // one that could never have been ranked. Left raw: the section normalizes it with
   // the module's own rule, and an unrankable value lists no documents rather than
   // 404ing a link that was valid before the library changed.
-  const documentsKeyword = Array.isArray(keyword) ? keyword[0] : keyword;
+  const documentsKeyword = firstParam(keyword);
   // The Code Library's language filter. Same first-element rule, and raw: a value
   // naming a language that no longer exists must narrow the list to nothing rather
   // than 404 a link that was valid when it was made.
-  const codeLanguage = Array.isArray(language) ? language[0] : language;
+  const codeLanguage = firstParam(language);
   // Same first-element rule. Raw again: an unknown tab key is ignored by the
   // strip rather than 404ing a link that was valid before a tab was renamed.
-  const requestedTab = Array.isArray(tab) ? tab[0] : tab;
+  const requestedTab = firstParam(tab);
   // Same first-element rule, so a repeated ?topic= can't concatenate two
   // subjects into one nonsense term. Raw: the Topics section shows its picker
   // for anything that matches nothing.
-  const requestedTopic = Array.isArray(topic) ? topic[0] : topic;
+  const requestedTopic = firstParam(topic);
   // Same first-element rule. Parsed to a number here rather than left raw,
   // unlike the params above: this one is a row id, so "not a positive integer"
   // is not a value any section could interpret — it is simply absent, and the
   // New Entry section then renders the blank form it would have shown without
   // the param at all. `Number("12abc")` is NaN and `Number("")` is 0, so both
   // fall through to undefined.
-  const rawCloneId = Array.isArray(clone) ? clone[0] : clone;
+  const rawCloneId = firstParam(clone);
   const parsedCloneId = Number(rawCloneId);
   const requestedCloneId =
     Number.isInteger(parsedCloneId) && parsedCloneId > 0 ? parsedCloneId : undefined;
   // The same rule again for the tree's open document: a row id, so anything that is
   // not a positive integer is absent rather than wrong, and the tree renders its
   // "pick a document" placeholder exactly as it would with no param.
-  const rawTreeDocumentId = Array.isArray(doc) ? doc[0] : doc;
+  const rawTreeDocumentId = firstParam(doc);
   const parsedTreeDocumentId = Number(rawTreeDocumentId);
   const requestedTreeDocumentId =
     Number.isInteger(parsedTreeDocumentId) && parsedTreeDocumentId > 0
@@ -553,7 +548,7 @@ export default async function ModuleSectionPage({
       : undefined;
   // And once more for the recipe to open: a row id, so anything else is simply absent
   // and the Recipes screen opens on its list as it would with no param.
-  const rawRecipeId = Array.isArray(recipe) ? recipe[0] : recipe;
+  const rawRecipeId = firstParam(recipe);
   const parsedRecipeId = Number(rawRecipeId);
   const requestedRecipeId =
     Number.isInteger(parsedRecipeId) && parsedRecipeId > 0 ? parsedRecipeId : undefined;
@@ -571,14 +566,9 @@ export default async function ModuleSectionPage({
     redirect(`/modules/classroom/${section}${query ? `?${query}` : ""}`);
   }
 
-  const appModule = getModuleBySlug(deps.moduleRepo, slug);
-  if (!appModule) notFound();
-
-  const sessionId = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
-  const currentUser = getCurrentUser(sessionId, deps.sessionRepo, deps.userRepo);
   // Same guard as the module page — a section must not be reachable by someone
   // who hasn't been granted the module.
-  if (!currentUser || !userHasModuleAccess(currentUser, appModule.id, deps.userRepo)) notFound();
+  const { currentUser } = await requireModulePage(slug);
 
   const body = renderSection(
     slug,

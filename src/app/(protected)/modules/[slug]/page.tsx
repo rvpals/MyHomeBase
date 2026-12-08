@@ -1,10 +1,7 @@
-import { cookies } from "next/headers";
-import { notFound, redirect } from "next/navigation";
-import { SESSION_COOKIE_NAME, getCurrentUser } from "@/lib/auth";
-import { getModuleBySlug } from "@/lib/modules";
-import { isAdmin, userHasModuleAccess } from "@/lib/user";
-import { deps } from "@/lib/wiring";
+import { redirect } from "next/navigation";
+import { isAdmin } from "@/lib/user";
 import { PAGE_CONTAINER } from "../../page-container";
+import { firstParam, requireModulePage } from "../../require-access";
 import { ClassroomSection } from "./classroom-section";
 import { CsvSection } from "./csv-section";
 import { ExpenseSection } from "./expense-section";
@@ -211,39 +208,33 @@ export default async function ModulePage({
   const { slug } = await params;
   const { classId, search, category, tag, tab, contents, language, kind } = await searchParams;
   // The Video Library's VR/flat filter. First element, raw, like the others.
-  const videoKind = Array.isArray(kind) ? kind[0] : kind;
+  const videoKind = firstParam(kind);
   // A repeated ?classId= yields an array; take the first rather than joining.
-  const rawClassId = Array.isArray(classId) ? classId[0] : classId;
+  const rawClassId = firstParam(classId);
   const requestedClassId = Number(rawClassId) || undefined;
   // Same first-element rule, and all four stay raw: Clips parses them with its own
   // `clipFilterSchema`, so a stale value narrows the board to nothing rather than
   // 404ing, and an unknown tab opens the first one.
-  const clipsSearch = Array.isArray(search) ? search[0] : search;
-  const clipsCategory = Array.isArray(category) ? category[0] : category;
-  const clipsTag = Array.isArray(tag) ? tag[0] : tag;
-  const clipsTab = Array.isArray(tab) ? tab[0] : tab;
+  const clipsSearch = firstParam(search);
+  const clipsCategory = firstParam(category);
+  const clipsTag = firstParam(tag);
+  const clipsTab = firstParam(tab);
   // The Document Library's "search inside files" toggle (migration 0165). Present
   // only when on, so the common URL is unchanged from before it existed.
-  const documentsContents = (Array.isArray(contents) ? contents[0] : contents) === "1";
+  const documentsContents = (firstParam(contents)) === "1";
   // The Code Library's language filter. Raw, like the four above: `snippetFilterSchema`
   // takes it as a plain string on purpose, so a language that no longer exists
   // narrows the list to nothing rather than 404ing.
-  const codeLanguage = Array.isArray(language) ? language[0] : language;
+  const codeLanguage = firstParam(language);
 
   // Before the lookup, because this slug no longer resolves to a module row.
   if (slug === RETIRED_ATTENDANCE_SLUG) {
     redirect(rawClassId ? `/modules/classroom?classId=${rawClassId}` : "/modules/classroom");
   }
 
-  const appModule = getModuleBySlug(deps.moduleRepo, slug);
-
-  if (!appModule) notFound();
-
-  const sessionId = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
-  const currentUser = getCurrentUser(sessionId, deps.sessionRepo, deps.userRepo);
   // The (protected) layout already guarantees a logged-in user by this point;
   // this only guards against navigating straight to an unassigned module's URL.
-  if (!currentUser || !userHasModuleAccess(currentUser, appModule.id, deps.userRepo)) notFound();
+  const { currentUser } = await requireModulePage(slug);
 
   return (
     <div className={PAGE_CONTAINER}>

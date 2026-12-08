@@ -9,17 +9,14 @@
 // a static `journal` folder here would shadow /modules/[slug] and break the
 // module page itself.
 
-import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
-import { SESSION_COOKIE_NAME, getCurrentUser } from "@/lib/auth";
 import { listEntriesAtSavedLocation } from "@/lib/journal";
 import { getSavedLocation } from "@/lib/sys-locations";
-import { getModuleBySlug } from "@/lib/modules";
-import { userHasModuleAccess } from "@/lib/user";
 import { deps } from "@/lib/wiring";
 import { EntriesAtLocationView } from "./entries-at-location-view";
 import { JournalShell } from "../../journal-shell";
 import { PAGE_CONTAINER } from "../../../../page-container";
+import { requireModulePage } from "../../../../require-access";
 
 const JOURNAL_MODULE_SLUG = "journal";
 
@@ -31,16 +28,9 @@ export default async function EntriesAtSavedLocationPage({
   const { slug, id } = await params;
   if (slug !== JOURNAL_MODULE_SLUG) notFound();
 
-  const appModule = getModuleBySlug(deps.moduleRepo, slug);
-  if (!appModule) notFound();
-
-  const sessionId = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
-  const currentUser = getCurrentUser(sessionId, deps.sessionRepo, deps.userRepo);
   // The same guard the module page and entries/[id] use: a journal entry must
   // not be readable by someone who has not been granted the journal module.
-  if (!currentUser || !userHasModuleAccess(currentUser, appModule.id, deps.userRepo)) {
-    notFound();
-  }
+  await requireModulePage(slug);
 
   const savedLocationId = Number(id);
   if (!Number.isInteger(savedLocationId) || savedLocationId <= 0) notFound();

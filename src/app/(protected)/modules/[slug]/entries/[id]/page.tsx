@@ -1,6 +1,4 @@
-import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
-import { SESSION_COOKIE_NAME, getCurrentUser } from "@/lib/auth";
 import {
   getEntry,
   getEntryNeighbors,
@@ -19,6 +17,7 @@ import { JournalEntryFullViewer } from "../../journal-entry-full-viewer";
 import { JournalShell } from "../../journal-shell";
 import { journalTaxonomyIconUrlsByName } from "../../journal-shared";
 import { PAGE_CONTAINER } from "../../../../page-container";
+import { requireModulePage } from "../../../../require-access";
 
 const JOURNAL_MODULE_SLUG = "journal";
 /**
@@ -38,14 +37,9 @@ export default async function JournalEntryPage({
   // [slug] segment so /modules/journal itself keeps resolving to the module page.
   if (slug !== JOURNAL_MODULE_SLUG) notFound();
 
-  const appModule = getModuleBySlug(deps.moduleRepo, slug);
-  if (!appModule) notFound();
-
-  const sessionId = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
-  const currentUser = getCurrentUser(sessionId, deps.sessionRepo, deps.userRepo);
   // Same guard as the module page — an entry must not be readable by someone who
   // hasn't been granted the journal module.
-  if (!currentUser || !userHasModuleAccess(currentUser, appModule.id, deps.userRepo)) notFound();
+  const { appModule, currentUser } = await requireModulePage(slug);
 
   const entryId = Number(id);
   if (!Number.isInteger(entryId) || entryId <= 0) notFound();

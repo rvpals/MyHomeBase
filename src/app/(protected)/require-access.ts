@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
+import { notFound } from "next/navigation";
 import { SESSION_COOKIE_NAME, getCurrentUser } from "@/lib/auth";
-import { getModuleBySlug } from "@/lib/modules";
+import { getModuleBySlug, type Module } from "@/lib/modules";
 import { isAdmin, userHasAnyModuleAccess, userHasModuleAccess } from "@/lib/user";
 import type { User } from "@/lib/user";
 import { deps } from "@/lib/wiring";
@@ -101,3 +102,31 @@ export async function requireAnyModuleAccess(...slugs: string[]): Promise<User> 
 
 /** The two modules that show the photo archive. Either grant opens it. */
 export const PHOTO_ARCHIVE_MODULE_SLUGS = ["journal", "picture-gallery"] as const;
+
+/**
+ * The page-side twin of `requireModuleAccess`, for a module route's `page.tsx`.
+ *
+ * A page answers `notFound()` rather than throwing, and does so for an unknown slug
+ * AND for a reader without the grant alike -- the (protected) layout already
+ * guarantees a session, so the miss here is someone navigating straight to an
+ * unassigned module's URL, and a 404 doesn't confirm the module exists. Returns the
+ * module row and the reader for the page to render with.
+ *
+ * Same exact-slug rule as `requireModuleAccess`. A page with its own earlier checks
+ * (a retired slug's redirect, a Journal-only route) runs those first.
+ */
+export async function requireModulePage(slug: string): Promise<{ appModule: Module; currentUser: User }> {
+  const appModule = getModuleBySlug(deps.moduleRepo, slug);
+  if (!appModule) notFound();
+
+  const sessionId = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
+  const currentUser = getCurrentUser(sessionId, deps.sessionRepo, deps.userRepo);
+  if (!currentUser || !userHasModuleAccess(currentUser, appModule.id, deps.userRepo)) notFound();
+
+  return { appModule, currentUser };
+}
+
+/** A search param's first value: `?a=1&a=2` gives `"1"`, an absent one `undefined`. */
+export function firstParam(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
