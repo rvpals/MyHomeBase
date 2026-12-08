@@ -17,6 +17,7 @@ import { useMemo, useState, type DragEventHandler } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/button";
 import { CollapsibleCard } from "@/components/collapsible-card";
+import { TextureTileGrid } from "@/components/texture-tile-grid";
 import type { DashboardTextureItem } from "@/lib/dashboard-texture";
 import type { MenuItem } from "@/lib/menu-items";
 import {
@@ -162,11 +163,6 @@ function TextureField({
   textureOpacity: number;
   onChange: (next: { textureId?: number; textureOpacity: number }) => void;
 }) {
-  // `id` is in the URL so each tile shows its own picture, and `v=` busts the
-  // serving route's 5-minute cache. Same URL shape the module control builds.
-  const thumbnail = (item: DashboardTextureItem) =>
-    `/api/dashboard/texture?id=${item.id}&v=${encodeURIComponent(item.updatedAt)}`;
-
   return (
     <div className="mt-4 rounded-lg border border-line p-3">
       <p className={LABEL}>Background texture</p>
@@ -184,51 +180,12 @@ function TextureField({
             Configuration → App&nbsp;Texture.
           </p>
 
-          <div className="mt-3 grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-8">
-            {/* "None" is a tile rather than a Clear button beside the grid, so
-                turning a texture off is the same gesture as choosing one. */}
-            <button
-              type="button"
-              onClick={() => onChange({ textureId: undefined, textureOpacity })}
-              title="No texture"
-              aria-pressed={textureId === undefined}
-              className={`flex aspect-square items-center justify-center rounded-md border bg-paper text-xs text-muted transition-colors ${
-                textureId === undefined
-                  ? "border-brass ring-2 ring-brass"
-                  : "border-line hover:border-brass/50"
-              }`}
-            >
-              None
-            </button>
-
-            {textures.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onChange({ textureId: item.id, textureOpacity })}
-                // The picture's name, because a tile of an abstract texture at
-                // 48px is not something a reader can identify by sight.
-                title={item.name}
-                aria-pressed={textureId === item.id}
-                className={`overflow-hidden rounded-md border transition-colors ${
-                  textureId === item.id
-                    ? "border-brass ring-2 ring-brass"
-                    : "border-line hover:border-brass/50"
-                }`}
-              >
-                {/* A plain `img`, not `next/image`: these are session-gated bytes
-                    from a route that already sets its own caching, and the
-                    optimizer cannot read them. Same choice the module control and
-                    the texture gallery make. */}
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={thumbnail(item)}
-                  alt={item.name}
-                  className="aspect-square w-full object-cover"
-                />
-              </button>
-            ))}
-          </div>
+          <TextureTileGrid
+            className="mt-3"
+            textures={textures}
+            selectedId={textureId}
+            onSelect={(id) => onChange({ textureId: id, textureOpacity })}
+          />
 
           {/* Shown only with a picture chosen — a strength slider for no texture is
               a control that does nothing, and hiding it says so more clearly than

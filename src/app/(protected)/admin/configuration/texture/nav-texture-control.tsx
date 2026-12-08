@@ -31,6 +31,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/button";
+import { TextureTileGrid } from "@/components/texture-tile-grid";
 import type { DashboardTextureItem } from "@/lib/dashboard-texture";
 import { saveNavTextureAction } from "../../actions";
 
@@ -109,53 +110,13 @@ export function NavTextureControl({
         </p>
       ) : (
         <>
-          <div className="mt-4 grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-8">
-            {/* "None" is a tile rather than a Clear button beside the grid, so
-                turning the texture off is the same gesture as choosing one. */}
-            <button
-              type="button"
-              onClick={() => setTextureId(undefined)}
-              disabled={isBusy}
-              title="No texture"
-              aria-pressed={textureId === undefined}
-              className={`flex aspect-square items-center justify-center rounded-md border bg-paper text-xs text-muted transition-colors ${
-                textureId === undefined
-                  ? "border-brass ring-2 ring-brass"
-                  : "border-line hover:border-brass/50"
-              }`}
-            >
-              None
-            </button>
-
-            {textures.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setTextureId(item.id)}
-                disabled={isBusy}
-                // The picture's name, because a tile of an abstract texture at
-                // 48px is not something a reader can identify by sight.
-                title={item.name}
-                aria-pressed={textureId === item.id}
-                className={`overflow-hidden rounded-md border transition-colors ${
-                  textureId === item.id
-                    ? "border-brass ring-2 ring-brass"
-                    : "border-line hover:border-brass/50"
-                }`}
-              >
-                {/* A plain `img`, not `next/image`: these are session-gated bytes
-                    from a route that already sets its own caching, and the
-                    optimizer cannot read them. Same choice every other texture
-                    picker on this screen makes. */}
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={thumbnail(item)}
-                  alt={item.name}
-                  className="aspect-square w-full object-cover"
-                />
-              </button>
-            ))}
-          </div>
+          <TextureTileGrid
+            className="mt-4"
+            textures={textures}
+            selectedId={textureId}
+            onSelect={setTextureId}
+            disabled={isBusy}
+          />
 
           {/* Shown only with a picture chosen — a strength slider for no texture
               is a control that does nothing, and hiding it says so more clearly

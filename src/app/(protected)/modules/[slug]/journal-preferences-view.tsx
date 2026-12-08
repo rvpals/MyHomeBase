@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/button";
 import { CollapsibleCard } from "@/components/collapsible-card";
 import { ColorField } from "@/components/color-field";
+import { TextureTileGrid } from "@/components/texture-tile-grid";
 import type { DashboardTextureItem } from "@/lib/dashboard-texture";
 import {
   CONTENT_SIZE_OPTIONS,
@@ -695,44 +696,15 @@ function ContentTextureField({
           Texture, then pick it here.
         </p>
       ) : (
-        <div className="mt-3 grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-8">
-          {/* "None" is a tile rather than a Clear button beside the grid, so
-              turning the texture off is the same gesture as choosing one. */}
-          <button
-            type="button"
-            onClick={() => onChange(null)}
-            disabled={disabled}
-            title="No texture — the plain sheet"
-            aria-pressed={value === null}
-            className={`flex aspect-square items-center justify-center rounded-md border bg-paper text-xs text-muted transition-colors ${
-              value === null ? "border-brass ring-2 ring-brass" : "border-line hover:border-brass/50"
-            }`}
-          >
-            None
-          </button>
-
-          {textures.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => onChange(item.id)}
-              disabled={disabled}
-              // The picture's name, because a tile of an abstract texture at
-              // 48px is not something a reader can identify by sight.
-              title={item.name}
-              aria-pressed={value === item.id}
-              className={`overflow-hidden rounded-md border transition-colors ${
-                value === item.id ? "border-brass ring-2 ring-brass" : "border-line hover:border-brass/50"
-              }`}
-            >
-              {/* A plain <img>: these are same-origin, already-sized library
-                  thumbnails behind a session-gated route, so next/image would
-                  add an optimizer hop for no benefit. */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={thumbnail(item)} alt={item.name} className="aspect-square w-full object-cover" />
-            </button>
-          ))}
-        </div>
+        // This setting stores "none" as `null`; the grid speaks `undefined`.
+        <TextureTileGrid
+          className="mt-3"
+          textures={textures}
+          selectedId={value ?? undefined}
+          onSelect={(id) => onChange(id ?? null)}
+          disabled={disabled}
+          noneTitle="No texture — the plain sheet"
+        />
       )}
 
       {/* Shown only with a picture chosen — a strength slider for no texture is
