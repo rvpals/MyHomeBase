@@ -15,6 +15,7 @@
 // file the reader can email themselves — see `JournalMetadataIcon`.
 
 import { z } from "zod";
+import { toIsoDateLocal } from "@/lib/shared/date";
 import { decodeImageUpload, IMAGE_UPLOAD_MIME_TYPES } from "@/lib/shared/image-upload";
 import type { JournalPersonRepository, JournalRepository } from "./ports";
 import {
@@ -310,10 +311,7 @@ export function parseMetadataBundle(fileText: string): JournalMetadataBundle {
 
 /** `journal-metadata-YYYY-MM-DD.json`, matching `favPhotoArchiveName`'s style. */
 export function metadataExportFileName(today: Date): string {
-  const year = today.getFullYear();
-  const month = String(today.getMonth() + 1).padStart(2, "0");
-  const day = String(today.getDate()).padStart(2, "0");
-  return `journal-metadata-${year}-${month}-${day}.json`;
+  return `journal-metadata-${toIsoDateLocal(today)}.json`;
 }
 
 /**

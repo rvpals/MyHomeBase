@@ -3,6 +3,7 @@
 // identifiers here. Every identifier is restricted to [a-z0-9_] before it ever reaches a
 // SQL string, and every identifier is still double-quoted (defense in depth).
 import type { CsvColumnDefinition, CsvColumnType } from "./types";
+import { localDateTimeParts } from "@/lib/shared/date";
 
 const MAX_IDENTIFIER_LENGTH = 40;
 
@@ -225,11 +226,8 @@ function parseNaiveDateTime(raw: string): string | null {
 
 /** Formats a Date in *local* time as "YYYY-MM-DDTHH:MM:SS" — no UTC conversion. */
 function formatLocalDateTime(value: Date): string {
-  const pad = (part: number) => String(part).padStart(2, "0");
-  return (
-    `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}` +
-    `T${pad(value.getHours())}:${pad(value.getMinutes())}:${pad(value.getSeconds())}`
-  );
+  const { year, month, day, hours, minutes, seconds } = localDateTimeParts(value);
+  return `${year}-${month}-${day}T${hours}:${minutes}:${seconds}`;
 }
 
 /**

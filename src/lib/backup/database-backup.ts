@@ -18,14 +18,15 @@
 
 import type { Compressor, DatabaseSnapshotter, BackupFileStore } from "./ports";
 import type { DatabaseBackupSummary } from "./types";
+import { localDateTimeParts } from "@/lib/shared/date";
 
-/** `2026-10-09-17-00-00` -- the stamp that names one archive, in local time. */
+/**
+ * `2026-10-09-17-00-00` -- the stamp that names one archive, in local time. The
+ * attachment backup's renamed-copy suffix uses the same stamp.
+ */
 export function archiveStamp(instant: Date): string {
-  const p = (n: number) => String(n).padStart(2, "0");
-  return (
-    `${instant.getFullYear()}-${p(instant.getMonth() + 1)}-${p(instant.getDate())}` +
-    `-${p(instant.getHours())}-${p(instant.getMinutes())}-${p(instant.getSeconds())}`
-  );
+  const { year, month, day, hours, minutes, seconds } = localDateTimeParts(instant);
+  return `${year}-${month}-${day}-${hours}-${minutes}-${seconds}`;
 }
 
 export function archiveName(instant: Date): string {

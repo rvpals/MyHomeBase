@@ -4,6 +4,8 @@ import {
   describeDayOffset,
   formatCalendarAge,
   formatDurationShort,
+  isRealIsoDate,
+  localDateTimeParts,
   parseIsoDateLocal,
   shiftIsoDate,
   startOfMonthIso,
@@ -14,6 +16,46 @@ import {
   todayIsoLocal,
   toLocalTimeLabel,
 } from "./date";
+
+describe("localDateTimeParts", () => {
+  it("gives the local clock's fields, each padded to two digits", () => {
+    expect(localDateTimeParts(new Date(2026, 0, 9, 7, 5, 3))).toEqual({
+      year: "2026",
+      month: "01",
+      day: "09",
+      hours: "07",
+      minutes: "05",
+      seconds: "03",
+    });
+  });
+
+  it("leaves two-digit fields alone", () => {
+    const parts = localDateTimeParts(new Date(2026, 11, 31, 23, 59, 58));
+    expect(`${parts.year}-${parts.month}-${parts.day} ${parts.hours}:${parts.minutes}:${parts.seconds}`).toBe(
+      "2026-12-31 23:59:58",
+    );
+  });
+});
+
+describe("isRealIsoDate", () => {
+  it("accepts a real calendar date, Feb 29 in a leap year included", () => {
+    expect(isRealIsoDate("2026-08-04")).toBe(true);
+    expect(isRealIsoDate("2024-02-29")).toBe(true);
+  });
+
+  it("rejects a date the calendar does not have", () => {
+    expect(isRealIsoDate("2026-02-29")).toBe(false);
+    expect(isRealIsoDate("2026-02-31")).toBe(false);
+    expect(isRealIsoDate("2026-13-01")).toBe(false);
+    expect(isRealIsoDate("2026-00-10")).toBe(false);
+  });
+
+  it("rejects anything not shaped YYYY-MM-DD", () => {
+    expect(isRealIsoDate("2026-8-4")).toBe(false);
+    expect(isRealIsoDate("2026-08-04T00:00")).toBe(false);
+    expect(isRealIsoDate("")).toBe(false);
+  });
+});
 
 describe("toIsoDateLocal / todayIsoLocal", () => {
   it("formats a Date as its local calendar day", () => {

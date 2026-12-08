@@ -16,6 +16,7 @@ import type {
   JournalPrefillTemplate,
   JournalTaxonomyIcon,
 } from "./types";
+import { toIsoDateLocal, toLocalTimeLabel } from "@/lib/shared/date";
 import { decodeImageUpload, type ImageUploadInput } from "@/lib/shared/image-upload";
 
 /** How many suggestions the template editor's value box offers per field. */
@@ -99,13 +100,8 @@ export function emptyPrefillValues(): JournalPrefillFormValues {
  */
 export function resolvePrefillValue(entry: JournalPrefillFieldValue, now: Date): string {
   if (entry.mode !== "now") return entry.value;
-  const pad = (value: number) => String(value).padStart(2, "0");
-  if (entry.field === "date") {
-    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-  }
-  if (entry.field === "time") {
-    return `${pad(now.getHours())}:${pad(now.getMinutes())}`;
-  }
+  if (entry.field === "date") return toIsoDateLocal(now);
+  if (entry.field === "time") return toLocalTimeLabel(now);
   // Unreachable via the schema, which rejects `now` on every other field. Falling
   // back to the literal is the harmless answer if a hand-edited row gets here.
   return entry.value;

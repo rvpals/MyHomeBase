@@ -1,6 +1,6 @@
 // The pure files, not "@/lib/music" / "@/lib/video": the client imports this file, and
 // those indexes re-export Node-only code.
-import { isSafeRelativePath, normaliseRelativePath } from "@/lib/music/paths";
+import { isSafeRelativePath, normaliseRelativePath } from "@/lib/shared/relative-path";
 import {
   VR_VIDEO_FORMATS,
   guessVrFormatFromName,

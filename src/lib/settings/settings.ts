@@ -2,6 +2,7 @@ import { DEFAULT_APP_SETTINGS } from "./defaults";
 import type { SettingsRepository } from "./ports";
 import { settingUpdateListSchema, startupMessageSchema, type SettingUpdate } from "./schema";
 import type { Setting } from "./types";
+import { localDateTimeParts } from "@/lib/shared/date";
 
 export const STARTUP_MESSAGE_KEY = "STARTUP_MESSAGE";
 
@@ -52,9 +53,6 @@ export function clearStartupMessage(repo: SettingsRepository): void {
  * `start.sh` and the CLI all produce the same sentence instead of three variants.
  */
 export function formatDeploymentMessage(publishedAt: Date): string {
-  const pad = (value: number) => String(value).padStart(2, "0");
-  const stamp =
-    `${publishedAt.getFullYear()}-${pad(publishedAt.getMonth() + 1)}-${pad(publishedAt.getDate())}` +
-    ` ${pad(publishedAt.getHours())}:${pad(publishedAt.getMinutes())}`;
-  return `A new deployment is published on ${stamp}`;
+  const { year, month, day, hours, minutes } = localDateTimeParts(publishedAt);
+  return `A new deployment is published on ${year}-${month}-${day} ${hours}:${minutes}`;
 }

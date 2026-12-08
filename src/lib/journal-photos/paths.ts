@@ -4,6 +4,7 @@
 // Pure string logic on purpose -- no `node:path`, no filesystem. That makes both the
 // traversal rules and the naming convention testable directly, which matters because
 // this is the file standing between a request parameter and an arbitrary file read.
+// The traversal rules themselves are shared (`lib/shared/relative-path.ts`).
 //
 // The archive's convention (photo root -> year folder -> two kinds of folder):
 //
@@ -14,52 +15,13 @@
 //
 // A day folder ALWAYS starts `YYYY-MM-DD`; a month folder is exactly `YYYY-MM`.
 
+import { isRealIsoDate } from "@/lib/shared/date";
+import { resolveUnderRoot } from "@/lib/shared/relative-path";
+
+export { isSafeRelativePath, normaliseRelativePath } from "@/lib/shared/relative-path";
+
 /** The image extensions the journal card considers. RAW and video are ignored. */
 const PHOTO_EXTENSIONS = new Set(["jpg", "jpeg"]);
-
-/**
- * Normalises a path to the archive's stored form: forward slashes, no leading or
- * trailing slash, no `.` segments, no repeated slashes.
- *
- * `..` segments are NOT resolved here -- they are rejected by `isSafeRelativePath`.
- * Resolving them would silently turn a traversal attempt into a valid-looking path,
- * which is exactly the failure this pair of functions exists to prevent.
- */
-export function normaliseRelativePath(relativePath: string): string {
-  return relativePath
-    .replace(/\\/g, "/")
-    .split("/")
-    .filter((segment) => segment !== "" && segment !== ".")
-    .join("/");
-}
-
-/**
- * Whether a relative path is safe to join onto the photo root.
- *
- * Unlike the music catalog's equivalent, a SPACE IS LEGAL here -- and that is not an
- * oversight to be "fixed". Every event folder in this archive is named
- * `2019-06-09 Von Thun Farm Strawberry Festival Washington`, so rejecting spaces
- * would reject the entire feature. What is rejected is anything that could escape
- * the root or address something other than a plain relative file:
- *
- * - `..` in any segment -- the traversal case.
- * - An absolute POSIX path (`/etc/passwd`).
- * - A Windows drive or UNC path (`C:/...`, `//server/share`).
- * - A NUL byte, which can truncate a path inside a native filesystem call.
- */
-export function isSafeRelativePath(relativePath: string): boolean {
-  if (relativePath.trim() === "") return false;
-  if (relativePath.includes("\0")) return false;
-
-  const withForwardSlashes = relativePath.replace(/\\/g, "/");
-  if (withForwardSlashes.startsWith("/")) return false;
-  // A drive letter (`C:`) or any other scheme-ish prefix.
-  if (/^[a-zA-Z]:/.test(withForwardSlashes)) return false;
-
-  return normaliseRelativePath(withForwardSlashes)
-    .split("/")
-    .every((segment) => segment !== "..");
-}
 
 /**
  * Joins a relative path onto the configured photo root, or returns `undefined` when
@@ -69,31 +31,12 @@ export function isSafeRelativePath(relativePath: string): boolean {
  * an unsafe path is a 404 to the viewer, not a 500. The route must treat `undefined`
  * as "no such photo" and never fall back to an unchecked join.
  *
- * The root keeps its own separators, so a Windows UNC root (`//NAS_DS223/MEDIA/PHOTO/BY YEAR`)
- * and a POSIX root (`/volume1/MEDIA/PHOTO/BY YEAR`) both work -- Node accepts forward
- * slashes on both platforms.
+ * The root is trimmed first, so a blank or whitespace-only root counts as "not
+ * configured": an env var set to `"   "` would otherwise join into the path
+ * `   /2019` and be handed to the filesystem.
  */
 export function resolvePhotoPath(photoRoot: string, relativePath: string): string | undefined {
-  if (!isSafeRelativePath(relativePath)) return undefined;
-
-  const root = normaliseRoot(photoRoot);
-  if (root === "") return undefined;
-
-  return `${root}/${normaliseRelativePath(relativePath)}`;
-}
-
-/**
- * The root with backslashes folded to forward slashes and any trailing slash removed,
- * so joining always produces exactly one separator.
- *
- * A leading `//` is preserved -- that is a UNC host, not a redundant slash.
- *
- * A blank or whitespace-only root normalises to `""`, which callers treat as "not
- * configured". Trimming matters: an env var set to `"   "` would otherwise join into
- * the path `   /2019` and be handed to the filesystem.
- */
-function normaliseRoot(photoRoot: string): string {
-  return photoRoot.trim().replace(/\\/g, "/").replace(/[/]+$/, "");
+  return resolveUnderRoot(photoRoot.trim(), relativePath);
 }
 
 /** Whether a file name is one of the image types this feature reads. */
@@ -214,15 +157,9 @@ export function dateFromFileName(fileName: string): string | undefined {
  * would accept.
  */
 function isPlausibleDate(candidate: string): boolean {
-  const match = candidate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (!match) return false;
-
-  const year = Number(match[1]);
-  if (year < 1900 || year > 2200) return false;
-
-  const parsed = new Date(`${candidate}T00:00:00Z`);
-  if (Number.isNaN(parsed.getTime())) return false;
-  return parsed.toISOString().slice(0, 10) === candidate;
+  if (!isRealIsoDate(candidate)) return false;
+  const year = Number(candidate.slice(0, 4));
+  return year >= 1900 && year <= 2200;
 }
 
 /**

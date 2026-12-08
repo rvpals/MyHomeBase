@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isRealIsoDate } from "@/lib/shared/date";
 import { DEFAULT_MAX_PHOTOS, MAX_LIST_PHOTOS } from "./types";
 
 // Zod schemas for everything crossing a boundary into this module -- a server action or
@@ -10,13 +11,10 @@ import { DEFAULT_MAX_PHOTOS, MAX_LIST_PHOTOS } from "./types";
 const isoDateSchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD.")
-  // Rejects 2019-02-31, which the regex alone would happily accept. `Date.parse` on a
-  // bare `YYYY-MM-DD` is UTC-anchored and has no zone to shift it, so this comparison
-  // is safe -- unlike parsing an EXIF timestamp, which `exif.ts` warns against.
-  .refine((value) => {
-    const parsed = new Date(`${value}T00:00:00Z`);
-    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
-  }, "That is not a real date.");
+  // Rejects 2019-02-31, which the regex alone would happily accept. A bare
+  // `YYYY-MM-DD` is UTC-anchored and has no zone to shift it, so this is safe --
+  // unlike parsing an EXIF timestamp, which `exif.ts` warns against.
+  .refine(isRealIsoDate, "That is not a real date.");
 
 /**
  * One gigabyte, as the largest file size a bound may name.

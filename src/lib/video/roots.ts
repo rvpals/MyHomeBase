@@ -10,7 +10,7 @@
 // folders (`{ kind: "module", slug: "video-library" }`).
 
 // Pure leaves only: these are reached from the client-safe parts of the module.
-import { isSafeRelativePath, normaliseRelativePath } from "@/lib/music/paths";
+import { isSafeRelativePath, normaliseRelativePath } from "@/lib/shared/relative-path";
 import { resolveVrVideoRoot } from "@/lib/code-test/vr-video-settings";
 
 export type VideoRootAccess = { kind: "admin" } | { kind: "module"; slug: string };

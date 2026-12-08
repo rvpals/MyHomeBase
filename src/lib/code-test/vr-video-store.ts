@@ -1,14 +1,14 @@
 import { createReadStream } from "node:fs";
 import { open, readdir, stat } from "node:fs/promises";
 import { Readable } from "node:stream";
-import { resolveTrackPath } from "@/lib/music/paths";
+import { resolveUnderRoot } from "@/lib/shared/relative-path";
 import type { VrVideoFileStore } from "./vr-video";
 
 // Real filesystem access for Code Tester -> VR Video, over the configured VR video folder
 // (passed in by wiring.ts).
 //
 // READ-ONLY, AND MUST STAY THAT WAY: only reading functions are imported from node:fs.
-// Every relative path is joined through the music module's `resolveTrackPath`, the same
+// Every relative path is joined through the shared `resolveUnderRoot`, the same
 // traversal guard the music stream route trusts; an unsafe path resolves to nothing.
 
 /** Synology's index folders and the share's recycle bin: never worth listing. */
@@ -84,7 +84,7 @@ export class NodeVrVideoFileStore implements VrVideoFileStore {
   private absoluteOf(relative: string): string | undefined {
     if (this.root.trim() === "") return undefined;
     if (relative === "") return this.root.replace(/[/\\]+$/, "");
-    return resolveTrackPath(this.root, relative);
+    return resolveUnderRoot(this.root, relative);
   }
 
   private required(relative: string): string {

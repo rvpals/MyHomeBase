@@ -1,5 +1,5 @@
 import { readEmbeddedThumbnail } from "@/lib/journal-photos/embedded-thumbnail";
-import { isSafeRelativePath, normaliseRelativePath } from "@/lib/journal-photos/paths";
+import { isSafeRelativePath, normaliseRelativePath } from "@/lib/shared/relative-path";
 import type { CodeTestDeps, ImageLibProbe } from "./ports";
 import {
   formatBytes,

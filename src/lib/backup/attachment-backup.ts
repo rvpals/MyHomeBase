@@ -18,6 +18,7 @@
 
 import type { BackupFileInfo, BackupFileStore } from "./ports";
 import type { AttachmentBackupSummary, AttachmentFileResult } from "./types";
+import { archiveStamp } from "./database-backup";
 
 /**
  * The timestamp suffix an outgoing copy is renamed with, in local time.
@@ -27,11 +28,7 @@ import type { AttachmentBackupSummary, AttachmentFileResult } from "./types";
  * and `:` is not a legal filename character on Windows or an SMB share.
  */
 export function timestampSuffix(instant: Date): string {
-  const p = (n: number) => String(n).padStart(2, "0");
-  return (
-    `${instant.getFullYear()}-${p(instant.getMonth() + 1)}-${p(instant.getDate())}` +
-    `-${p(instant.getHours())}-${p(instant.getMinutes())}-${p(instant.getSeconds())}`
-  );
+  return archiveStamp(instant);
 }
 
 /**

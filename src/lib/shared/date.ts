@@ -10,6 +10,48 @@ function pad(value: number): string {
   return String(value).padStart(2, "0");
 }
 
+/** A Date's local-clock fields, each zero-padded to two digits (the year to four). */
+export interface LocalDateTimeParts {
+  year: string;
+  month: string;
+  day: string;
+  hours: string;
+  minutes: string;
+  seconds: string;
+}
+
+/**
+ * A Date's local-clock fields, padded, for a caller that needs a stamp in its own
+ * layout: an archive name (`2026-10-09-17-00-00`), a file suffix (`20261009-170000`),
+ * a PGN date (`2026.10.09`). Each caller writes its own template, so its string
+ * stays exactly what it was. For plain `YYYY-MM-DD` / `HH:MM`, use
+ * `toIsoDateLocal` / `toLocalTimeLabel`.
+ */
+export function localDateTimeParts(date: Date): LocalDateTimeParts {
+  return {
+    year: String(date.getFullYear()),
+    month: pad(date.getMonth() + 1),
+    day: pad(date.getDate()),
+    hours: pad(date.getHours()),
+    minutes: pad(date.getMinutes()),
+    seconds: pad(date.getSeconds()),
+  };
+}
+
+/**
+ * Whether `value` is shaped `YYYY-MM-DD` AND is a day the calendar has -- so
+ * `2026-02-31` and `2026-13-01` are rejected, which a shape regex alone accepts.
+ *
+ * Round-trips through a UTC-anchored `Date`: a bare date has no zone to shift it,
+ * and an impossible day rolls over into a different string. For a zod schema,
+ * `.refine(isRealIsoDate, "<your message>")`, so each domain keeps its own wording.
+ */
+export function isRealIsoDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
 /** A Date as a local-calendar "YYYY-MM-DD". */
 export function toIsoDateLocal(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;

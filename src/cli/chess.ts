@@ -26,6 +26,7 @@ import {
   type ChessGame,
   type ChessLevel,
 } from "@/lib/games";
+import { localDateTimeParts } from "@/lib/shared/date";
 import { deps } from "@/lib/wiring";
 import { messageOf } from "./error-message";
 
@@ -378,7 +379,6 @@ function printGame(game: ChessGame): void {
 
 /** Today in PGN's `YYYY.MM.DD`. The clock lives here, never in `lib`. */
 function pgnDate(): string {
-  const now = new Date();
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${now.getFullYear()}.${pad(now.getMonth() + 1)}.${pad(now.getDate())}`;
+  const { year, month, day } = localDateTimeParts(new Date());
+  return `${year}.${month}.${day}`;
 }

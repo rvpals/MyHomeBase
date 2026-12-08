@@ -17,6 +17,7 @@ import { importExpenseCsv } from "./csv-import";
 import type { ExpenseRepository } from "./ports";
 import { isAutoImportConfigured, type ExpenseSettings } from "./settings";
 import type { CreditCardAccount } from "./types";
+import { localDateTimeParts } from "@/lib/shared/date";
 
 export interface AutoImportFileResult {
   /** The card sub-folder this file came from. */
@@ -60,11 +61,8 @@ export function accountNameFromFolderName(folderName: string): string {
 
 /** Local timestamp suffix, e.g. 20260802-140501. */
 function timestampSuffix(now: Date): string {
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return (
-    `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}` +
-    `-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`
-  );
+  const { year, month, day, hours, minutes, seconds } = localDateTimeParts(now);
+  return `${year}${month}${day}-${hours}${minutes}${seconds}`;
 }
 
 /**

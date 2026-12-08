@@ -48,7 +48,13 @@ src/
       <domain>.test.ts       # unit tests, colocated with the code they cover
     shared/                  # cross-cutting pure helpers (dates, money, result types:
                              #   action-result.ts = ActionResult + classifyError; see
-                             #   coding-guide.md → "Server actions: how a failure reaches…")
+                             #   coding-guide.md → "Server actions: how a failure reaches…";
+                             #   relative-path.ts = the traversal guard for a stored
+                             #   relative path; date.ts also has localDateTimeParts for
+                             #   custom stamps and isRealIsoDate for zod refines;
+                             #   file-root.ts = SERVER-ONLY node:fs helpers for a
+                             #   configured folder — resolveInsideRoot, the write-probe
+                             #   root check, the folder-picker listing)
     wiring.ts                # composition root: builds real deps and hands them to use-cases
 
   app/                       # PRESENTATION (web). Next.js App Router. Renders only.

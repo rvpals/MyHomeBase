@@ -1,5 +1,6 @@
 import { classifyFailure, isTransient } from "./log-tail";
 import type { FailurePageInput } from "./types";
+import { localDateTimeParts } from "@/lib/shared/date";
 
 /**
  * Escapes text for HTML.
@@ -22,11 +23,8 @@ function escapeHtml(text: string): string {
 
 /** A timestamp a human reads, in the server's own timezone — which is the NAS's. */
 function formatTimestamp(when: Date): string {
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return (
-    `${when.getFullYear()}-${pad(when.getMonth() + 1)}-${pad(when.getDate())} ` +
-    `${pad(when.getHours())}:${pad(when.getMinutes())}:${pad(when.getSeconds())}`
-  );
+  const { year, month, day, hours, minutes, seconds } = localDateTimeParts(when);
+  return `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
 }
 
 /**

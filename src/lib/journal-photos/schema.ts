@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isRealIsoDate } from "@/lib/shared/date";
 import { isSafeRelativePath } from "./paths";
 
 // The boundary schemas for the photo lookup. Every adapter (server action, image
@@ -14,10 +15,7 @@ import { isSafeRelativePath } from "./paths";
 export const photoDateSchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be YYYY-MM-DD.")
-  .refine((value) => {
-    const parsed = new Date(`${value}T00:00:00Z`);
-    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
-  }, "Not a real calendar date.");
+  .refine(isRealIsoDate, "Not a real calendar date.");
 
 /**
  * A path relative to the photo root, as it arrives from a browser.

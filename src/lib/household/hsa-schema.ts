@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isRealIsoDate } from "@/lib/shared/date";
 import { HSA_TYPES } from "./hsa-types";
 
 /**
@@ -71,15 +72,6 @@ export const hsaReceiptMetaSchema = z.object({
   fileName: z.string().trim().min(1, "The file has no name.").max(200, "That file name is too long."),
 });
 
-function isRealIsoDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const [year, month, day] = value.split("-").map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  // Round-tripping catches 2026-02-31, which `Date.UTC` would roll into March.
-  return (
-    date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
-  );
-}
 
 // Blank is reported separately from malformed: the editor's Date field now starts
 // empty (an HSA receipt is usually entered after the fact, so a pre-filled today is
