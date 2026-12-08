@@ -2,12 +2,7 @@
 // wired in `src/lib/wiring.ts`; the tests wire in the fakes from `test-fakes.ts`.
 
 import type { DecodedImage } from "@/lib/shared/image-upload";
-import type {
-  VideoComboGroup,
-  VideoComboGroupWriteData,
-  VideoComboWriteData,
-  VideoTaxonomyCombo,
-} from "./combos";
+import type { TaxonomyComboRepository } from "@/lib/taxonomy-combo-store/ports";
 import type { VideoPrefillTemplate, VideoPrefillTemplateWriteData } from "./prefill";
 import type { VideoFilterInput, VideoLanguage } from "./schema";
 import type {
@@ -59,7 +54,7 @@ export interface ScreenshotWriteData {
   sortOrder: number;
 }
 
-export interface VideoLibraryRepository {
+export interface VideoLibraryRepository extends TaxonomyComboRepository {
   /** The list, most recently touched first. An empty filter is everything. */
   listVideos(filter: VideoFilterInput): Video[];
   getVideoById(id: number): Video | undefined;
@@ -185,24 +180,9 @@ export interface VideoLibraryRepository {
   deletePrefillTemplate(id: number): void;
   setPrefillTemplateEnabled(id: number, isEnabled: boolean): VideoPrefillTemplate;
 
-  // --- Taxonomy combos and their groups (migration 0198). `deleteCategory` and
-  // `deleteTag` above also strip the name from every combo, in the same transaction.
-  /** By name, each with its group joined. */
-  listCombos(): VideoTaxonomyCombo[];
-  getComboById(id: number): VideoTaxonomyCombo | undefined;
-  /** NOCASE, matching the unique index. */
-  getComboByName(name: string): VideoTaxonomyCombo | undefined;
-  /** Inserts (no id) or replaces (id). An omitted `groupId` leaves the stored group. */
-  saveCombo(input: VideoComboWriteData): VideoTaxonomyCombo;
-  deleteCombo(id: number): void;
-  listComboGroups(): VideoComboGroup[];
-  getComboGroupById(id: number): VideoComboGroup | undefined;
-  getComboGroupByName(name: string): VideoComboGroup | undefined;
-  saveComboGroup(input: VideoComboGroupWriteData): VideoComboGroup;
-  /** Deletes the group and moves its combos to Ungrouped, in one transaction. */
-  deleteComboGroup(id: number): void;
-  getComboGroupIcon(id: number): DecodedImage | undefined;
-  setComboGroupIcon(id: number, image: DecodedImage | null): void;
+  // --- Taxonomy combos and their groups (migration 0198) come from
+  // `TaxonomyComboRepository` above. `deleteCategory` and `deleteTag` also strip the
+  // name from every combo, in the same transaction.
 }
 
 /** One level of the folder browser. Same shape as the Document Library's. */

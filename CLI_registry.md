@@ -1686,10 +1686,13 @@ Names are matched case-insensitively. Lists are **comma**-separated only (unlike
 An omitted list flag keeps the stored list; `--tags ""` clears it — a real value, since
 applying the combo then clears the video's tags. An omitted `--group` keeps the group.
 
-**Calls** — `listVideoCombos` / `getVideoComboByName` / `saveVideoCombo` /
-`deleteVideoCombo` / `searchVideoCombos` / `applyVideoCombo` / `describeVideoCombo` /
-`groupVideoCombos` and the `…VideoComboGroup…` use-cases, all from `@/lib/video-library`.
-Validation is the same `saveVideoComboSchema` the web action uses.
+**Calls** — the shared runner `runTaxonomyCombosCommand`
+(`src/cli/taxonomy-combos-command.ts`, also behind `documents-combos`) on
+`deps.videoLibraryRepo`, with the Video Library's `splitPrefillList`. It calls the shared
+use-cases in `@/lib/taxonomy-combo-store`, which `@/lib/video-library` re-exports as
+`listVideoCombos`, `saveVideoCombo` and the rest, plus the pure search, apply, describe
+and group rules in `@/lib/shared/taxonomy-combos`. Validation is the same
+`saveVideoComboSchema` the web action uses.
 
 **Exit** — 0; 1 on an unknown subcommand, a missing `--name`, a combo or group that
 doesn't exist, or a validation failure.
@@ -1739,11 +1742,13 @@ npm run cli -- documents-combos group-clear-icon --name "Finance"
 Lists are **comma**-separated only. An omitted list flag keeps the stored list;
 `--tags ""` clears it. An omitted `--group` keeps the group.
 
-**Calls** — `listDocumentCombos` / `getDocumentComboByName` / `saveDocumentCombo` /
-`deleteDocumentCombo` / `searchDocumentCombos` / `applyDocumentCombo` /
-`describeDocumentCombo` / `groupDocumentCombos` and the `…DocumentComboGroup…`
-use-cases, all from `@/lib/documents`. Validation is the same `saveDocumentComboSchema`
-the web action uses.
+**Calls** — the shared runner `runTaxonomyCombosCommand`
+(`src/cli/taxonomy-combos-command.ts`, also behind `video-library-combos`) on
+`deps.documentsRepo`, with the Document Library's `splitPrefillList`. It calls the shared
+use-cases in `@/lib/taxonomy-combo-store`, which `@/lib/documents` re-exports as
+`listDocumentCombos`, `saveDocumentCombo` and the rest, plus the pure search, apply,
+describe and group rules in `@/lib/shared/taxonomy-combos`. Validation is the same
+`saveDocumentComboSchema` the web action uses.
 
 **Exit** — 0; 1 on an unknown subcommand, a missing `--name`, a combo or group that
 doesn't exist, or a validation failure.

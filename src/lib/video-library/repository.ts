@@ -3,14 +3,13 @@
 
 import type Database from "better-sqlite3";
 import type { DecodedImage } from "@/lib/shared/image-upload";
-import {
-  parseStoredComboNames,
-  withoutComboName,
-  type VideoComboGroup,
-  type VideoComboGroupWriteData,
-  type VideoComboWriteData,
-  type VideoTaxonomyCombo,
-} from "./combos";
+import type {
+  TaxonomyCombo,
+  TaxonomyComboGroup,
+  TaxonomyComboGroupWriteData,
+  TaxonomyComboWriteData,
+} from "@/lib/shared/taxonomy-combos";
+import { SqliteTaxonomyComboStore } from "@/lib/taxonomy-combo-store/repository";
 import type {
   ScreenshotWriteData,
   VideoCreateData,
@@ -231,7 +230,13 @@ function likePattern(text: string): string {
 }
 
 export class SqliteVideoLibraryRepository implements VideoLibraryRepository {
-  constructor(private readonly db: Database.Database) {}
+  /** Combos and their groups (`vid_taxonomy_combo*`): same connection, so a
+   *  category/tag delete's transaction covers the strip below. */
+  private readonly combos: SqliteTaxonomyComboStore;
+
+  constructor(private readonly db: Database.Database) {
+    this.combos = new SqliteTaxonomyComboStore(db, "vid");
+  }
 
   // -------------------------------------------------------------------------
   // Videos
@@ -635,16 +640,7 @@ export class SqliteVideoLibraryRepository implements VideoLibraryRepository {
    * the delete's transaction. `column` is one of two literals, never caller input.
    */
   private stripNameFromCombos(column: "categories_json" | "tags_json", name: string): void {
-    const rows = this.db.prepare(`SELECT id, ${column} AS names FROM vid_taxonomy_combos`).all() as {
-      id: number;
-      names: string;
-    }[];
-    const update = this.db.prepare(`UPDATE vid_taxonomy_combos SET ${column} = ? WHERE id = ?`);
-    for (const row of rows) {
-      const before = parseStoredComboNames(row.names);
-      const after = withoutComboName(before, name);
-      if (after.length !== before.length) update.run(JSON.stringify(after), row.id);
-    }
+    this.combos.stripName(column === "categories_json" ? "categories" : "tags", name);
   }
 
   getCategoryIcon(name: string): DecodedImage | undefined {
@@ -1148,181 +1144,57 @@ export class SqliteVideoLibraryRepository implements VideoLibraryRepository {
   }
 
   // -------------------------------------------------------------------------
-  // Taxonomy combos and their groups (migration 0198)
+  // Taxonomy combos and their groups (migration 0198). The SQL is the shared
+  // store's (`@/lib/taxonomy-combo-store`), on this connection; these only delegate.
   // -------------------------------------------------------------------------
 
-  listCombos(): VideoTaxonomyCombo[] {
-    const rows = this.db.prepare(`${COMBO_SELECT} ORDER BY c.name COLLATE NOCASE ASC`).all() as ComboRow[];
-    return rows.map(toCombo);
+  listCombos(): TaxonomyCombo[] {
+    return this.combos.listCombos();
   }
 
-  getComboById(id: number): VideoTaxonomyCombo | undefined {
-    const row = this.db.prepare(`${COMBO_SELECT} WHERE c.id = ?`).get(id) as ComboRow | undefined;
-    return row ? toCombo(row) : undefined;
+  getComboById(id: number): TaxonomyCombo | undefined {
+    return this.combos.getComboById(id);
   }
 
-  getComboByName(name: string): VideoTaxonomyCombo | undefined {
-    const row = this.db.prepare(`${COMBO_SELECT} WHERE c.name = ? COLLATE NOCASE`).get(name) as ComboRow | undefined;
-    return row ? toCombo(row) : undefined;
+  getComboByName(name: string): TaxonomyCombo | undefined {
+    return this.combos.getComboByName(name);
   }
 
-  saveCombo(input: VideoComboWriteData): VideoTaxonomyCombo {
-    const values = {
-      name: input.name,
-      description: input.description,
-      categoriesJson: JSON.stringify(input.categories),
-      tagsJson: JSON.stringify(input.tags),
-    };
-    if (input.id !== undefined) {
-      // An omitted groupId leaves the stored group alone (see the schema).
-      const setGroup = input.groupId !== undefined;
-      this.db
-        .prepare(
-          `UPDATE vid_taxonomy_combos
-              SET name = @name, description = @description,
-                  categories_json = @categoriesJson, tags_json = @tagsJson
-                  ${setGroup ? ", group_id = @groupId" : ""}
-            WHERE id = @id`,
-        )
-        .run(setGroup ? { ...values, groupId: input.groupId ?? null, id: input.id } : { ...values, id: input.id });
-      const updated = this.getComboById(input.id);
-      if (!updated) throw new Error(`Combo ${input.id} no longer exists.`);
-      return updated;
-    }
-    const result = this.db
-      .prepare(
-        `INSERT INTO vid_taxonomy_combos (name, description, categories_json, tags_json, group_id)
-         VALUES (@name, @description, @categoriesJson, @tagsJson, @groupId)`,
-      )
-      .run({ ...values, groupId: input.groupId ?? null });
-    return this.getComboById(Number(result.lastInsertRowid))!;
+  saveCombo(input: TaxonomyComboWriteData): TaxonomyCombo {
+    return this.combos.saveCombo(input);
   }
 
   deleteCombo(id: number): void {
-    this.db.prepare(`DELETE FROM vid_taxonomy_combos WHERE id = ?`).run(id);
+    this.combos.deleteCombo(id);
   }
 
-  listComboGroups(): VideoComboGroup[] {
-    const rows = this.db
-      .prepare(`${COMBO_GROUP_SELECT} ORDER BY name COLLATE NOCASE ASC`)
-      .all() as ComboGroupRow[];
-    return rows.map(toComboGroup);
+  listComboGroups(): TaxonomyComboGroup[] {
+    return this.combos.listComboGroups();
   }
 
-  getComboGroupById(id: number): VideoComboGroup | undefined {
-    const row = this.db.prepare(`${COMBO_GROUP_SELECT} WHERE id = ?`).get(id) as ComboGroupRow | undefined;
-    return row ? toComboGroup(row) : undefined;
+  getComboGroupById(id: number): TaxonomyComboGroup | undefined {
+    return this.combos.getComboGroupById(id);
   }
 
-  getComboGroupByName(name: string): VideoComboGroup | undefined {
-    const row = this.db.prepare(`${COMBO_GROUP_SELECT} WHERE name = ? COLLATE NOCASE`).get(name) as
-      | ComboGroupRow
-      | undefined;
-    return row ? toComboGroup(row) : undefined;
+  getComboGroupByName(name: string): TaxonomyComboGroup | undefined {
+    return this.combos.getComboGroupByName(name);
   }
 
-  saveComboGroup(input: VideoComboGroupWriteData): VideoComboGroup {
-    if (input.id !== undefined) {
-      this.db
-        .prepare(`UPDATE vid_taxonomy_combo_groups SET name = @name, description = @description WHERE id = @id`)
-        .run({ name: input.name, description: input.description, id: input.id });
-      const updated = this.getComboGroupById(input.id);
-      if (!updated) throw new Error(`Group ${input.id} no longer exists.`);
-      return updated;
-    }
-    const result = this.db
-      .prepare(`INSERT INTO vid_taxonomy_combo_groups (name, description) VALUES (@name, @description)`)
-      .run({ name: input.name, description: input.description });
-    return this.getComboGroupById(Number(result.lastInsertRowid))!;
+  saveComboGroup(input: TaxonomyComboGroupWriteData): TaxonomyComboGroup {
+    return this.combos.saveComboGroup(input);
   }
 
   deleteComboGroup(id: number): void {
-    this.db.transaction(() => {
-      this.db.prepare(`UPDATE vid_taxonomy_combos SET group_id = NULL WHERE group_id = ?`).run(id);
-      this.db.prepare(`DELETE FROM vid_taxonomy_combo_groups WHERE id = ?`).run(id);
-    })();
+    this.combos.deleteComboGroup(id);
   }
 
   getComboGroupIcon(id: number): DecodedImage | undefined {
-    const row = this.db
-      .prepare(`SELECT icon_image, icon_image_mime_type FROM vid_taxonomy_combo_groups WHERE id = ?`)
-      .get(id) as { icon_image: Buffer | null; icon_image_mime_type: string | null } | undefined;
-    if (!row?.icon_image || !row.icon_image_mime_type) return undefined;
-    return { data: row.icon_image, mimeType: row.icon_image_mime_type };
+    return this.combos.getComboGroupIcon(id);
   }
 
   setComboGroupIcon(id: number, image: DecodedImage | null): void {
-    this.db
-      .prepare(`UPDATE vid_taxonomy_combo_groups SET icon_image = @data, icon_image_mime_type = @mimeType WHERE id = @id`)
-      .run({ id, data: image?.data ?? null, mimeType: image?.mimeType ?? null });
+    this.combos.setComboGroupIcon(id, image);
   }
-}
-
-// Spelled out, no SELECT *: the group's icon bytes are never read by a list. A group_id
-// naming a group that no longer exists reads as Ungrouped.
-const COMBO_SELECT = `SELECT c.id, c.name, c.description, c.categories_json, c.tags_json,
-       c.created_at, c.updated_at,
-       g.id AS group_id, g.name AS group_name,
-       g.icon_image_mime_type AS group_icon_mime_type, g.updated_at AS group_updated_at
-  FROM vid_taxonomy_combos c
-  LEFT JOIN vid_taxonomy_combo_groups g ON g.id = c.group_id`;
-
-const COMBO_GROUP_SELECT = `SELECT id, name, description, icon_image_mime_type, created_at, updated_at
-  FROM vid_taxonomy_combo_groups`;
-
-interface ComboRow {
-  id: number;
-  name: string;
-  description: string;
-  categories_json: string;
-  tags_json: string;
-  created_at: string;
-  updated_at: string;
-  group_id: number | null;
-  group_name: string | null;
-  group_icon_mime_type: string | null;
-  group_updated_at: string | null;
-}
-
-interface ComboGroupRow {
-  id: number;
-  name: string;
-  description: string;
-  icon_image_mime_type: string | null;
-  created_at: string;
-  updated_at: string;
-}
-
-function toCombo(row: ComboRow): VideoTaxonomyCombo {
-  return {
-    id: row.id,
-    name: row.name,
-    description: row.description,
-    categories: parseStoredComboNames(row.categories_json),
-    tags: parseStoredComboNames(row.tags_json),
-    group:
-      row.group_id !== null && row.group_name !== null
-        ? {
-            id: row.group_id,
-            name: row.group_name,
-            iconMimeType: row.group_icon_mime_type ?? undefined,
-            updatedAt: row.group_updated_at ?? "",
-          }
-        : null,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  };
-}
-
-function toComboGroup(row: ComboGroupRow): VideoComboGroup {
-  return {
-    id: row.id,
-    name: row.name,
-    description: row.description,
-    iconMimeType: row.icon_image_mime_type ?? undefined,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  };
 }
 
 interface AlbumRow {

@@ -1,10 +1,5 @@
 import type { DecodedImage } from "@/lib/shared/image-upload";
-import type {
-  DocumentComboGroup,
-  DocumentComboGroupWriteData,
-  DocumentComboWriteData,
-  DocumentTaxonomyCombo,
-} from "./combos";
+import type { TaxonomyComboRepository } from "@/lib/taxonomy-combo-store/ports";
 import type { DocumentFilterInput, DocumentPrefillTemplateWriteData } from "./schema";
 import type {
   AttachmentText,
@@ -69,7 +64,7 @@ export type BulkTaxonomyMode = "add" | "remove" | "replace";
 
 // The use-cases depend on THIS interface, not on a concrete database. That is what
 // lets the web app, the CLI, and tests each supply their own.
-export interface DocumentsRepository {
+export interface DocumentsRepository extends TaxonomyComboRepository {
   // Documents
   /**
    * The list, most recently touched first, as summaries — never attachment rows.
@@ -265,22 +260,7 @@ export interface DocumentsRepository {
   deletePrefillTemplate(id: number): void;
   setPrefillTemplateEnabled(id: number, isEnabled: boolean): DocumentPrefillTemplate;
 
-  // Taxonomy combos and their groups (migration 0199). `deleteCategory` and `deleteTag`
-  // above also strip the name from every combo, in the same transaction.
-  /** By name, each with its group joined. */
-  listCombos(): DocumentTaxonomyCombo[];
-  getComboById(id: number): DocumentTaxonomyCombo | undefined;
-  /** NOCASE, matching the unique index. */
-  getComboByName(name: string): DocumentTaxonomyCombo | undefined;
-  /** Inserts (no id) or replaces (id). An omitted `groupId` leaves the stored group. */
-  saveCombo(input: DocumentComboWriteData): DocumentTaxonomyCombo;
-  deleteCombo(id: number): void;
-  listComboGroups(): DocumentComboGroup[];
-  getComboGroupById(id: number): DocumentComboGroup | undefined;
-  getComboGroupByName(name: string): DocumentComboGroup | undefined;
-  saveComboGroup(input: DocumentComboGroupWriteData): DocumentComboGroup;
-  /** Deletes the group and moves its combos to Ungrouped, in one transaction. */
-  deleteComboGroup(id: number): void;
-  getComboGroupIcon(id: number): DecodedImage | undefined;
-  setComboGroupIcon(id: number, image: DecodedImage | null): void;
+  // Taxonomy combos and their groups (migration 0199) come from `TaxonomyComboRepository`
+  // above. `deleteCategory` and `deleteTag` also strip the name from every combo, in the
+  // same transaction.
 }
