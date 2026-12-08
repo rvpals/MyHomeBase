@@ -48,6 +48,7 @@ import {
   saveNamedMappingAction,
   type StockImportType,
 } from "./csv-import-actions";
+import { readFileAsText } from "@/components/read-file";
 
 const INPUT_CLASS =
   "rounded-md border border-line bg-paper px-3 py-1.5 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass";
@@ -104,15 +105,6 @@ const FIELDS_BY_TYPE: Record<StockImportType, readonly { value: string; label: s
 export interface ImportAccountOption {
   id: number;
   name: string;
-}
-
-function readFileAsText(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result ?? ""));
-    reader.onerror = () => reject(reader.error ?? new Error("Failed to read the file."));
-    reader.readAsText(file);
-  });
 }
 
 /**
@@ -274,7 +266,7 @@ export function StockImportView({ accounts }: { accounts: ImportAccountOption[] 
   }
 
   async function handleFile(file: File) {
-    const text = await readFileAsText(file);
+    const text = await readFileAsText(file, { message: "Failed to read the file." });
     await loadPreview(importType, text, file.name);
   }
 

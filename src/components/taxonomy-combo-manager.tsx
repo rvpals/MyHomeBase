@@ -34,6 +34,7 @@ import {
   type TaxonomyComboGroup,
   type TaxonomyComboGroupRef,
 } from "@/lib/shared/taxonomy-combos";
+import { readFileAsBase64 } from "@/components/read-file";
 
 /** What every action hands back. `error` is a sentence to show. */
 export interface ComboActionResult {
@@ -82,19 +83,6 @@ const ROW_EDIT_CLASS =
   "rounded-md p-1 text-brass-dark transition-colors hover:bg-brass-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass";
 const ROW_DELETE_CLASS =
   "rounded-md p-1 text-red-400 transition-colors hover:bg-red-400/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500";
-
-/** Reads a File as bare base64 (no data-URL prefix), which the icon action wants. */
-function readFileAsBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = String(reader.result ?? "");
-      resolve(result.slice(result.indexOf(",") + 1));
-    };
-    reader.onerror = () => reject(reader.error ?? new Error("Failed to read the image."));
-    reader.readAsDataURL(file);
-  });
-}
 
 // --- The group editor --------------------------------------------------------
 

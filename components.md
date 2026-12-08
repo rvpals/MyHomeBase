@@ -126,6 +126,7 @@ belongs in `src/components/` as usual.
 | [`PersonHeadshot`](#personheadshot) | A **journal person's** headshot, or a two-initials circle | [src/components/person-headshot.tsx](src/components/person-headshot.tsx) | no |
 | [`TickerLogo`](#tickerlogo) | A stock/ETF logo, or a monogram fallback | [src/components/ticker-logo.tsx](src/components/ticker-logo.tsx) | yes |
 | [`FileDropzone`](#filedropzone) | Drag-and-drop file picker — **one** file | [src/components/file-dropzone.tsx](src/components/file-dropzone.tsx) | yes |
+| [`readFileAsText` / `readFileAsBase64`](#readfileastext--readfileasbase64) | **Read a picked `File`** as text or bare base64, for a server action | [src/components/read-file.ts](src/components/read-file.ts) | yes |
 | [`StepsCard`](#stepscard) | **Numbered how-to** — steps the reader does elsewhere, then returns | [src/components/steps-card.tsx](src/components/steps-card.tsx) | no |
 | [`MultiFileDropzone`](#multifiledropzone) | **Several files at once** — drop zone plus the chosen list, each removable | [src/components/multi-file-dropzone.tsx](src/components/multi-file-dropzone.tsx) | yes |
 | [`FileUploaderZone`](#fileuploaderzone) | **An attachment editor** — the files a record already holds, above a dropzone for new ones | [src/components/file-uploader-zone.tsx](src/components/file-uploader-zone.tsx) | yes |
@@ -3957,8 +3958,36 @@ Drag-and-drop file picker with a click-to-browse fallback.
 [csv-analytics-view.tsx](src/app/(protected)/modules/[slug]/csv-analytics-view.tsx),
 MyJournal import [journal-import-view.tsx](src/app/(protected)/modules/[slug]/journal-import-view.tsx).
 
-**Notes:** hands you a raw `File` and never reads it — the caller decides how
-(`FileReader.readAsText`, upload, etc.).
+**Notes:** hands you a raw `File` and never reads it. The caller decides how; usually
+[`readFileAsText` / `readFileAsBase64`](#readfileastext--readfileasbase64).
+
+---
+
+## readFileAsText / readFileAsBase64
+
+**Read a picked `File` in the browser**, for a server action that can't take a `File`.
+
+- **Source:** [src/components/read-file.ts](src/components/read-file.ts)
+- **Client-only:** `FileReader` doesn't exist in Node, so this isn't in `src/lib/` and has
+  no unit test.
+
+```ts
+const text = await readFileAsText(file);                 // a CSV import
+const base64Data = await readFileAsBase64(file);         // an icon or picture upload, no data-URL prefix
+await readFileAsText(file, { message: `Could not read ${file.name}.`, preferReaderError: false });
+```
+
+| Option | Default | Notes |
+| --- | --- | --- |
+| `message` | `"Failed to read file."` / `"Failed to read the image."` | The sentence a failed read rejects with. |
+| `preferReaderError` | `true` | Reject with the browser's own `reader.error` when there is one. With `false`, always reject with `message`. |
+
+Seventeen screens carried their own copy until 2026-12-08. **Don't write another
+`new FileReader()`.** The one deliberate exception is `household-recipes-view.tsx`, which
+reports through callbacks and keeps the data URL.
+
+**Never pass it straight to `map`** (`files.map(readFileAsText)`): `map` hands the index
+over as the options argument. Write `files.map((file) => readFileAsText(file))`.
 
 ---
 

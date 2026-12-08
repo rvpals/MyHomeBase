@@ -13,27 +13,6 @@ import type {
 type TaxonomyKind = "category" | "tag";
 
 /**
- * Reads a File as bare base64 (no data-URL prefix), which the icon actions want.
- *
- * Lives here rather than in each view because two My Journal screens now upload
- * an icon — Meta Data's category/tag editor and Configuration's template editor —
- * and a second private copy inside this module would be a copy that can drift.
- * (Seven other modules still carry their own; this is not an attempt to unify
- * those, which would be a change nobody asked for.)
- */
-export function readImageFileAsBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = String(reader.result ?? "");
-      resolve(result.slice(result.indexOf(",") + 1));
-    };
-    reader.onerror = () => reject(reader.error ?? new Error("Failed to read the image."));
-    reader.readAsDataURL(file);
-  });
-}
-
-/**
  * Shrinks a picked photo to fit `maxEdge` pixels on its longer side and re-encodes
  * it as JPEG, returning bare base64 — the person headshot upload (migration 0189).
  *

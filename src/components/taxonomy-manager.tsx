@@ -6,6 +6,7 @@ import { Button } from "./button";
 import { FileDropzone } from "./file-dropzone";
 import { TaxonomyIcon, type TaxonomyIconSize } from "./taxonomy-icon";
 import { notifyResult } from "./toast-notify";
+import { readFileAsBase64 } from "@/components/read-file";
 
 // One managed list of names — a module's categories, or its tags — with Add, Delete,
 // and optionally Rename, a per-row icon, and how many records use each name.
@@ -85,19 +86,6 @@ const EMPTY_ICON_SIZES: Record<TaxonomyIconSize, string> = {
   md: "h-8 w-8",
   lg: "h-10 w-10",
 };
-
-/** Reads a File as bare base64 (no data-URL prefix), which the icon actions want. */
-function readFileAsBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = String(reader.result ?? "");
-      resolve(result.slice(result.indexOf(",") + 1));
-    };
-    reader.onerror = () => reject(reader.error ?? new Error("Failed to read the image."));
-    reader.readAsDataURL(file);
-  });
-}
 
 export function TaxonomyManager<T extends TaxonomyManagerItem>({
   items,

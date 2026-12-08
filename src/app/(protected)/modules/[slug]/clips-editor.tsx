@@ -41,6 +41,7 @@ import {
   saveClipItemsAction,
   updateClipAction,
 } from "./clips-actions";
+import { readFileAsBase64 } from "@/components/read-file";
 
 /** The pad's palette, from the library's ink keys. Labels are for the swatches' names. */
 const INK_LABELS: Record<ClipDrawingInk, string> = {
@@ -169,7 +170,7 @@ export function ClipsEditor({
 
     const urls: string[] = [];
     for (const file of files) {
-      const base64Data = await fileToBase64(file);
+      const base64Data = await readFileAsBase64(file, { message: "That image could not be read.", preferReaderError: false });
       const result = await addClipImageAction(targetId, { mimeType: file.type as never, base64Data });
       // A refused image is reported and skipped rather than failing the whole
       // paste: the text alongside it is usually the part worth keeping.
@@ -587,20 +588,3 @@ function NewItemRow({
   );
 }
 
-/**
- * A pasted file as base64, without the `data:…;base64,` prefix.
- *
- * `FileReader` rather than `arrayBuffer()` + manual encoding: the latter needs a
- * byte-to-binary-string loop that blows the call stack on a multi-megabyte image.
- */
-function fileToBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error("That image could not be read."));
-    reader.onload = () => {
-      const result = String(reader.result);
-      resolve(result.slice(result.indexOf(",") + 1));
-    };
-    reader.readAsDataURL(file);
-  });
-}

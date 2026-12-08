@@ -96,8 +96,8 @@ import {
   journalComboGroupIconUrl,
   journalEntriesFilterHref,
   journalTaxonomyIconUrl,
-  readImageFileAsBase64,
 } from "./journal-shared";
+import { readFileAsBase64 } from "@/components/read-file";
 import {
   clearTaxonomyComboGroupIconAction,
   deleteTaxonomyComboAction,
@@ -236,7 +236,7 @@ function EditTaxonomyModal({
     }
     setIsBusy(true);
     try {
-      const base64Data = await readImageFileAsBase64(file);
+      const base64Data = await readFileAsBase64(file);
       const result = await saveIconAction(item.name, file.type, base64Data);
       if (!result.ok) setError(result.error);
       else router.refresh();

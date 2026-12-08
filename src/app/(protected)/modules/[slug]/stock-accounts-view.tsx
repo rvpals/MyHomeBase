@@ -27,6 +27,7 @@ import {
   type AccountFormInput,
   type PerformanceRecordFormInput,
 } from "./investment-accounts-actions";
+import { readFileAsBase64 } from "@/components/read-file";
 
 export interface AccountEntry {
   account: InvestmentAccount;
@@ -35,19 +36,6 @@ export interface AccountEntry {
 
 const EMPTY_ACCOUNT_FORM: AccountFormInput = { name: "", description: "", initialValue: "" };
 const EMPTY_RECORD_FORM: PerformanceRecordFormInput = { recordDate: "", totalValue: "", note: "" };
-
-/** Reads a File as bare base64 (no data-URL prefix), which is what the action wants. */
-function readFileAsBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = String(reader.result ?? "");
-      resolve(result.slice(result.indexOf(",") + 1));
-    };
-    reader.onerror = () => reject(reader.error ?? new Error("Failed to read the image."));
-    reader.readAsDataURL(file);
-  });
-}
 
 /**
  * The account's icon, or its initial in a tile when it has none. `updatedAt` is

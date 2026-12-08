@@ -46,6 +46,7 @@ import {
   saveChartPresetAction,
   updateCsvAnalyticsEntryAction,
 } from "./csv-analytics-actions";
+import { readFileAsText } from "@/components/read-file";
 
 const NUMERIC_COLUMN_TYPES: CsvColumnType[] = ["integer", "real", "boolean"];
 const CHART_TYPES: ChartType[] = ["line", "bar", "scatter", "area"];
@@ -1126,15 +1127,6 @@ function ChartBuilder({ entry }: { entry: CsvAnalyticEntry }) {
 
 const COLUMN_TYPE_OPTIONS: CsvColumnType[] = ["text", "integer", "real", "date", "datetime", "boolean"];
 const INGEST_MODES: IngestMode[] = ["append", "truncate", "overwrite"];
-
-function readFileAsText(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result ?? ""));
-    reader.onerror = () => reject(reader.error ?? new Error("Failed to read file."));
-    reader.readAsText(file);
-  });
-}
 
 function EntryForm({ entry, onDone }: { entry?: CsvAnalyticEntry; onDone: () => void }) {
   const [name, setName] = useState(entry?.name ?? "");

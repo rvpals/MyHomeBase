@@ -27,6 +27,7 @@ import { Progress3D } from "@/components/progress-3d";
 import type { ExamSummary, GradedScan } from "@/lib/exam";
 import { gradeScanAction } from "./exam-actions";
 import { headerHeight, qrTop } from "./exam-answer-sheet";
+import { readFileAsBase64 } from "@/components/read-file";
 
 /** Image types a scanner or phone produces. */
 const ACCEPTED = "image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp";
@@ -136,7 +137,7 @@ export function ExamGraderView({
     const collected: ResultRow[] = [];
     for (const [index, file] of files.entries()) {
       try {
-        const base64 = await fileToBase64(file);
+        const base64 = await readFileAsBase64(file, { message: "Could not read the file." });
         const result = await gradeScanAction(
           exam.id,
           file.name,
@@ -577,16 +578,3 @@ function ScanViewIcon() {
   );
 }
 
-/** A File to base64, since a server action cannot take a File. */
-function fileToBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(reader.error ?? new Error("Could not read the file."));
-    reader.onload = () => {
-      const result = String(reader.result);
-      // A data URL: strip the "data:image/png;base64," prefix.
-      resolve(result.slice(result.indexOf(",") + 1));
-    };
-    reader.readAsDataURL(file);
-  });
-}

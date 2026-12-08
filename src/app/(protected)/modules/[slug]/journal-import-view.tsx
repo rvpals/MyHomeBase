@@ -26,6 +26,7 @@ import {
   saveJournalMappingAction,
   updateJournalMappingAction,
 } from "./journal-import-actions";
+import { readFileAsText } from "@/components/read-file";
 
 // Shared form-input styling from design.md.
 const INPUT_CLASS =
@@ -43,15 +44,6 @@ const DELIMITER_CHOICES = [
 // The field list lives in the journal lib so this control and the importer can't
 // disagree about which fields are list-valued.
 const LIST_FIELDS = new Set<string>(JOURNAL_LIST_FIELDS);
-
-function readFileAsText(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result ?? ""));
-    reader.onerror = () => reject(reader.error ?? new Error("Failed to read file."));
-    reader.readAsText(file);
-  });
-}
 
 export interface JournalImportViewProps {
   namedMappings: NamedMapping[];

@@ -162,6 +162,13 @@ None of these needs a migration, a `DEFAULT_MODULES` change, an icon slot or a n
 - **Priority: High.**
 
 #### H4. Reuse the existing guards: drop the private `requireAdmin`/`requireUser` copies
+- **Status (2026-12-08): approved and written.**
+  - **Security fix:** `resetAdminSettingsAction` had no guard at all and now opens with `requireAdmin()`.
+  - All seven private guard copies are gone; their files import the shared guards from `require-access.ts`.
+  - The photo-archive helpers now return the guard's real refusal instead of "Not signed in.".
+  - The six preference actions authorise on their first line.
+  - About 20 module actions reuse the user their guard returned, rather than reading the session again. Their unreachable "sign in" branches are removed.
+  - A TypeScript-parser sweep over all 101 action files shows every export authorises first. The exceptions are the deliberate ones: login, the toolbar reset that delegates, and the about actions.
 - **Evidence:** `require-access.ts`'s header says the admin files "now share this one". They don't:
   - `P/admin/actions.ts:331`: private `requireAdmin`, 31 calls, no import of `require-access`.
   - `P/admin/background-tasks/actions.ts:59`: private `requireAdmin`.
@@ -178,6 +185,11 @@ None of these needs a migration, a `DEFAULT_MODULES` change, an icon slot or a n
 - **Priority: High.** This is policy compliance, not cosmetics.
 
 #### H5. Enhance the admin `LocationPickerField` with action props, and delete the journal fork (fixes an auth bug)
+- **Status (2026-12-08): approved and written.**
+  - The field moved to `src/components/location-picker-field.tsx`, with required `searchPlaces` and `reverseGeocode` props. It imports no actions.
+  - Admin → Locations passes the admin actions. Every Journal caller passes the Journal's, which fixes **B2**: the bulk-edit dialogs are open to any Journal user.
+  - `journal-location-field.tsx` is deleted.
+  - Registered in `components.md`.
 - **Evidence:**
   - `M/journal-location-field.tsx` (180 lines) is an older copy of `P/admin/locations/location-field.tsx` (228 lines).
   - Journal's `M/journal-entries-bulk-edit.tsx:31` and `M/journal-entries-bulk-overwrite.tsx:43` import the **admin** copy.
@@ -199,6 +211,12 @@ None of these needs a migration, a `DEFAULT_MODULES` change, an icon slot or a n
 - **Priority: High.**
 
 #### H6. Create `src/components/read-file.ts`: `readFileAsBase64`, `readFileAsText`
+- **Status (2026-12-08): approved and written.**
+  - 17 copies replaced: 10 base64, including `journal-shared`'s exported one, and 7 text.
+  - Each failure message is preserved through `{ message, preferReaderError }`.
+  - CSV multi-import's `files.map(readFileAsText)` became an arrow, because `map` would have passed the index as the options argument.
+  - `household-recipes-view` is left alone on purpose.
+  - Registered in `components.md`.
 - **Evidence:**
   - Base64 reader, 9 copies:
     - `P/admin/locations/metadata/view.tsx:50`
@@ -323,6 +341,7 @@ None of these needs a migration, a `DEFAULT_MODULES` change, an icon slot or a n
 | B15 | `lib/camera-roll/paths.ts:13-30` | `startsWith("..")` wrongly rejects a child folder named `..foo`. |
 
 ### Auth/policy (for your review)
+- **FIXED 2026-12-08:** `P/admin/actions.ts` `resetAdminSettingsAction` was **unguarded**. It reset every module and setting, and anyone who could POST to it could call it. The first sweep missed it; a parser-based sweep found it. It now opens with `requireAdmin()`.
 - **22 binary/icon routes check only for a session, not a module grant.** Examples: journal category/tag/combo/prefill icons, expense, stocks, household recipe pictures, attendance. That contradicts the audit note in `route-access.ts`. Some may be intentionally session-only (nav icons); each needs a call.
 - **Documents routes return 404 for "no grant"**, where `route-access` returns 403.
 - **Guards not on the first line:**

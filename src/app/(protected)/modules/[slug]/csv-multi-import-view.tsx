@@ -11,6 +11,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/button";
 import { MultiFileDropzone } from "@/components/multi-file-dropzone";
 import { useIsCompact } from "@/components/viewport-context";
+import { readFileAsText } from "@/components/read-file";
 import { MAX_SOURCE_LABEL_COLUMNS, type CsvAnalyticEntry, type MultiFileImportPlan } from "@/lib/csv-analytics";
 import {
   appendPooledFilesAction,
@@ -26,15 +27,6 @@ interface ConfiguredFile {
   fileName: string;
   fileText: string;
   labelValues: Record<string, string>;
-}
-
-function readFileAsText(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result ?? ""));
-    reader.onerror = () => reject(new Error(`Could not read ${file.name}.`));
-    reader.readAsText(file);
-  });
 }
 
 export function CsvMultiImportView({ entries }: { entries: CsvAnalyticEntry[] }) {
@@ -80,7 +72,13 @@ export function CsvMultiImportView({ entries }: { entries: CsvAnalyticEntry[] })
     setIsBusy(true);
     setError(undefined);
     try {
-      const texts = await Promise.all(files.map(readFileAsText));
+      // An arrow, not `files.map(readFileAsText)`: map would hand the index over as
+      // the options argument. The file's own name in the error, as this screen had it.
+      const texts = await Promise.all(
+        files.map((file) =>
+          readFileAsText(file, { message: `Could not read ${file.name}.`, preferReaderError: false }),
+        ),
+      );
       const next = files.map((file, index) => ({
         fileName: file.name,
         fileText: texts[index],

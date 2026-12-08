@@ -53,6 +53,7 @@ import { NewPartsPanel, VideoPartsPanel } from "./video-library-parts-panel";
 import { VideoBookmarkList } from "./video-library-bookmark-list";
 import { VideoPersonalPanel } from "./video-library-personal-panel";
 import { videoComboGroupIconUrl, videoLibraryEditHref, videoLibrarySectionHref } from "./video-library-sections";
+import { readFileAsBase64 } from "@/components/read-file";
 
 // The Video Library's form, in two modes:
 //
@@ -100,19 +101,6 @@ function grabVideoFrame(element: HTMLVideoElement | null): ImageUploadInput | { 
 /** A picture held in the browser until the video is filed, as a data URL for its preview. */
 function previewUrlOf(image: ImageUploadInput): string {
   return `data:${image.mimeType};base64,${image.base64Data}`;
-}
-
-/** Reads a File as bare base64 (no data-URL prefix), which the actions want. */
-function readFileAsBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = String(reader.result ?? "");
-      resolve(result.slice(result.indexOf(",") + 1));
-    };
-    reader.onerror = () => reject(reader.error ?? new Error("Failed to read the image."));
-    reader.readAsDataURL(file);
-  });
 }
 
 export function VideoLibraryEditorView({

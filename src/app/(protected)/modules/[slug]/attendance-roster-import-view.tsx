@@ -24,6 +24,7 @@ import {
   saveRosterMappingAction,
   updateRosterMappingAction,
 } from "./attendance-import-actions";
+import { readFileAsText } from "@/components/read-file";
 
 // Shared form-input styling from design.md.
 const INPUT_CLASS =
@@ -35,15 +36,6 @@ const SMALL_INPUT_CLASS =
 // every imported student with the same note ("Fall 2026") without the file
 // carrying a column for it.
 const CONSTANT_VALUE_FIELDS = new Set(["note"]);
-
-function readFileAsText(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result ?? ""));
-    reader.onerror = () => reject(reader.error ?? new Error("Failed to read file."));
-    reader.readAsText(file);
-  });
-}
 
 /**
  * A class name guessed from the file name: `ACC212section1.csv` -> `ACC212

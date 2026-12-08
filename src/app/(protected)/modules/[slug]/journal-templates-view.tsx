@@ -34,7 +34,8 @@ import {
   savePrefillTemplateIconAction,
   setPrefillTemplateEnabledAction,
 } from "./journal-prefill-actions";
-import { journalPrefillTemplateIconUrl, readImageFileAsBase64 } from "./journal-shared";
+import { journalPrefillTemplateIconUrl } from "./journal-shared";
+import { readFileAsBase64 } from "@/components/read-file";
 
 const INPUT_CLASS =
   "w-full rounded-md border border-line bg-paper px-3 py-1.5 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass";
@@ -260,7 +261,7 @@ function PrefillTemplateEditor({
       // says so rather than claiming the whole thing worked or pretending the
       // template wasn't written.
       if (iconFile && result.template) {
-        const base64Data = await readImageFileAsBase64(iconFile);
+        const base64Data = await readFileAsBase64(iconFile);
         const iconResult = await savePrefillTemplateIconAction(
           result.template.id,
           iconFile.type,

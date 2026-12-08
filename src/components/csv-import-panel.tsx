@@ -32,6 +32,7 @@ import type {
   ImportSummary,
   NamedMapping,
 } from "@/lib/csv-import";
+import { readFileAsText } from "@/components/read-file";
 
 /** Shared form-input styling from design.md. Copied, not invented. */
 const INPUT_CLASS =
@@ -204,15 +205,6 @@ export interface CsvImportPanelProps {
   dropzoneLabel?: string;
   /** Rendered above the dropzone — a module's own notes about its file format. */
   children?: ReactNode;
-}
-
-function readFileAsText(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result ?? ""));
-    reader.onerror = () => reject(reader.error ?? new Error("Failed to read file."));
-    reader.readAsText(file);
-  });
 }
 
 export function CsvImportPanel({

@@ -50,6 +50,7 @@ import {
   formatCents,
   vendorIconUrl,
 } from "./expense-shared";
+import { readFileAsBase64 } from "@/components/read-file";
 
 const INPUT_CLASS =
   "w-full rounded-md border border-line bg-paper px-3 py-1.5 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass";
@@ -99,19 +100,6 @@ function RowLink({
       {children}
     </Link>
   );
-}
-
-/** Reads a File as bare base64 (no data-URL prefix), which is what the action wants. */
-function readFileAsBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = String(reader.result ?? "");
-      resolve(result.slice(result.indexOf(",") + 1));
-    };
-    reader.onerror = () => reject(reader.error ?? new Error("Failed to read the image."));
-    reader.readAsDataURL(file);
-  });
 }
 
 /** Upload / replace / remove the small image that distinguishes this card. */
