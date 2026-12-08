@@ -41,9 +41,10 @@ pattern instead of inventing one.
 
 ## The route-local entries (⚑)
 
-Every component below lives in `src/components/` and obeys the rules above — **except** two,
-both marked ⚑ in the index: [`JournalEntriesGrid`](#journalentriesgrid) and
-[`JournalEntryFullViewer`](#journalentryfullviewer).
+Every component below lives in `src/components/` and obeys the rules above — **except** three,
+all marked ⚑ in the index: [`JournalEntriesGrid`](#journalentriesgrid),
+[`JournalEntryFullViewer`](#journalentryfullviewer) and [`ModuleShell`](#moduleshell). The
+last is route-local because it is a server component reading `cookies()` and `deps`.
 
 They are listed here anyway because this file is what a session reads before building UI,
 and the thing they prevent — another hand-written copy of "a grid of journal entries" or
@@ -97,6 +98,7 @@ belongs in `src/components/` as usual.
 | [`MasonryBoard`](#masonryboard) | **A card board** — variable-height cards dealt into balanced columns | [src/components/masonry-board.tsx](src/components/masonry-board.tsx) | yes |
 | [`ModuleCarousel`](#modulecarousel) | The home screen's module picker (grid on desktop, coverflow on phones) | [src/components/module-carousel.tsx](src/components/module-carousel.tsx) | yes |
 | [`TwoTierShell`](#twotiershell) | **The navigation shell** — tree on desktop, two-tier bar on compact, plus header | [src/components/two-tier-shell.tsx](src/components/two-tier-shell.tsx) | yes |
+| [`ModuleShell`](#moduleshell) ⚑ | **Every module's chrome**: `TwoTierShell` filled in from the reader, the tree and the module's texture. A module's `*-shell.tsx` is a thin wrapper. **Route-local** | [module-shell.tsx](<src/app/(protected)/module-shell.tsx>) | yes |
 | [`NavTree`](#navtree) | **Desktop navigation** — the 260px tree: Home, every module, every section, filtered | [src/components/nav-tree.tsx](src/components/nav-tree.tsx) | yes |
 | [`ModuleRail`](#modulerail) | ~~Tier 1 — the 48px module icon rail~~ **no call site; pending deletion** | [src/components/module-rail.tsx](src/components/module-rail.tsx) | yes |
 | [`NavTabs`](#navtabs) | **Desktop navigation, horizontal shape** — modules as a tab row, with the overflow menu and the utility cluster | [src/components/nav-tabs.tsx](src/components/nav-tabs.tsx) | yes |
@@ -2846,14 +2848,46 @@ data and gets the chrome placed for it. Full design rationale:
 `sections` the compact bar and the breadcrumb, `tree` the desktop column. A shell that
 passes only one leaves a layout with no navigation.
 
-**Usage** — from a server component that can read `deps`, as in
-[`stock-shell.tsx`](src/app/(protected)/modules/[slug]/stock-shell.tsx):
+**Usage.** A **module** never renders this directly. It renders [`ModuleShell`](#moduleshell),
+which fills in every prop. Only the screens that belong to no module call it themselves:
+`HomeShell` (home, account) and `admin/layout.tsx`. Those are server components that can
+read `deps`:
 
 ```tsx
 <TwoTierShell links={links} sections={sections} module={{ name, icon, href }} ...>
   {children}
 </TwoTierShell>
 ```
+
+### ModuleShell ⚑
+
+**Route-local**, in [`src/app/(protected)/module-shell.tsx`](src/app/(protected)/module-shell.tsx).
+It's a server component that reads `cookies()` and `deps`, so it can't live in
+`src/components/`.
+
+It is the chrome every module renders inside. It reads the reader, `getNavTreeData` (the
+tree, the expanded set and the module links), the module's admin-edited name and icon, and
+its texture row. Then it renders `TwoTierShell` plus the texture wrapper `<div>`. Each
+module's `*-shell.tsx` is a wrapper of about 25 lines:
+
+```tsx
+<ModuleShell
+  slug="tools" fallbackName="Tools" fallbackIcon="tool" iconNamespace="tools"
+  sections={() => toSectionNodes(TOOLS_SECTIONS, TOOLS_SECTION_INFO, TOOLS_SECTION_ICONS, toolsSectionHref)}
+>
+  {children}
+</ModuleShell>
+```
+
+| Prop | Type | Notes |
+|---|---|---|
+| `slug` | `string` | The `sys_modules` slug. Also keys the texture row and the module href. |
+| `fallbackName` / `fallbackIcon` | `string` | Shown only when the module row is missing; the admin-edited values win. |
+| `iconNamespace` | `string` | **Required, never derived from the slug.** Investments uses `"stock"`; Code Library and Video Library export a constant. A wrong one orphans uploaded section icons. |
+| `sections` | `({ isAdmin }) => SectionNode[]` | Built per render. Household uses `isAdmin` to show Configuration to admins only. A grouped module builds its groups here. |
+
+`toSectionNodes(slugs, info, icons, href)` (same file) builds a flat list from the four
+exports every `*-sections.ts` publishes. A grouped module calls it once per group.
 
 **Don't place the tiers yourself.** Their widths are published as CSS variables and
 `.app-main`'s padding is derived from them; a caller positioning a tier by hand becomes the

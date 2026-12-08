@@ -11,3 +11,4 @@ export {
   moduleTextureLibraryId,
   resolveAppTexture,
 } from "./app-texture";
+export { moduleTextureLayer, type ModuleTextureLayer } from "./module-layer";

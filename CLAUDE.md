@@ -22,9 +22,12 @@ Strict layering: **all logic lives in `src/lib/`; the presentation layers
   fifteen shells pass one. It is kept as a cheap revert; restyling it will not change any
   screen. Same trap as `TreeNav`.
 - **A new module never builds its own navigation.** Declare `sections`, add one entry to
-  `src/app/(protected)/module-sections.ts`, and pass `tree`/`expandedModules`/
-  `onExpandedChange`/`adminTreeModule` from `getNavTreeData` to `TwoTierShell` — copy the
-  four lines from `journal-shell.tsx`. `sections` still feeds the compact bar and the
+  `src/app/(protected)/module-sections.ts`, and write its `*-shell.tsx` as a thin
+  `ModuleShell` wrapper (`src/app/(protected)/module-shell.tsx`). Copy `tools-shell.tsx`
+  for a flat section list, `journal-shell.tsx` for a grouped one. `ModuleShell` passes
+  the tree, the expanded set and the module's texture itself; never hand-copy that
+  block into a shell again. `iconNamespace` is required: never guess it from the slug.
+  `sections` still feeds the compact bar and the
   breadcrumb; the tree feeds the desktop column; **both are required.** Read
   `./design.md` → *What compact does differently* and `./modules.md` → step 7. Adding a
   bottom tab row or a compact-only nav to a module is the fastest way to break a phone

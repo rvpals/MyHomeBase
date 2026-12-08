@@ -817,8 +817,11 @@ Do not "fix" the inconsistency by making one look like the other. It was measure
 **The desktop has two shapes, chosen per reader.** See *The full layout's two shapes*
 below. Compact has exactly one and is unaffected by the choice.
 
-`TwoTierShell` composes them and owns the state. A module shell hands it `links`,
-`sections`, `module` and `tree` — it does **not** place anything itself.
+`TwoTierShell` composes them and owns the state. A module hands it nothing directly: its
+`*-shell.tsx` renders `ModuleShell` (`src/app/(protected)/module-shell.tsx`), which supplies
+`links`, `sections`, `module`, `tree` and the texture wrapper. Neither places anything
+itself. A chrome change that every module should get belongs in `ModuleShell`, once,
+never in fourteen shells.
 
 **Both data sources are still required.** `sections` feeds the compact bar and the
 breadcrumb; `tree` feeds the desktop column. A shell that passes only one leaves a

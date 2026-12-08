@@ -3534,11 +3534,9 @@ can give it.
 
 To give a module its **own uploaded** picture (the Music Library's case):
 
-1. **Nothing in the shell.** Every existing shell already resolves all four
-   modes and emits the wrapper — that block was added to all nine in 0117, so a
-   module only needs this step if you are writing a *brand-new* shell, in which
-   case copy the `resolveAppTexture(...)` block and its wrapper div from
-   `journal-shell.tsx`.
+1. **Nothing in the shell.** `ModuleShell` resolves all four modes and emits the
+   wrapper for every module (`moduleTextureLayer` in `lib/app-texture`), so a
+   brand-new shell gets it by being a `ModuleShell` wrapper.
 2. Add three actions to that module's actions file, mirroring the
    `saveMusicTextureImageAction` / `remove…` / `saveMusicTextureSettingsAction`
    trio, and gate them the way the rest of *that screen* is gated.
@@ -3814,10 +3812,14 @@ is mechanical:
    in the desktop navigation tree. A module with no entry still renders, as a heading
    that expands to nothing: obviously unfinished rather than invisible, which is the
    intended failure.
-3. **Pass `tree`, `expandedModules`, `onExpandedChange` and `adminTreeModule`** from
-   `getNavTreeData(currentUser)` to `TwoTierShell`, exactly as every existing shell
-   does. Copy the four lines from
-   [journal-shell.tsx](src/app/(protected)/modules/[slug]/journal-shell.tsx).
+3. **Write the module's `*-shell.tsx` as a `ModuleShell` wrapper**
+   ([module-shell.tsx](src/app/(protected)/module-shell.tsx)). `ModuleShell` passes
+   `tree`, `expandedModules`, `onExpandedChange`, `adminTreeModule`, the module links and
+   the texture wrapper to `TwoTierShell` itself. A shell supplies only `slug`,
+   `fallbackName`, `fallbackIcon`, `iconNamespace` and a `sections` builder. Copy
+   [tools-shell.tsx](src/app/(protected)/modules/[slug]/tools-shell.tsx) for a flat list,
+   or [journal-shell.tsx](src/app/(protected)/modules/[slug]/journal-shell.tsx) for a
+   grouped one.
 
 So:
 
