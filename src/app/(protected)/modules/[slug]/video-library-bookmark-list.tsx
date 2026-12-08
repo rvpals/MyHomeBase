@@ -12,7 +12,8 @@ import { BOOKMARK_NOTE_SECONDS } from "@/lib/video-library/bookmarks";
 import { VIDEO_BOOKMARK_NOTE_MAX, formatDuration, parseDuration } from "@/lib/video-library/schema";
 import type { VideoBookmarkEntry } from "@/lib/video-library/types";
 import { deleteBookmarkAction, updateBookmarkAction } from "./video-library-actions";
-import { useVideoLibraryPlayback } from "./video-library-play-buttons";
+import { isPlayableVideoFileName } from "@/lib/video/formats";
+import { UnplayableNote, useVideoLibraryPlayback } from "./video-library-play-buttons";
 import { videoLibraryEditHref } from "./video-library-sections";
 
 // Bookmarks as a grid (migration 0203): the note, the video (when the list spans videos),
@@ -186,6 +187,9 @@ function BookmarkOpenButton({
   const path = playPaths[entry.partIndex];
   // The same phone rule as the play buttons: a phone browser cannot do VR justice.
   const isBlocked = path === undefined || (entry.video.isVr && isCompact);
+
+  // A bookmark on an AVI (one added from the CLI) can't open: no browser plays the file.
+  if (path !== undefined && !isPlayableVideoFileName(path)) return <UnplayableNote fileName={path} />;
 
   function open() {
     if (path === undefined) return;

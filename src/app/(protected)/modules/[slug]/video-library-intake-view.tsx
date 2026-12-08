@@ -9,7 +9,7 @@ import { useIsCompact } from "@/components/viewport-context";
 import { VideoPlayer } from "@/components/video-player";
 import { VideoPlayHint } from "./video-library-play-hint";
 import { formatBytes } from "@/lib/system-info/format-bytes";
-import { guessVrFormatFromName } from "@/lib/video/formats";
+import { guessVrFormatFromName, isPlayableVideoFileName } from "@/lib/video/formats";
 import { fileNameLooksVr, siblingPartNames } from "@/lib/video-library/library-layout";
 import type { IntakeFile } from "@/lib/video-library/types";
 import { PAGE_CONTAINER } from "../../page-container";
@@ -17,7 +17,7 @@ import { VideoLibraryIntakeFolder } from "./video-library-intake-folder";
 import { VideoLibraryIntakeUpload } from "./video-library-intake-upload";
 import { videoLibraryNewHref } from "./video-library-sections";
 
-// Video Library → Intake: the video files (.mp4, .m4v, .mov, .mkv, .webm) at the top of the intake folder, newest first.
+// Video Library → Intake: the video files (.mp4, .m4v, .mov, .mkv, .webm, .avi) at the top of the intake folder, newest first.
 //
 // - "File it" opens the New Video form for that one file.
 // - "File with its N other parts" appears on a file whose name shares a guessed video
@@ -115,7 +115,7 @@ export function VideoLibraryIntakeView({
                   [row.fileName, ...siblings].sort(byName),
                   `File with its ${siblings.length} other part${siblings.length === 1 ? "" : "s"}`,
                 )}
-              {looksVr && isCompact ? (
+              {!isPlayableVideoFileName(row.fileName) ? null : looksVr && isCompact ? (
                 <span className="self-center text-xs text-muted">VR — preview in Full mode</span>
               ) : (
                 <VideoPlayer
@@ -205,7 +205,7 @@ export function VideoLibraryIntakeView({
               rows={files}
               getRowKey={(row) => row.fileName}
               storageKey="video-library-intake"
-              emptyMessage="The intake folder has no video files (.mp4, .m4v, .mov, .mkv, .webm) at its top level."
+              emptyMessage="The intake folder has no video files (.mp4, .m4v, .mov, .mkv, .webm, .avi) at its top level."
               exportFileName="video-intake"
               enableSelection
               renderSelectionActions={(selectedRows) =>

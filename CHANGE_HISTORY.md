@@ -1,5 +1,19 @@
 # Change History
 
+## 2026-12-07 — Video Library: AVI files, catalogue only
+
+No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.
+
+**Video Library — .avi joins the video formats**
+
+- Intake, filing and upload now take **.avi** alongside .mp4, .m4v, .mov, .mkv and .webm.
+- An AVI's length is read from its RIFF header (new `inspectAvi` in `src/lib/video`).
+- No browser plays AVI, so it is **catalogue only**: wherever Play, Preview, a bookmark's
+  Open or the frame grabber would be, it shows "AVI — can't play in a browser".
+- An album holding an AVI offers no **Play album**.
+- Thumbnails and screenshots for an AVI are uploaded rather than grabbed.
+- The intake folder hint, Intake screen and upload text list .avi.
+
 ## 2026-12-07 — Video Library: filing from a metadata folder moves its .nfo too
 
 No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.

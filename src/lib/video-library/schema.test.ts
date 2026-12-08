@@ -23,10 +23,10 @@ describe("videoCodeSchema", () => {
 
 describe("intakeFileNameSchema", () => {
   it("accepts a top-level video of any container we play, and refuses paths and other types", () => {
-    for (const good of ["My Video.MP4", "a.mkv", "b.WEBM", "c.mov", "d.m4v"]) {
+    for (const good of ["My Video.MP4", "a.mkv", "b.WEBM", "c.mov", "d.m4v", "e.AVI"]) {
       expect(intakeFileNameSchema.parse(good)).toBe(good);
     }
-    for (const bad of ["sub/a.mp4", "..\\a.mp4", "a.avi", "notes.txt", "", ".."]) {
+    for (const bad of ["sub/a.mp4", "..\\a.mp4", "a.wmv", "notes.txt", "", ".."]) {
       expect(intakeFileNameSchema.safeParse(bad).success).toBe(false);
     }
   });

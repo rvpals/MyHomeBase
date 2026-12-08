@@ -8,7 +8,7 @@ import { formatBytes } from "@/lib/system-info/format-bytes";
 import { isVideoFileName, VIDEO_EXTENSIONS_TEXT, VIDEO_FILE_ACCEPT } from "@/lib/video/formats";
 import { VIDEO_INTAKE_MAX_UPLOAD_BYTES } from "@/lib/video-library/schema";
 
-// Video Library → Intake → "Upload a file": one video (.mp4, .m4v, .mov, .mkv, .webm) from this device into the NAS
+// Video Library → Intake → "Upload a file": one video (.mp4, .m4v, .mov, .mkv, .webm, .avi) from this device into the NAS
 // intake folder, where it is then listed and filed like any other drop.
 //
 // XMLHttpRequest, not fetch: fetch still reports no UPLOAD progress, and a 500 MB file

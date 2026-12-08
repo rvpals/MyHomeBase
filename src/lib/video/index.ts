@@ -10,6 +10,8 @@ export {
   guessVrFormatFromName,
   isMp4FileName,
   isVideoFileName,
+  isPlayableVideoFileName,
+  UNPLAYABLE_VIDEO_NOTE,
   videoContainerOf,
   videoExtensionOf,
   VIDEO_CONTAINERS,
@@ -49,3 +51,4 @@ export {
   type StereoLayout,
 } from "./mp4-inspect";
 export { inspectMatroska, type MatroskaFacts } from "./mkv-inspect";
+export { inspectAvi, type AviFacts } from "./avi-inspect";

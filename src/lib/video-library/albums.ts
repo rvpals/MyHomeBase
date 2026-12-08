@@ -5,7 +5,7 @@
 // Use-cases take the repository port and validate with the module's schemas, so the web
 // app and the CLI cannot disagree about what an album is.
 
-import { guessVrFormatFromName, type VideoModeId } from "@/lib/video/formats";
+import { guessVrFormatFromName, isPlayableVideoFileName, type VideoModeId } from "@/lib/video/formats";
 import type { VideoLibraryRepository } from "./ports";
 import {
   albumVideosSchema,
@@ -96,10 +96,12 @@ export function albumIdsContainingVideo(repo: VideoLibraryRepository, videoId: n
  * what decides whether "Play album" is offered (Min, 2026-12-05). All flat → `flat`;
  * all VR with the same layout (read from each first part's original name, as Play
  * does) → that layout. A mix cannot play as one stream: the player maps every frame
- * the same way.
+ * the same way. An album holding a file no browser plays (an AVI, 2026-12-07) is not
+ * offered either: the run would stop at it.
  */
 export function sharedPlayMode(videos: readonly Video[]): VideoModeId | undefined {
   if (videos.length === 0) return undefined;
+  if (videos.some((video) => video.files.some((file) => !isPlayableVideoFileName(file.relativePath)))) return undefined;
   const modeOf = (video: Video): VideoModeId =>
     video.isVr ? guessVrFormatFromName(video.files[0]?.originalFileName ?? "") : "flat";
   const first = modeOf(videos[0]);

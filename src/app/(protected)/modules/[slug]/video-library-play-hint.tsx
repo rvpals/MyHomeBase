@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { videoContainerOf } from "@/lib/video/formats";
+import { UNPLAYABLE_VIDEO_NOTE, videoContainerOf } from "@/lib/video/formats";
 
 // "May not play in this browser" (V19): a quiet mark on a video file whose container this
 // browser says it can't play (`canPlayType` answers ""). Route-local: only the Video
@@ -28,7 +28,19 @@ export function VideoPlayHint({ fileName }: { fileName: string }) {
   const container = videoContainerOf(fileName);
   const probe = container?.probeType ?? "video/mp4";
   const canPlay = useSyncExternalStore(subscribe, () => browserCanPlay(probe), () => true);
-  if (canPlay || container === undefined) return null;
+  if (container === undefined) return null;
+  // No browser at all (an AVI): said plainly, not as a "may".
+  if (!container.playable) {
+    return (
+      <span
+        className="self-center text-xs text-muted"
+        title={`${container.label} files are catalogued here, but no browser plays them: no Preview, no frame grab.`}
+      >
+        {container.label} — {UNPLAYABLE_VIDEO_NOTE}
+      </span>
+    );
+  }
+  if (canPlay) return null;
   return (
     <span
       className="self-center text-xs text-muted"

@@ -103,7 +103,7 @@ const videoFieldsSchema = z.object({
 
 /**
  * A file name in the intake folder: one top-level video (any of `VIDEO_CONTAINERS`:
- * .mp4, .m4v, .mov, .mkv, .webm — V19), no path.
+ * .mp4, .m4v, .mov, .mkv, .webm — V19 — and .avi, catalogue only), no path.
  *
  * The separators are refused here as well as by the file store's own guard — this is
  * the boundary, and a name with a slash in it cannot be a top-level file anyway.

@@ -6,7 +6,12 @@ import { Button } from "@/components/button";
 import { Modal } from "@/components/modal";
 import { useVideoPlayback, type VideoPlaybackPosition } from "@/components/video-player";
 import { useIsCompact } from "@/components/viewport-context";
-import { guessVrFormatFromName } from "@/lib/video/formats";
+import {
+  guessVrFormatFromName,
+  isPlayableVideoFileName,
+  UNPLAYABLE_VIDEO_NOTE,
+  videoContainerOf,
+} from "@/lib/video/formats";
 import type { ResumePoint, Video } from "@/lib/video-library/types";
 import { clearWatchPositionAction, createBookmarkAction, saveWatchPositionAction } from "./video-library-actions";
 import { describeResumePoint } from "./video-library-resume";
@@ -79,6 +84,22 @@ export function useVideoLibraryPlayback({
   return { playback, lastSaveRef };
 }
 
+/**
+ * In place of Play for a file no browser plays (an AVI): the same pill as the phone's
+ * "VR — play in Full mode", so a reader sees a reason, not a missing button.
+ */
+export function UnplayableNote({ fileName, className = "" }: { fileName: string; className?: string }) {
+  const label = videoContainerOf(fileName)?.label ?? "This file";
+  return (
+    <span
+      className={`inline-flex items-center rounded-full border border-line px-3 py-1 text-xs text-muted ${className}`}
+      title={`${label} files are catalogued here but ${UNPLAYABLE_VIDEO_NOTE}. Play it with a desktop player, or convert it to MP4.`}
+    >
+      {label} — {UNPLAYABLE_VIDEO_NOTE}
+    </span>
+  );
+}
+
 export function VideoLibraryPlayButtons({
   video,
   playPaths,
@@ -106,6 +127,10 @@ export function VideoLibraryPlayButtons({
   });
 
   if (playPaths.length === 0) return null;
+
+  // An AVI (2026-12-07): catalogued, but no browser plays it, so no Play at all.
+  const unplayable = playPaths.find((path) => !isPlayableVideoFileName(path));
+  if (unplayable !== undefined) return <UnplayableNote fileName={unplayable} className={className} />;
 
   if (video.isVr && isCompact) {
     return (

@@ -15,7 +15,7 @@
 // - **Deleting** removes rows FIRST, then files. A crash between leaves files nothing
 //   points at, still on disk, rather than an entry pointing at a deleted file.
 
-import { inspectMatroska, inspectMp4, videoContainerOf } from "@/lib/video";
+import { inspectAvi, inspectMatroska, inspectMp4, videoContainerOf } from "@/lib/video";
 import { decodeImageUpload, type ImageUploadInput } from "@/lib/shared/image-upload";
 import {
   fileNameLooksVr,
@@ -190,8 +190,10 @@ async function inspectIntakeFile(
   try {
     // V19: Matroska / WebM have their own header. They carry no VR metadata this reads,
     // so their VR guess comes from the file name alone.
-    if (videoContainerOf(fileName)?.reader === "matroska") {
-      const facts = await inspectMatroska(read, stat.bytes);
+    const reader = videoContainerOf(fileName)?.reader;
+    if (reader === "matroska" || reader === "avi") {
+      // AVI (2026-12-07) likewise: its RIFF header gives the length and nothing about VR.
+      const facts = reader === "avi" ? await inspectAvi(read, stat.bytes) : await inspectMatroska(read, stat.bytes);
       return {
         fileName,
         byteSize: stat.bytes,

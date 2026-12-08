@@ -693,10 +693,14 @@ filing one **moves** it into the **library folder**.
   intake, and removes one (deleting its file, after a warning). Each part has its own Play
   button, and playback runs on into the next part by itself.
 - **Video formats.** Intake, filing, upload and playback take **.mp4, .m4v, .mov, .mkv
-  and .webm**.
+  and .webm**. **.avi** is taken too, but **catalogue only**, because no browser plays AVI.
+  An AVI files, gets its length from its header and shows in every list. Wherever Play,
+  Preview, a bookmark's Open or the frame grabber would be, it shows "AVI — can't play in
+  a browser", and an album holding one offers no Play album. Thumbnails and screenshots
+  for an AVI are uploaded.
   - A filed file keeps its own extension (`ABP-073.mkv`); nothing is converted.
   - The length is read from the file's header: the MP4 reader for .mp4/.m4v/.mov, a
-    Matroska reader for .mkv/.webm. When it can't be read, the video is filed with the
+    Matroska reader for .mkv/.webm, a RIFF reader for .avi. When it can't be read, the video is filed with the
     length unknown, to type in on the form.
   - Whether a file plays depends on the browser and the codecs inside. On Intake, a file
     whose format this browser says it can't play is marked "May not play in this browser".

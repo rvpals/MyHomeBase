@@ -64,17 +64,29 @@ export function isMp4FileName(name: string): boolean {
  *   asks as WebM, its subset: browsers answer "" for `video/x-matroska` even when they
  *   play the file.
  * - `reader` is how the length is read from the file's header.
+ * - `playable` is false for a container no browser plays at all. AVI (2026-12-07, Min's
+ *   option A) is filed and catalogued, but every Play / Preview / frame grab is replaced
+ *   by a note saying so.
  *
  * Whether a given file plays still depends on the codecs inside and on the browser —
  * this decides only what the app will offer to play.
  */
 export const VIDEO_CONTAINERS = [
-  { extension: ".mp4", label: "MP4", contentType: "video/mp4", probeType: "video/mp4", reader: "mp4" },
-  { extension: ".m4v", label: "MP4 (.m4v)", contentType: "video/mp4", probeType: "video/mp4", reader: "mp4" },
-  { extension: ".mov", label: "QuickTime", contentType: "video/mp4", probeType: "video/mp4", reader: "mp4" },
-  { extension: ".mkv", label: "Matroska", contentType: "video/x-matroska", probeType: "video/webm", reader: "matroska" },
-  { extension: ".webm", label: "WebM", contentType: "video/webm", probeType: "video/webm", reader: "matroska" },
+  { extension: ".mp4", label: "MP4", contentType: "video/mp4", probeType: "video/mp4", reader: "mp4", playable: true },
+  { extension: ".m4v", label: "MP4 (.m4v)", contentType: "video/mp4", probeType: "video/mp4", reader: "mp4", playable: true },
+  { extension: ".mov", label: "QuickTime", contentType: "video/mp4", probeType: "video/mp4", reader: "mp4", playable: true },
+  { extension: ".mkv", label: "Matroska", contentType: "video/x-matroska", probeType: "video/webm", reader: "matroska", playable: true },
+  { extension: ".webm", label: "WebM", contentType: "video/webm", probeType: "video/webm", reader: "matroska", playable: true },
+  { extension: ".avi", label: "AVI", contentType: "video/x-msvideo", probeType: "video/x-msvideo", reader: "avi", playable: false },
 ] as const;
+
+/** Why an AVI (or any unplayable container) shows no Play: one wording everywhere. */
+export const UNPLAYABLE_VIDEO_NOTE = "can't play in a browser";
+
+/** Whether the app offers to play this file: one of ours, and a container browsers play. */
+export function isPlayableVideoFileName(name: string): boolean {
+  return videoContainerOf(name)?.playable === true;
+}
 
 export type VideoContainer = (typeof VIDEO_CONTAINERS)[number];
 
@@ -101,9 +113,11 @@ export const VIDEO_FILE_ACCEPT = [
   "video/webm",
   "video/x-matroska",
   "video/quicktime",
+  "video/x-msvideo",
+  "video/avi",
 ].join(",");
 
-/** ".mp4, .m4v, .mov, .mkv or .webm" — for messages. */
+/** ".mp4, .m4v, .mov, .mkv, .webm or .avi" — for messages. */
 export const VIDEO_EXTENSIONS_TEXT = (() => {
   const names = VIDEO_CONTAINERS.map((container) => container.extension);
   return `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}`;

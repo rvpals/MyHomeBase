@@ -25,7 +25,7 @@ export function VideoLibraryInstructions({ section }: { section: VideoLibrarySec
       return (
         <ul className={LIST_CLASS}>
           <li>
-            Drop video files (.mp4, .m4v, .mov, .mkv or .webm) into the intake folder on the NAS; they appear here. Only
+            Drop video files (.mp4, .m4v, .mov, .mkv, .webm or .avi) into the intake folder on the NAS; they appear here. Only
             the top level is listed. Whether one plays depends on your browser: a file it can&apos;t play is marked.
           </li>
           <li>

@@ -7,6 +7,7 @@ import { Button } from "@/components/button";
 import { CollapsibleCard } from "@/components/collapsible-card";
 import { FileDropzone } from "@/components/file-dropzone";
 import { Tabs } from "@/components/tabs";
+import { isPlayableVideoFileName, UNPLAYABLE_VIDEO_NOTE, videoContainerOf } from "@/lib/video/formats";
 import { notifyResult, notifySuccess, notifyWarning } from "@/components/toast-notify";
 import { TaxonomyComboPicker } from "@/components/taxonomy-combo-picker";
 import { TokenPicker } from "@/components/token-picker";
@@ -797,7 +798,7 @@ export interface FrameSource {
  * grabbed picture is the caller's.
  */
 function FrameGrabber({
-  sources,
+  sources: allSources,
   isVr,
   disabled,
   screenshotsFull,
@@ -815,6 +816,16 @@ function FrameGrabber({
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [sourceIndex, setSourceIndex] = useState(0);
+  // Only parts a browser can play: an AVI (2026-12-07) has no frame to grab here.
+  const sources = allSources.filter((source) => isPlayableVideoFileName(source.path));
+  if (allSources.length > 0 && sources.length === 0) {
+    return (
+      <p className="text-xs text-muted">
+        No frame can be grabbed: {videoContainerOf(allSources[0].path)?.label ?? "this"} files {UNPLAYABLE_VIDEO_NOTE}.
+        Upload a thumbnail or screenshots instead.
+      </p>
+    );
+  }
   if (sources.length === 0) return null;
   const source = sources[Math.min(sourceIndex, sources.length - 1)];
 

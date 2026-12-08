@@ -93,4 +93,9 @@ describe("sharedPlayMode", () => {
     expect(sharedPlayMode([flat, vr180])).toBeUndefined();
     expect(sharedPlayMode([])).toBeUndefined();
   });
+
+  it("offers no Play album when any video is an AVI, which no browser plays", () => {
+    const avi = testVideo(6, { parts: [{ relativePath: "Home/MISC/holiday.avi", originalFileName: "holiday.avi" }] });
+    expect(sharedPlayMode([testVideo(1), avi])).toBeUndefined();
+  });
 });

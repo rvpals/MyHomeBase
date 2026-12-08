@@ -55,7 +55,7 @@ export function VideoLibraryConfigurationView({
           placeholder="//NAS_DS223/MEDIA/INTAKE"
           explanation={
             <>
-              Where new video files (.mp4, .m4v, .mov, .mkv, .webm) are dropped. The Intake screen lists the files at its <strong>top level</strong> —
+              Where new video files (.mp4, .m4v, .mov, .mkv, .webm, .avi) are dropped. The Intake screen lists the files at its <strong>top level</strong> —
               sub-folders are not looked into. Filing a video <strong>moves</strong> it out of here, so the server needs
               write access to this folder too.
             </>
