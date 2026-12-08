@@ -32,7 +32,7 @@ export function VideoLibraryInstructions({ section }: { section: VideoLibrarySec
             Or switch the Source to <strong>Intake from a folder that contains meta data</strong>: pick a release folder
             anywhere on the NAS (<code>ABP-073 [Prestige] - title</code>) and its video file(s), <code>ABP-073.nfo</code>{" "}
             and <code>fanart.jpg</code> fill the form — ID and title from the folder name, the description from the .nfo,
-            the thumbnail from fanart.jpg. Only the video files move; the rest stays in the folder.
+            the thumbnail from fanart.jpg. The video files and the .nfo move (the .nfo renamed to match the video, e.g. ABP-073.nfo beside ABP-073.mp4); fanart.jpg and the rest stay in the folder.
           </li>
           <li>Preview plays a file where it sits. File it opens the form, already filled with its length and a guessed video ID, title and VR flag.</li>
           <li>

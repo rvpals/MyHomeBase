@@ -541,7 +541,7 @@ describe("intake from a folder that contains meta data", () => {
     await expect(inspectIntakeFolder(files, `${LIBRARY}/Drama`)).rejects.toThrow("inside the library folder");
   });
 
-  it("files from the folder: the .mp4 moves, the .nfo and fanart stay", async () => {
+  it("files from the folder: the video and its .nfo move, named alike; fanart stays", async () => {
     const { repo, files, store, processor } = folderSetup();
     const prefill = await prefillFromIntakeFolder(files, processor, FOLDER);
     const video = await fileVideoFromIntake(
@@ -560,16 +560,77 @@ describe("intake from a folder that contains meta data", () => {
     expect(onlyPath(video)).toBe("Drama/ABP/ABP-073.mp4");
     expect(store.has(LIBRARY, "Drama/ABP/ABP-073.mp4")).toBe(true);
     expect(store.has(FOLDER, "ABP-073.mp4")).toBe(false);
-    expect(store.has(FOLDER, "ABP-073.nfo")).toBe(true);
+    expect(store.has(LIBRARY, "Drama/ABP/ABP-073.nfo")).toBe(true);
+    expect(store.has(FOLDER, "ABP-073.nfo")).toBe(false);
     expect(store.has(FOLDER, "fanart.jpg")).toBe(true);
   });
 
-  it("moves the file back into the folder when the entry cannot be written", async () => {
+  it("moves the file and the .nfo back into the folder when the entry cannot be written", async () => {
     const { repo, files, store } = folderSetup();
     repo.failNextCreate = new Error("disk full");
     await expect(
-      fileVideoFromIntake(repo, files, { intakeFileNames: ["ABP-073.mp4"], sourceFolder: FOLDER, title: "A" }, null),
+      fileVideoFromIntake(
+        repo,
+        files,
+        { intakeFileNames: ["ABP-073.mp4"], sourceFolder: FOLDER, videoCode: "ABP-073", title: "A" },
+        null,
+      ),
     ).rejects.toThrow("disk full");
     expect(store.has(FOLDER, "ABP-073.mp4")).toBe(true);
+    expect(store.has(FOLDER, "ABP-073.nfo")).toBe(true);
+    expect(store.has(LIBRARY, "MISC/ABP/ABP-073.nfo")).toBe(false);
+  });
+
+  it("names the .nfo for the whole video when there are parts, and never overwrites one", async () => {
+    const { repo, files, store } = folderSetup();
+    store.put(FOLDER, "ABP-073-2.mp4");
+    // Something already sits where the .nfo would go.
+    store.put(LIBRARY, "Drama/ABP/ABP-073.nfo", "someone else's");
+
+    await fileVideoFromIntake(
+      repo,
+      files,
+      {
+        intakeFileNames: ["ABP-073.mp4", "ABP-073-2.mp4"],
+        sourceFolder: FOLDER,
+        videoCode: "ABP-073",
+        title: "A",
+        categories: ["Drama"],
+      },
+      null,
+    );
+
+    expect(store.has(LIBRARY, "Drama/ABP/ABP-073-part1.mp4")).toBe(true);
+    expect(Buffer.from(await store.readRange(LIBRARY, "Drama/ABP/ABP-073.nfo", 0, 100)).toString()).toBe("someone else's");
+    expect(store.has(LIBRARY, "Drama/ABP/ABP-073-2.nfo")).toBe(true);
+  });
+
+  it("never moves a .nfo when filing from the plain intake folder", async () => {
+    const { repo, files, store } = setup();
+    store.put(INTAKE, "ABP-073.mp4");
+    store.put(INTAKE, "ABP-073.nfo", NFO);
+
+    await fileVideoFromIntake(repo, files, { intakeFileNames: ["ABP-073.mp4"], videoCode: "ABP-073", title: "A" }, null);
+
+    expect(store.has(INTAKE, "ABP-073.nfo")).toBe(true);
+    expect(store.has(LIBRARY, "MISC/ABP/ABP-073.nfo")).toBe(false);
+  });
+
+  it("deletes the .nfo with the video for good, and leaves it when the video is only recycled", async () => {
+    const { repo, files, store } = folderSetup();
+    const video = await fileVideoFromIntake(
+      repo,
+      files,
+      { intakeFileNames: ["ABP-073.mp4"], sourceFolder: FOLDER, videoCode: "ABP-073", title: "A", categories: ["Drama"] },
+      null,
+    );
+
+    await deleteVideo(repo, files, { id: video.id });
+    expect(store.has(LIBRARY, "Drama/ABP/ABP-073.nfo")).toBe(true);
+
+    restoreRecycledVideos(repo, [repo.listRecycledVideos()[0].id]);
+    await deleteVideo(repo, files, { id: video.id, deleteFile: true });
+    expect(store.has(LIBRARY, "Drama/ABP/ABP-073.mp4")).toBe(false);
+    expect(store.has(LIBRARY, "Drama/ABP/ABP-073.nfo")).toBe(false);
   });
 });

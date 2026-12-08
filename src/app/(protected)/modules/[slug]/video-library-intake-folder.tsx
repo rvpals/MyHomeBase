@@ -14,7 +14,7 @@ import { videoLibraryNewFolderHref } from "./video-library-sections";
 // `ABP-073 [Prestige] - some text description` holding its .mp4 part(s), `ABP-073.nfo`
 // and `fanart.jpg` — see what was found in it, then File it, which opens the usual form
 // filled from the folder (the rules are `prefillFromIntakeFolder` in lib). Filing moves
-// only the .mp4s; everything else stays in the folder (Min's call).
+// the video file(s) and its .nfo (beside the video, named like it, 2026-12-07); fanart.jpg and everything else stay in the folder (Min's call).
 //
 // Route-local: it knows this module's actions and hrefs.
 //
@@ -56,7 +56,7 @@ export function VideoLibraryIntakeFolder({
         holding the video file(s), an <code className="text-ink">ABP-073.nfo</code> and a{" "}
         <code className="text-ink">fanart.jpg</code>. The video ID and title come from the folder name, the description
         from the .nfo (title, tagline, plot, genre, actors as <code className="text-ink">key = value</code> lines), and the
-        thumbnail from fanart.jpg. Only the video files are moved; the rest stays in the folder.
+        thumbnail from fanart.jpg. The video files and the .nfo are moved (the .nfo renamed to match the video); fanart.jpg and the rest stay in the folder.
       </p>
 
       <div className="flex flex-wrap gap-2">

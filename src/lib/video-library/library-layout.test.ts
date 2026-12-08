@@ -12,6 +12,8 @@ import {
   guessVideoCodeFromFileName,
   libraryFolderFor,
   libraryPartPathFor,
+  nfoPathCandidates,
+  nfoPathFor,
   libraryPathFor,
   nextScreenshotSlot,
   siblingPartNames,
@@ -84,6 +86,17 @@ describe("libraryPartPathFor / siblingPartNames", () => {
     expect(libraryPartPathFor("Drama/3DVR", "3dvr-344", "x.mp4", 2, true)).toBe("Drama/3DVR/3DVR-344-part2.mp4");
     // No code: each part keeps its own intake name, which already tells them apart.
     expect(libraryPartPathFor("Family/MISC", "", "trip b.mp4", 2, true)).toBe("Family/MISC/trip b.mp4");
+  });
+
+  it("names the .nfo like the video, for the whole video when it has parts", () => {
+    expect(nfoPathFor("Drama/ABP/ABP-073.mp4", false)).toBe("Drama/ABP/ABP-073.nfo");
+    expect(nfoPathFor("Drama/ABP/ABP-073-part1.mkv", true)).toBe("Drama/ABP/ABP-073.nfo");
+    expect(nfoPathFor("Drama/ABP/ABP-073-2.mp4", false)).toBe("Drama/ABP/ABP-073-2.nfo");
+    expect(nfoPathCandidates("Drama/ABP/ABP-073-part1.mp4")).toEqual([
+      "Drama/ABP/ABP-073-part1.nfo",
+      "Drama/ABP/ABP-073.nfo",
+    ]);
+    expect(nfoPathCandidates("Drama/ABP/ABP-073.mp4")).toEqual(["Drama/ABP/ABP-073.nfo"]);
   });
 
   it("keeps the intake file's own container, lower-cased (V19)", () => {

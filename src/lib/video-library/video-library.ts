@@ -24,6 +24,8 @@ import {
   guessTitleFromFileName,
   guessVideoCodeFromFileName,
   libraryPartPathFor,
+  nfoPathCandidates,
+  nfoPathFor,
   nextScreenshotSlot,
   screenshotFolderFor,
   screenshotRelativePath,
@@ -469,6 +471,12 @@ export async function fileVideoFromIntake(
     isMultiPart,
   );
   const moves = parts.map((part, index) => ({ intakeFileName: part.fileName, relativePath: paths[index] }));
+  // From a metadata folder, its `<ID>.nfo` moves too (2026-12-07), named like the video and
+  // in the same move, so a failure anywhere puts every file back where it came from.
+  if (parsed.sourceFolder !== undefined) {
+    const nfoMove = await planNfoMove(files, intakeRoot, libraryRoot, paths[0], isMultiPart);
+    if (nfoMove) moves.push(nfoMove);
+  }
   await moveIntoLibrary(files, intakeRoot, libraryRoot, moves);
 
   try {
@@ -494,6 +502,34 @@ export async function fileVideoFromIntake(
     await moveBackToIntake(files, intakeRoot, libraryRoot, moves, error);
     throw error;
   }
+}
+
+/** The most `-2`, `-3`… tried for an `.nfo` name already taken in the library. */
+const MAX_NFO_SUFFIX = 99;
+
+/**
+ * The metadata folder's `.nfo`, and where it goes: beside the video's first part, named
+ * like it (`nfoPathFor`). Found the way the form found it (`inspectIntakeFolder`: the
+ * folder's own ID, else its only `.nfo`). A name already taken in the library gets the
+ * videos' `-2` rule rather than overwriting anything. Undefined when the folder has none.
+ */
+async function planNfoMove(
+  files: VideoLibraryFiles,
+  sourceRoot: string,
+  libraryRoot: string,
+  firstPartPath: string,
+  isMultiPart: boolean,
+): Promise<{ intakeFileName: string; relativePath: string } | undefined> {
+  const { nfoFileName } = await inspectIntakeFolder(files, sourceRoot);
+  if (nfoFileName === undefined) return undefined;
+  const wanted = nfoPathFor(firstPartPath, isMultiPart);
+  for (let n = 1; n <= MAX_NFO_SUFFIX; n += 1) {
+    const candidate = withCollisionSuffix(wanted, n);
+    if ((await files.store.statFile(libraryRoot, candidate)) === undefined) {
+      return { intakeFileName: nfoFileName, relativePath: candidate };
+    }
+  }
+  throw new Error(`There is no free name for ${nfoFileName} beside the video in the library folder.`);
 }
 
 // ---------------------------------------------------------------------------
@@ -661,8 +697,9 @@ export async function deleteVideo(
 }
 
 /**
- * Deletes a video's .mp4 parts and screenshots, then its (now empty) screenshot folder.
- * Every file is attempted; the ones that fail are returned rather than stopping the rest.
+ * Deletes a video's parts, its `.nfo` (when one was moved in beside it, 2026-12-07) and its
+ * screenshots, then its (now empty) screenshot folder. Every file is attempted; the ones
+ * that fail are returned rather than stopping the rest.
  */
 async function removeVideoFiles(
   files: VideoLibraryFiles,
@@ -672,7 +709,16 @@ async function removeVideoFiles(
   screenshotPaths: string[],
 ): Promise<string[]> {
   const leftBehind: string[] = [];
-  for (const relativePath of [...partPaths, ...screenshotPaths]) {
+  // The .nfo isn't recorded anywhere: it is wherever its name says, if it is there at all.
+  const nfoPaths: string[] = [];
+  if (partPaths.length > 0) {
+    for (const candidate of nfoPathCandidates(partPaths[0])) {
+      if ((await files.store.statFile(libraryRoot, candidate).catch(() => undefined)) !== undefined) {
+        nfoPaths.push(candidate);
+      }
+    }
+  }
+  for (const relativePath of [...partPaths, ...nfoPaths, ...screenshotPaths]) {
     try {
       await files.store.deleteFile(libraryRoot, relativePath);
     } catch {

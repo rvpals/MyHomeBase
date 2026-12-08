@@ -1,5 +1,21 @@
 # Change History
 
+## 2026-12-07 — Video Library: filing from a metadata folder moves its .nfo too
+
+No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.
+
+**Video Library — intake from a folder that contains meta data**
+
+- Filing now moves the folder's `.nfo` along with the video file(s), placed beside the
+  video and named like it: `ABP-073.nfo` beside `ABP-073.mp4`, and one `ABP-073.nfo` for a
+  video in parts (`ABP-073-part1.mp4`, …).
+- An `.nfo` never overwrites a file already in the library; a taken name gets `-2`, `-3`….
+- The `.nfo` moves in the same step as the video, so if anything fails every file goes
+  back to the folder. `fanart.jpg` and everything else still stay in the folder.
+- Filing from the plain intake folder never moves an `.nfo`.
+- Deleting a video for good with its files deletes its `.nfo` too; recycling leaves it.
+- The form, the folder screen and the Instructions now describe this.
+
 ## 2026-12-07 — Video Library: resume where you left off, bookmarks, personal rating and note, more video formats, VR zoom
 
 Three migrations: **0201** `vid_watch_positions`, **0202** `personal_rating` /

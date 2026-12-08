@@ -107,6 +107,28 @@ export function libraryFileNameFor(videoCode: string, intakeFileName: string): s
   return videoCode === "" ? intakeFileName : `${videoCode.toUpperCase()}${videoExtensionOf(intakeFileName)}`;
 }
 
+/**
+ * Where a video's `.nfo` goes (2026-12-07): beside its first part, named like it, the name
+ * media players look for. `Drama/ABP/ABP-073.mp4` -> `Drama/ABP/ABP-073.nfo`; for a
+ * several-part video the `-part1` comes off, so `ABP-073-part1.mp4` -> `ABP-073.nfo`, one
+ * file describing the whole video.
+ */
+export function nfoPathFor(firstPartPath: string, isMultiPart: boolean): string {
+  const slash = firstPartPath.lastIndexOf("/");
+  const dot = firstPartPath.lastIndexOf(".");
+  const stem = dot > slash ? firstPartPath.slice(0, dot) : firstPartPath;
+  return `${isMultiPart ? stem.replace(/-part1$/i, "") : stem}.nfo`;
+}
+
+/**
+ * Every place a video's `.nfo` may be, for a permanent delete: named as `nfoPathFor`
+ * would have named it, with the video as filed and as it is now (a part removed since
+ * can make one video of several). Missing ones are simply not there.
+ */
+export function nfoPathCandidates(firstPartPath: string): string[] {
+  return [...new Set([nfoPathFor(firstPartPath, false), nfoPathFor(firstPartPath, true)])];
+}
+
 /** `3DVR/3DVR-344.mp4` with n = 2 -> `3DVR/3DVR-344-2.mp4`. n = 1 is unchanged. */
 export function withCollisionSuffix(relativePath: string, n: number): string {
   if (n <= 1) return relativePath;
