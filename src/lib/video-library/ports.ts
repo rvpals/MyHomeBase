@@ -18,7 +18,9 @@ import type {
   VideoAlbumSummary,
   VideoFile,
   VideoScreenshot,
+  VideoBookmark,
   VideoTaxonomyItem,
+  WatchPosition,
 } from "./types";
 
 /** What the repository is handed to write a video. Taxonomy arrives already trimmed. */
@@ -145,9 +147,32 @@ export interface VideoLibraryRepository {
   /** Sets a favourite's note. No-op for a video that is not a favourite. */
   setFavoriteNote(videoId: number, note: string): void;
 
+  // --- Personal rating and note (migration 0202). Household-wide, one value per video.
+  /** Writes both, leaving `updated_at` alone (the thumbnail URL keys on it). No-op for an unknown id. */
+  setVideoPersonal(id: number, personal: { personalRating: number; personalNote: string }): void;
+
+  // --- Bookmarks (migration 0203). Shared. Reads return only live videos' bookmarks.
+  /** One video's bookmarks, or every live video's when `videoId` is omitted. */
+  listBookmarks(videoId?: number): VideoBookmark[];
+  getBookmarkById(id: number): VideoBookmark | undefined;
+  createBookmark(data: Pick<VideoBookmark, "videoId" | "fileId" | "positionSeconds" | "note" | "createdBy">): VideoBookmark;
+  updateBookmark(id: number, data: Pick<VideoBookmark, "positionSeconds" | "note">): void;
+  deleteBookmark(id: number): void;
+  /** Every bookmark in one part — for removing that part. */
+  deleteBookmarksOfFile(fileId: number): void;
+
+  // --- Watch positions (migration 0201). Always scoped to one reader.
+  /** Every saved position of one reader, newest first. A few dozen rows at most. */
+  listWatchPositions(userId: number): WatchPosition[];
+  /** Saves (or replaces) the reader's one position in a video. */
+  saveWatchPosition(position: Omit<WatchPosition, "updatedAt">): void;
+  /** Forgets the reader's position in a video. No-op when there is none. */
+  clearWatchPosition(userId: number, videoId: number): void;
+
   /**
-   * Forgets a video in every album and on the favourites list — for a PERMANENT delete
-   * only. Recycling keeps both, so a restore brings them back.
+   * Forgets a video in every album, on the favourites list, in every reader's watch
+   * positions and in its bookmarks — for a PERMANENT delete only. Recycling keeps them
+   * all, so a restore brings them back.
    */
   forgetVideoInCollections(videoId: number): void;
 

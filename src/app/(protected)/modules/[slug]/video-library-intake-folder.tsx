@@ -53,10 +53,10 @@ export function VideoLibraryIntakeFolder({
     <div className="flex flex-col gap-3">
       <p className="text-sm text-muted">
         Pick a folder on the NAS named like <code className="text-ink">ABP-073 [Prestige] - some text description</code>,
-        holding the .mp4 file(s), an <code className="text-ink">ABP-073.nfo</code> and a{" "}
+        holding the video file(s), an <code className="text-ink">ABP-073.nfo</code> and a{" "}
         <code className="text-ink">fanart.jpg</code>. The video ID and title come from the folder name, the description
         from the .nfo (title, tagline, plot, genre, actors as <code className="text-ink">key = value</code> lines), and the
-        thumbnail from fanart.jpg. Only the .mp4 files are moved; the rest stays in the folder.
+        thumbnail from fanart.jpg. Only the video files are moved; the rest stays in the folder.
       </p>
 
       <div className="flex flex-wrap gap-2">
@@ -92,7 +92,7 @@ export function VideoLibraryIntakeFolder({
             <dt className="text-muted">Video files</dt>
             <dd className="text-ink">
               {summary.mp4Files.length === 0 ? (
-                "— no .mp4 at the top of this folder"
+                "— no video file at the top of this folder"
               ) : (
                 <ul className="flex flex-col gap-0.5">
                   {summary.mp4Files.map((file, index) => (
@@ -128,7 +128,7 @@ export function VideoLibraryIntakeFolder({
           onBrowse={browseIntakeSourceFoldersAction}
           onCancel={() => setIsBrowsing(false)}
           onPick={inspect}
-          hint="Open the release folder itself — the one holding the .mp4, the .nfo and fanart.jpg — then pick it."
+          hint="Open the release folder itself — the one holding the video file(s), the .nfo and fanart.jpg — then pick it."
         />
       )}
     </div>

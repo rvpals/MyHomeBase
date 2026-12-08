@@ -535,7 +535,7 @@ describe("intake from a folder that contains meta data", () => {
     const { files, store } = setup();
     store.put(FOLDER, "ABP-073.nfo", NFO);
     await expect(prefillFromIntakeFolder(files, new FakeVideoImageProcessor(), FOLDER)).rejects.toThrow(
-      "There is no .mp4 file",
+      "There is no video file",
     );
     await expect(inspectIntakeFolder(files, "drop/ABP-073")).rejects.toThrow("full path");
     await expect(inspectIntakeFolder(files, `${LIBRARY}/Drama`)).rejects.toThrow("inside the library folder");

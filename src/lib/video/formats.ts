@@ -53,6 +53,63 @@ export function isMp4FileName(name: string): boolean {
 }
 
 /**
+ * The video files the app streams and the Video Library files (V19, 2026-12-07). One list,
+ * so the intake listing, the filing check, the upload box and the stream route can't
+ * disagree about what a video is.
+ *
+ * - `contentType` is what the stream route sends. `.mov` goes out as `video/mp4`: it is
+ *   the same ISO box family, and browsers that play it do so as MP4, while
+ *   `video/quicktime` is a type Chrome doesn't claim.
+ * - `probeType` is what to ask `canPlayType` for a "may not play here" hint. Matroska
+ *   asks as WebM, its subset: browsers answer "" for `video/x-matroska` even when they
+ *   play the file.
+ * - `reader` is how the length is read from the file's header.
+ *
+ * Whether a given file plays still depends on the codecs inside and on the browser —
+ * this decides only what the app will offer to play.
+ */
+export const VIDEO_CONTAINERS = [
+  { extension: ".mp4", label: "MP4", contentType: "video/mp4", probeType: "video/mp4", reader: "mp4" },
+  { extension: ".m4v", label: "MP4 (.m4v)", contentType: "video/mp4", probeType: "video/mp4", reader: "mp4" },
+  { extension: ".mov", label: "QuickTime", contentType: "video/mp4", probeType: "video/mp4", reader: "mp4" },
+  { extension: ".mkv", label: "Matroska", contentType: "video/x-matroska", probeType: "video/webm", reader: "matroska" },
+  { extension: ".webm", label: "WebM", contentType: "video/webm", probeType: "video/webm", reader: "matroska" },
+] as const;
+
+export type VideoContainer = (typeof VIDEO_CONTAINERS)[number];
+
+/** The container a file name says it is, by extension (any case); undefined for anything else. */
+export function videoContainerOf(name: string): VideoContainer | undefined {
+  const lower = name.toLowerCase();
+  return VIDEO_CONTAINERS.find((container) => lower.endsWith(container.extension));
+}
+
+/** Whether a file name is one of the video files the app plays. */
+export function isVideoFileName(name: string): boolean {
+  return videoContainerOf(name) !== undefined;
+}
+
+/** The extension as filed, lower-cased (`.mkv`); `.mp4` for a name that has none of ours. */
+export function videoExtensionOf(name: string): string {
+  return videoContainerOf(name)?.extension ?? ".mp4";
+}
+
+/** For a file input's `accept`: every extension, plus their types. */
+export const VIDEO_FILE_ACCEPT = [
+  ...VIDEO_CONTAINERS.map((container) => container.extension),
+  "video/mp4",
+  "video/webm",
+  "video/x-matroska",
+  "video/quicktime",
+].join(",");
+
+/** ".mp4, .m4v, .mov, .mkv or .webm" — for messages. */
+export const VIDEO_EXTENSIONS_TEXT = (() => {
+  const names = VIDEO_CONTAINERS.map((container) => container.extension);
+  return `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}`;
+})();
+
+/**
  * The likely VR layout from the file name. Cameras and editors mark it there more often
  * than in metadata: `_180_LR`, `_TB`, `360`, `_mono`.
  */

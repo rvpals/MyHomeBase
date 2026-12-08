@@ -1599,6 +1599,53 @@ npm run cli -- video-library albums --id 3
 `albums` lists every album with its count; `--id` prints one album's videos in order.
 Albums and favourites are edited in the browser.
 
+```
+npm run cli -- video-library positions --user min
+npm run cli -- video-library positions --user min --clear 17
+```
+
+`positions` lists where one reader stopped in each video (migration 0201), newest first:
+the part, the time and how far through. `--clear` forgets one video's spot, the same as
+**Start over** in the browser. Spots are saved by the player, so there is no command to
+set one.
+
+```
+npm run cli -- video-library resume
+npm run cli -- video-library resume off
+```
+
+```
+npm run cli -- video-library personal --id 17 --rating 4
+npm run cli -- video-library personal --id 17 --note "Watch the ending again"
+npm run cli -- video-library personal --id 17 --rating 0
+```
+
+`personal` sets a video's **personal rating** (0–5, 0 clears it) and/or **personal note**
+(migration 0202). It's one shared value per video, the same fields as the Edit screen's
+Personal tab; whichever is left out keeps its value. `show` prints both when set.
+
+```
+npm run cli -- video-library bookmarks
+npm run cli -- video-library bookmarks --id 17
+npm run cli -- video-library bookmarks --by category
+npm run cli -- video-library bookmarks --by tag --group Sea
+npm run cli -- video-library bookmark-add --id 17 --at 42:10 --part 2 --note "The bridge"
+npm run cli -- video-library bookmark-edit --bookmark 5 --note "The old bridge"
+npm run cli -- video-library bookmark-delete --bookmark 5
+npm run cli -- video-library bookmark-note off
+```
+
+The **bookmark** commands (migration 0203) work on the household's shared bookmarks, the
+same use cases as the Bookmarks screen and the Edit screen's Bookmarks tab:
+- `bookmarks` lists every bookmark; `--id` lists one video's.
+- `--by category` or `--by tag` lists the groups with counts; adding `--group` lists one group's bookmarks.
+- `bookmark-add` takes the time as `42:10`, `1:02:05` or seconds, and `--part` as 1, 2, …
+- `bookmark-note` prints or sets **Show note on bookmark when playing bookmarked video**.
+
+`resume` prints or sets **Resume video when playing again**, the switch on the module's
+Configuration screen. Off, nothing new is saved and Play never offers to resume; saved
+spots are kept and come back when it is turned on again.
+
 Thumbnails and screenshots are not offered here; they are pictures, chosen in the browser.
 
 ## `video-library-combos`

@@ -22,8 +22,13 @@
 // IN A HEADSET (2026-12-06) the page can't be seen, so the controls are drawn into the
 // scene: pausing (trigger) stands a seek bar for the current file in front of the
 // viewer, with a ray from each controller. Trigger aimed at the bar jumps there (still
-// paused); trigger anywhere else plays or pauses. A thumbstick flick skips ±10 s and
-// shows the bar for a moment. Grip exits.
+// paused); trigger anywhere else plays or pauses. A thumbstick flick left / right skips
+// ±10 s and shows the bar for a moment. Grip exits.
+//
+// ZOOM IN A HEADSET (2026-12-07): a page can't change a headset's field of view (the
+// window's scroll-wheel zoom does nothing there), so thumbstick up / down warps the
+// sphere instead, magnifying around where the viewer looked when the zoom began, 1× to
+// 1.5×. A thumbstick press snaps back to 1×. Not remembered between videos.
 //
 // Pure presentation over browser APIs: it decides nothing about which file or format;
 // those arrive as props. `readVrBrowserCapabilities` gathers what the browser says
@@ -91,15 +96,33 @@ export interface VrPlaybackSummary {
  * Call from the click handler, synchronously, before anything is awaited. Starts the
  * video and, when `immersive` is true and the browser has WebXR, asks for the headset.
  * `lookAround` (default on) asks iOS for motion access instead, for tilt-to-look; pass
- * false for a flat video, which has nothing to look around.
+ * false for a flat video, which has nothing to look around. `startAtSeconds` starts
+ * part-way in, for a resume.
  */
-export function beginVrPlayback(src: string, immersive: boolean, lookAround = true): VrPlaybackStart {
+export function beginVrPlayback(
+  src: string,
+  immersive: boolean,
+  lookAround = true,
+  startAtSeconds = 0,
+): VrPlaybackStart {
   const startedAt = performance.now();
   const video = document.createElement("video");
   video.src = src;
   video.preload = "auto";
   video.playsInline = true;
   video.setAttribute("playsinline", "");
+  if (startAtSeconds > 0) {
+    // Set before any metadata exists, this becomes the element's start position. Some
+    // browsers drop it instead, so it is applied again once the length is known.
+    video.currentTime = startAtSeconds;
+    video.addEventListener(
+      "loadedmetadata",
+      () => {
+        if (video.currentTime < startAtSeconds - 1) video.currentTime = startAtSeconds;
+      },
+      { once: true },
+    );
+  }
   const play = video.play();
   // Handled by the player; this keeps an early rejection from being "unhandled".
   play.catch(() => undefined);
@@ -170,6 +193,15 @@ export async function readVrBrowserCapabilities(video: {
   return { isSecureContext: window.isSecureContext, isImmersiveVrSupported, canPlayType, decoding, maxTextureSize };
 }
 
+/** Where playback is, for a caller that remembers it (the Video Library's resume). */
+export interface VrPlaybackPosition {
+  /** 0-based place in `sources`; 0 for a single file. */
+  partIndex: number;
+  positionSeconds: number;
+  /** The playing file's length; 0 while unknown. */
+  durationSeconds: number;
+}
+
 export interface VrVideoPlayerProps {
   /** What `beginVrPlayback` returned in the click handler. Read once, at mount. */
   start: VrPlaybackStart;
@@ -187,6 +219,19 @@ export interface VrVideoPlayerProps {
   onEvent?: (event: VrPlaybackEvent) => void;
   /** The viewer left (Exit, Escape, the headset's own exit). Stop rendering the player. */
   onExit: (summary: VrPlaybackSummary) => void;
+  /**
+   * Where playback is: every `POSITION_REPORT_MS` while playing, on each pause, and once
+   * more on leaving (before `onExit`). Never called before the file's length is known.
+   */
+  onPosition?: (position: VrPlaybackPosition) => void;
+  /**
+   * Offers bookmarking: a 🔖 toolbar button in the window (pauses, asks for an optional
+   * note, Save resumes) and the A / X controller button in a headset (no note: typing
+   * there isn't practical). Resolve `true` once saved; the player says so briefly.
+   */
+  onBookmark?: (bookmark: VrPlaybackPosition & { note: string }) => Promise<boolean>;
+  /** Shown over the picture once playback starts, for `seconds`: an opened bookmark's note. */
+  startNote?: { text: string; seconds: number };
   className?: string;
 }
 
@@ -198,6 +243,8 @@ const MAX_PITCH = (85 * Math.PI) / 180;
 const SKIP_SECONDS = 10;
 /** How long the toolbar stays after playback starts or after the last use, in ms. */
 const TOOLBAR_HIDE_MS = 3000;
+/** How often `onPosition` is called while a video plays, in ms. */
+const POSITION_REPORT_MS = 15_000;
 /**
  * The corner that brings the toolbar back: the bottom-right quarter of the screen —
  * Min's call (2026-12-05), corner only, so ordinary mouse movement while watching (or
@@ -214,6 +261,19 @@ const BAR_DISTANCE = 2;
 const BAR_DROP = 0.45;
 /** How long the bar stays after a thumbstick skip while playing, in ms. */
 const BAR_FLASH_MS = 2000;
+/**
+ * Headset zoom (2026-12-07): thumbstick up / down magnifies the picture around where the
+ * viewer was looking when the zoom began, from 1× to ZOOM_MAX. Capped low on purpose:
+ * magnifying stereo video bends its depth, and past about 1.5× that turns uncomfortable.
+ */
+const ZOOM_MAX = 1.5;
+/** How fast a held stick zooms, in "×" per second. */
+const ZOOM_PER_SECOND = 0.6;
+/** How far the stick must lean (of 1) before it zooms, so a resting thumb does nothing. */
+const ZOOM_DEADZONE = 0.5;
+/** The in-scene message (a bookmark's note) stands this far above eye level, in metres. */
+const MESSAGE_RISE = 0.35;
+const MESSAGE_WIDTH = 1.4;
 const RAY_LENGTH = 4;
 /** The bar's hover accent. WebGL can't read the theme's CSS variables, so a literal. */
 const BAR_ACCENT = "#38bdf8";
@@ -230,6 +290,8 @@ interface Engine {
   setLook: (yaw: number, pitch: number) => void;
   zoom: (deltaFov: number) => void;
   resize: (width: number, height: number) => void;
+  /** A headset's in-scene message (a bookmark's note); undefined hides it. The window shows its own. */
+  showMessage: (text: string | undefined) => void;
 }
 
 export function VrVideoPlayer({
@@ -239,6 +301,9 @@ export function VrVideoPlayer({
   startIndex = 0,
   onEvent,
   onExit,
+  onPosition,
+  onBookmark,
+  startNote,
   className = "",
 }: VrVideoPlayerProps) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -249,7 +314,14 @@ export function VrVideoPlayer({
   /** Whether this player put the page into browser full screen — so leaving it means leaving the player. */
   const enteredFullscreenRef = useRef(false);
   const lookRef = useRef({ yaw: 0, pitch: 0, dragging: false, lastX: 0, lastY: 0 });
-  const callbacksRef = useRef({ onEvent, onExit });
+  const callbacksRef = useRef({ onEvent, onExit, onPosition, onBookmark });
+  /** A message over the picture (an opened bookmark's note, "Bookmarked 42:10"); undefined = none. */
+  const [flash, setFlash] = useState<string>();
+  const flashTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  /** The window's "new bookmark" box: where it was asked for, and the note typed so far. */
+  const [bookmarkDraft, setBookmarkDraft] = useState<{ position: VrPlaybackPosition; note: string; isSaving: boolean }>();
+  /** Read by the mount-only key handler, so typing a note never pauses or skips the video. */
+  const isDraftOpenRef = useRef(false);
   const [mode, setMode] = useState<"starting" | "headset" | "window">(start.session ? "starting" : "window");
   // Paused until the first `playing` event, so the toolbar's hide countdown starts when
   // the picture does — not while the first seconds are still buffering.
@@ -262,8 +334,113 @@ export function VrVideoPlayer({
   const partCount = sources.length;
 
   useEffect(() => {
-    callbacksRef.current = { onEvent, onExit };
+    callbacksRef.current = { onEvent, onExit, onPosition, onBookmark };
+    isDraftOpenRef.current = bookmarkDraft !== undefined;
   });
+
+  /** Shows `text` over the picture (and in a headset, in front of the viewer) for `ms`. */
+  function showFlash(text: string, ms: number) {
+    clearTimeout(flashTimerRef.current);
+    setFlash(text);
+    engineRef.current?.showMessage(text);
+    flashTimerRef.current = setTimeout(() => {
+      setFlash(undefined);
+      engineRef.current?.showMessage(undefined);
+    }, ms);
+  }
+
+  /** Where playback is now, or undefined before the file's length is known. */
+  function currentPosition(): VrPlaybackPosition | undefined {
+    const video = start.video;
+    if (video.readyState < HTMLMediaElement.HAVE_METADATA) return undefined;
+    return {
+      partIndex: partIndexRef.current,
+      positionSeconds: video.currentTime,
+      durationSeconds: Number.isFinite(video.duration) ? video.duration : 0,
+    };
+  }
+
+  /** The headset's A / X button: a bookmark here and now, without a note. */
+  function bookmarkFromHeadset() {
+    const save = callbacksRef.current.onBookmark;
+    const position = currentPosition();
+    if (save === undefined || position === undefined) return;
+    void save({ ...position, note: "" }).then((ok) =>
+      showFlash(ok ? `Bookmarked ${clock(position.positionSeconds)}` : "The bookmark could not be saved.", 2500),
+    );
+  }
+
+  /** The window's 🔖: pause, and ask for a note. */
+  function openBookmarkDraft() {
+    const position = currentPosition();
+    if (position === undefined) return;
+    start.video.pause();
+    setBookmarkDraft({ position, note: "", isSaving: false });
+  }
+
+  async function saveBookmarkDraft() {
+    const save = callbacksRef.current.onBookmark;
+    if (bookmarkDraft === undefined || save === undefined) return;
+    setBookmarkDraft({ ...bookmarkDraft, isSaving: true });
+    const ok = await save({ ...bookmarkDraft.position, note: bookmarkDraft.note });
+    if (!ok) {
+      setBookmarkDraft({ ...bookmarkDraft, isSaving: false });
+      showFlash("The bookmark could not be saved.", 2500);
+      return;
+    }
+    setBookmarkDraft(undefined);
+    showFlash(`Bookmarked ${clock(bookmarkDraft.position.positionSeconds)}`, 2000);
+    void start.video.play().catch(() => setNeedsTap(true));
+  }
+
+  // An opened bookmark's note: shown once, when the picture first moves, so it isn't
+  // spent on a screen still buffering.
+  useEffect(() => {
+    if (startNote === undefined || startNote.text.trim() === "") return;
+    const video = start.video;
+    const onFirstPlaying = () => showFlash(startNote.text, startNote.seconds * 1000);
+    video.addEventListener("playing", onFirstPlaying, { once: true });
+    return () => video.removeEventListener("playing", onFirstPlaying);
+    // Mount-only: the note belongs to the start, like `start` itself.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => () => clearTimeout(flashTimerRef.current), []);
+
+  /**
+   * Tells the caller where playback is. Skipped until the file's metadata is in: before
+   * then `currentTime` is 0 (or a resume's pending start), not a place anyone watched to.
+   */
+  function reportPosition() {
+    const video = start.video;
+    if (video.readyState < HTMLMediaElement.HAVE_METADATA) return;
+    callbacksRef.current.onPosition?.({
+      partIndex: partIndexRef.current,
+      positionSeconds: video.currentTime,
+      durationSeconds: Number.isFinite(video.duration) ? video.duration : 0,
+    });
+  }
+
+  // Position reports: throttled while playing, and on every pause. Own listeners, like
+  // the next-part one below, so the engine stays ignorant of who is remembering what.
+  useEffect(() => {
+    const video = start.video;
+    let lastReportAt = performance.now();
+    const onTimeUpdate = () => {
+      const now = performance.now();
+      if (now - lastReportAt < POSITION_REPORT_MS) return;
+      lastReportAt = now;
+      reportPosition();
+    };
+    video.addEventListener("timeupdate", onTimeUpdate);
+    video.addEventListener("pause", reportPosition);
+    return () => {
+      video.removeEventListener("timeupdate", onTimeUpdate);
+      video.removeEventListener("pause", reportPosition);
+    };
+    // `reportPosition` reads only refs and `start`, fixed for the player's life.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [start.video]);
 
   /** Plays part `index` of `sources` from its start, on the same video element (and texture). */
   function goToPart(index: number) {
@@ -355,12 +532,22 @@ export function VrVideoPlayer({
       onNeedsTap: setNeedsTap,
       onTime: setTime,
       onSessionEnded: () => exit(),
+      onBookmarkButton: () => bookmarkFromHeadset(),
     });
     const engine = engineRef.current;
 
     const observer = new ResizeObserver(() => engine.resize(container.clientWidth, container.clientHeight));
     observer.observe(container);
     const onKey = (event: KeyboardEvent) => {
+      // While the bookmark box is open, keys are for the note: Escape closes the box
+      // (not the player), and Space and the arrows type rather than pause and skip.
+      if (isDraftOpenRef.current) {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          setBookmarkDraft(undefined);
+        }
+        return;
+      }
       if (event.key === "Escape") exit();
       if (event.key === " ") {
         event.preventDefault();
@@ -396,6 +583,8 @@ export function VrVideoPlayer({
       enteredFullscreenRef.current = false;
       void document.exitFullscreen().catch(() => undefined);
     }
+    // Before `stop`, which may empty the element: this is the last moment it knows.
+    reportPosition();
     const summary = engine.stop();
     engine.dispose();
     callbacksRef.current.onExit(summary);
@@ -474,6 +663,53 @@ export function VrVideoPlayer({
         onWheel={(event) => engineRef.current?.zoom(event.deltaY > 0 ? 5 : -5)}
       />
 
+      {/* An opened bookmark's note, or "Bookmarked 42:10". A headset draws its own copy
+          into the scene; this one is for the window and whoever is at the screen. */}
+      {flash !== undefined && (
+        <div
+          role="status"
+          className="pointer-events-none absolute inset-x-0 top-6 flex justify-center px-4"
+        >
+          <p className="max-w-2xl whitespace-pre-wrap rounded-lg bg-black/75 px-4 py-2 text-center text-sm text-white shadow-lg">
+            {flash}
+          </p>
+        </div>
+      )}
+
+      {/* The window's new-bookmark box. Inside the player on purpose: the player is the
+          full-screen element, and anything outside it can't be seen. */}
+      {bookmarkDraft !== undefined && (
+        <form
+          className="absolute inset-x-0 bottom-20 mx-auto flex w-[min(32rem,calc(100%-2rem))] flex-col gap-2 rounded-lg bg-black/85 p-3 shadow-lg"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void saveBookmarkDraft();
+          }}
+        >
+          <span className="text-sm text-white/90">
+            Bookmark at {partCount > 1 ? `Part ${bookmarkDraft.position.partIndex + 1} · ` : ""}
+            {clock(bookmarkDraft.position.positionSeconds)}
+          </span>
+          <input
+            type="text"
+            autoFocus
+            maxLength={500}
+            value={bookmarkDraft.note}
+            placeholder="A note (optional)"
+            onChange={(event) => setBookmarkDraft({ ...bookmarkDraft, note: event.target.value })}
+            className="rounded-md border border-white/30 bg-black/60 px-3 py-1.5 text-sm text-white placeholder:text-white/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          />
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" size="sm" onClick={() => setBookmarkDraft(undefined)} disabled={bookmarkDraft.isSaving}>
+              Cancel
+            </Button>
+            <Button type="submit" size="sm" disabled={bookmarkDraft.isSaving}>
+              Save bookmark
+            </Button>
+          </div>
+        </form>
+      )}
+
       {needsTap && (
         <div className="absolute inset-0 flex items-center justify-center">
           <Button
@@ -546,12 +782,19 @@ export function VrVideoPlayer({
                 Part {partIndex + 1} of {partCount}
               </span>
             )}
+            {onBookmark !== undefined && (
+              <ToolbarButton label="Bookmark this moment" disabled={bookmarkDraft !== undefined} onClick={openBookmarkDraft}>
+                🔖
+              </ToolbarButton>
+            )}
           </>
         ) : (
           <span className="min-w-0 flex-1 truncate text-sm">
             {mode === "starting"
               ? "Starting the headset session…"
-              : "Playing in the headset — trigger pauses (then aim at the bar to jump), stick skips ±10 s, grip exits. Or Exit here."}
+              : `Playing in the headset — trigger pauses (then aim at the bar to jump), stick ←→ skips ±10 s, stick ↑↓ zooms (press for 1×), grip exits${
+                  onBookmark !== undefined ? ", A / X bookmarks" : ""
+                }. Or Exit here.`}
           </span>
         )}
         <ToolbarButton label="Exit" onClick={exit}>
@@ -595,6 +838,8 @@ interface EngineHooks {
   onNeedsTap: (needs: boolean) => void;
   onTime: (time: { current: number; duration: number }) => void;
   onSessionEnded: () => void;
+  /** The headset's A / X button was pressed. */
+  onBookmarkButton: () => void;
 }
 
 /**
@@ -610,6 +855,7 @@ function createFlatEngine(container: HTMLDivElement, start: VrPlaybackStart, hoo
     setLook() {},
     zoom() {},
     resize() {},
+    showMessage() {},
     stop() {
       const summary = watch.summary();
       watch.release();
@@ -734,6 +980,7 @@ function createEngine(
   texture.colorSpace = SRGBColorSpace;
   const material = new MeshBasicMaterial({ map: texture });
   const geometries: SphereGeometry[] = [];
+  const meshes: Mesh[] = [];
 
   const eyes: { layer: number; eye: "left" | "right" | "both" }[] =
     stereo === "mono" ? [{ layer: 0, eye: "both" }] : [{ layer: 1, eye: "left" }, { layer: 2, eye: "right" }];
@@ -745,6 +992,105 @@ function createEngine(
     mesh.rotation.y = -Math.PI / 2;
     mesh.layers.set(layer);
     scene.add(mesh);
+    meshes.push(mesh);
+  }
+
+  // --- Headset zoom: the spheres' vertices, warped around an anchor direction ---
+  // A page can't change a headset's field of view, so zoom moves the picture instead:
+  // each vertex's angle from the anchor is multiplied by the zoom, which spreads what is
+  // in front over more of the view. Both eyes are warped identically, so they stay in
+  // step. The untouched positions are kept, so 1× is an exact restore, not a drift.
+  const basePositions = geometries.map((geometry) => Float32Array.from(geometry.attributes.position.array));
+  let zoomLevel = 1;
+  /** Where the viewer looked when the zoom began, in the spheres' own space. Fixed while zoomed, so turning the head doesn't make the picture swim. */
+  let zoomAnchor: Vector3 | undefined;
+  let lastZoomPollAt = performance.now();
+  const zoomResetLatches = new WeakMap<XRInputSource, boolean>();
+  const warpDirection = new Vector3();
+  const warpPerpendicular = new Vector3();
+  const meshInverse = new Quaternion();
+
+  function warpSpheres() {
+    const anchor = zoomAnchor;
+    geometries.forEach((geometry, index) => {
+      const base = basePositions[index];
+      const attribute = geometry.attributes.position;
+      const out = attribute.array as Float32Array;
+      if (anchor === undefined || zoomLevel === 1) {
+        out.set(base);
+      } else {
+        for (let i = 0; i < base.length; i += 3) {
+          warpDirection.set(base[i], base[i + 1], base[i + 2]);
+          const radius = warpDirection.length();
+          if (radius === 0) continue;
+          warpDirection.divideScalar(radius);
+          const cos = Math.min(1, Math.max(-1, warpDirection.dot(anchor)));
+          const angle = Math.acos(cos);
+          if (angle < 1e-6) {
+            out[i] = base[i];
+            out[i + 1] = base[i + 1];
+            out[i + 2] = base[i + 2];
+            continue;
+          }
+          warpPerpendicular.copy(warpDirection).addScaledVector(anchor, -cos).normalize();
+          // Past the far side, vertices fold onto it: only what's behind the viewer.
+          const warped = Math.min(Math.PI, angle * zoomLevel);
+          warpDirection
+            .copy(anchor)
+            .multiplyScalar(Math.cos(warped))
+            .addScaledVector(warpPerpendicular, Math.sin(warped))
+            .multiplyScalar(radius);
+          out[i] = warpDirection.x;
+          out[i + 1] = warpDirection.y;
+          out[i + 2] = warpDirection.z;
+        }
+      }
+      attribute.needsUpdate = true;
+      geometry.computeBoundingSphere();
+    });
+  }
+
+  /** Sets the zoom, clamped to 1..ZOOM_MAX, taking the anchor from the gaze as it leaves 1×. */
+  function setZoom(next: number) {
+    const clamped = Math.min(ZOOM_MAX, Math.max(1, next));
+    if (Math.abs(clamped - zoomLevel) < 1e-4) return;
+    if (zoomAnchor === undefined && clamped > 1) {
+      const gaze = new Vector3();
+      camera.getWorldDirection(gaze);
+      // Into the spheres' space: they are turned a quarter round to face the frame forward.
+      zoomAnchor = gaze.applyQuaternion(meshInverse.copy(meshes[0].quaternion).invert()).normalize();
+    }
+    zoomLevel = clamped;
+    if (zoomLevel <= 1 + 1e-4) {
+      zoomLevel = 1;
+      zoomAnchor = undefined;
+    }
+    warpSpheres();
+  }
+
+  /**
+   * Thumbstick up / down (when it leans more up-down than sideways, so a ±10 s flick never
+   * zooms) zooms while held; a thumbstick press (xr-standard button 3) snaps back to 1×.
+   */
+  function pollZoom() {
+    const now = performance.now();
+    const seconds = Math.min(0.1, (now - lastZoomPollAt) / 1000);
+    lastZoomPollAt = now;
+    if (activeSession === undefined) return;
+    let target = zoomLevel;
+    for (const source of activeSession.inputSources) {
+      const gamepad = source.gamepad;
+      if (!gamepad) continue;
+      const hasStick = gamepad.axes.length >= 4;
+      const x = (hasStick ? gamepad.axes[2] : gamepad.axes[0]) ?? 0;
+      const y = (hasStick ? gamepad.axes[3] : gamepad.axes[1]) ?? 0;
+      // Up is negative on the stick, and up zooms in.
+      if (Math.abs(y) > ZOOM_DEADZONE && Math.abs(y) > Math.abs(x)) target -= y * ZOOM_PER_SECOND * seconds;
+      const pressed = gamepad.buttons[3]?.pressed ?? false;
+      if (pressed && !(zoomResetLatches.get(source) ?? false)) target = 1;
+      zoomResetLatches.set(source, pressed);
+    }
+    setZoom(target);
   }
 
   const euler = new Euler();
@@ -792,6 +1138,14 @@ function createEngine(
   const headForward = new Vector3();
   let barFlashUntil = 0;
   const flickLatches = new WeakMap<XRInputSource, boolean>();
+  /** Whether each controller's A / X was down last frame, so one press is one bookmark. */
+  const bookmarkLatches = new WeakMap<XRInputSource, boolean>();
+  // The in-scene message (a bookmark's note): placed in front of the viewer when it
+  // appears, like the seek bar, but above eye level so the two never overlap.
+  const message = createHeadsetMessage();
+  scene.add(message.group);
+  let pendingMessage: string | undefined;
+  let messageChanged = false;
 
   type SeekHit = { fraction: number; seconds: number; distance: number };
   const controllers = [0, 1].map((index) => {
@@ -842,6 +1196,38 @@ function createEngine(
     }
   }
 
+  /**
+   * A / X (xr-standard button 4) bookmarks the moment, once per press. Controllers
+   * without a fourth button simply never bookmark from the headset.
+   */
+  function pollBookmarkButtons() {
+    if (activeSession === undefined) return;
+    for (const source of activeSession.inputSources) {
+      const pressed = source.gamepad?.buttons[4]?.pressed ?? false;
+      if (pressed && !(bookmarkLatches.get(source) ?? false)) hooks.onBookmarkButton();
+      bookmarkLatches.set(source, pressed);
+    }
+  }
+
+  /** Shows (or hides) the in-scene message, standing it in front of where the viewer looks. */
+  function updateHeadsetMessage() {
+    if (!messageChanged) return;
+    messageChanged = false;
+    if (pendingMessage === undefined) {
+      message.group.visible = false;
+      return;
+    }
+    camera.getWorldPosition(headPosition);
+    camera.getWorldDirection(headForward);
+    headForward.y = 0;
+    if (headForward.lengthSq() < 1e-6) headForward.set(0, 0, -1);
+    headForward.normalize();
+    message.group.position.copy(headPosition).addScaledVector(headForward, BAR_DISTANCE);
+    message.group.position.y = headPosition.y + MESSAGE_RISE;
+    message.group.lookAt(headPosition.x, message.group.position.y, headPosition.z);
+    message.show(pendingMessage);
+  }
+
   /** Stands the bar in front of where the viewer is looking now, level, facing them. */
   function placeSeekBar() {
     camera.getWorldPosition(headPosition);
@@ -868,6 +1254,9 @@ function createEngine(
 
   function updateHeadsetControls() {
     pollThumbsticks();
+    pollZoom();
+    pollBookmarkButtons();
+    updateHeadsetMessage();
     const visible = video.paused || performance.now() < barFlashUntil;
     if (visible && !seekBar.group.visible) placeSeekBar();
     seekBar.group.visible = visible;
@@ -912,7 +1301,7 @@ function createEngine(
         session.addEventListener("end", onSessionEnd);
         hooks.emit(
           "info",
-          "Headset session started (immersive-vr). Trigger pauses and resumes, or jumps when aimed at the bar; thumbstick skips ±10 s; grip exits.",
+          "Headset session started (immersive-vr). Trigger pauses and resumes, or jumps when aimed at the bar; thumbstick left/right skips ±10 s, up/down zooms (press for 1×); grip exits.",
         );
       })
       .catch((error: unknown) => {
@@ -936,6 +1325,11 @@ function createEngine(
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
     },
+    showMessage(text) {
+      // Picked up by the next headset frame, which knows where the viewer is looking.
+      pendingMessage = text;
+      messageChanged = true;
+    },
     stop() {
       const summary = watch.summary();
       if (activeSession !== undefined) {
@@ -953,6 +1347,7 @@ function createEngine(
       rayGeometry.dispose();
       rayMaterial.dispose();
       seekBar.dispose();
+      message.dispose();
       texture.dispose();
       material.dispose();
       for (const geometry of geometries) geometry.dispose();
@@ -1029,7 +1424,13 @@ function createHeadsetSeekBar() {
     context.font = "32px system-ui, sans-serif";
     context.fillStyle = "rgba(255,255,255,0.7)";
     context.textAlign = "center";
-    context.fillText("Trigger on the bar: jump · elsewhere: play/pause · stick: ±10 s · grip: exit", canvas.width / 2, 125);
+    // maxWidth: the canvas squeezes the line rather than cutting it off at the edges.
+    context.fillText(
+      "Trigger: play/pause, or jump on the bar · Stick ←→ ±10 s, ↑↓ zoom, press 1× · Grip: exit",
+      canvas.width / 2,
+      125,
+      canvas.width - 16,
+    );
     labelTexture.needsUpdate = true;
   }
 
@@ -1047,6 +1448,73 @@ function createHeadsetSeekBar() {
     },
     dispose() {
       for (const item of disposables) item.dispose();
+    },
+  };
+}
+
+/**
+ * The headset's message panel: a dark card with up to three wrapped lines of text,
+ * drawn on a canvas — the page's own overlay can't be seen in a headset. Local +Z faces
+ * the viewer, like the seek bar's.
+ */
+function createHeadsetMessage() {
+  const group = new Group();
+  group.visible = false;
+  const canvas = document.createElement("canvas");
+  canvas.width = 1024;
+  canvas.height = 256;
+  const context = canvas.getContext("2d");
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  const geometry = new PlaneGeometry(MESSAGE_WIDTH, (MESSAGE_WIDTH * canvas.height) / canvas.width);
+  const material = new MeshBasicMaterial({ map: texture, transparent: true, depthTest: false });
+  const mesh = new Mesh(geometry, material);
+  mesh.renderOrder = 11;
+  group.add(mesh);
+
+  /** Greedy word wrap to the canvas width; a fourth line and beyond become "…". */
+  function wrap(text: string): string[] {
+    if (context === null) return [text];
+    const lines: string[] = [];
+    let line = "";
+    for (const word of text.replace(/\s+/g, " ").trim().split(" ")) {
+      const next = line === "" ? word : `${line} ${word}`;
+      if (context.measureText(next).width > canvas.width - 64 && line !== "") {
+        lines.push(line);
+        line = word;
+      } else {
+        line = next;
+      }
+    }
+    if (line !== "") lines.push(line);
+    return lines.length > 3 ? [...lines.slice(0, 2), `${lines[2]}…`] : lines;
+  }
+
+  return {
+    group,
+    show(text: string) {
+      if (context !== null) {
+        context.clearRect(0, 0, canvas.width, canvas.height);
+        context.fillStyle = "rgba(0,0,0,0.75)";
+        context.beginPath();
+        context.roundRect(0, 0, canvas.width, canvas.height, 32);
+        context.fill();
+        context.font = "500 52px system-ui, sans-serif";
+        context.fillStyle = "#ffffff";
+        context.textAlign = "center";
+        context.textBaseline = "middle";
+        const lines = wrap(text);
+        const lineHeight = 64;
+        const top = canvas.height / 2 - ((lines.length - 1) * lineHeight) / 2;
+        lines.forEach((value, index) => context.fillText(value, canvas.width / 2, top + index * lineHeight));
+        texture.needsUpdate = true;
+      }
+      group.visible = true;
+    },
+    dispose() {
+      texture.dispose();
+      geometry.dispose();
+      material.dispose();
     },
   };
 }

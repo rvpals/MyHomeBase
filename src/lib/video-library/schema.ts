@@ -7,6 +7,7 @@
 
 import { z } from "zod";
 import { imageUploadSchema } from "@/lib/shared/image-upload";
+import { isVideoFileName, VIDEO_EXTENSIONS_TEXT } from "@/lib/video/formats";
 
 /** The languages a video can be in. Fixed in code; Japanese is the default. */
 export const VIDEO_LANGUAGES = ["japanese", "chinese", "english"] as const;
@@ -101,7 +102,8 @@ const videoFieldsSchema = z.object({
 });
 
 /**
- * A file name in the intake folder: one top-level `.mp4`, no path.
+ * A file name in the intake folder: one top-level video (any of `VIDEO_CONTAINERS`:
+ * .mp4, .m4v, .mov, .mkv, .webm — V19), no path.
  *
  * The separators are refused here as well as by the file store's own guard — this is
  * the boundary, and a name with a slash in it cannot be a top-level file anyway.
@@ -113,7 +115,7 @@ export const intakeFileNameSchema = z
   .max(255)
   .refine((value) => !/[\\/\0]/.test(value), "That is not a file in the intake folder.")
   .refine((value) => !/^\.\.?$/.test(value), "That is not a file in the intake folder.")
-  .refine((value) => /\.mp4$/i.test(value), "Only .mp4 files can be filed.");
+  .refine((value) => isVideoFileName(value), `Only ${VIDEO_EXTENSIONS_TEXT} files can be filed.`);
 
 /**
  * The largest file the Intake screen's "Upload a file" accepts (Min, 2026-12-06). Bigger
@@ -228,7 +230,7 @@ export type VideoKindFilter = (typeof VIDEO_KIND_FILTERS)[number];
 
 /** The list filter. An empty filter is everything. */
 export const videoFilterSchema = z.object({
-  /** Matched against code, title and description, case-insensitively. */
+  /** Matched against code, title, description and bookmark notes (0203), case-insensitively. */
   search: z.string().trim().max(200).default(""),
   categories: taxonomyListSchema,
   tags: taxonomyListSchema,
@@ -273,6 +275,68 @@ export const reorderAlbumSchema = albumVideosSchema;
 export type ReorderAlbumInput = z.input<typeof reorderAlbumSchema>;
 
 /** Starring or un-starring videos — one, or a bulk selection. */
+/** The longest bookmark note (migration 0203): a line or two, typed mid-video. */
+export const VIDEO_BOOKMARK_NOTE_MAX = 500;
+
+const bookmarkNoteSchema = z
+  .string()
+  .trim()
+  .max(VIDEO_BOOKMARK_NOTE_MAX, `A bookmark note is at most ${VIDEO_BOOKMARK_NOTE_MAX} characters.`);
+const bookmarkSecondsSchema = z.number().finite().min(0, "A bookmark can't be before the start.").max(7 * 24 * 3600);
+
+/** A new bookmark: the part by its place in play order, as the player knows it. */
+export const createBookmarkSchema = z.object({
+  videoId: z.number().int().positive(),
+  partIndex: z.number().int().min(0).max(VIDEO_MAX_PARTS - 1).default(0),
+  positionSeconds: bookmarkSecondsSchema,
+  note: bookmarkNoteSchema.default(""),
+});
+export type CreateBookmarkInput = z.input<typeof createBookmarkSchema>;
+
+/** An edit: the time, the note, or both; whichever is left out keeps its value. */
+export const updateBookmarkSchema = z
+  .object({
+    id: z.number().int().positive(),
+    positionSeconds: bookmarkSecondsSchema.optional(),
+    note: bookmarkNoteSchema.optional(),
+  })
+  .refine((input) => input.positionSeconds !== undefined || input.note !== undefined, "Nothing to change.");
+export type UpdateBookmarkInput = z.input<typeof updateBookmarkSchema>;
+
+/** The longest personal note (migration 0202): a paragraph or two, not a document. */
+export const VIDEO_PERSONAL_NOTE_MAX = 2000;
+
+/**
+ * A change to a video's personal rating and/or note (migration 0202). Either may be left
+ * out and keeps its stored value: the star saves on a click and the note on blur, each on
+ * its own, so neither must carry (and clobber) the other.
+ */
+export const videoPersonalSchema = z
+  .object({
+    videoId: z.number().int().positive(),
+    /** 1–5 stars; 0 clears the rating. */
+    rating: z.number().int().min(0, "A rating is 0 to 5 stars.").max(5, "A rating is 0 to 5 stars.").optional(),
+    note: z
+      .string()
+      .trim()
+      .max(VIDEO_PERSONAL_NOTE_MAX, `A personal note is at most ${VIDEO_PERSONAL_NOTE_MAX} characters.`)
+      .optional(),
+  })
+  .refine((input) => input.rating !== undefined || input.note !== undefined, "Nothing to change.");
+export type VideoPersonalInput = z.input<typeof videoPersonalSchema>;
+
+/**
+ * One position report from the player (migration 0201). Bounded at a week, like a
+ * video's length: a player that reports nonsense is refused rather than stored.
+ */
+export const watchPositionInputSchema = z.object({
+  videoId: z.number().int().positive(),
+  partIndex: z.number().int().min(0).max(VIDEO_MAX_PARTS - 1),
+  positionSeconds: z.number().finite().min(0).max(7 * 24 * 3600),
+  durationSeconds: z.number().finite().min(0).max(7 * 24 * 3600),
+});
+export type WatchPositionInput = z.input<typeof watchPositionInputSchema>;
+
 export const setFavoriteSchema = z.object({
   videoIds: videoIdListSchema,
   isFavorite: z.boolean(),

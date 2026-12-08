@@ -19,8 +19,12 @@
 // One deliberate exception to "components import only types from lib": the stream URL
 // builder (`videoStreamUrl`), a pure one-liner that keeps the route's address in one
 // place rather than in every caller.
+//
+// A caller that needs its own buttons (the Video Library's "Resume where you left
+// off?" dialog) uses `useVideoPlayback` instead: the same playback, started from
+// whichever click the caller chooses, at a chosen part and time.
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/button";
 import type { VideoModeId } from "@/lib/video/formats";
 import { videoStreamUrl } from "@/lib/video/stream";
@@ -28,12 +32,17 @@ import {
   VrVideoPlayer,
   beginVrPlayback,
   type VrPlaybackEvent,
+  type VrPlaybackPosition,
   type VrPlaybackStart,
   type VrPlaybackSummary,
   type VrVideoLayout,
 } from "@/components/vr-video-player";
 
-export type { VrPlaybackEvent as VideoPlaybackEvent, VrPlaybackSummary as VideoPlaybackSummary };
+export type {
+  VrPlaybackEvent as VideoPlaybackEvent,
+  VrPlaybackPosition as VideoPlaybackPosition,
+  VrPlaybackSummary as VideoPlaybackSummary,
+};
 
 /** Every mode's layout. A `Record`, so a mode added to the lib without one fails to compile. */
 const MODE_LAYOUT: Record<VideoModeId, VrVideoLayout> = {
@@ -69,19 +78,46 @@ export interface VideoPlayerProps {
   className?: string;
 }
 
-export function VideoPlayer({
-  file,
+export interface UseVideoPlaybackOptions {
+  /** Every part, full server paths in play order. Empty for a single file. */
+  parts?: string[];
+  mode: VideoModeId;
+  onEvent?: (event: VrPlaybackEvent) => void;
+  onFinished?: (summary: VrPlaybackSummary) => void;
+  /** Where playback is, now and then, on a pause, and on leaving. See `VrVideoPlayer`. */
+  onPosition?: (position: VrPlaybackPosition) => void;
+  /** Offers bookmarking in the player (🔖 in the window, A / X in a headset). See `VrVideoPlayer`. */
+  onBookmark?: (bookmark: VrPlaybackPosition & { note: string }) => Promise<boolean>;
+}
+
+export interface VideoPlayback {
+  /**
+   * Starts `file` (one of `parts`, or the single file), at `startAtSeconds` in. Call it
+   * synchronously from a click handler: the headset session and play() both need that
+   * click, and an `await` before it would spend it.
+   */
+  play: (file: string, startAtSeconds?: number, startNote?: { text: string; seconds: number }) => void;
+  isPlaying: boolean;
+  isVr: boolean;
+  /** The player itself while playing, else nothing. Render it somewhere. */
+  player: ReactNode;
+}
+
+/** Playback without a button, for a caller that starts it from its own controls. */
+export function useVideoPlayback({
   parts = [],
   mode,
-  label,
-  disabled = false,
-  onStart,
   onEvent,
   onFinished,
-  className = "",
-}: VideoPlayerProps) {
+  onPosition,
+  onBookmark,
+}: UseVideoPlaybackOptions): VideoPlayback {
   const [canImmersive, setCanImmersive] = useState(false);
-  const [playback, setPlayback] = useState<VrPlaybackStart>();
+  const [playback, setPlayback] = useState<{
+    start: VrPlaybackStart;
+    file: string;
+    startNote?: { text: string; seconds: number };
+  }>();
   const layout = MODE_LAYOUT[mode];
   const isVr = layout !== "flat";
 
@@ -100,33 +136,62 @@ export function VideoPlayer({
     };
   }, []);
 
+  function play(file: string, startAtSeconds = 0, startNote?: { text: string; seconds: number }) {
+    setPlayback({
+      start: beginVrPlayback(videoStreamUrl(file), isVr && canImmersive, isVr, startAtSeconds),
+      file,
+      startNote,
+    });
+  }
+
+  const player =
+    playback === undefined ? null : (
+      <VrVideoPlayer
+        start={playback.start}
+        layout={layout}
+        sources={parts.length > 1 ? parts.map(videoStreamUrl) : undefined}
+        startIndex={Math.max(0, parts.indexOf(playback.file))}
+        onEvent={onEvent}
+        onPosition={onPosition}
+        onBookmark={onBookmark}
+        startNote={playback.startNote}
+        onExit={(summary) => {
+          setPlayback(undefined);
+          onFinished?.(summary);
+        }}
+      />
+    );
+
+  return { play, isPlaying: playback !== undefined, isVr, player };
+}
+
+export function VideoPlayer({
+  file,
+  parts = [],
+  mode,
+  label,
+  disabled = false,
+  onStart,
+  onEvent,
+  onFinished,
+  className = "",
+}: VideoPlayerProps) {
+  const playback = useVideoPlayback({ parts, mode, onEvent, onFinished });
+
   /** Synchronous on purpose: the headset session and play() both need this click. */
   function play() {
     onStart?.();
-    setPlayback(beginVrPlayback(videoStreamUrl(file), isVr && canImmersive, isVr));
+    playback.play(file);
   }
 
   return (
     <>
       <div className={`max-lg:[&>*]:w-full ${className}`}>
-        <Button onClick={play} disabled={disabled || file === "" || playback !== undefined}>
-          {label ?? (isVr ? "Play in VR" : "Play")}
+        <Button onClick={play} disabled={disabled || file === "" || playback.isPlaying}>
+          {label ?? (playback.isVr ? "Play in VR" : "Play")}
         </Button>
       </div>
-
-      {playback !== undefined && (
-        <VrVideoPlayer
-          start={playback}
-          layout={layout}
-          sources={parts.length > 1 ? parts.map(videoStreamUrl) : undefined}
-          startIndex={Math.max(0, parts.indexOf(file))}
-          onEvent={onEvent}
-          onExit={(summary) => {
-            setPlayback(undefined);
-            onFinished?.(summary);
-          }}
-        />
-      )}
+      {playback.player}
     </>
   );
 }

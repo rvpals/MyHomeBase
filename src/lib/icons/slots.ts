@@ -1593,6 +1593,16 @@ export const ICON_SLOTS: IconSlot[] = [
     namespace: "tree",
   },
   {
+    id: "video_library_section_bookmarks",
+    label: "Bookmarks",
+    group: "Video Library sections",
+    where: "Video Library → section panel → Bookmarks (every bookmark, grouped by category or tag).",
+    // TreeIcon has no bookmark glyph; a pin marks a place, which is what a bookmark is.
+    defaultConcept: "pin",
+    wired: true,
+    namespace: "tree",
+  },
+  {
     id: "video_library_section_main",
     label: "Home screen",
     group: "Video Library sections",

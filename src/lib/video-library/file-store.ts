@@ -13,6 +13,7 @@ import { access, mkdir, open, readdir, readFile, rename, rm, rmdir, stat, unlink
 import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { isVideoFileName } from "@/lib/video/formats";
 import type { FolderListing, VideoFolderCheck, VideoLibraryFileStore } from "./ports";
 import { VideoUploadTooLargeError } from "./schema";
 import type { IntakeFile } from "./types";
@@ -69,7 +70,8 @@ export class NodeVideoLibraryFileStore implements VideoLibraryFileStore {
     // Top level only, by decision: a sub-folder of the intake folder is somebody's
     // work in progress, not a drop.
     for (const entry of entries) {
-      if (!entry.isFile() || entry.name.startsWith(".") || !/\.mp4$/i.test(entry.name)) continue;
+      // Every container the app plays (V19), not just .mp4.
+      if (!entry.isFile() || entry.name.startsWith(".") || !isVideoFileName(entry.name)) continue;
       try {
         const stats = await stat(path.join(folder, entry.name));
         files.push({ fileName: entry.name, byteSize: stats.size, modifiedAt: stats.mtime.toISOString() });

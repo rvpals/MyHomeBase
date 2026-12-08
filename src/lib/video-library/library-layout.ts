@@ -19,6 +19,10 @@
 // fixed when the video is filed: editing the code or the categories later does not move
 // the file, which keeps an edit instant and means no edit can fail half-way through a
 // multi-GB move. Parts added later join the folder the video's first part is in.
+//
+// A filed name keeps the intake file's own extension (V19): .mp4, .m4v, .mov, .mkv, .webm.
+
+import { videoExtensionOf } from "@/lib/video/formats";
 
 /** Where a video with no code, or no clear prefix, is filed. */
 export const MISC_FOLDER = "MISC";
@@ -96,9 +100,11 @@ export function libraryFolderFor(videoCode: string): string {
 /**
  * The file's name in the library: `<CODE>.mp4`, or the intake name when there is no
  * code. The intake name is already a valid file name on this share — it is sitting there.
+ * The extension is the intake file's own, lower-cased (V19): `ABP-073.mkv` stays a
+ * Matroska file, because renaming a container never converts it.
  */
 export function libraryFileNameFor(videoCode: string, intakeFileName: string): string {
-  return videoCode === "" ? intakeFileName : `${videoCode.toUpperCase()}.mp4`;
+  return videoCode === "" ? intakeFileName : `${videoCode.toUpperCase()}${videoExtensionOf(intakeFileName)}`;
 }
 
 /** `3DVR/3DVR-344.mp4` with n = 2 -> `3DVR/3DVR-344-2.mp4`. n = 1 is unchanged. */
@@ -152,7 +158,7 @@ export function libraryPartPathFor(
   isMultiPart: boolean,
 ): string {
   if (!isMultiPart || videoCode === "") return libraryPathFor(folder, videoCode, intakeFileName);
-  const name = `${videoCode.toUpperCase()}-part${partNumber}.mp4`;
+  const name = `${videoCode.toUpperCase()}-part${partNumber}${videoExtensionOf(intakeFileName)}`;
   return folder === "" ? name : `${folder}/${name}`;
 }
 

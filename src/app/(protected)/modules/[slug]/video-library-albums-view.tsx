@@ -10,7 +10,7 @@ import { useIsCompact } from "@/components/viewport-context";
 import { VideoPlayer } from "@/components/video-player";
 import type { VideoModeId } from "@/lib/video/formats";
 import { formatDuration } from "@/lib/video-library/schema";
-import type { VideoAlbumSummary, VideoAlbumWithVideos } from "@/lib/video-library/types";
+import type { ResumePoint, VideoAlbumSummary, VideoAlbumWithVideos } from "@/lib/video-library/types";
 import { PAGE_CONTAINER } from "../../page-container";
 import { deleteAlbumAction, removeFromAlbumAction, reorderAlbumAction, saveAlbumAction } from "./video-library-actions";
 import { VideoLibraryPlayButtons } from "./video-library-play-buttons";
@@ -36,6 +36,7 @@ export function VideoLibraryAlbumsView({
   album,
   playPaths,
   playMode,
+  resume,
 }: {
   albums: VideoAlbumSummary[];
   /** The open album, when `?album=` names one. */
@@ -44,11 +45,16 @@ export function VideoLibraryAlbumsView({
   playPaths: Record<number, string[]>;
   /** The one mode the open album's videos share, or undefined when they differ. */
   playMode?: VideoModeId;
+  /**
+   * This reader's saved spots, by video id (migration 0201). For each video's own Play;
+   * Play album runs back to back from the start, by decision (Min, 2026-12-07).
+   */
+  resume: Record<number, ResumePoint>;
 }) {
   return (
     <div className={PAGE_CONTAINER}>
       {album ? (
-        <AlbumDetail album={album} playPaths={playPaths} playMode={playMode} />
+        <AlbumDetail album={album} playPaths={playPaths} playMode={playMode} resume={resume} />
       ) : (
         <AlbumList albums={albums} />
       )}
@@ -140,10 +146,12 @@ function AlbumDetail({
   album,
   playPaths,
   playMode,
+  resume,
 }: {
   album: VideoAlbumWithVideos;
   playPaths: Record<number, string[]>;
   playMode?: VideoModeId;
+  resume: Record<number, ResumePoint>;
 }) {
   const router = useRouter();
   const isCompact = useIsCompact();
@@ -267,7 +275,7 @@ function AlbumDetail({
                   {[video.videoCode, formatDuration(video.durationSeconds), video.isVr ? "VR" : ""].filter(Boolean).join(" · ")}
                 </span>
               </Link>
-              <VideoLibraryPlayButtons video={video} playPaths={playPaths[video.id] ?? []} />
+              <VideoLibraryPlayButtons video={video} playPaths={playPaths[video.id] ?? []} resume={resume[video.id]} />
               <span className="flex shrink-0 gap-1">
                 <Button size="sm" variant="secondary" disabled={isPending || index === 0} ariaLabel={`Move ${video.title} up`} onClick={() => move(index, -1)}>
                   ↑

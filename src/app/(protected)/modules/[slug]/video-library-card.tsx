@@ -1,11 +1,13 @@
 "use client";
 
 import { RowActionBar, type RowAction } from "@/components/row-action-bar";
+import { StarRating } from "@/components/star-rating";
 import { TaxonomyChipRow } from "@/components/taxonomy-icon";
 import { TreeIcon } from "@/components/tree-icons";
 import { formatDuration } from "@/lib/video-library/schema";
-import type { Video } from "@/lib/video-library/types";
+import type { ResumePoint, Video } from "@/lib/video-library/types";
 import { VideoLibraryPlayButtons } from "./video-library-play-buttons";
+import { VideoResumeBar, VideoResumeLabel } from "./video-library-resume";
 
 // One video as a card — the Home screen's Cards view. Route-local, like `ClipsCard`:
 // it is this module's row drawn another way, not a shape other screens need.
@@ -49,10 +51,13 @@ export function VideoLibraryCard({
   categoryIcons,
   tagIcons,
   actions,
+  resume,
 }: {
   video: Video;
   /** Each part's full server path, in play order. */
   playPaths: string[];
+  /** This reader's saved spot in the video (migration 0201); absent when none. */
+  resume?: ResumePoint;
   isLibraryConfigured: boolean;
   /** lower-cased name -> icon url. */
   categoryIcons: Map<string, string>;
@@ -82,6 +87,7 @@ export function VideoLibraryCard({
             {formatDuration(video.durationSeconds)}
           </span>
         )}
+        {resume && <VideoResumeBar resume={resume} />}
       </div>
 
       <div className="flex flex-1 flex-col gap-1.5 p-3">
@@ -95,14 +101,21 @@ export function VideoLibraryCard({
             </span>
           )}
         </div>
+        {video.personalRating > 0 && <StarRating value={video.personalRating} size="sm" label="Personal rating" />}
         {video.description !== "" && (
           <p className="truncate text-xs text-muted" title={video.description}>
             {video.description}
           </p>
         )}
         {chips.length > 0 && <TaxonomyChipRow size="md" items={chips} />}
+        {resume && <VideoResumeLabel resume={resume} className="mt-auto pt-1" />}
         {isLibraryConfigured && (
-          <VideoLibraryPlayButtons video={video} playPaths={playPaths} className="mt-auto self-start pt-1" />
+          <VideoLibraryPlayButtons
+            video={video}
+            playPaths={playPaths}
+            resume={resume}
+            className={`${resume ? "" : "mt-auto"} self-start pt-1`}
+          />
         )}
       </div>
 

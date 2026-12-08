@@ -22,6 +22,7 @@ import type {
   VideoWriteData,
 } from "./ports";
 import type { VideoPrefillTemplate, VideoPrefillTemplateWriteData } from "./prefill";
+import { isVideoFileName } from "@/lib/video/formats";
 import { VideoUploadTooLargeError, type VideoFilterInput } from "./schema";
 import type {
   IntakeFile,
@@ -31,7 +32,9 @@ import type {
   VideoAlbumSummary,
   VideoFile,
   VideoScreenshot,
+  VideoBookmark,
   VideoTaxonomyItem,
+  WatchPosition,
 } from "./types";
 
 const NOW = "2026-12-04 10:00:00";
@@ -118,7 +121,12 @@ export class FakeVideoLibraryRepository implements VideoLibraryRepository {
       .filter((video) =>
         search === ""
           ? true
-          : [video.videoCode, video.title, video.description].some((text) => lower(text).includes(search)),
+          : [
+              video.videoCode,
+              video.title,
+              video.description,
+              ...this.bookmarks.filter((bookmark) => bookmark.videoId === video.id).map((bookmark) => bookmark.note),
+            ].some((text) => lower(text).includes(search)),
       )
       .filter((video) => filter.categories.every((name) => video.categories.some((c) => lower(c) === lower(name))))
       .filter((video) => filter.tags.every((name) => video.tags.some((t) => lower(t) === lower(name))))
@@ -163,6 +171,8 @@ export class FakeVideoLibraryRepository implements VideoLibraryRepository {
       isVr: input.isVr,
       language: input.language,
       hasCaptions: input.hasCaptions,
+      personalRating: 0,
+      personalNote: "",
       categories: [...input.categories],
       tags: [...input.tags],
       createdBy: input.createdBy,
@@ -425,6 +435,70 @@ export class FakeVideoLibraryRepository implements VideoLibraryRepository {
   forgetVideoInCollections(videoId: number): void {
     for (const [albumId, ids] of this.albumVideos) this.albumVideos.set(albumId, ids.filter((id) => id !== videoId));
     this.favorites.delete(videoId);
+    this.watchPositions = this.watchPositions.filter((position) => position.videoId !== videoId);
+    this.bookmarks = this.bookmarks.filter((bookmark) => bookmark.videoId !== videoId);
+  }
+
+  // --- Bookmarks. Reads skip binned videos, as the SQL's JOIN does.
+  bookmarks: VideoBookmark[] = [];
+  private nextBookmarkId = 1;
+
+  listBookmarks(videoId?: number): VideoBookmark[] {
+    const live = this.bookmarks.filter((bookmark) => this.videos.has(bookmark.videoId));
+    return videoId === undefined
+      ? [...live].sort((a, b) => b.id - a.id)
+      : live
+          .filter((bookmark) => bookmark.videoId === videoId)
+          .sort((a, b) => a.fileId - b.fileId || a.positionSeconds - b.positionSeconds || a.id - b.id);
+  }
+
+  getBookmarkById(id: number): VideoBookmark | undefined {
+    const bookmark = this.bookmarks.find((entry) => entry.id === id);
+    return bookmark && this.videos.has(bookmark.videoId) ? { ...bookmark } : undefined;
+  }
+
+  createBookmark(data: Pick<VideoBookmark, "videoId" | "fileId" | "positionSeconds" | "note" | "createdBy">): VideoBookmark {
+    const bookmark = { ...data, id: this.nextBookmarkId++, createdAt: NOW, updatedAt: NOW };
+    this.bookmarks.push(bookmark);
+    return { ...bookmark };
+  }
+
+  updateBookmark(id: number, data: Pick<VideoBookmark, "positionSeconds" | "note">): void {
+    const bookmark = this.bookmarks.find((entry) => entry.id === id);
+    if (bookmark) Object.assign(bookmark, data);
+  }
+
+  deleteBookmark(id: number): void {
+    this.bookmarks = this.bookmarks.filter((entry) => entry.id !== id);
+  }
+
+  deleteBookmarksOfFile(fileId: number): void {
+    this.bookmarks = this.bookmarks.filter((entry) => entry.fileId !== fileId);
+  }
+
+  setVideoPersonal(id: number, personal: { personalRating: number; personalNote: string }): void {
+    const stored = this.videos.get(id);
+    if (stored) Object.assign(stored, personal);
+  }
+
+  // --- Watch positions. A list, newest first, like the SQL's ORDER BY.
+  watchPositions: WatchPosition[] = [];
+  private watchClock = 0;
+
+  listWatchPositions(userId: number): WatchPosition[] {
+    return this.watchPositions.filter((position) => position.userId === userId);
+  }
+
+  saveWatchPosition(position: Omit<WatchPosition, "updatedAt">): void {
+    this.clearWatchPosition(position.userId, position.videoId);
+    this.watchClock += 1;
+    this.watchPositions.unshift({ ...position, updatedAt: `2026-12-07 10:00:${String(this.watchClock).padStart(2, "0")}` });
+  }
+
+  clearWatchPosition(userId: number, videoId: number): void {
+    this.watchPositions = this.watchPositions.filter(
+      (position) => !(position.userId === userId && position.videoId === videoId),
+    );
   }
 
   templates = new Map<number, VideoPrefillTemplate>();
@@ -609,7 +683,8 @@ export class FakeVideoLibraryFileStore implements VideoLibraryFileStore {
   async listIntake(intakeRoot: string): Promise<IntakeFile[]> {
     return [...this.files.entries()]
       .filter(([key]) => key.startsWith(`${intakeRoot}|`) && !key.slice(intakeRoot.length + 1).includes("/"))
-      .filter(([key]) => key.endsWith(".mp4"))
+      // The real store's rule (V19): every container the app plays, any case.
+      .filter(([key]) => isVideoFileName(key))
       .map(([key, data], index) => ({
         fileName: key.slice(intakeRoot.length + 1),
         byteSize: data.length,

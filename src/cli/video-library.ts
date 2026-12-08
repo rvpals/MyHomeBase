@@ -19,9 +19,22 @@ import {
   inspectIntakeFolder,
   prefillFromIntakeFolder,
   setVideoThumbnail,
+  clearWatchPosition,
+  listWatchPositions,
+  setVideoResumePlayback,
+  setVideoPersonal,
+  setVideoLibrarySwitch,
+  bookmarksInGroup,
+  createVideoBookmark,
+  deleteVideoBookmark,
+  groupBookmarks,
+  listAllBookmarks,
+  listVideoBookmarks,
+  updateVideoBookmark,
   type VideoLanguage,
 } from "@/lib/video-library";
 import { formatBytes } from "@/lib/system-info/format-bytes";
+import { listUsers } from "@/lib/user";
 import { deps } from "@/lib/wiring";
 import { parseFlags } from "./parse-flags";
 
@@ -38,6 +51,14 @@ import { parseFlags } from "./parse-flags";
  *   video-library file --folder "<full path>" ...   (a metadata folder: ID, title, .nfo, fanart)
  *        [--vr yes|no] [--language japanese|chinese|english] [--captions yes|no]
  *        [--length 1:30:05] [--description "..."] [--categories "A,B"] [--tags "C,D"]
+ *   video-library positions --user min [--clear 17]   (where a reader stopped; Start over)
+ *   video-library resume [on|off]   ("Resume video when playing again"; no value prints it)
+ *   video-library personal --id 17 [--rating 0-5] [--note "..."]   (the Personal tab)
+ *   video-library bookmarks [--id 17] [--by category|tag [--group Drama]]
+ *   video-library bookmark-add --id 17 --at 42:10 [--part 2] [--note "..."]
+ *   video-library bookmark-edit --bookmark 5 [--at 42:15] [--note "..."]
+ *   video-library bookmark-delete --bookmark 5
+ *   video-library bookmark-note [on|off]   ("Show note on bookmark when playing bookmarked video")
  *
  * `file` MOVES the intake file into the library folder, exactly as the browser's
  * File video button does — to `CATEGORY/PREFIX/CODE.mp4`, the first of `--categories`
@@ -98,7 +119,84 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
         );
         if (video.categories.length > 0) console.log(`Categories: ${video.categories.join(", ")}`);
         if (video.tags.length > 0) console.log(`Tags: ${video.tags.join(", ")}`);
+        if (video.personalRating > 0) console.log(`Personal rating: ${"★".repeat(video.personalRating)}${"☆".repeat(5 - video.personalRating)}`);
+        if (video.personalNote !== "") console.log(`Personal note: ${video.personalNote}`);
         for (const shot of screenshots) console.log(`Screenshot ${shot.sortOrder}: ${shot.relativePath}`);
+        return;
+      }
+      case "bookmarks": {
+        // Every bookmark, one video's (--id), or one group's (--by category|tag --group NAME).
+        let entries = flags.id ? listVideoBookmarks(deps.videoLibraryRepo, Number(flags.id)) : listAllBookmarks(deps.videoLibraryRepo);
+        if (flags.by === "category" || flags.by === "tag") {
+          if (!flags.group) {
+            for (const group of groupBookmarks(entries, flags.by)) console.log(`${group.name}  (${group.count})`);
+            return;
+          }
+          entries = bookmarksInGroup(entries, flags.by, flags.group);
+        } else if (flags.by !== undefined) {
+          throw new Error("--by is category or tag.");
+        }
+        for (const entry of entries) {
+          const part = entry.video.files.length > 1 ? `part ${entry.partIndex + 1}, ` : "";
+          console.log(
+            `bookmark #${entry.bookmark.id}  video #${entry.video.id} ${entry.video.title}  ${part}${formatDuration(entry.bookmark.positionSeconds)}` +
+              `  ${entry.fileName}${entry.bookmark.note ? `  — ${entry.bookmark.note}` : ""}`,
+          );
+        }
+        return;
+      }
+      case "bookmark-add": {
+        const entry = createVideoBookmark(
+          deps.videoLibraryRepo,
+          {
+            videoId: Number(flags.id),
+            partIndex: flags.part ? Number(flags.part) - 1 : 0,
+            positionSeconds: parseLength(flags.at ?? ""),
+            note: flags.note ?? "",
+          },
+          null,
+        );
+        console.log(`Added bookmark #${entry.bookmark.id} at ${formatDuration(entry.bookmark.positionSeconds)} in ${entry.fileName}.`);
+        return;
+      }
+      case "bookmark-edit": {
+        const bookmark = updateVideoBookmark(deps.videoLibraryRepo, {
+          id: Number(flags.bookmark),
+          positionSeconds: flags.at === undefined ? undefined : parseLength(flags.at),
+          note: flags.note,
+        });
+        console.log(`Bookmark #${bookmark.id}: ${formatDuration(bookmark.positionSeconds)}${bookmark.note ? `  — ${bookmark.note}` : ""}`);
+        return;
+      }
+      case "bookmark-delete": {
+        deleteVideoBookmark(deps.videoLibraryRepo, Number(flags.bookmark));
+        console.log(`Deleted bookmark #${flags.bookmark}.`);
+        return;
+      }
+      case "bookmark-note": {
+        // "Show note on bookmark when playing bookmarked video", Configuration → Playback.
+        const [value] = rest;
+        if (value === undefined) {
+          console.log(`Show note on bookmark: ${settings.showBookmarkNote ? "on" : "off"}`);
+          return;
+        }
+        if (value !== "on" && value !== "off") throw new Error("Use: video-library bookmark-note [on|off]");
+        const next = setVideoLibrarySwitch(deps.moduleRepo, deps.moduleSettingsRepo, "showBookmarkNote", value === "on");
+        console.log(`Show note on bookmark: ${next.showBookmarkNote ? "on" : "off"}`);
+        return;
+      }
+      case "personal": {
+        // The Personal tab's two fields (migration 0202). Either alone; --rating 0 clears
+        // the stars, --note "" clears the note.
+        if (flags.rating === undefined && flags.note === undefined) {
+          throw new Error('Use: video-library personal --id N [--rating 0-5] [--note "..."]');
+        }
+        const video = setVideoPersonal(deps.videoLibraryRepo, {
+          videoId: Number(flags.id),
+          rating: flags.rating === undefined ? undefined : Number(flags.rating),
+          note: flags.note,
+        });
+        console.log(`#${video.id}  ${video.title}  rating: ${video.personalRating || "none"}  note: ${video.personalNote || "(none)"}`);
         return;
       }
       case "intake": {
@@ -213,6 +311,40 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
         }
         return;
       }
+      case "resume": {
+        // "Resume video when playing again", the Configuration screen's switch.
+        const [value] = rest;
+        if (value === undefined) {
+          console.log(`Resume video when playing again: ${settings.resumePlayback ? "on" : "off"}`);
+          return;
+        }
+        if (value !== "on" && value !== "off") throw new Error("Use: video-library resume [on|off]");
+        const next = setVideoResumePlayback(deps.moduleRepo, deps.moduleSettingsRepo, value === "on");
+        console.log(`Resume video when playing again: ${next.resumePlayback ? "on" : "off"}`);
+        return;
+      }
+      case "positions": {
+        // Each reader's own (migration 0201), so a user is required, by username as the
+        // calculator's CLI takes it.
+        const username = flags.user;
+        if (!username) throw new Error("positions needs --user <username>.");
+        const user = listUsers(deps.userRepo).find((candidate) => candidate.username === username);
+        if (!user) throw new Error(`There is no user called "${username}".`);
+        if (flags.clear) {
+          clearWatchPosition(deps.videoLibraryRepo, user.id, Number(flags.clear));
+          console.log(`Forgot where ${username} stopped in video #${flags.clear}.`);
+          return;
+        }
+        for (const entry of listWatchPositions(deps.videoLibraryRepo, user.id)) {
+          const { resume } = entry;
+          const part = resume.partCount > 1 ? `part ${resume.partIndex + 1}/${resume.partCount}, ` : "";
+          console.log(
+            `#${entry.video.id}  ${entry.video.title}  ${part}${formatDuration(resume.positionSeconds)}` +
+              `  (${Math.round(resume.progress * 100)}%, ${entry.updatedAt})`,
+          );
+        }
+        return;
+      }
       case "templates": {
         for (const template of listVideoPrefillTemplates(deps.videoLibraryRepo)) {
           console.log(`#${template.id}  ${template.name}${template.isEnabled ? "" : "  (disabled)"}  ${describeVideoPrefillFields(template.fields)}`);
@@ -221,7 +353,7 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
       }
       default:
         console.error(
-          "Usage: video-library list | show --id N | intake | file --name FILE [--title ...] | keywords [--word W] | review | templates | favorites | albums [--id N]",
+          "Usage: video-library list | show --id N | intake | file --name FILE [--title ...] | keywords [--word W] | review | templates | favorites | albums [--id N] | positions --user NAME [--clear ID] | resume [on|off] | personal --id N [--rating 0-5] [--note TEXT] | bookmarks [--id N] [--by category|tag [--group NAME]] | bookmark-add --id N --at T [--part P] [--note TEXT] | bookmark-edit --bookmark B [--at T] [--note TEXT] | bookmark-delete --bookmark B | bookmark-note [on|off]",
         );
         process.exitCode = 1;
     }

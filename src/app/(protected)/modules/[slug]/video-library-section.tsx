@@ -2,6 +2,11 @@ import { CollapsibleCard } from "@/components/collapsible-card";
 import { attachTagIcons, buildTaxonomyTree, isInTreeSelection, treeSelectionFilter } from "@/lib/shared/taxonomy-tree";
 import { joinVideoPath } from "@/lib/video";
 import {
+  bookmarksInGroup,
+  getResumePoints,
+  groupBookmarks,
+  listAllBookmarks,
+  listVideoBookmarks,
   getVideo,
   getVideoAlbum,
   listCategories,
@@ -27,8 +32,10 @@ import {
   type Video,
 } from "@/lib/video-library";
 import { deps } from "@/lib/wiring";
+import { requireUser } from "../../require-access";
 import { VideoLibraryConfigurationView } from "./video-library-configuration-view";
 import { VideoLibraryAlbumsView } from "./video-library-albums-view";
+import { VideoLibraryBookmarksView } from "./video-library-bookmarks-view";
 import { VideoLibraryEditorView } from "./video-library-editor-view";
 import { VideoLibraryFavoritesView } from "./video-library-favorites-view";
 import { VideoLibraryFilingGuide, VideoLibraryInstructions } from "./video-library-instructions";
@@ -186,6 +193,36 @@ export async function VideoLibrarySection({
   const albumPlayPaths = Object.fromEntries((openAlbum?.videos ?? []).map((video) => [video.id, partPathsOf(video)]));
   const albumPlayMode = openAlbum ? sharedPlayMode(openAlbum.videos) : undefined;
 
+  // Bookmarks (migration 0203): every one on its own screen, one video's on Edit and on
+  // the Tree's picked-video panel. Grouped here, in the lib, so the view only presents.
+  const allBookmarks = view === "bookmarks" ? listAllBookmarks(deps.videoLibraryRepo) : [];
+  const groupsWithEntries = (by: "category" | "tag") =>
+    groupBookmarks(allBookmarks, by).map((group) => ({ ...group, entries: bookmarksInGroup(allBookmarks, by, group.name) }));
+  const bookmarkGroups =
+    view === "bookmarks" ? { byCategory: groupsWithEntries("category"), byTag: groupsWithEntries("tag") } : undefined;
+  const bookmarkPlayPaths = Object.fromEntries(
+    [...new Map(allBookmarks.map((entry) => [entry.video.id, entry.video])).values()].map((video) => [
+      video.id,
+      partPathsOf(video),
+    ]),
+  );
+  const editBookmarks =
+    view === "edit" && existing ? listVideoBookmarks(deps.videoLibraryRepo, existing.video.id) : [];
+  const treeBookmarks =
+    view === "tree" && treeVideoId !== undefined ? listVideoBookmarks(deps.videoLibraryRepo, treeVideoId) : [];
+
+  // This reader's saved spots (migration 0201), for the screens with Play. Loaded with
+  // the page because the Play click can't wait for a fetch — see the play buttons. None
+  // while "Resume video when playing again" is off: no prompt and no marks follow.
+  const playableVideos = !settings.resumePlayback ? [] : [
+    ...videos,
+    ...treeRows,
+    ...favorites.map((entry) => entry.video),
+    ...(openAlbum?.videos ?? []),
+  ];
+  const resume =
+    playableVideos.length > 0 ? getResumePoints(deps.videoLibraryRepo, (await requireUser()).id, playableVideos) : {};
+
   // Review stats every file, so it runs only on its own screen.
   const review =
     view === "review"
@@ -242,16 +279,34 @@ export async function VideoLibrarySection({
               kind={filter.kind}
               isLibraryConfigured={isLibraryConfigured}
               albums={albums}
+              resume={resume}
             />
           )}
-          {view === "favorites" && <VideoLibraryFavoritesView favorites={favorites} playPaths={favoritePlayPaths} />}
+          {view === "bookmarks" && bookmarkGroups && (
+            <VideoLibraryBookmarksView
+              entries={allBookmarks}
+              byCategory={bookmarkGroups.byCategory}
+              byTag={bookmarkGroups.byTag}
+              playPaths={bookmarkPlayPaths}
+              showNote={settings.showBookmarkNote}
+            />
+          )}
+          {view === "favorites" && (
+            <VideoLibraryFavoritesView favorites={favorites} playPaths={favoritePlayPaths} resume={resume} />
+          )}
           {view === "albums" &&
             (albumId !== undefined && !openAlbum ? (
               <p role="alert" className="rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink">
                 That album does not exist — it may have been deleted.
               </p>
             ) : (
-              <VideoLibraryAlbumsView albums={albums} album={openAlbum} playPaths={albumPlayPaths} playMode={albumPlayMode} />
+              <VideoLibraryAlbumsView
+                albums={albums}
+                album={openAlbum}
+                playPaths={albumPlayPaths}
+                playMode={albumPlayMode}
+                resume={resume}
+              />
             ))}
           {view === "intake" && (
             <VideoLibraryIntakeView
@@ -273,6 +328,9 @@ export async function VideoLibrarySection({
               selectedVideo={treeVideoId}
               selectedScreenshots={treeScreenshots}
               playPaths={treePlayPaths}
+              resume={resume}
+              bookmarks={treeBookmarks}
+              showBookmarkNote={settings.showBookmarkNote}
             />
           )}
           {view === "keywords" && (
@@ -307,6 +365,8 @@ export async function VideoLibrarySection({
             <VideoLibraryConfigurationView
               intakeFolder={settings.intakeFolder}
               libraryFolder={settings.libraryFolder}
+              resumePlayback={settings.resumePlayback}
+              showBookmarkNote={settings.showBookmarkNote}
               canEdit={isAdmin}
             />
           )}
@@ -349,6 +409,8 @@ export async function VideoLibrarySection({
                 categories={categories}
                 tags={tags}
                 combos={combos}
+                bookmarks={editBookmarks}
+                showBookmarkNote={settings.showBookmarkNote}
               />
             ) : (
               <p role="alert" className="rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink">

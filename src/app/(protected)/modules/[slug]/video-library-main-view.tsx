@@ -4,6 +4,7 @@ import { useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/button";
 import { DataGrid, type DataGridColumn } from "@/components/data-grid";
+import { StarRating } from "@/components/star-rating";
 import { ViewModeSwitch, type ViewModeOption } from "@/components/view-mode-switch";
 import { PenGlyph, XGlyph } from "@/components/document-action-icons";
 import { Modal } from "@/components/modal";
@@ -15,12 +16,13 @@ import { formatBytes } from "@/lib/system-info/format-bytes";
 // Pure leaves, not the barrels: `@/lib/video` and `@/lib/video-library` re-export
 // server-only code (the repository, the roots' settings readers).
 import { VIDEO_LANGUAGE_LABELS, formatDuration, type VideoKindFilter } from "@/lib/video-library/schema";
-import type { Video, VideoAlbumSummary, VideoTaxonomyItem } from "@/lib/video-library/types";
+import type { ResumePoint, Video, VideoAlbumSummary, VideoTaxonomyItem } from "@/lib/video-library/types";
 import { PAGE_CONTAINER } from "../../page-container";
 import { deleteVideoAction, setFavoriteAction } from "./video-library-actions";
 import { VideoLibraryAlbumDialog } from "./video-library-album-dialog";
 import { VideoLibraryCard, VideoThumbnail } from "./video-library-card";
 import { VideoLibraryPlayButtons } from "./video-library-play-buttons";
+import { VideoResumeLabel } from "./video-library-resume";
 import { videoLibraryEditHref, videoLibrarySectionHref } from "./video-library-sections";
 
 // Video Library → Home screen: every video, filtered by the URL (so a filtered list
@@ -114,10 +116,13 @@ export function VideoLibraryMainView({
   kind,
   isLibraryConfigured,
   albums,
+  resume,
 }: {
   videos: Video[];
   /** Each video's full server path, for the player. Built on the server from the setting. */
   playPaths: Record<number, string[]>;
+  /** This reader's saved spots, by video id (migration 0201). */
+  resume: Record<number, ResumePoint>;
   categories: VideoTaxonomyItem[];
   tags: VideoTaxonomyItem[];
   search: string;
@@ -233,14 +238,21 @@ export function VideoLibraryMainView({
               VR
             </span>
           )}
+          {row.personalRating > 0 && <StarRating value={row.personalRating} size="sm" label="Personal rating" />}
         </span>
         {row.description !== "" && (
           <span className="truncate text-xs text-muted" title={row.description}>
             {row.description}
           </span>
         )}
+        {resume[row.id] && <VideoResumeLabel resume={resume[row.id]} className="mt-1" />}
         {isLibraryConfigured && (
-          <VideoLibraryPlayButtons video={row} playPaths={playPaths[row.id] ?? []} className="mt-1 self-start" />
+          <VideoLibraryPlayButtons
+            video={row}
+            playPaths={playPaths[row.id] ?? []}
+            resume={resume[row.id]}
+            className="mt-1 self-start"
+          />
         )}
       </>
     );
@@ -450,6 +462,7 @@ export function VideoLibraryMainView({
                     categoryIcons={categoryIcons}
                     tagIcons={tagIcons}
                     actions={videoActions(video)}
+                    resume={resume[video.id]}
                   />
                 </li>
               ))}

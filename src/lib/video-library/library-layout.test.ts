@@ -86,6 +86,12 @@ describe("libraryPartPathFor / siblingPartNames", () => {
     expect(libraryPartPathFor("Family/MISC", "", "trip b.mp4", 2, true)).toBe("Family/MISC/trip b.mp4");
   });
 
+  it("keeps the intake file's own container, lower-cased (V19)", () => {
+    expect(libraryPartPathFor("Drama/ABP", "ABP-073", "release.MKV", 1, false)).toBe("Drama/ABP/ABP-073.mkv");
+    expect(libraryPartPathFor("Drama/ABP", "ABP-073", "cd2.webm", 2, true)).toBe("Drama/ABP/ABP-073-part2.webm");
+    expect(libraryPartPathFor("Family/MISC", "", "Clip.MOV", 1, false)).toBe("Family/MISC/Clip.MOV");
+  });
+
   it("finds the other intake files carrying the same guessed code", () => {
     const names = ["3DVR-344A.mp4", "3dvr-344_2.mp4", "3DVR-345.mp4", "holiday.mp4"];
     expect(siblingPartNames("3DVR-344A.mp4", names)).toEqual(["3dvr-344_2.mp4"]);

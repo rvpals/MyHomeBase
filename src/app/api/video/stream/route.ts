@@ -1,6 +1,13 @@
 import { NextResponse } from "next/server";
 import { routeAdminAccess, routeModuleAccess } from "@/app/api/route-access";
-import { locateVideo, resolveVideoRoots, resolveVideoStream, videoFileSchema, type VideoRoot } from "@/lib/video";
+import {
+  locateVideo,
+  resolveVideoRoots,
+  resolveVideoStream,
+  videoContainerOf,
+  videoFileSchema,
+  type VideoRoot,
+} from "@/lib/video";
 import { getVideoLibrarySettings, type VideoLibrarySettings } from "@/lib/video-library";
 import { deps } from "@/lib/wiring";
 
@@ -57,7 +64,9 @@ async function serve(request: Request, method: "GET" | "HEAD"): Promise<Response
   if (stream.kind === "missing") return new NextResponse(null, { status: 404 });
 
   const baseHeaders: Record<string, string> = {
-    "Content-Type": "video/mp4",
+    // By container (V19): `.mkv` / `.webm` are not MP4, and saying so lets a browser
+    // that can't play them fail fast rather than mid-download.
+    "Content-Type": videoContainerOf(located.relative)?.contentType ?? "video/mp4",
     "Accept-Ranges": "bytes",
     // Behind a session; a file may be replaced, so no long cache.
     "Cache-Control": "private, no-cache",

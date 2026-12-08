@@ -5,9 +5,10 @@ import { Button } from "@/components/button";
 import { FileDropzone } from "@/components/file-dropzone";
 import { notifyResult } from "@/components/toast-notify";
 import { formatBytes } from "@/lib/system-info/format-bytes";
+import { isVideoFileName, VIDEO_EXTENSIONS_TEXT, VIDEO_FILE_ACCEPT } from "@/lib/video/formats";
 import { VIDEO_INTAKE_MAX_UPLOAD_BYTES } from "@/lib/video-library/schema";
 
-// Video Library → Intake → "Upload a file": one .mp4 from this device into the NAS
+// Video Library → Intake → "Upload a file": one video (.mp4, .m4v, .mov, .mkv, .webm) from this device into the NAS
 // intake folder, where it is then listed and filed like any other drop.
 //
 // XMLHttpRequest, not fetch: fetch still reports no UPLOAD progress, and a 500 MB file
@@ -28,8 +29,8 @@ export function VideoLibraryIntakeUpload({ onUploaded }: { onUploaded: (fileName
 
   function upload(file: File) {
     setError(undefined);
-    if (!/\.mp4$/i.test(file.name)) {
-      setError("Only .mp4 files can be uploaded.");
+    if (!isVideoFileName(file.name)) {
+      setError(`Only ${VIDEO_EXTENSIONS_TEXT} files can be uploaded.`);
       return;
     }
     if (file.size > VIDEO_INTAKE_MAX_UPLOAD_BYTES) {
@@ -102,7 +103,7 @@ export function VideoLibraryIntakeUpload({ onUploaded }: { onUploaded: (fileName
           </Button>
         </div>
       ) : (
-        <FileDropzone accept=".mp4,video/mp4" label="Drag an .mp4 here, or click to browse" onFile={upload} />
+        <FileDropzone accept={VIDEO_FILE_ACCEPT} label="Drag a video here, or click to browse" onFile={upload} />
       )}
 
       <ul className="flex flex-col gap-1 text-xs text-muted">

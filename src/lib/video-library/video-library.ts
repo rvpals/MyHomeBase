@@ -15,7 +15,7 @@
 // - **Deleting** removes rows FIRST, then files. A crash between leaves files nothing
 //   points at, still on disk, rather than an entry pointing at a deleted file.
 
-import { inspectMp4 } from "@/lib/video";
+import { inspectMatroska, inspectMp4, videoContainerOf } from "@/lib/video";
 import { decodeImageUpload, type ImageUploadInput } from "@/lib/shared/image-upload";
 import {
   fileNameLooksVr,
@@ -184,8 +184,21 @@ async function inspectIntakeFile(
 ): Promise<IntakePartPrefill & { headerSaysVr: boolean }> {
   const stat = await files.store.statFile(intakeRoot, fileName);
   if (!stat) throw new Error(`“${fileName}” is no longer in the intake folder.`);
+  const read = (start: number, length: number) => files.store.readRange(intakeRoot, fileName, start, length);
   try {
-    const facts = await inspectMp4((start, length) => files.store.readRange(intakeRoot, fileName, start, length), stat.bytes);
+    // V19: Matroska / WebM have their own header. They carry no VR metadata this reads,
+    // so their VR guess comes from the file name alone.
+    if (videoContainerOf(fileName)?.reader === "matroska") {
+      const facts = await inspectMatroska(read, stat.bytes);
+      return {
+        fileName,
+        byteSize: stat.bytes,
+        durationSeconds: Math.round(facts.durationSeconds ?? 0),
+        problems: facts.problems,
+        headerSaysVr: false,
+      };
+    }
+    const facts = await inspectMp4(read, stat.bytes);
     return {
       fileName,
       byteSize: stat.bytes,
@@ -283,9 +296,10 @@ export async function prefillFromIntakeFolder(
   folder: string,
 ): Promise<IntakePrefill> {
   const summary = await inspectIntakeFolder(files, folder);
-  if (summary.mp4Files.length === 0) throw new Error(`There is no .mp4 file in “${summary.folderName}”.`);
+  // `mp4Files` is the historical name: since V19 it holds every video container.
+  if (summary.mp4Files.length === 0) throw new Error(`There is no video file in “${summary.folderName}”.`);
   if (summary.mp4Files.length > VIDEO_MAX_PARTS) {
-    throw new Error(`“${summary.folderName}” holds ${summary.mp4Files.length} .mp4 files; a video can have at most ${VIDEO_MAX_PARTS} parts.`);
+    throw new Error(`“${summary.folderName}” holds ${summary.mp4Files.length} video files; a video can have at most ${VIDEO_MAX_PARTS} parts.`);
   }
   const root = summary.folder;
   const base = await prefillFromIntake(files, summary.mp4Files.map((file) => file.fileName), root);
@@ -540,7 +554,7 @@ export async function addVideoPartsFromIntake(
 
 /**
  * Removes one part of a video and DELETES its file (Min's call, 2026-12-05 — the screen
- * asks first, with the file named). The row goes first, then the file, so a failed delete
+ * asks first, with the file named), and the bookmarks in it. The row goes first, then the file, so a failed delete
  * leaves an orphan file rather than an entry pointing at nothing. Refused for a video's
  * only part: delete the video instead.
  */
@@ -557,6 +571,8 @@ export async function removeVideoPart(
   }
   const libraryRoot = requireLibraryRoot(files);
   repo.deleteFile(fileId);
+  // Its bookmarks (migration 0203) mark moments in a file that is going away.
+  repo.deleteBookmarksOfFile(fileId);
   try {
     await files.store.deleteFile(libraryRoot, part.relativePath);
     return { leftBehind: [] };

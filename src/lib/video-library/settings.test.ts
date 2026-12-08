@@ -6,6 +6,8 @@ import {
   resolveVideoLibrarySettings,
   setVideoKeywordIgnored,
   setVideoLibraryFolder,
+  setVideoLibrarySwitch,
+  setVideoResumePlayback,
   VIDEO_LIBRARY_SETTING_KEYS,
 } from "./settings";
 import { FakeVideoLibraryFileStore } from "./test-fakes";
@@ -38,14 +40,69 @@ describe("resolveVideoLibrarySettings", () => {
         { key: "intake_folder", value: " //NAS/INTAKE " },
         { key: "video_library_folder", value: "//NAS/VIDEO" },
       ]),
-    ).toEqual({ intakeFolder: "//NAS/INTAKE", libraryFolder: "//NAS/VIDEO", ignoredKeywords: [] });
-    expect(resolveVideoLibrarySettings([])).toEqual({ intakeFolder: "", libraryFolder: "", ignoredKeywords: [] });
+    ).toEqual({
+      intakeFolder: "//NAS/INTAKE",
+      libraryFolder: "//NAS/VIDEO",
+      ignoredKeywords: [],
+      resumePlayback: true,
+      showBookmarkNote: true,
+    });
+    expect(resolveVideoLibrarySettings([])).toEqual({
+      intakeFolder: "",
+      libraryFolder: "",
+      ignoredKeywords: [],
+      resumePlayback: true,
+      showBookmarkNote: true,
+    });
+  });
+
+  it("reads resume playback as on unless the row says off", () => {
+    expect(resolveVideoLibrarySettings([]).resumePlayback).toBe(true);
+    expect(resolveVideoLibrarySettings([{ key: "resume_playback", value: " OFF " }]).resumePlayback).toBe(false);
+    expect(resolveVideoLibrarySettings([{ key: "resume_playback", value: "on" }]).resumePlayback).toBe(true);
   });
 
   it("reads the ignored keywords, normalising a hand-edited row", () => {
     expect(
       resolveVideoLibrarySettings([{ key: "ignored_keywords", value: " Beach ,beach,,studio" }]).ignoredKeywords,
     ).toEqual(["beach", "studio"]);
+  });
+});
+
+describe("setVideoResumePlayback", () => {
+  it("turns resume off and back on, keeping the other settings", () => {
+    const { moduleRepo, settingsRepo } = settingsFakes({ intake_folder: "//NAS/INTAKE" });
+
+    const off = setVideoResumePlayback(moduleRepo, settingsRepo, false);
+    expect(off.resumePlayback).toBe(false);
+    expect(off.intakeFolder).toBe("//NAS/INTAKE");
+
+    expect(setVideoResumePlayback(moduleRepo, settingsRepo, true).resumePlayback).toBe(true);
+  });
+
+  it("refuses when the module is not registered, or the value isn't on/off", () => {
+    const { settingsRepo } = settingsFakes();
+    const noModule = { getModuleBySlug: () => undefined } as unknown as ModuleRepository;
+    expect(() => setVideoResumePlayback(noModule, settingsRepo, false)).toThrow("not registered");
+
+    const { moduleRepo } = settingsFakes();
+    expect(() => setVideoResumePlayback(moduleRepo, settingsRepo, "off" as unknown as boolean)).toThrow();
+  });
+});
+
+describe("setVideoLibrarySwitch", () => {
+  it("turns the bookmark-note switch off on its own, leaving resume alone", () => {
+    const { moduleRepo, settingsRepo } = settingsFakes();
+    const settings = setVideoLibrarySwitch(moduleRepo, settingsRepo, "showBookmarkNote", false);
+    expect(settings.showBookmarkNote).toBe(false);
+    expect(settings.resumePlayback).toBe(true);
+  });
+
+  it("refuses a switch that doesn't exist", () => {
+    const { moduleRepo, settingsRepo } = settingsFakes();
+    expect(() =>
+      setVideoLibrarySwitch(moduleRepo, settingsRepo, "nonsense" as unknown as "resumePlayback", true),
+    ).toThrow("no setting");
   });
 });
 

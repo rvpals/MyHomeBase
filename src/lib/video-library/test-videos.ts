@@ -32,6 +32,8 @@ export function testVideo(
     hasCaptions: false,
     hasThumbnail: false,
     isFavorite: false,
+    personalRating: 0,
+    personalNote: "",
     categories: [],
     tags: [],
     createdBy: null,

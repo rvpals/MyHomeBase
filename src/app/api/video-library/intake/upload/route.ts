@@ -3,7 +3,7 @@ import { routeModuleAccess } from "@/app/api/route-access";
 import { videoLibraryFiles } from "@/app/(protected)/modules/[slug]/video-library-root";
 import { VIDEO_LIBRARY_MODULE_SLUG, isVideoUploadTooLargeError, uploadToIntake } from "@/lib/video-library";
 
-// Video Library → Intake → "Upload a file": streams one .mp4 into the intake folder.
+// Video Library → Intake → "Upload a file": streams one video (any of VIDEO_CONTAINERS) into the intake folder.
 //
 // A route handler, not a server action — the pattern `api/tools/sqlite-browser/upload`
 // set: a server action's body is capped at `serverActions.bodySizeLimit` (16 MB), far

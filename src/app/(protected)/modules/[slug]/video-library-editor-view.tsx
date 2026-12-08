@@ -6,6 +6,7 @@ import { BusyOverlay } from "@/components/busy-overlay";
 import { Button } from "@/components/button";
 import { CollapsibleCard } from "@/components/collapsible-card";
 import { FileDropzone } from "@/components/file-dropzone";
+import { Tabs } from "@/components/tabs";
 import { notifyResult, notifySuccess, notifyWarning } from "@/components/toast-notify";
 import { TaxonomyComboPicker } from "@/components/taxonomy-combo-picker";
 import { TokenPicker } from "@/components/token-picker";
@@ -30,6 +31,7 @@ import type {
   IntakePrefill,
   Video,
   VideoAlbumSummary,
+  VideoBookmarkEntry,
   VideoScreenshot,
   VideoTaxonomyItem,
 } from "@/lib/video-library/types";
@@ -47,11 +49,13 @@ import {
 } from "./video-library-actions";
 import { VideoLibraryAlbumDialog } from "./video-library-album-dialog";
 import { NewPartsPanel, VideoPartsPanel } from "./video-library-parts-panel";
+import { VideoBookmarkList } from "./video-library-bookmark-list";
+import { VideoPersonalPanel } from "./video-library-personal-panel";
 import { videoComboGroupIconUrl, videoLibraryEditHref, videoLibrarySectionHref } from "./video-library-sections";
 
 // The Video Library's form, in two modes:
 //
-// - **New** (`new?file=<a>&file=<b>`): files one or more intake .mp4s as one video —
+// - **New** (`new?file=<a>&file=<b>`): files one or more intake videos as one video —
 //   several files are its parts, reorderable before filing. Starts from what the server
 //   could work out (lengths from the headers; code, title and VR from the names), shows
 //   where each part will land, and takes the thumbnail and up to three screenshots
@@ -123,6 +127,8 @@ export function VideoLibraryEditorView({
   categories,
   tags,
   combos = [],
+  bookmarks = [],
+  showBookmarkNote = true,
 }: {
   /** New mode: what the server worked out about the intake file(s). */
   prefill?: IntakePrefill;
@@ -147,6 +153,10 @@ export function VideoLibraryEditorView({
   tags: VideoTaxonomyItem[];
   /** Saved taxonomy combos (migration 0198), for the "Prefill Category/Tags Combo" button. */
   combos?: VideoTaxonomyCombo[];
+  /** Edit mode: this video's bookmarks (migration 0203), for the Bookmarks tab. */
+  bookmarks?: VideoBookmarkEntry[];
+  /** The module's "Show note on bookmark when playing bookmarked video". */
+  showBookmarkNote?: boolean;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -322,8 +332,11 @@ export function VideoLibraryEditorView({
     });
   }
 
-  return (
-    <div className={PAGE_CONTAINER}>
+  // The form itself. On Edit it is the Details tab, beside Personal (migration 0202); on
+  // File a video it is the whole screen, since there is no video to be personal about yet.
+  // Its state lives up here, so switching tabs loses no unsaved change.
+  const details = (
+    <>
       <div className="grid grid-cols-2 gap-6 max-lg:grid-cols-1">
         <div className="flex flex-col gap-4">
           {/* Intake from a folder that contains meta data: where the files come from, and
@@ -331,7 +344,7 @@ export function VideoLibraryEditorView({
           {!isEditing && prefill?.sourceFolder && (
             <div className="rounded-md border border-line bg-paper px-3 py-2 text-sm">
               <p className="text-ink">
-                Filing from <code className="break-all">{prefill.sourceFolder}</code>. Its .mp4 file(s) move into the
+                Filing from <code className="break-all">{prefill.sourceFolder}</code>. Its video file(s) move into the
                 library; the .nfo, fanart.jpg and anything else stay in the folder.
               </p>
               {(prefill.notes ?? []).length > 0 && (
@@ -540,6 +553,42 @@ export function VideoLibraryEditorView({
           {isEditing ? "Back to videos" : "Cancel"}
         </Button>
       </div>
+    </>
+  );
+
+  return (
+    <div className={PAGE_CONTAINER}>
+      {video !== undefined ? (
+        <Tabs
+          items={[
+            { key: "details", label: "Details", content: details },
+            {
+              key: "personal",
+              label: "Personal",
+              content: (
+                <div className="max-w-2xl pt-2">
+                  <VideoPersonalPanel video={video} />
+                </div>
+              ),
+            },
+            {
+              key: "bookmarks",
+              label: `Bookmarks (${bookmarks.length})`,
+              content: (
+                <div className="pt-2">
+                  <VideoBookmarkList
+                    entries={bookmarks}
+                    playPaths={{ [video.id]: partPaths }}
+                    showNote={showBookmarkNote}
+                  />
+                </div>
+              ),
+            },
+          ]}
+        />
+      ) : (
+        details
+      )}
 
       {isComboPickerOpen && (
         <TaxonomyComboPicker

@@ -5,11 +5,20 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/button";
 import { CollapsibleCard } from "@/components/collapsible-card";
 import { FolderBrowser } from "@/components/folder-browser";
+import { notifyResult } from "@/components/toast-notify";
+import { ToggleSwitch } from "@/components/toggle-switch";
 import { PAGE_CONTAINER } from "../../page-container";
-import { browseVideoFoldersAction, checkVideoFolderAction, saveVideoFolderAction } from "./video-library-actions";
+import {
+  browseVideoFoldersAction,
+  checkVideoFolderAction,
+  saveVideoFolderAction,
+  setVideoLibrarySwitchAction,
+} from "./video-library-actions";
+import type { VideoLibrarySwitch } from "@/lib/video-library/settings";
 
-// Video Library → Configuration: the two NAS folders. Admin-only (the actions check; this
-// view only hides the controls). Each folder card is the Document Library's folder card
+// Video Library → Configuration: the two NAS folders, and the Playback card's "Resume
+// video when playing again" switch. Admin-only (the actions check; this view only
+// disables the controls). Each folder card is the Document Library's folder card
 // — a path box, Browse (the server's own folders), Save, Check access, Revert.
 //
 // Narrow: the cards stack, and each path box's Browse button drops under it.
@@ -22,10 +31,16 @@ type FolderKind = "intakeFolder" | "libraryFolder";
 export function VideoLibraryConfigurationView({
   intakeFolder,
   libraryFolder,
+  resumePlayback,
+  showBookmarkNote,
   canEdit,
 }: {
   intakeFolder: string;
   libraryFolder: string;
+  /** "Resume video when playing again". */
+  resumePlayback: boolean;
+  /** "Show note on bookmark when playing bookmarked video". */
+  showBookmarkNote: boolean;
   /** Whether this reader is an admin. The actions enforce it; this only hides. */
   canEdit: boolean;
 }) {
@@ -40,7 +55,7 @@ export function VideoLibraryConfigurationView({
           placeholder="//NAS_DS223/MEDIA/INTAKE"
           explanation={
             <>
-              Where new .mp4 files are dropped. The Intake screen lists the files at its <strong>top level</strong> —
+              Where new video files (.mp4, .m4v, .mov, .mkv, .webm) are dropped. The Intake screen lists the files at its <strong>top level</strong> —
               sub-folders are not looked into. Filing a video <strong>moves</strong> it out of here, so the server needs
               write access to this folder too.
             </>
@@ -68,8 +83,72 @@ export function VideoLibraryConfigurationView({
           keeps every video playable, and pointing it somewhere empty leaves them unplayable until the files are copied
           across. The two folders cannot be the same folder.
         </p>
+        <PlaybackCard resumePlayback={resumePlayback} showBookmarkNote={showBookmarkNote} canEdit={canEdit} />
       </div>
     </div>
+  );
+}
+
+/**
+ * The module's playback switches (migrations 0201 and 0203): "Resume video when playing
+ * again" and "Show note on bookmark when playing bookmarked video". Household-wide,
+ * admins only.
+ */
+function PlaybackCard({
+  resumePlayback,
+  showBookmarkNote,
+  canEdit,
+}: {
+  resumePlayback: boolean;
+  showBookmarkNote: boolean;
+  canEdit: boolean;
+}) {
+  const router = useRouter();
+  const [isBusy, setIsBusy] = useState(false);
+
+  async function change(name: VideoLibrarySwitch, enabled: boolean, label: string) {
+    setIsBusy(true);
+    const result = await setVideoLibrarySwitchAction(name, enabled);
+    setIsBusy(false);
+    notifyResult(result, `${label}: ${enabled ? "on" : "off"}`, "change that setting");
+    if (result.ok) router.refresh();
+  }
+
+  const adminOnly = !canEdit && " Only an administrator can change this.";
+
+  return (
+    <CollapsibleCard title="Playback" defaultOpen>
+      <div className="flex flex-col gap-4">
+        <ToggleSwitch
+          checked={resumePlayback}
+          onChange={(enabled) => void change("resumePlayback", enabled, "Resume")}
+          disabled={!canEdit || isBusy}
+          label="Resume video when playing again"
+          description={
+            <>
+              Remembers where each person stopped in each video. Pressing Play then asks <strong>Resume</strong> or{" "}
+              <strong>Start over</strong>, and cards and rows show how far they got. Turned off, Play always starts from
+              the beginning and nothing new is remembered; spots already saved are kept and come back when it is turned
+              on again.
+              {adminOnly}
+            </>
+          }
+        />
+        <ToggleSwitch
+          checked={showBookmarkNote}
+          onChange={(enabled) => void change("showBookmarkNote", enabled, "Bookmark note")}
+          disabled={!canEdit || isBusy}
+          label="Show note on bookmark when playing bookmarked video"
+          description={
+            <>
+              Opening a bookmark plays from its moment either way. On, its note also shows over the picture for 5
+              seconds, in a headset too.
+              {adminOnly}
+            </>
+          }
+        />
+      </div>
+    </CollapsibleCard>
   );
 }
 

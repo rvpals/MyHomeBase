@@ -19,7 +19,7 @@ export const VIDEO_LIBRARY_ICON_NAMESPACE = slotNamespaceFor("video-library");
  * Eleven sections in three groups (Min, 2026-12-05 — past the ~6 rows where
  * `modules.md` says nesting earns its keep, once Favorites and Albums arrived):
  *
- *   Watch  — main, favorites, albums, tree, keywords   (the ways of finding a video)
+ *   Watch  — main, favorites, albums, bookmarks, tree, keywords   (the ways of finding a video)
  *   File   — intake, templates                          (getting videos in)
  *   Manage — metadata, review, recycled, configuration  (looking after the library)
  *
@@ -31,6 +31,7 @@ export const VIDEO_LIBRARY_SECTIONS = [
   "main",
   "favorites",
   "albums",
+  "bookmarks",
   "tree",
   "keywords",
   "intake",
@@ -58,7 +59,7 @@ export const VIDEO_LIBRARY_GROUPS = [
     label: "Watch",
     hint: "Find a video and play it.",
     icon: "player",
-    sections: ["main", "favorites", "albums", "tree", "keywords"],
+    sections: ["main", "favorites", "albums", "bookmarks", "tree", "keywords"],
   },
   {
     id: "file-group",
@@ -115,9 +116,13 @@ export const VIDEO_LIBRARY_SECTION_INFO: Record<VideoLibrarySection, { label: st
     label: "Albums",
     description: "Named, ordered sets of videos — open one to watch or rearrange it.",
   },
+  bookmarks: {
+    label: "Bookmarks",
+    description: "Every bookmarked moment — all of them, or grouped by category or tag. Open one to play from there.",
+  },
   intake: {
     label: "Intake",
-    description: "New .mp4 files waiting in the intake folder — file one into the library.",
+    description: "New video files waiting in the intake folder — file one into the library.",
   },
   tree: {
     label: "Video Tree",
@@ -159,6 +164,8 @@ export const VIDEO_LIBRARY_SECTION_ICONS: Record<VideoLibrarySection, TreeIconCo
   // The same two marks Picture Gallery's Favorites and Albums rows draw.
   favorites: "heart-filled",
   albums: "album",
+  // No bookmark glyph exists; a pin marks a place, which is what a bookmark is.
+  bookmarks: "pin",
   // `upload` — files arriving to be taken in, which is what the intake folder holds.
   intake: "upload",
   // The same three marks the Document Library's matching rows draw.

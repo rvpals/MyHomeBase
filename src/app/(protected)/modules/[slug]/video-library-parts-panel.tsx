@@ -12,7 +12,7 @@ import { VIDEO_MAX_PARTS, formatDuration } from "@/lib/video-library/schema";
 import type { IntakeFile, IntakePartPrefill, Video } from "@/lib/video-library/types";
 import { addPartsAction, removePartAction, reorderPartsAction } from "./video-library-actions";
 
-// The Video Library's parts panels (migration 0195): a video may be several .mp4 files,
+// The Video Library's parts panels (migration 0195): a video may be several video files,
 // played in order. Two panels, one per editor mode:
 //
 // - `NewPartsPanel` — before filing: the picked intake files, reorderable, with where
@@ -87,7 +87,7 @@ export function NewPartsPanel({
   /** The picked parts' file names, in play order. */
   order: string[];
   onOrderChange: (order: string[]) => void;
-  /** Every .mp4 at the top of the intake folder. */
+  /** Every video file at the top of the intake folder. */
   intakeFiles: IntakeFile[];
   /** Tick: add this intake file as the next part. */
   onAdd: (fileName: string) => void;
@@ -294,7 +294,7 @@ export function VideoPartsPanel({
           <div className="flex flex-col gap-2 rounded-md border border-line px-3 py-2">
             <span className="text-xs font-medium uppercase tracking-wide text-muted">Add parts from the intake folder</span>
             {intakeFiles.length === 0 ? (
-              <p className="text-xs text-muted">The intake folder has no .mp4 files at its top level.</p>
+              <p className="text-xs text-muted">The intake folder has no video files at its top level.</p>
             ) : (
               <ul className="flex max-h-48 flex-col gap-1 overflow-y-auto">
                 {intakeFiles.map((file) => (

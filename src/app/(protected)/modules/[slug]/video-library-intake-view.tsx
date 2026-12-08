@@ -7,6 +7,7 @@ import { DataGrid, type DataGridColumn } from "@/components/data-grid";
 import { ViewModeSwitch, type ViewModeOption } from "@/components/view-mode-switch";
 import { useIsCompact } from "@/components/viewport-context";
 import { VideoPlayer } from "@/components/video-player";
+import { VideoPlayHint } from "./video-library-play-hint";
 import { formatBytes } from "@/lib/system-info/format-bytes";
 import { guessVrFormatFromName } from "@/lib/video/formats";
 import { fileNameLooksVr, siblingPartNames } from "@/lib/video-library/library-layout";
@@ -16,7 +17,7 @@ import { VideoLibraryIntakeFolder } from "./video-library-intake-folder";
 import { VideoLibraryIntakeUpload } from "./video-library-intake-upload";
 import { videoLibraryNewHref } from "./video-library-sections";
 
-// Video Library → Intake: the .mp4 files at the top of the intake folder, newest first.
+// Video Library → Intake: the video files (.mp4, .m4v, .mov, .mkv, .webm) at the top of the intake folder, newest first.
 //
 // - "File it" opens the New Video form for that one file.
 // - "File with its N other parts" appears on a file whose name shares a guessed video
@@ -37,12 +38,12 @@ import { videoLibraryNewHref } from "./video-library-sections";
 type IntakeSource = "nas" | "upload" | "folder";
 
 const SOURCE_OPTIONS: readonly ViewModeOption<IntakeSource>[] = [
-  { key: "nas", label: "NAS intake folder", hint: "The .mp4 files already in the intake folder" },
-  { key: "upload", label: "Upload a file", hint: "Send an .mp4 from this device into the intake folder" },
+  { key: "nas", label: "NAS intake folder", hint: "The video files already in the intake folder" },
+  { key: "upload", label: "Upload a file", hint: "Send a video from this device into the intake folder" },
   {
     key: "folder",
     label: "Intake from a folder that contains meta data",
-    hint: "Pick a release folder on the NAS: its .mp4, <ID>.nfo and fanart.jpg fill the form",
+    hint: "Pick a release folder on the NAS: its video file(s), <ID>.nfo and fanart.jpg fill the form",
   },
 ];
 
@@ -123,6 +124,7 @@ export function VideoLibraryIntakeView({
                   label="Preview"
                 />
               )}
+              <VideoPlayHint fileName={row.fileName} />
             </div>
           </div>
         );
@@ -203,7 +205,7 @@ export function VideoLibraryIntakeView({
               rows={files}
               getRowKey={(row) => row.fileName}
               storageKey="video-library-intake"
-              emptyMessage="The intake folder has no .mp4 files at its top level."
+              emptyMessage="The intake folder has no video files (.mp4, .m4v, .mov, .mkv, .webm) at its top level."
               exportFileName="video-intake"
               enableSelection
               renderSelectionActions={(selectedRows) =>

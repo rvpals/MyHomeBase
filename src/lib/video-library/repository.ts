@@ -31,7 +31,9 @@ import type {
   VideoAlbumSummary,
   VideoFile,
   VideoScreenshot,
+  VideoBookmark,
   VideoTaxonomyItem,
+  WatchPosition,
 } from "./types";
 
 interface VideoRow {
@@ -47,6 +49,8 @@ interface VideoRow {
   has_captions: number;
   has_thumbnail: number;
   is_favorite: number;
+  personal_rating: number;
+  personal_note: string;
   created_by: number | null;
   created_at: string;
   updated_at: string;
@@ -61,6 +65,39 @@ interface ScreenshotRow {
   byte_size: number;
   sort_order: number;
   created_at: string;
+}
+
+interface WatchPositionRow {
+  user_id: number;
+  video_id: number;
+  file_id: number;
+  position_seconds: number;
+  duration_seconds: number;
+  updated_at: string;
+}
+
+interface BookmarkRow {
+  id: number;
+  video_id: number;
+  file_id: number;
+  position_seconds: number;
+  note: string;
+  created_by: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
+function toBookmark(row: BookmarkRow): VideoBookmark {
+  return {
+    id: row.id,
+    videoId: row.video_id,
+    fileId: row.file_id,
+    positionSeconds: row.position_seconds,
+    note: row.note,
+    createdBy: row.created_by,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
 }
 
 interface TaxonomyRow {
@@ -104,6 +141,7 @@ const VIDEO_COLUMNS = `v.id, v.video_code, v.title, v.description, v.duration_se
   v.language, v.has_captions,
   (v.thumbnail_image IS NOT NULL) AS has_thumbnail,
   EXISTS (SELECT 1 FROM vid_favorite_videos fv WHERE fv.video_id = v.id) AS is_favorite,
+  v.personal_rating, v.personal_note,
   v.created_by, v.created_at, v.updated_at`;
 
 /** The same rule for the taxonomy lists: name the columns, omit the icon bytes. */
@@ -111,7 +149,7 @@ const TAXONOMY_COLUMNS = "name, description, icon_image_mime_type, created_at, u
 
 /** The columns copied between the live table and the bin, in one order for both. */
 const MOVED_COLUMNS = `video_code, title, description, duration_seconds, is_vr, language, has_captions,
-  thumbnail_image, thumbnail_mime_type, created_by, created_at, updated_at`;
+  thumbnail_image, thumbnail_mime_type, personal_rating, personal_note, created_by, created_at, updated_at`;
 
 /** What the bin's list shows: the row, its parts' total size and its screenshot count. */
 const RECYCLED_COLUMNS = `r.id, r.video_id, r.video_code, r.title, r.is_vr, r.deleted_at,
@@ -154,6 +192,8 @@ function toVideo(row: VideoRow, categories: string[], tags: string[], files: Vid
     hasCaptions: row.has_captions === 1,
     hasThumbnail: row.has_thumbnail === 1,
     isFavorite: row.is_favorite === 1,
+    personalRating: row.personal_rating,
+    personalNote: row.personal_note,
     categories,
     tags,
     createdBy: row.created_by,
@@ -204,7 +244,8 @@ export class SqliteVideoLibraryRepository implements VideoLibraryRepository {
     if (filter.search !== "") {
       where.push(
         `(v.video_code LIKE @search ESCAPE '\\' OR v.title LIKE @search ESCAPE '\\'
-          OR v.description LIKE @search ESCAPE '\\')`,
+          OR v.description LIKE @search ESCAPE '\\'
+          OR EXISTS (SELECT 1 FROM vid_bookmarks b WHERE b.video_id = v.id AND b.note LIKE @search ESCAPE '\\'))`,
       );
       params.search = likePattern(filter.search);
     }
@@ -662,8 +703,10 @@ export class SqliteVideoLibraryRepository implements VideoLibraryRepository {
         .run(recycledId, id);
       this.db
         .prepare(
-          `INSERT INTO vid_recycled_video_files (recycled_video_id, ${MOVED_FILE_COLUMNS})
-           SELECT ?, ${MOVED_FILE_COLUMNS} FROM vid_video_files WHERE video_id = ?`,
+          // `file_id` (migration 0203) keeps each part's id, so a restore gives it back
+          // and the bookmarks and watch positions that name it still find it.
+          `INSERT INTO vid_recycled_video_files (recycled_video_id, file_id, ${MOVED_FILE_COLUMNS})
+           SELECT ?, id, ${MOVED_FILE_COLUMNS} FROM vid_video_files WHERE video_id = ?`,
         )
         .run(recycledId, id);
       this.db
@@ -756,8 +799,11 @@ export class SqliteVideoLibraryRepository implements VideoLibraryRepository {
         .run(binned.video_id, recycledId);
       this.db
         .prepare(
-          `INSERT INTO vid_video_files (video_id, ${MOVED_FILE_COLUMNS})
-           SELECT ?, ${MOVED_FILE_COLUMNS} FROM vid_recycled_video_files WHERE recycled_video_id = ?`,
+          // The part's old id when the bin kept it (binned since migration 0203); NULL for
+          // one binned before, which SQLite then numbers afresh. AUTOINCREMENT never hands
+          // out an id twice, so the old one is still free.
+          `INSERT INTO vid_video_files (id, video_id, ${MOVED_FILE_COLUMNS})
+           SELECT file_id, ?, ${MOVED_FILE_COLUMNS} FROM vid_recycled_video_files WHERE recycled_video_id = ?`,
         )
         .run(binned.video_id, recycledId);
       // Through `writeTaxonomy`, so a category deleted while the video was binned is
@@ -942,7 +988,106 @@ export class SqliteVideoLibraryRepository implements VideoLibraryRepository {
       this.db.prepare(`DELETE FROM vid_album_videos WHERE video_id = ?`).run(videoId);
       for (const albumId of albumIds) this.renumberAlbum(albumId);
       this.db.prepare(`DELETE FROM vid_favorite_videos WHERE video_id = ?`).run(videoId);
+      this.db.prepare(`DELETE FROM vid_watch_positions WHERE video_id = ?`).run(videoId);
+      this.db.prepare(`DELETE FROM vid_bookmarks WHERE video_id = ?`).run(videoId);
     })();
+  }
+
+  // -------------------------------------------------------------------------
+  // Bookmarks (migration 0203)
+  // -------------------------------------------------------------------------
+
+  listBookmarks(videoId?: number): VideoBookmark[] {
+    // The JOIN on vid_videos is what hides a recycled video's bookmarks: their rows stay
+    // for a restore, but no list shows them meanwhile.
+    const base = `SELECT b.* FROM vid_bookmarks b JOIN vid_videos v ON v.id = b.video_id`;
+    const rows = (
+      videoId === undefined
+        ? this.db.prepare(`${base} ORDER BY b.created_at DESC, b.id DESC`).all()
+        : this.db
+            .prepare(`${base} WHERE b.video_id = ? ORDER BY b.file_id, b.position_seconds, b.id`)
+            .all(videoId)
+    ) as BookmarkRow[];
+    return rows.map(toBookmark);
+  }
+
+  getBookmarkById(id: number): VideoBookmark | undefined {
+    const row = this.db
+      .prepare(`SELECT b.* FROM vid_bookmarks b JOIN vid_videos v ON v.id = b.video_id WHERE b.id = ?`)
+      .get(id) as BookmarkRow | undefined;
+    return row ? toBookmark(row) : undefined;
+  }
+
+  createBookmark(data: Pick<VideoBookmark, "videoId" | "fileId" | "positionSeconds" | "note" | "createdBy">): VideoBookmark {
+    const result = this.db
+      .prepare(
+        `INSERT INTO vid_bookmarks (video_id, file_id, position_seconds, note, created_by)
+         VALUES (@videoId, @fileId, @positionSeconds, @note, @createdBy)`,
+      )
+      .run(data);
+    return this.getBookmarkById(Number(result.lastInsertRowid))!;
+  }
+
+  updateBookmark(id: number, data: Pick<VideoBookmark, "positionSeconds" | "note">): void {
+    this.db
+      .prepare(`UPDATE vid_bookmarks SET position_seconds = ?, note = ?, updated_at = datetime('now') WHERE id = ?`)
+      .run(data.positionSeconds, data.note, id);
+  }
+
+  deleteBookmark(id: number): void {
+    this.db.prepare(`DELETE FROM vid_bookmarks WHERE id = ?`).run(id);
+  }
+
+  deleteBookmarksOfFile(fileId: number): void {
+    this.db.prepare(`DELETE FROM vid_bookmarks WHERE file_id = ?`).run(fileId);
+  }
+
+  // -------------------------------------------------------------------------
+  // Personal rating and note (migration 0202)
+  // -------------------------------------------------------------------------
+
+  setVideoPersonal(id: number, personal: { personalRating: number; personalNote: string }): void {
+    // `updated_at` deliberately untouched: the thumbnail URL keys on it, and a star is
+    // not a reason to refetch every picture.
+    this.db
+      .prepare(`UPDATE vid_videos SET personal_rating = ?, personal_note = ? WHERE id = ?`)
+      .run(personal.personalRating, personal.personalNote, id);
+  }
+
+  // -------------------------------------------------------------------------
+  // Watch positions (migration 0201)
+  // -------------------------------------------------------------------------
+
+  listWatchPositions(userId: number): WatchPosition[] {
+    const rows = this.db
+      .prepare(`SELECT * FROM vid_watch_positions WHERE user_id = ? ORDER BY updated_at DESC, video_id DESC`)
+      .all(userId) as WatchPositionRow[];
+    return rows.map((row) => ({
+      userId: row.user_id,
+      videoId: row.video_id,
+      fileId: row.file_id,
+      positionSeconds: row.position_seconds,
+      durationSeconds: row.duration_seconds,
+      updatedAt: row.updated_at,
+    }));
+  }
+
+  saveWatchPosition(position: Omit<WatchPosition, "updatedAt">): void {
+    this.db
+      .prepare(
+        `INSERT INTO vid_watch_positions (user_id, video_id, file_id, position_seconds, duration_seconds)
+         VALUES (@userId, @videoId, @fileId, @positionSeconds, @durationSeconds)
+         ON CONFLICT (user_id, video_id) DO UPDATE SET
+           file_id = excluded.file_id,
+           position_seconds = excluded.position_seconds,
+           duration_seconds = excluded.duration_seconds,
+           updated_at = datetime('now')`,
+      )
+      .run(position);
+  }
+
+  clearWatchPosition(userId: number, videoId: number): void {
+    this.db.prepare(`DELETE FROM vid_watch_positions WHERE user_id = ? AND video_id = ?`).run(userId, videoId);
   }
 
   // -------------------------------------------------------------------------

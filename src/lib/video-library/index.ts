@@ -30,6 +30,12 @@ export {
   reorderAlbumSchema,
   saveVideoAlbumSchema,
   setFavoriteSchema,
+  watchPositionInputSchema,
+  videoPersonalSchema,
+  createBookmarkSchema,
+  updateBookmarkSchema,
+  VIDEO_BOOKMARK_NOTE_MAX,
+  VIDEO_PERSONAL_NOTE_MAX,
   fileVideoSchema,
   formatDuration,
   intakeFileNameSchema,
@@ -54,6 +60,10 @@ export {
   type ReorderAlbumInput,
   type SaveVideoAlbumInput,
   type SetFavoriteInput,
+  type WatchPositionInput,
+  type VideoPersonalInput,
+  type CreateBookmarkInput,
+  type UpdateBookmarkInput,
   type FileVideoInput,
   type ReorderVideoPartsInput,
   type PurgeRecycledVideosInput,
@@ -125,6 +135,33 @@ export {
 export { listFavoriteVideos, setFavoriteVideoNote, setVideosFavorite } from "./favorites";
 
 export {
+  RESUME_END_MARGIN_SECONDS,
+  RESUME_FINISHED_FRACTION,
+  RESUME_MIN_SECONDS,
+  clearWatchPosition,
+  getResumePoints,
+  isWatchFinished,
+  listWatchPositions,
+  recordWatchPosition,
+  resumePointOf,
+  type WatchPositionOutcome,
+} from "./watch-positions";
+
+export { setVideoPersonal } from "./personal";
+
+export {
+  BOOKMARK_NOTE_SECONDS,
+  bookmarksInGroup,
+  createVideoBookmark,
+  deleteVideoBookmark,
+  groupBookmarks,
+  listAllBookmarks,
+  listVideoBookmarks,
+  updateVideoBookmark,
+  type BookmarkGrouping,
+} from "./bookmarks";
+
+export {
   VIDEO_PREFILL_FIELDS,
   VIDEO_PREFILL_FIELD_INFO,
   applyVideoPrefillTemplate,
@@ -189,6 +226,9 @@ export {
   resolveVideoLibrarySettings,
   setVideoKeywordIgnored,
   setVideoLibraryFolder,
+  setVideoResumePlayback,
+  setVideoLibrarySwitch,
+  type VideoLibrarySwitch,
   type VideoFolderKind,
   type VideoLibrarySettings,
 } from "./settings";
@@ -260,6 +300,11 @@ export type {
   VideoScreenshot,
   VideoTaxonomyItem,
   VideoWithScreenshots,
+  ResumePoint,
+  WatchPosition,
+  VideoBookmark,
+  VideoBookmarkEntry,
+  VideoBookmarkGroup,
 } from "./types";
 
 export { SqliteVideoLibraryRepository } from "./repository";

@@ -1,5 +1,5 @@
 import { contentRangeHeader, parseRangeHeader, type ByteRange } from "@/lib/music/range";
-import { isMp4FileName } from "./formats";
+import { isVideoFileName } from "./formats";
 
 // The HTTP Range answer for one video file, over any read-only store.
 //
@@ -21,14 +21,15 @@ export type VideoStream =
 
 /**
  * What to answer for one request. `relative` must already be inside the store's root
- * (`locateVideo` makes it so). A missing file, or one that is not an .mp4, is `missing`.
+ * (`locateVideo` makes it so). A missing file, or one that is not one of `VIDEO_CONTAINERS`,
+ * is `missing`.
  */
 export async function resolveVideoStream(
   store: VideoFileStore,
   relative: string,
   rangeHeader: string | null,
 ): Promise<VideoStream> {
-  if (relative === "" || !isMp4FileName(relative)) return { kind: "missing" };
+  if (relative === "" || !isVideoFileName(relative)) return { kind: "missing" };
   const stat = await store.statFile(relative);
   if (stat === undefined) return { kind: "missing" };
   const fileSize = stat.bytes;

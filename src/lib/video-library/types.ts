@@ -61,6 +61,10 @@ export interface Video {
   hasThumbnail: boolean;
   /** On the household's favourites list (migration 0196) — derived in SQL, not a column. */
   isFavorite: boolean;
+  /** The household's rating, 1–5 stars; 0 = not rated (migration 0202). */
+  personalRating: number;
+  /** The household's note on the video; `""` = none (migration 0202). */
+  personalNote: string;
   categories: string[];
   tags: string[];
   createdBy: number | null;
@@ -200,6 +204,65 @@ export interface IntakeFolderSummary {
   mp4Files: IntakeFile[];
   nfoFileName?: string;
   fanartFileName?: string;
+}
+
+/**
+ * Where one reader stopped in one video (migration 0201), as stored. The part is held
+ * by its file id, not its place, so reordering parts in Edit cannot point it at the
+ * wrong one.
+ */
+export interface WatchPosition {
+  userId: number;
+  videoId: number;
+  fileId: number;
+  positionSeconds: number;
+  /** The part's length as the player measured it; 0 when it never said. */
+  durationSeconds: number;
+  updatedAt: string;
+}
+
+/** A saved position resolved against the video's current parts: what the screens show. */
+export interface ResumePoint {
+  /** 0-based place of the part in play order. */
+  partIndex: number;
+  partCount: number;
+  positionSeconds: number;
+  /** The part's length: the player's measurement, else the catalogue's. 0 when unknown. */
+  partDurationSeconds: number;
+  /** 0..1 through the whole video, earlier parts included. 0 when the length is unknown. */
+  progress: number;
+}
+
+/**
+ * A moment in a video, with an optional note (migration 0203). Shared by the household.
+ * The part is held by its file id; `partIndex` and the names are resolved on read.
+ */
+export interface VideoBookmark {
+  id: number;
+  videoId: number;
+  fileId: number;
+  positionSeconds: number;
+  /** `""` = none. */
+  note: string;
+  createdBy: number | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** A bookmark with what its lists show: the video and the part it is in. */
+export interface VideoBookmarkEntry {
+  bookmark: VideoBookmark;
+  video: Video;
+  /** 0-based place of the part in play order. */
+  partIndex: number;
+  /** The part's name when it was filed (what the reader called the file). */
+  fileName: string;
+}
+
+/** One group on the Bookmarks screen's by-category or by-tag view. */
+export interface VideoBookmarkGroup {
+  name: string;
+  count: number;
 }
 
 /** One video in the recycle bin. Carries what the bin's list shows and a restore needs. */

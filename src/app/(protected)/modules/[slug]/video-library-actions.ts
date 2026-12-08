@@ -23,6 +23,20 @@ import {
   saveVideoAlbum,
   setFavoriteVideoNote,
   setVideosFavorite,
+  clearWatchPosition,
+  getVideoLibrarySettings,
+  recordWatchPosition,
+  setVideoLibrarySwitch,
+  setVideoPersonal,
+  createVideoBookmark,
+  updateVideoBookmark,
+  deleteVideoBookmark,
+  type CreateBookmarkInput,
+  type UpdateBookmarkInput,
+  type VideoLibrarySwitch,
+  type VideoPersonalInput,
+  type ResumePoint,
+  type WatchPositionInput,
   type SaveVideoAlbumInput,
   prefillFromIntake,
   inspectIntakeFolder,
@@ -164,6 +178,101 @@ export async function setFavoriteNoteAction(videoId: number, note: string): Prom
     return { ok: true };
   } catch (error) {
     return toErrorResult(error, "Could not save that note.");
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Personal rating and note (migration 0202) — one value per video, shared
+// ---------------------------------------------------------------------------
+
+/** A star click or a note's blur on the Personal tab or the Tree panel. Either field alone. */
+export async function setVideoPersonalAction(input: VideoPersonalInput): Promise<ActionResult> {
+  try {
+    await requireModuleAccess(ACCESS_MODULE_SLUG);
+    setVideoPersonal(deps.videoLibraryRepo, input);
+    refreshModule();
+    return { ok: true };
+  } catch (error) {
+    return toErrorResult(error, "Could not save that.");
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Bookmarks (migration 0203) — shared by the household
+// ---------------------------------------------------------------------------
+
+/**
+ * A bookmark from the player (🔖 in the window, A / X in a headset). No revalidation
+ * here: the player is still open over the screen, and the play buttons refresh once it
+ * closes, as for the watch position.
+ */
+export async function createBookmarkAction(input: CreateBookmarkInput): Promise<ActionResult> {
+  try {
+    const user = await requireModuleAccess(ACCESS_MODULE_SLUG);
+    createVideoBookmark(deps.videoLibraryRepo, input, user.id);
+    return { ok: true };
+  } catch (error) {
+    return toErrorResult(error, "Could not save that bookmark.");
+  }
+}
+
+/** Edit's dialog: the time, the note, or both. */
+export async function updateBookmarkAction(input: UpdateBookmarkInput): Promise<ActionResult> {
+  try {
+    await requireModuleAccess(ACCESS_MODULE_SLUG);
+    updateVideoBookmark(deps.videoLibraryRepo, input);
+    refreshModule();
+    return { ok: true };
+  } catch (error) {
+    return toErrorResult(error, "Could not save that bookmark.");
+  }
+}
+
+export async function deleteBookmarkAction(id: number): Promise<ActionResult> {
+  try {
+    await requireModuleAccess(ACCESS_MODULE_SLUG);
+    deleteVideoBookmark(deps.videoLibraryRepo, id);
+    refreshModule();
+    return { ok: true };
+  } catch (error) {
+    return toErrorResult(error, "Could not delete that bookmark.");
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Watch positions (migration 0201) — each reader's own
+// ---------------------------------------------------------------------------
+
+/**
+ * One position report from the player. The reader is the session's, never the client's.
+ * No revalidation: this runs every 15 s while a video plays, and re-rendering the screen
+ * behind the player each time would cost for nothing. The play buttons refresh the
+ * screen once, when the player closes.
+ */
+export async function saveWatchPositionAction(
+  input: WatchPositionInput,
+): Promise<ActionResult & { resume?: ResumePoint | null }> {
+  try {
+    const user = await requireModuleAccess(ACCESS_MODULE_SLUG);
+    const { resumePlayback } = getVideoLibrarySettings(deps.moduleRepo, deps.moduleSettingsRepo);
+    const outcome = recordWatchPosition(deps.videoLibraryRepo, user.id, input, resumePlayback);
+    // `null`: the spot was cleared (watched to the end). Absent: nothing changed.
+    if (outcome.kind === "saved") return { ok: true, resume: outcome.resume };
+    if (outcome.kind === "cleared") return { ok: true, resume: null };
+    return { ok: true };
+  } catch (error) {
+    return toErrorResult(error, "Could not remember where you stopped.");
+  }
+}
+
+/** "Start over": forgets the reader's spot in one video. */
+export async function clearWatchPositionAction(videoId: number): Promise<ActionResult> {
+  try {
+    const user = await requireModuleAccess(ACCESS_MODULE_SLUG);
+    clearWatchPosition(deps.videoLibraryRepo, user.id, videoId);
+    return { ok: true };
+  } catch (error) {
+    return toErrorResult(error, "Could not forget where you stopped.");
   }
 }
 
@@ -535,6 +644,21 @@ export async function saveVideoFolderAction(kind: VideoFolderKind, rawPath: stri
     return { ok: true };
   } catch (error) {
     return toErrorResult(error, "Could not save that folder.");
+  }
+}
+
+/**
+ * One of Configuration → Playback's switches ("Resume video when playing again", "Show
+ * note on bookmark when playing bookmarked video"): household-wide, admins only.
+ */
+export async function setVideoLibrarySwitchAction(name: VideoLibrarySwitch, enabled: boolean): Promise<ActionResult> {
+  try {
+    await requireAdmin();
+    setVideoLibrarySwitch(deps.moduleRepo, deps.moduleSettingsRepo, name, enabled);
+    refreshModule();
+    return { ok: true };
+  } catch (error) {
+    return toErrorResult(error, "Could not change that setting.");
   }
 }
 

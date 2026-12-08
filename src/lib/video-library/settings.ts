@@ -31,6 +31,16 @@ export const VIDEO_LIBRARY_SETTING_KEYS = {
    * property of the library, not of whoever is looking).
    */
   ignoredKeywords: "ignored_keywords",
+  /**
+   * "Resume video when playing again" (migration 0201's feature): `on` / `off`. No row
+   * means on. Household-wide and admin-only, like the folders (Min, 2026-12-07).
+   */
+  resumePlayback: "resume_playback",
+  /**
+   * "Show note on bookmark when playing bookmarked video" (migration 0203's feature):
+   * `on` / `off`, no row means on. Household-wide and admin-only, like resume.
+   */
+  showBookmarkNote: "show_bookmark_note",
 } as const;
 
 /** The two folder settings — what `setVideoLibraryFolder` may write. */
@@ -43,6 +53,14 @@ export interface VideoLibrarySettings {
   libraryFolder: string;
   /** Layered on top of the shared stopwords; never affects the search box. */
   ignoredKeywords: string[];
+  /**
+   * Whether the player remembers where each reader stopped and Play offers to resume.
+   * Off: no prompt, no resume marks, nothing new saved — saved spots are kept, hidden,
+   * and come back when it is turned on again.
+   */
+  resumePlayback: boolean;
+  /** Whether opening a bookmark shows its note over the picture for a few seconds. */
+  showBookmarkNote: boolean;
 }
 
 const FOLDER_DESCRIPTIONS: Record<VideoFolderKind, string> = {
@@ -62,7 +80,49 @@ export function resolveVideoLibrarySettings(rows: { key: string; value: string }
     intakeFolder: (byKey.get(VIDEO_LIBRARY_SETTING_KEYS.intakeFolder) ?? "").trim(),
     libraryFolder: (byKey.get(VIDEO_LIBRARY_SETTING_KEYS.libraryFolder) ?? "").trim(),
     ignoredKeywords: parseWordList(byKey.get(VIDEO_LIBRARY_SETTING_KEYS.ignoredKeywords) ?? ""),
+    // On unless the row says off: a hand-edited "OFF " still counts.
+    resumePlayback: isSwitchOn(byKey.get(VIDEO_LIBRARY_SETTING_KEYS.resumePlayback)),
+    showBookmarkNote: isSwitchOn(byKey.get(VIDEO_LIBRARY_SETTING_KEYS.showBookmarkNote)),
   };
+}
+
+/** An on/off row: on unless it says off, so a missing row is on. */
+function isSwitchOn(value: string | undefined): boolean {
+  return (value ?? "on").trim().toLowerCase() !== "off";
+}
+
+/** The module's on/off switches, each a `sys_module_settings` row. */
+export type VideoLibrarySwitch = "resumePlayback" | "showBookmarkNote";
+
+const SWITCH_DESCRIPTIONS: Record<VideoLibrarySwitch, string> = {
+  resumePlayback: "Whether the Video Library offers to resume a video where each reader stopped (on/off).",
+  showBookmarkNote: "Whether opening a Video Library bookmark shows its note over the picture for a few seconds (on/off).",
+};
+
+/** Turns one of the module's switches on or off. Returns the settings as stored. */
+export function setVideoLibrarySwitch(
+  moduleRepo: ModuleRepository,
+  settingsRepo: ModuleSettingsRepository,
+  name: VideoLibrarySwitch,
+  enabled: boolean,
+): VideoLibrarySettings {
+  if (typeof enabled !== "boolean") throw new Error("A switch is either on or off.");
+  if (!(name in SWITCH_DESCRIPTIONS)) throw new Error(`There is no setting called "${name}".`);
+  const appModule = getModuleBySlug(moduleRepo, VIDEO_LIBRARY_MODULE_SLUG);
+  if (!appModule) throw new Error("The Video Library module is not registered.");
+  saveModuleSettingsPartial(settingsRepo, appModule.id, [
+    { key: VIDEO_LIBRARY_SETTING_KEYS[name], value: enabled ? "on" : "off", description: SWITCH_DESCRIPTIONS[name] },
+  ]);
+  return getVideoLibrarySettings(moduleRepo, settingsRepo);
+}
+
+/** Turns "Resume video when playing again" on or off. Returns the settings as stored. */
+export function setVideoResumePlayback(
+  moduleRepo: ModuleRepository,
+  settingsRepo: ModuleSettingsRepository,
+  enabled: boolean,
+): VideoLibrarySettings {
+  return setVideoLibrarySwitch(moduleRepo, settingsRepo, "resumePlayback", enabled);
 }
 
 /**

@@ -11,9 +11,12 @@ import { TaxonomyChipRow, TaxonomyIcon } from "@/components/taxonomy-icon";
 import { UNCATEGORIZED_ID, type TaxonomyTreeCategory } from "@/lib/shared/taxonomy-tree";
 import { formatBytes } from "@/lib/system-info/format-bytes";
 import { VIDEO_LANGUAGE_LABELS, formatDuration } from "@/lib/video-library/schema";
-import type { Video, VideoScreenshot, VideoTaxonomyItem } from "@/lib/video-library/types";
+import type { ResumePoint, Video, VideoBookmarkEntry, VideoScreenshot, VideoTaxonomyItem } from "@/lib/video-library/types";
 import { PAGE_CONTAINER } from "../../page-container";
 import { VideoLibraryPlayButtons } from "./video-library-play-buttons";
+import { VideoBookmarkList } from "./video-library-bookmark-list";
+import { VideoPersonalPanel } from "./video-library-personal-panel";
+import { VideoResumeLabel } from "./video-library-resume";
 import { videoLibraryEditHref } from "./video-library-sections";
 
 // Video Library → Video Tree: categories down the left, the tags in use under the open
@@ -48,6 +51,9 @@ export function VideoLibraryTreeView({
   selectedVideo,
   selectedScreenshots,
   playPaths,
+  resume,
+  bookmarks,
+  showBookmarkNote,
 }: {
   /** Built from the UNFILTERED library, so counts don't shrink as the reader narrows. */
   tree: TaxonomyTreeCategory[];
@@ -61,6 +67,11 @@ export function VideoLibraryTreeView({
   /** The open video's screenshots — read for that one video only. */
   selectedScreenshots: VideoScreenshot[];
   playPaths: Record<number, string[]>;
+  /** This reader's saved spots, by video id (migration 0201). */
+  resume: Record<number, ResumePoint>;
+  /** The picked video's bookmarks (migration 0203). */
+  bookmarks: VideoBookmarkEntry[];
+  showBookmarkNote: boolean;
 }) {
   const router = useRouter();
   const categoryIcons = taxonomyUrls(categories, "categories");
@@ -175,6 +186,9 @@ export function VideoLibraryTreeView({
             video={detail}
             screenshots={selectedScreenshots}
             playPaths={detail ? (playPaths[detail.id] ?? []) : []}
+            resume={detail ? resume[detail.id] : undefined}
+            bookmarks={bookmarks}
+            showBookmarkNote={showBookmarkNote}
             categoryIcons={categoryIcons}
             tagIcons={tagIcons}
           />
@@ -302,6 +316,9 @@ function VideoDetail({
   video,
   screenshots,
   playPaths,
+  resume,
+  bookmarks,
+  showBookmarkNote,
   categoryIcons,
   tagIcons,
 }: {
@@ -309,6 +326,9 @@ function VideoDetail({
   screenshots: VideoScreenshot[];
   /** Each part's full server path, in play order. */
   playPaths: string[];
+  resume: ResumePoint | undefined;
+  bookmarks: VideoBookmarkEntry[];
+  showBookmarkNote: boolean;
   categoryIcons: Map<string, string>;
   tagIcons: Map<string, string>;
 }) {
@@ -347,8 +367,14 @@ function VideoDetail({
           {video.description !== "" && <p className="whitespace-pre-wrap text-sm text-ink">{video.description}</p>}
           <TaxonomyChipRow size="md" items={video.categories.map((name) => ({ name, url: categoryIcons.get(name.toLowerCase()) }))} />
           <TaxonomyChipRow size="md" items={video.tags.map((name) => ({ name, url: tagIcons.get(name.toLowerCase()) }))} />
+          {/* Personal rating and note (migration 0202), editable in place. Keyed by the
+              video so picking another one starts from its own values. */}
+          <div className="mt-1 rounded-md border border-line bg-paper p-2">
+            <VideoPersonalPanel key={video.id} video={video} compact />
+          </div>
+          {resume && <VideoResumeLabel resume={resume} className="mt-1" />}
           <div className="mt-1 flex flex-wrap gap-2">
-            <VideoLibraryPlayButtons video={video} playPaths={playPaths} />
+            <VideoLibraryPlayButtons video={video} playPaths={playPaths} resume={resume} />
             <FavoriteToggle videoId={video.id} isFavorite={video.isFavorite} title={video.title} />
             <Button variant="secondary" href={videoLibraryEditHref(video.id)}>
               Edit
@@ -372,6 +398,14 @@ function VideoDetail({
             </li>
           ))}
         </ul>
+      )}
+      {/* Its bookmarks (migration 0203), the same list as Edit's Bookmarks tab. Only when
+          there are some: an empty grid under every picked video would be noise. */}
+      {bookmarks.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <h4 className="text-xs font-medium uppercase tracking-wide text-muted">Bookmarks ({bookmarks.length})</h4>
+          <VideoBookmarkList entries={bookmarks} playPaths={{ [video.id]: playPaths }} showNote={showBookmarkNote} />
+        </div>
       )}
     </section>
   );

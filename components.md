@@ -91,6 +91,7 @@ belongs in `src/components/` as usual.
 | [`VideoPlayer`](#videoplayer) | **THE video player** — plays a server `.mp4`, flat or 180°/360° VR: WebXR headset session, or full-window | [src/components/video-player.tsx](src/components/video-player.tsx) | yes |
 | [`CustomizableCard`](#customizablecard) | **Redesign sandbox** — a clone of `CollapsibleCard`, free to restyle | [src/components/customizable-card.tsx](src/components/customizable-card.tsx) | yes |
 | [`Tabs`](#tabs) | One-of-N panels in the same space | [src/components/tabs.tsx](src/components/tabs.tsx) | yes |
+| [`StarRating`](#starrating) | A 0–5 star rating: clickable (click the current star to clear) or read-only | [src/components/star-rating.tsx](src/components/star-rating.tsx) | yes |
 | [`TreeNav`](#treenav) | **Two-level tree** — expandable groups, selectable leaves | [src/components/tree-nav.tsx](src/components/tree-nav.tsx) | yes |
 | [`ViewModeSwitch`](#viewmodeswitch) | **Same data, re-cut** — segmented control, `<select>` when narrow | [src/components/view-mode-switch.tsx](src/components/view-mode-switch.tsx) | yes |
 | [`MasonryBoard`](#masonryboard) | **A card board** — variable-height cards dealt into balanced columns | [src/components/masonry-board.tsx](src/components/masonry-board.tsx) | yes |
@@ -1982,7 +1983,7 @@ action also returns the folder's `.mp4` files, which the dialog ignores and the 
 
 ## VideoPlayer
 
-**THE video player.** A button that plays one `.mp4` from the server, regular or VR. Two
+**THE video player.** A button that plays one video file from the server (`.mp4`, `.m4v`, `.mov`, `.mkv`, `.webm`: `VIDEO_CONTAINERS` in `src/lib/video/formats.ts`, V19), regular or VR. Two
 inputs, the file's full server path and its mode:
 
 ```tsx
@@ -2008,8 +2009,12 @@ A window playback asks for **browser full screen**; leaving full screen by any r
 page for whoever is at the screen, and the controls are drawn **into the scene**
 (2026-12-06): **trigger pauses**, and pausing stands a seek bar for the current file in
 front of the viewer with a ray from each controller — trigger aimed at the bar jumps
-there, trigger elsewhere plays/pauses; a **thumbstick flick skips ±10 s** (and flashes
-the bar); **grip exits**. The aim-to-time and flick maths are the pure `vrSeekTarget` /
+there, trigger elsewhere plays/pauses; a **thumbstick flick left/right skips ±10 s** (and
+flashes the bar); **thumbstick up/down zooms** 1× to 1.5× (2026-12-07); **a thumbstick
+press resets to 1×**; **grip exits**. A headset's field of view can't be changed from a
+page, so this zoom warps the sphere around where the viewer was looking when it began,
+and keeps that anchor while zoomed so head turns don't make the picture swim. The
+window's scroll-wheel zoom is unchanged. The aim-to-time and flick maths are the pure `vrSeekTarget` /
 `vrThumbstickFlick` in [src/lib/code-test/vr-video.ts](src/lib/code-test/vr-video.ts).
 
 Modes are `VIDEO_MODES` in [src/lib/video/formats.ts](src/lib/video/formats.ts);
@@ -2040,7 +2045,31 @@ root plays as a video error (a 404) in the log.
 | `className?` | `string` | On the button's wrapper. Full-width under `max-lg:`. |
 
 **Call sites:** Administration → Code Tester → VR Video; Video Library → Intake (Preview)
-and, through its route-local `VideoLibraryPlayButtons`, Home screen, Video Tree and Edit.
+and Albums (Play album). The Video Library's route-local `VideoLibraryPlayButtons` (Home
+screen, Video Tree, Favorites, each video in an album) uses `useVideoPlayback` instead.
+
+### useVideoPlayback (same file)
+
+The same playback **without the button**, for a caller that starts it from its own
+controls. The Video Library uses it for "Resume where you left off?", whose Resume / Start
+over buttons start playback (migration 0201). `VideoPlayer` is a button over this hook.
+
+```tsx
+const playback = useVideoPlayback({ parts, mode, onPosition, onFinished });
+// in a click handler, synchronously:
+playback.play(file, startAtSeconds);
+// somewhere in the tree:
+{playback.player}
+```
+
+| Option / result | Type | Notes |
+|---|---|---|
+| `parts?`, `mode`, `onEvent?`, `onFinished?` | as `VideoPlayer` | |
+| `onPosition?` | `(position) => void` | `{ partIndex, positionSeconds, durationSeconds }` every 15 s while playing, on each pause, and once on leaving. Never before the file's metadata is in. |
+| `onBookmark?` | `({ partIndex, positionSeconds, durationSeconds, note }) => Promise<boolean>` | Offers bookmarking. In the window, a 🔖 toolbar button pauses and asks for a note in a box **inside** the player, since anything outside it can't be seen in full screen; Save resumes. In a headset the **A / X** button saves at once with no note. Resolve `true` when saved; the player confirms for a moment. While the box is open, keys type into it, and Escape closes the box, not the player. |
+| `play(file, startAtSeconds?, startNote?)` | function | **Call it synchronously from a click**, for the same reason as `beginVrPlayback`. `startNote` (`{ text, seconds }`) shows over the picture once playback starts. In a headset it's drawn into the scene above eye level. |
+| `isPlaying`, `isVr` | `boolean` | |
+| `player` | `ReactNode` | The stage while playing, else `null`. Render it. |
 
 ### VrVideoPlayer (internal to VideoPlayer)
 
@@ -2048,8 +2077,11 @@ The full-screen stage `VideoPlayer` opens: a three.js sphere, or the bare video 
 `layout="flat"`, at `z-[100]` like `BusyOverlay` (a player, not a floating surface). Built
 on `three`, imported by this file only. **Use `VideoPlayer` instead**; render this
 directly only when the click handling must be your own, because the click has to call
-`beginVrPlayback(src, immersive, lookAround)` first, synchronously: `requestSession()`
-and a `play()` with sound both need the gesture, which an `await` or a render can spend.
+`beginVrPlayback(src, immersive, lookAround, startAtSeconds)` first, synchronously:
+`requestSession()` and a `play()` with sound both need the gesture, which an `await` or a
+render can spend. `startAtSeconds` (default 0) starts part-way in, for a resume. The
+player's optional `onPosition`, `onBookmark` and `startNote` props are what
+`useVideoPlayback` passes through.
 
 It also exports `readVrBrowserCapabilities({ codecString, width, height, frameRate,
 bitrateMbps })`, which asks the browser what it can decode (`decodingInfo`,
@@ -2379,6 +2411,38 @@ the same position **inherits that card's remembered state**. While experimenting
 what you want — the card you just swapped stays as you left it.
 
 ---
+
+## StarRating
+
+A row of stars for a 0–N rating (5 by default). With `onChange` each star is a button,
+and clicking the star that is already the rating clears it to 0, so no separate "clear"
+control is needed. Without `onChange` it is a read-only mark (`role="img"`, labelled
+"Rating: 3 of 5"). Pure presentation: the caller saves.
+
+```tsx
+<StarRating value={rating} onChange={setRating} label="Personal rating" />
+<StarRating value={video.personalRating} size="sm" />   {/* read-only, on a card */}
+```
+
+- **Source:** [src/components/star-rating.tsx](src/components/star-rating.tsx)
+- **Import:** `import { StarRating } from "@/components/star-rating";`
+- **Client component:** yes
+
+| Prop | Type | Notes |
+|------|------|-------|
+| `value` | `number` | Lit stars, 0 = none; rounded and clamped into 0..`max`. |
+| `onChange?` | `(value: number) => void` | Omit for read-only. |
+| `max?` | `number` | Defaults to 5. |
+| `size?` | `"sm" \| "md"` | `sm` for cards and rows, `md` (default) for an editor. |
+| `disabled?` | `boolean` | |
+| `label?` | `string` | The accessible name. Defaults to "Rating". |
+| `className?` | `string` | |
+
+The stars are `TreeIcon`'s `star` / `star-filled`, a **state glyph** rather than an icon
+slot, coloured `text-brass`.
+
+**Used by:** Video Library: the Personal tab on Edit and the Video Tree's picked-video panel
+(editable), Home cards and list rows (read-only); see `video-library-personal-panel.tsx`.
 
 ## Tabs
 

@@ -9,6 +9,13 @@ export {
   VR_VIDEO_FORMATS,
   guessVrFormatFromName,
   isMp4FileName,
+  isVideoFileName,
+  videoContainerOf,
+  videoExtensionOf,
+  VIDEO_CONTAINERS,
+  VIDEO_EXTENSIONS_TEXT,
+  VIDEO_FILE_ACCEPT,
+  type VideoContainer,
   isVrMode,
   videoModeLabel,
   vrVideoFormatOf,
@@ -41,3 +48,4 @@ export {
   type Mp4VideoTrack,
   type StereoLayout,
 } from "./mp4-inspect";
+export { inspectMatroska, type MatroskaFacts } from "./mkv-inspect";

@@ -1,5 +1,59 @@
 # Change History
 
+## 2026-12-07 — Video Library: resume where you left off, bookmarks, personal rating and note, more video formats, VR zoom
+
+Three migrations: **0201** `vid_watch_positions`, **0202** `personal_rating` /
+`personal_note` on `vid_videos` and `vid_recycled_videos`, **0203** `vid_bookmarks` plus
+`vid_recycled_video_files.file_id`. No `DEFAULT_MODULES` change, no new dependency. One new
+icon slot, `video_library_section_bookmarks` (default `pin`).
+
+**Video Library — resume where you left off**
+
+- The player remembers, **per reader**, where they stopped in each video (part and time),
+  flat or VR. Play then asks **Resume** or **Start over**.
+- Cards, list rows, the Tree's picked video and Favorites show a thin progress bar and
+  "Resume at 42:10 of 58:30".
+- Nothing is saved in the first 10 s; the last 30 s (or 95%) of the last part counts as
+  finished. Play album always starts from the beginning.
+- Configuration → **Playback** gets *Resume video when playing again* (admin only, on by
+  default). Off keeps the saved spots, hidden.
+- CLI: `video-library positions --user NAME [--clear ID]` and `video-library resume [on|off]`.
+
+**Video Library — bookmarks**
+
+- **🔖** on the player's toolbar pauses and asks for an optional note, in a box inside the
+  player; in a headset **A / X** bookmarks at once. Shared by the household.
+- Listed on the Edit screen's new **Bookmarks** tab, the Video Tree's picked-video panel,
+  and a new **Bookmarks** section under Watch: **All**, **By category**, **By tag**.
+- Opening a bookmark plays from that moment and shows its note over the picture for 5 s
+  (in a headset too). *Show note on bookmark when playing bookmarked video* on
+  Configuration → Playback turns that off.
+- Home search also matches bookmark notes. Removing a part deletes its bookmarks; the
+  recycle bin keeps them, and now keeps each part's file id so a restore doesn't orphan
+  bookmarks or saved spots.
+- CLI: `bookmarks`, `bookmark-add`, `bookmark-edit`, `bookmark-delete`, `bookmark-note`.
+
+**Video Library — personal rating and note**
+
+- A 1–5 star **personal rating** and a **personal note** per video, one value for the
+  household, on the Edit screen's new **Personal** tab and the Tree's picked-video panel.
+  A star saves on click (click it again to clear); the note saves on leaving the box.
+- Rated videos show small stars on Home cards and list rows. Both survive the recycle bin.
+- New reusable **`StarRating`** component. CLI: `video-library personal --id N [--rating 0-5] [--note TEXT]`.
+
+**Video Library — more video formats**
+
+- Intake, filing, upload and playback take **.mp4, .m4v, .mov, .mkv and .webm**, from one
+  list (`VIDEO_CONTAINERS` in `src/lib/video/formats.ts`). Filed files keep their extension.
+- The length of `.mkv` / `.webm` is read by a new Matroska header reader
+  (`src/lib/video/mkv-inspect.ts`). Intake marks a file this browser says it can't play.
+
+**Video player — VR zoom**
+
+- In a headset, thumbstick up/down zooms 1× to 1.5× around where you were looking, and a
+  thumbstick press resets it. `VideoPlayer` also gains a `useVideoPlayback` hook for
+  starting playback from your own buttons.
+
 ## 2026-12-07 — Video Library: intake from a metadata folder, bigger icons; Code Library: double-click to show a whole snippet
 
 No migration, no `DEFAULT_MODULES` change, no new dependency.

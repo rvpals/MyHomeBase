@@ -611,7 +611,7 @@ A catalogue of the .mp4 videos on the NAS, modelled on Documents. Videos arrive 
 filing one **moves** it into the **library folder**.
 
 - **Intake** has a **Source** switch: **NAS intake folder** (the list below) or **Upload a
-  file**, which sends one .mp4 of at most **500 MB** from this device into the intake
+  file**, which sends one video file of at most **500 MB** from this device into the intake
   folder, with a progress bar and Cancel, then returns to the list to file it. The cap is
   checked before sending and enforced again by the server as the bytes arrive; a name
   already in the folder is refused. The upload box warns that a NAS reverse proxy may
@@ -626,7 +626,7 @@ filing one **moves** it into the **library folder**.
   the form says so. Filing moves the `.mp4` file(s); the `.nfo`, `fanart.jpg` and anything
   else stay in the folder. A folder inside the library is refused. No preview or frame
   grab for these files — the player only reads the configured folders.
-- **Intake** lists the .mp4 files at the top of the intake folder, with a **Preview** that
+- **Intake** lists the video files at the top of the intake folder, with a **Preview** that
   plays a file where it sits and **File it**, which opens the form already filled with the
   length (read from the mp4 header) and a guessed video ID, title and VR flag. The form
   also takes the thumbnail and screenshots — uploaded, or grabbed from the intake file —
@@ -659,7 +659,7 @@ filing one **moves** it into the **library folder**.
   reorder, take videos out, or **Play album** back to back when every video plays the same
   way. Deleting an album never deletes a video; a binned video drops out of its albums and
   favourites and returns on restore.
-- The nav is grouped: **Watch** (Home, Favorites, Albums, Tree, Keywords), **File**
+- The nav is grouped: **Watch** (Home, Favorites, Albums, Bookmarks, Tree, Keywords), **File**
   (Intake, Templates), **Manage** (Categories & Tags, Review, Recycled, Configuration).
 - **Video Tree** browses by category, narrows by tag, and shows the picked video below the
   list with its pictures and a Play button.
@@ -677,7 +677,8 @@ filing one **moves** it into the **library folder**.
   or tag also removes it from every combo. A `video-library-combos` CLI drives the same.
 - **Video Review** lists possible duplicates (same file size and length) and entries
   whose file is missing from the library folder.
-- **Configuration** sets the two folders (admin only), each with Browse and Check access.
+- **Configuration** sets the two folders (admin only), each with Browse and Check access,
+  and has the **Playback** card's *Resume video when playing again* switch (admin only).
 - A `video-library` CLI lists, shows, lists the intake folder, files a video, and prints
   the keyword ranking, the review and the templates.
 - **Several files per video.** A release split into parts is filed as one video — tick
@@ -685,6 +686,51 @@ filing one **moves** it into the **library folder**.
   the parts are named `CODE-part1.mp4`, `-part2`…. Edit reorders parts, adds more from
   intake, and removes one (deleting its file, after a warning). Each part has its own Play
   button, and playback runs on into the next part by itself.
+- **Video formats.** Intake, filing, upload and playback take **.mp4, .m4v, .mov, .mkv
+  and .webm**.
+  - A filed file keeps its own extension (`ABP-073.mkv`); nothing is converted.
+  - The length is read from the file's header: the MP4 reader for .mp4/.m4v/.mov, a
+    Matroska reader for .mkv/.webm. When it can't be read, the video is filed with the
+    length unknown, to type in on the form.
+  - Whether a file plays depends on the browser and the codecs inside. On Intake, a file
+    whose format this browser says it can't play is marked "May not play in this browser".
+- **Bookmarks.** Mark a moment while watching: **🔖** on the player's toolbar pauses and
+  asks for an optional note; in a headset, **A / X** bookmarks at once without one. A video
+  can have any number, shared by the household.
+  - **Where they're listed:** the Edit screen's **Bookmarks** tab (beside Details and
+    Personal), the Video Tree's picked-video panel, and the **Bookmarks** section (under
+    Watch).
+  - **The Bookmarks section** has three views: **All**, newest first; **By category**;
+    and **By tag**. The two group views list the groups with counts; pick one to see its
+    bookmarks.
+  - **Each list** shows the note, the video, the file and the time, with **Open**, **Edit**
+    (the note and the time) and **Delete**.
+  - **Opening a bookmark** plays from that moment and shows the note over the picture for
+    5 seconds, in a headset too. Configuration → Playback's *Show note on bookmark when
+    playing bookmarked video* (admin only, on by default) can turn the note off.
+  - **Search:** the Home screen's search also finds videos by their bookmark notes.
+  - **Lifecycle:** a binned video's bookmarks come back on restore; removing a part
+    deletes its bookmarks.
+  - **CLI:** `video-library bookmarks`, `bookmark-add`, `bookmark-edit`, `bookmark-delete`
+    and `bookmark-note` do the same from the terminal.
+- **Personal rating and note.** Each video has a **personal rating** (1–5 stars) and a
+  **personal note**, one shared value for the household. They're edited on the Edit
+  screen's **Personal** tab (beside **Details**) and on the Video Tree's picked-video
+  panel. A star saves when clicked, and clicking the current star clears it; the note
+  saves when you leave the box. A rated video shows small stars on its Home card and
+  list row. Both survive the recycle bin. A `video-library personal --id N [--rating 0-5]
+  [--note TEXT]` CLI sets them.
+- **Resume where you left off.** The player remembers, for each reader, where they
+  stopped in each video (the part and the time), flat or VR, in a window or a headset.
+  Pressing Play on such a video asks **Resume** or **Start over** first. Cards, list rows,
+  the Tree's picked video and Favorites show a thin progress bar and "Resume at 42:10 of
+  58:30". Nothing is kept for the first 10 s, and reaching the last 30 s (or 95%) of the
+  last part counts as finished, so the next Play starts fresh. Play album runs from the
+  start. A `video-library positions --user NAME [--clear ID]` CLI lists or forgets the
+  saved spots. An admin can turn the whole feature off with **Resume video when playing
+  again** (on by default) on Configuration's **Playback** card, or `video-library resume
+  off`: Play then always starts from the beginning, and saved spots are kept, hidden,
+  until it is turned back on.
 - **The player** opens full screen with one toolbar — back 10 s, play/pause, forward 10 s,
   previous/next part, seek, time, exit — that hides a few seconds after playback starts
   and comes back when the pointer (or a tap) reaches the lower-right corner. Escape or ✕

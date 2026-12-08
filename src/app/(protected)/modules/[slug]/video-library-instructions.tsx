@@ -24,12 +24,15 @@ export function VideoLibraryInstructions({ section }: { section: VideoLibrarySec
     case "intake":
       return (
         <ul className={LIST_CLASS}>
-          <li>Drop .mp4 files into the intake folder on the NAS; they appear here. Only the top level is listed.</li>
+          <li>
+            Drop video files (.mp4, .m4v, .mov, .mkv or .webm) into the intake folder on the NAS; they appear here. Only
+            the top level is listed. Whether one plays depends on your browser: a file it can&apos;t play is marked.
+          </li>
           <li>
             Or switch the Source to <strong>Intake from a folder that contains meta data</strong>: pick a release folder
-            anywhere on the NAS (<code>ABP-073 [Prestige] - title</code>) and its .mp4, <code>ABP-073.nfo</code> and{" "}
-            <code>fanart.jpg</code> fill the form — ID and title from the folder name, the description from the .nfo, the
-            thumbnail from fanart.jpg. Only the .mp4 moves; the rest stays in the folder.
+            anywhere on the NAS (<code>ABP-073 [Prestige] - title</code>) and its video file(s), <code>ABP-073.nfo</code>{" "}
+            and <code>fanart.jpg</code> fill the form — ID and title from the folder name, the description from the .nfo,
+            the thumbnail from fanart.jpg. Only the video files move; the rest stays in the folder.
           </li>
           <li>Preview plays a file where it sits. File it opens the form, already filled with its length and a guessed video ID, title and VR flag.</li>
           <li>
@@ -61,6 +64,25 @@ export function VideoLibraryInstructions({ section }: { section: VideoLibrarySec
             “Play album” plays every video back to back — offered when they all play the same way (all flat, or all VR
             with the same layout).
           </li>
+        </ul>
+      );
+    case "bookmarks":
+      return (
+        <ul className={LIST_CLASS}>
+          <li>
+            Bookmark a moment while watching: 🔖 on the player&apos;s toolbar pauses and asks for an optional note; in a
+            headset, A or X bookmarks at once without one.
+          </li>
+          <li>
+            <strong>All</strong> lists every bookmark, newest first. <strong>By category</strong> and{" "}
+            <strong>By tag</strong> list the groups — pick one to see its bookmarks. A video in two categories shows
+            under both.
+          </li>
+          <li>
+            Open plays from the bookmarked moment and shows the note for 5 seconds (Configuration → Playback can turn
+            the note off). Edit changes the note or the time; Delete removes the bookmark, never the video.
+          </li>
+          <li>The Home screen&apos;s search also finds videos by their bookmark notes.</li>
         </ul>
       );
     case "tree":
@@ -138,7 +160,7 @@ export function VideoLibraryFilingGuide({ libraryFolder }: { libraryFolder: stri
   return (
     <div className="flex flex-col gap-3 text-sm text-muted">
       <p>
-        Filing <strong className="text-ink">moves</strong> each .mp4 out of the intake folder (or out of a metadata folder) into the library folder
+        Filing <strong className="text-ink">moves</strong> each video file out of the intake folder (or out of a metadata folder) into the library folder
         {libraryFolder === "" ? " (not set yet — Configuration)" : ""}:{" "}
         <code className={`${CODE_CLASS} break-all`}>{root}</code>. On one volume that is instant whatever the size;
         across volumes it is a copy, then the intake file is deleted.
@@ -164,7 +186,8 @@ export function VideoLibraryFilingGuide({ libraryFolder }: { libraryFolder: stri
           </li>
           <li>
             <strong className="text-ink">NAME</strong> — the video ID (<code className={CODE_CLASS}>3DVR-344.mp4</code>), or the
-            intake file&apos;s own name when there is no ID.
+            intake file&apos;s own name when there is no ID. The extension is the file&apos;s own:{" "}
+            <code className={CODE_CLASS}>ABP-073.mkv</code> stays a .mkv — a container is never converted.
           </li>
         </ul>
       </div>
