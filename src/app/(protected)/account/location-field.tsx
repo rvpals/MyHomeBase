@@ -4,9 +4,8 @@
 // component: it is one control bound to this screen's action, and `components.md`
 // keeps page-specific UI out of the registry.
 //
-// Deliberately *not* the Journal's `journal-location-field.tsx`, despite the overlap.
-// That one is bound to the journal module's own actions (gated on journal access) and
-// loads Leaflet to let someone drop a pin on a map. Here the reader needs a place name
+// Deliberately *not* the shared `LocationPickerField` (src/components), despite the
+// overlap. That one loads Leaflet to let someone drop a pin on a map. Here the reader needs a place name
 // and a pair of coordinates, nothing more — pulling a map library onto the Account
 // screen to pick "London" would be the expensive way to do less.
 

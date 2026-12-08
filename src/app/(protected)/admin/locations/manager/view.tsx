@@ -34,7 +34,7 @@ import {
   type SavedLocation,
   type SavedLocationWithUsage,
 } from "@/lib/sys-locations";
-import { LocationPickerField, type PickedLocation } from "../location-field";
+import { LocationPickerField, type PickedLocation } from "@/components/location-picker-field";
 import { LocationDedupModal } from "../dedup-view";
 import { FilterChip, formatCoords } from "../filter-chip";
 import {
@@ -43,6 +43,7 @@ import {
   findLocationsAtPointAction,
   reverseGeocodeAction,
   saveLocationTaxonomyAction,
+  searchPlacesAction,
   searchSavedLocationsAction,
   updateSavedLocationAction,
 } from "../actions";
@@ -805,6 +806,9 @@ export function EditSavedLocationModal({
           <LocationPickerField
             value={point}
             onChange={handlePointChange}
+            // The admin actions: this screen is Administration's own.
+            searchPlaces={searchPlacesAction}
+            reverseGeocode={reverseGeocodeAction}
             showName={false}
             mapHeightClassName="h-[28rem] max-lg:h-80"
             /* Beside Search, which is the control it explains — a mark on the

@@ -40,9 +40,13 @@ import { Tabs } from "@/components/tabs";
 import { TokenPicker } from "@/components/token-picker";
 import { isDuplicateLocation } from "@/lib/sys-locations";
 import type { BulkEntryEditInput, JournalEntry } from "@/lib/journal";
-import { LocationPickerField, type PickedLocation } from "@/app/(protected)/admin/locations/location-field";
+import { LocationPickerField, type PickedLocation } from "@/components/location-picker-field";
 import { JournalLocationLibraryPicker } from "./journal-location-library-picker";
-import type { JournalLocationInput } from "./journal-actions";
+import {
+  reverseGeocodeAction,
+  searchPlacesAction,
+  type JournalLocationInput,
+} from "./journal-actions";
 import { bulkEditJournalEntriesAction, type BulkRefreshScope } from "./journal-bulk-actions";
 
 const INPUT_CLASS =
@@ -326,6 +330,10 @@ export function JournalEntriesBulkOverwrite({
                         <LocationPickerField
                           value={picked}
                           onChange={setPicked}
+                          // The Journal's own actions: this dialog is open to every
+                          // Journal user, not only admins.
+                          searchPlaces={searchPlacesAction}
+                          reverseGeocode={reverseGeocodeAction}
                           showAddress
                           mapHeightClassName="h-64 max-lg:h-48"
                         />

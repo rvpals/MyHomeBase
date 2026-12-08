@@ -1,11 +1,36 @@
 "use client";
 
+// A single-point location picker: search a place, or click the map, then name the
+// point. Registered in components.md as `LocationPickerField`.
+//
+// It imports NO server actions. The place search and the reverse lookup are passed
+// in, because who may call them differs by screen: the admin location manager passes
+// the admin actions (`requireAdmin`), every Journal screen passes the Journal's
+// (`requireModuleAccess("journal")`). Until 2026-12-08 this file lived in
+// `admin/locations/` and called the admin actions itself, so the Journal's bulk-edit
+// dialogs — open to any Journal user — answered a non-admin's search with
+// "Administrators only." Required props, deliberately: a default would let the next
+// caller inherit the wrong one in silence.
+
 import { useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { Button } from "@/components/button";
 import type { GeoPlace } from "@/lib/geocoding";
-import { reverseGeocodeAction, searchPlacesAction } from "./actions";
 import type { LatLng } from "@/components/location-map";
+
+/** What a place-search action returns — the shape both modules' actions share. */
+export interface PlaceSearchResult {
+  ok: boolean;
+  error?: string;
+  places?: GeoPlace[];
+}
+
+/** What a reverse-lookup action returns. */
+export interface PlaceLookupResult {
+  ok: boolean;
+  error?: string;
+  place?: GeoPlace;
+}
 
 // One picked point: coordinates plus an (optional) human-readable name, and
 // the street address the lookup returned for it when there was one.
@@ -40,12 +65,14 @@ function formatCoords(latitude: number, longitude: number): string {
   return `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
 }
 
-// A single-point location picker: search a place, or click the map, then name
-// the point. Controlled — the parent owns the value. Reused by the multi-location
-// picker (for its "draft" point) and the journal Preferences card.
+// Controlled — the parent owns the value. Used by the admin location manager, the
+// journal's multi-location picker (for its "draft" point), the journal Preferences
+// card and the journal's two bulk-edit dialogs.
 export function LocationPickerField({
   value,
   onChange,
+  searchPlaces,
+  reverseGeocode,
   showAddress = false,
   showName = true,
   mapHeightClassName,
@@ -53,6 +80,10 @@ export function LocationPickerField({
 }: {
   value: PickedLocation | null;
   onChange: (next: PickedLocation | null) => void;
+  /** The screen's own place-search action. Required: see the file header. */
+  searchPlaces: (query: string) => Promise<PlaceSearchResult>;
+  /** The screen's own reverse-lookup action, for a click on the map. */
+  reverseGeocode: (latitude: number, longitude: number) => Promise<PlaceLookupResult>;
   /**
    * Rendered immediately right of the Search button — for a `Comments` mark
    * explaining how to use the search and the map. A slot rather than the copy
@@ -97,7 +128,7 @@ export function LocationPickerField({
     setIsSearching(true);
     setError(undefined);
     try {
-      const result = await searchPlacesAction(trimmed);
+      const result = await searchPlaces(trimmed);
       if (!result.ok) {
         setError(result.error);
         return;
@@ -123,7 +154,7 @@ export function LocationPickerField({
 
   async function handleMapPick(latitude: number, longitude: number) {
     onChange({ latitude, longitude, name: "" }); // drop the pin immediately
-    const result = await reverseGeocodeAction(latitude, longitude);
+    const result = await reverseGeocode(latitude, longitude);
     const name = result.ok && result.place ? result.place.displayName : "";
     // The address rides along with the suggested name: both come from the same
     // lookup, and asking again later would be a second request for one answer.

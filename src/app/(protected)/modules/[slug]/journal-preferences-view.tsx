@@ -26,9 +26,14 @@ import type { PhotoArchiveDiagnosis } from "@/lib/journal-photos";
 // load. The six script faces are deliberately absent: this setting governs the
 // field in its ordinary state, and design.md keeps script off body copy.
 import { FONT_KEYS, FONT_LABELS, type FontKey } from "@/lib/settings/themes";
-import { checkPhotoAccessAction, saveJournalPreferencesAction } from "./journal-actions";
+import {
+  checkPhotoAccessAction,
+  reverseGeocodeAction,
+  saveJournalPreferencesAction,
+  searchPlacesAction,
+} from "./journal-actions";
 import { restoreWordAction } from "./journal-word-actions";
-import { JournalLocationField, type PickedLocation } from "./journal-location-field";
+import { LocationPickerField, type PickedLocation } from "@/components/location-picker-field";
 
 const SELECT_CLASS =
   "rounded-md border border-line bg-paper px-3 py-1.5 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass";
@@ -261,7 +266,12 @@ export function JournalPreferencesView({
         <div className="flex flex-col gap-4">
           <div>
             <span className="mb-1 block text-sm font-medium text-ink">Default location</span>
-            <JournalLocationField value={location} onChange={setLocation} />
+            <LocationPickerField
+              value={location}
+              onChange={setLocation}
+              searchPlaces={searchPlacesAction}
+              reverseGeocode={reverseGeocodeAction}
+            />
           </div>
 
           <label className="block text-sm">

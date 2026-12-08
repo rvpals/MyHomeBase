@@ -9,13 +9,14 @@ import {
   findLocationsAtPointAction,
   reverseGeocodeAction,
   saveLibraryTaxonomyAction,
+  searchPlacesAction,
   type JournalLocationInput,
 } from "./journal-actions";
 import {
   EditSavedLocationModal,
   type EditLocationActions,
 } from "@/app/(protected)/admin/locations/manager/view";
-import { JournalLocationField, type PickedLocation } from "./journal-location-field";
+import { LocationPickerField, type PickedLocation } from "@/components/location-picker-field";
 import { JournalLocationLibraryPicker } from "./journal-location-library-picker";
 
 function formatCoords(latitude: number, longitude: number): string {
@@ -251,7 +252,13 @@ export function JournalLocationPicker({
 
       {source === "map" ? (
         <>
-          <JournalLocationField value={draft} onChange={setDraft} showAddress />
+          <LocationPickerField
+            value={draft}
+            onChange={setDraft}
+            searchPlaces={searchPlacesAction}
+            reverseGeocode={reverseGeocodeAction}
+            showAddress
+          />
           {draft && (
             <div>
               <Button size="sm" onClick={addDraft}>

@@ -164,6 +164,7 @@ belongs in `src/components/` as usual.
 | [`PhotoExifDialog`](#photoexifdialog) | **One photograph's EXIF data** — Common / GPS / Misc tabs, with a map button | [src/components/photo-exif-dialog.tsx](src/components/photo-exif-dialog.tsx) | yes |
 | [`PhotoMapDialog`](#photomapdialog) | Where a photograph was taken, as a modal map | [src/components/photo-map-dialog.tsx](src/components/photo-map-dialog.tsx) | yes |
 | [`LocationMap`](#locationmap) | **THE map** — one pin or many, read-only or pickable, on OpenStreetMap tiles | [src/components/location-map.tsx](src/components/location-map.tsx) | yes |
+| [`LocationPickerField`](#locationpickerfield) | **Pick one point**: search or click the map, then name it. Takes the screen's own search actions | [src/components/location-picker-field.tsx](src/components/location-picker-field.tsx) | yes |
 | [`SavedLocationRow`](#savedlocationrow) | **One saved place**, as a dense row or a roomier card | [src/components/saved-location-row.tsx](src/components/saved-location-row.tsx) | yes |
 | [`LocationFilterChips`](#locationfilterchips) | Categories + Tags filter block above any list of saved places | [src/components/location-filter-chips.tsx](src/components/location-filter-chips.tsx) | yes |
 | [`FilterTile`](#filtertile) | **One category or tag** as a square, toggleable filter tile | [src/components/filter-tile.tsx](src/components/filter-tile.tsx) | yes |
@@ -6277,6 +6278,39 @@ z-index scale (panes at 200–700, controls at 1000) painting *through* the app'
 belt and braces with the cap in [src/app/globals.css](src/app/globals.css). It was
 `JournalLocationMap` in the Journal until the photo viewer needed the same thing; nothing
 about it was Journal-specific, so it moved and lost the prefix rather than being copied.
+
+---
+
+## LocationPickerField
+
+**A single-point location picker.** Search a place or click a `LocationMap`, then name
+the point. The value is controlled: the parent owns it.
+
+- **Source:** [src/components/location-picker-field.tsx](src/components/location-picker-field.tsx)
+- **Client component:** yes
+- **Used by:** Admin → Locations (the location editor), the Journal's multi-location
+  picker, Journal Preferences, and the Journal's bulk-edit and bulk-overwrite dialogs.
+
+| Prop | Type | Notes |
+| --- | --- | --- |
+| `value` / `onChange` | `PickedLocation \| null` | Latitude, longitude, name, and an optional street address. |
+| `searchPlaces` | `(query) => Promise<PlaceSearchResult>` | **Required.** The screen's own place-search action. |
+| `reverseGeocode` | `(lat, lng) => Promise<PlaceLookupResult>` | **Required.** The screen's own reverse lookup, for a click on the map. |
+| `showName?` | `boolean` | The "Name for …" box. Default `true`. |
+| `showAddress?` | `boolean` | The editable street-address box. Default `false`. |
+| `mapHeightClassName?` | `string` | Passed through to `LocationMap`. |
+| `searchAction?` | `ReactNode` | A slot right of Search, e.g. a `Comments` mark. |
+
+**It imports no server actions, and the two action props are required, on purpose.**
+Who may search differs by screen: Administration passes its `requireAdmin` actions, and
+every Journal screen passes the Journal's `requireModuleAccess` ones. This component
+used to live in `admin/locations/` and call the admin actions itself. The Journal's
+bulk-edit dialogs, which are open to any Journal user, borrowed it and told a non-admin
+"Administrators only." when they searched. A default would let the next caller inherit
+the wrong one in silence.
+
+The Account screen's weather picker (`account/location-field.tsx`) is deliberately not
+this. It needs a place name and coordinates, not a map.
 
 ---
 
