@@ -723,6 +723,21 @@ filing one **moves** it into the **library folder**.
     deletes its bookmarks.
   - **CLI:** `video-library bookmarks`, `bookmark-add`, `bookmark-edit`, `bookmark-delete`
     and `bookmark-note` do the same from the terminal.
+- **Actors.** A video lists any number of actors, lead first, in the order typed.
+  - **Editing:** the File a video and Edit forms have an **Actors** picker under Tags. It
+    suggests names already used, and typing a new name adds it. A name typed in different
+    case joins the spelling already in use.
+  - **Metadata folders:** filing from one fills Actors from the `.nfo`'s
+    `<actor><name>` entries. The description still gets its `Actor = …` line too.
+  - **Finding:** the Home list has an **Actor** filter and an Actors column, cards show an
+    Actors line, and the search box matches actor names.
+  - **Lifecycle:** a binned video keeps its actors through a restore.
+  - **The list is free-form:** there's no actor list to manage. An actor exists while
+    some video names them.
+  - **Backfill:** migration 0205 filled Actors for videos already filed, from their
+    `Actor = …` description line.
+  - **CLI:** `video-library file … --actors "A,B"`, `list --actor NAME` and `actors`, and
+    `show` prints the actors.
 - **Personal rating and note.** Each video has a **personal rating** (1–5 stars) and a
   **personal note**, one shared value for the household. They're edited on the Edit
   screen's **Personal** tab (beside **Details**) and on the Video Tree's picked-video
@@ -755,7 +770,8 @@ filing one **moves** it into the **library folder**.
 - **Configuration** — module and application configuration (including the photo-culling
   ceiling, a switch for resizing photos on the server to make strip thumbnails, the
   **Public sign-up** switch, the Camera Roll Sorter's root folder and the Code Tester's **VR
-  video folder**, whose Save checks the server can open it), **Backup Data** (database, attachment and Document Library folders, all required).
+  video folder**, whose Save checks the server can open it, and an **outside-service
+  request timeout**, 0 = no timeout, for the services with none of their own), **Backup Data** (database, attachment and Document Library folders, all required).
 - **Display Settings** — Color Themes, Icons (tabbed), Script Fonts, App Texture,
   Dashboard Widgets, Floating Components, Personal Toolbars (a shortcut can **open in a
   new tab**), Menu Items, Card Frames, Border Weight, Chrome Style, Scratchpad Categories.

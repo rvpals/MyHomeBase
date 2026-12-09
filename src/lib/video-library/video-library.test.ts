@@ -8,6 +8,7 @@ import {
   fileVideoFromIntake,
   inspectIntakeFolder,
   listIntakeFiles,
+  listVideoActors,
   listVideos,
   prefillFromIntake,
   prefillFromIntakeFolder,
@@ -348,6 +349,35 @@ describe("listVideos", () => {
   });
 });
 
+describe("actors", () => {
+  it("files and edits a video's actors, then filters and lists by them", async () => {
+    const { repo, files } = setup();
+    files.store.put(INTAKE, "a.mp4", "video-bytes");
+    const filed = await fileVideoFromIntake(
+      repo,
+      files,
+      { intakeFileNames: ["a.mp4"], title: "A", actors: [" Ken ", "Ann", "ken", ""] },
+      null,
+    );
+    expect(filed.actors).toEqual(["Ken", "Ann"]);
+    const other = await fileOne(repo, files, "b.mp4");
+    expect(other.actors).toEqual([]);
+
+    const edited = updateVideo(repo, { id: filed.id, title: "A", actors: ["Mia", "Ken"] });
+    expect(edited.actors).toEqual(["Mia", "Ken"]);
+    expect(listVideos(repo, { actors: ["mia"] }).map((video) => video.id)).toEqual([filed.id]);
+    expect(listVideos(repo, { search: "mia" }).map((video) => video.id)).toEqual([filed.id]);
+    expect(listVideoActors(repo).map((entry) => entry.name)).toEqual(["Ken", "Mia"]);
+  });
+
+  it("refuses an actor's name over the cap and leaves the video as it was", async () => {
+    const { repo, files } = setup();
+    const video = await fileOne(repo, files, "a.mp4");
+    expect(() => updateVideo(repo, { id: video.id, title: "A", actors: ["x".repeat(101)] })).toThrow("under 100");
+    expect(repo.getVideoById(video.id)?.actors).toEqual([]);
+  });
+});
+
 describe("deleteVideo", () => {
   it("unticked: sends the entry to the bin and leaves the file in place", async () => {
     const { repo, files, store } = setup();
@@ -505,6 +535,8 @@ describe("intake from a folder that contains meta data", () => {
       videoCode: "ABP-073",
       title: "Some text description",
       description: "Title = Nfo title\nPlot = The plot.\nGenre = Drama\nActor = Ann",
+      // Both: the description keeps its Actor line, and the field is filled (Min, 2026-12-08).
+      actors: ["Ann"],
       sourceFolder: FOLDER,
       notes: [],
     });
@@ -518,6 +550,7 @@ describe("intake from a folder that contains meta data", () => {
     store.put(FOLDER, "ABP-073.mp4");
     const prefill = await prefillFromIntakeFolder(files, processor, FOLDER);
     expect(prefill.description).toBe("");
+    expect(prefill.actors).toEqual([]);
     expect(prefill.thumbnail).toBeUndefined();
     expect(prefill.notes).toHaveLength(2);
     expect(processor.calls).toEqual([]);

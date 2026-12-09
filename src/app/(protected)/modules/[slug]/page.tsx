@@ -49,6 +49,7 @@ function ModuleBody({
   documentsContents,
   codeLanguage,
   videoKind,
+  videoActor,
 }: {
   slug: string;
   isCurrentUserAdmin: boolean;
@@ -70,6 +71,8 @@ function ModuleBody({
   codeLanguage?: string;
   /** The Video Library's VR/flat filter (`?kind=`), raw — its schema reads junk as "all". */
   videoKind?: string;
+  /** The Video Library's actor filter (`?actor=`, migration 0205), raw. */
+  videoActor?: string;
 }) {
   // Investments, My Journal, and Expense all use a tree nav: the module root
   // is their home/dashboard, and every other section is its own route under
@@ -170,6 +173,7 @@ function ModuleBody({
         category={clipsCategory}
         tag={clipsTag}
         kind={videoKind}
+        actor={videoActor}
         isAdmin={isCurrentUserAdmin}
       />
     );
@@ -203,12 +207,14 @@ export default async function ModulePage({
     contents?: string | string[];
     language?: string | string[];
     kind?: string | string[];
+    actor?: string | string[];
   }>;
 }) {
   const { slug } = await params;
-  const { classId, search, category, tag, tab, contents, language, kind } = await searchParams;
-  // The Video Library's VR/flat filter. First element, raw, like the others.
+  const { classId, search, category, tag, tab, contents, language, kind, actor } = await searchParams;
+  // The Video Library's VR/flat and actor filters. First element, raw, like the others.
   const videoKind = firstParam(kind);
+  const videoActor = firstParam(actor);
   // A repeated ?classId= yields an array; take the first rather than joining.
   const rawClassId = firstParam(classId);
   const requestedClassId = Number(rawClassId) || undefined;
@@ -249,6 +255,7 @@ export default async function ModulePage({
         documentsContents={documentsContents}
         codeLanguage={codeLanguage}
         videoKind={videoKind}
+        videoActor={videoActor}
       />
     </div>
   );

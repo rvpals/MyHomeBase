@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useSyncExternalStore, useTransition } from "react";
+import { useState, useTransition } from "react";
+import { useStoredValue, writeStoredValue } from "@/components/use-stored-value";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/button";
 import { DataGrid, type DataGridColumn } from "@/components/data-grid";
@@ -63,8 +64,7 @@ function iconUrls(items: VideoTaxonomyItem[], segment: "categories" | "tags"): M
 //
 // `localStorage`, not the URL: how this screen looks is a per-device preference, and a
 // shared link to a filtered list should open in whichever shape the reader prefers. Read
-// through `useSyncExternalStore` — the arrangement `code-library-view-mode.tsx` explains
-// (no render with the wrong value, and safe during SSR).
+// through the shared `useStoredValue` (no render with the wrong value, and safe during SSR).
 
 type VideoLibraryViewMode = "list" | "cards";
 
@@ -75,37 +75,8 @@ const VIEW_MODE_OPTIONS: readonly ViewModeOption<VideoLibraryViewMode>[] = [
   { key: "cards", label: "Cards", hint: "A thumbnail card per video" },
 ];
 
-const viewModeListeners = new Set<() => void>();
-
-function subscribeViewMode(onChange: () => void): () => void {
-  viewModeListeners.add(onChange);
-  window.addEventListener("storage", onChange);
-  return () => {
-    viewModeListeners.delete(onChange);
-    window.removeEventListener("storage", onChange);
-  };
-}
-
-function readViewMode(): VideoLibraryViewMode {
-  try {
-    return window.localStorage.getItem(VIEW_MODE_KEY) === "cards" ? "cards" : "list";
-  } catch {
-    return "list";
-  }
-}
-
-function serverViewMode(): VideoLibraryViewMode {
-  return "list";
-}
-
 function chooseViewMode(next: VideoLibraryViewMode) {
-  try {
-    window.localStorage.setItem(VIEW_MODE_KEY, next);
-  } catch {
-    // Storage blocked: the choice just won't survive a reload.
-  }
-  // `storage` does not fire in the tab that wrote it.
-  for (const listener of viewModeListeners) listener();
+  writeStoredValue(VIEW_MODE_KEY, next);
 }
 
 export function VideoLibraryMainView({
@@ -116,6 +87,8 @@ export function VideoLibraryMainView({
   search,
   category,
   tag,
+  actors,
+  actor,
   kind,
   isLibraryConfigured,
   albums,
@@ -131,6 +104,10 @@ export function VideoLibraryMainView({
   search: string;
   category: string;
   tag: string;
+  /** Every actor name on a video (migration 0205), for the Actor filter. */
+  actors: string[];
+  /** The `?actor=` filter; `""` is everyone. */
+  actor: string;
   kind: VideoKindFilter;
   isLibraryConfigured: boolean;
   /** Every album, for the Add to album dialog. */
@@ -138,7 +115,8 @@ export function VideoLibraryMainView({
 }) {
   const router = useRouter();
   const isCompact = useIsCompact();
-  const storedViewMode = useSyncExternalStore(subscribeViewMode, readViewMode, serverViewMode);
+  const storedViewMode: VideoLibraryViewMode =
+    useStoredValue(VIEW_MODE_KEY) === "cards" ? "cards" : "list";
   const viewMode: VideoLibraryViewMode = isCompact ? "list" : storedViewMode;
   const [isPending, startTransition] = useTransition();
   const [searchText, setSearchText] = useState(search);
@@ -152,12 +130,13 @@ export function VideoLibraryMainView({
   const categoryIcons = iconUrls(categories, "categories");
   const tagIcons = iconUrls(tags, "tags");
 
-  function applyFilters(next: { search?: string; category?: string; tag?: string; kind?: VideoKindFilter }) {
-    const value = { search: searchText, category, tag, kind, ...next };
+  function applyFilters(next: { search?: string; category?: string; tag?: string; actor?: string; kind?: VideoKindFilter }) {
+    const value = { search: searchText, category, tag, actor, kind, ...next };
     const params = new URLSearchParams();
     if (value.search.trim() !== "") params.set("search", value.search.trim());
     if (value.category !== "") params.set("category", value.category);
     if (value.tag !== "") params.set("tag", value.tag);
+    if (value.actor !== "") params.set("actor", value.actor);
     if (value.kind !== "all") params.set("kind", value.kind);
     const query = params.toString();
     router.push(query === "" ? BASE_PATH : `${BASE_PATH}?${query}`);
@@ -332,6 +311,13 @@ export function VideoLibraryMainView({
       render: (row) => <TaxonomyChipRow size="md" items={row.tags.map((name) => ({ name, url: tagIcons.get(name.toLowerCase()) }))} />,
     },
     {
+      key: "actors",
+      compact: "meta",
+      header: "Actors",
+      value: (row) => row.actors.join(", "),
+      render: (row) => <span className="text-muted">{row.actors.join(", ")}</span>,
+    },
+    {
       key: "size",
       compact: "detail",
       header: "Size",
@@ -347,7 +333,7 @@ export function VideoLibraryMainView({
     },
   ];
 
-  const isFiltered = search !== "" || category !== "" || tag !== "" || kind !== "all";
+  const isFiltered = search !== "" || category !== "" || tag !== "" || actor !== "" || kind !== "all";
 
   return (
     <div className={PAGE_CONTAINER}>
@@ -359,7 +345,7 @@ export function VideoLibraryMainView({
               <input
                 className={INPUT_CLASS}
                 value={searchText}
-                placeholder="Video ID, title or description"
+                placeholder="Video ID, title, description or actor"
                 onChange={(event) => setSearchText(event.target.value)}
                 onKeyDown={(event) => {
                   if (event.key === "Enter") applyFilters({ search: event.currentTarget.value });
@@ -400,6 +386,22 @@ export function VideoLibraryMainView({
                 {tags.map((item) => (
                   <option key={item.name} value={item.name}>
                     {item.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="flex flex-col gap-1">
+              <span className="text-xs font-medium uppercase tracking-wide text-muted">Actor</span>
+              <select className={INPUT_CLASS} value={actor} onChange={(event) => applyFilters({ actor: event.target.value })}>
+                <option value="">All actors</option>
+                {/* A ?actor= naming no current actor still filters; show it so the box tells the truth. */}
+                {actor !== "" && !actors.some((name) => name.toLowerCase() === actor.toLowerCase()) && (
+                  <option value={actor}>{actor}</option>
+                )}
+                {actors.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
                   </option>
                 ))}
               </select>

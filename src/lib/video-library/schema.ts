@@ -55,6 +55,38 @@ export const taxonomyListSchema = z
   .transform((names) => names.map((name) => name.trim()).filter((name) => name !== ""))
   .pipe(z.array(taxonomyNameSchema).max(50, "That is too many for one video."));
 
+export const VIDEO_ACTOR_NAME_MAX = 100;
+export const VIDEO_ACTORS_MAX = 50;
+
+/** One video's actors (migration 0205), in the order given. */
+export function normalizeActorNames(names: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const raw of names) {
+    const name = raw.trim().replace(/\s+/g, " ");
+    const key = name.toLowerCase();
+    if (name === "" || seen.has(key)) continue;
+    seen.add(key);
+    result.push(name);
+  }
+  return result;
+}
+
+/**
+ * A video's actors (migration 0205): a free list, in the order given (the lead first).
+ * Blanks and repeats (ignoring case) are dropped rather than refused, as a chip picker's
+ * are; a name too long, or too many names, is refused.
+ */
+export const actorListSchema = z
+  .array(z.string())
+  .default([])
+  .transform(normalizeActorNames)
+  .pipe(
+    z
+      .array(z.string().max(VIDEO_ACTOR_NAME_MAX, `Keep an actor's name under ${VIDEO_ACTOR_NAME_MAX} characters.`))
+      .max(VIDEO_ACTORS_MAX, `A video can list at most ${VIDEO_ACTORS_MAX} actors.`),
+  );
+
 /** Creating or renaming a category/tag on the Categories & Tags screen. */
 export const videoTaxonomySchema = z.object({
   name: taxonomyNameSchema,
@@ -99,6 +131,7 @@ const videoFieldsSchema = z.object({
   hasCaptions: z.boolean().default(false),
   categories: taxonomyListSchema,
   tags: taxonomyListSchema,
+  actors: actorListSchema,
 });
 
 /**
@@ -230,10 +263,12 @@ export type VideoKindFilter = (typeof VIDEO_KIND_FILTERS)[number];
 
 /** The list filter. An empty filter is everything. */
 export const videoFilterSchema = z.object({
-  /** Matched against code, title, description and bookmark notes (0203), case-insensitively. */
+  /** Matched against code, title, description, actors (0205) and bookmark notes (0203), case-insensitively. */
   search: z.string().trim().max(200).default(""),
   categories: taxonomyListSchema,
   tags: taxonomyListSchema,
+  /** Each one narrows: two actors mean "has both" (0205). */
+  actors: actorListSchema,
   kind: z.enum(VIDEO_KIND_FILTERS).catch("all").default("all"),
 });
 export type VideoFilterInput = z.infer<typeof videoFilterSchema>;

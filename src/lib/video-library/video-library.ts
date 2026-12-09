@@ -250,6 +250,7 @@ export async function prefillFromIntake(
     title: guessTitleFromFileName(first),
     description: guessDescriptionFromFileName(first),
     isVr: inspected.some((part) => part.headerSaysVr) || fileNames.some(fileNameLooksVr),
+    actors: [],
   };
 }
 
@@ -311,6 +312,7 @@ export async function prefillFromIntakeFolder(
 
   let nfoTitle = "";
   let description = "";
+  let actors: string[] = [];
   if (summary.nfoFileName === undefined) {
     notes.push(`No ${summary.videoCode || "<ID>"}.nfo was found, so the description is empty.`);
   } else {
@@ -321,6 +323,7 @@ export async function prefillFromIntakeFolder(
       const nfo = parseVideoNfo(bytes.toString("utf8"));
       nfoTitle = nfo.title;
       description = describeVideoNfo(nfo);
+      actors = nfo.actors;
       if (description === "") notes.push(`${summary.nfoFileName} holds none of title, plot, tagline, genre or actor.`);
     }
   }
@@ -349,6 +352,8 @@ export async function prefillFromIntakeFolder(
     // The folder name's description is the title (Min's call); then the .nfo's; then the guess.
     title: summary.title || nfoTitle || base.title,
     description,
+    // Into the field as well as the description's `Actor = …` line (Min, 2026-12-08).
+    actors,
     sourceFolder: root,
     sourceFiles: summary.mp4Files,
     thumbnail,
@@ -492,6 +497,7 @@ export async function fileVideoFromIntake(
       hasCaptions: parsed.hasCaptions,
       categories,
       tags: parsed.tags,
+      actors: parsed.actors,
       files: parts.map((part, index) => ({
         relativePath: paths[index],
         originalFileName: part.fileName,
@@ -654,6 +660,7 @@ export function updateVideo(repo: VideoLibraryRepository, input: UpdateVideoInpu
     // back. The file does not move — the path was fixed at filing.
     categories: withDefaultCategory(parsed.categories),
     tags: parsed.tags,
+    actors: parsed.actors,
   });
 }
 
@@ -899,6 +906,15 @@ export function listCategories(repo: VideoLibraryRepository): VideoTaxonomyItem[
 
 export function listTags(repo: VideoLibraryRepository): VideoTaxonomyItem[] {
   return repo.listTags();
+}
+
+/**
+ * Every actor named on a live video (migration 0205), A–Z, with how many videos list
+ * them — the editor's autocomplete and the list's filter. A free list: an actor exists
+ * while some video names them.
+ */
+export function listVideoActors(repo: VideoLibraryRepository): { name: string; videoCount: number }[] {
+  return repo.listActorNames();
 }
 
 export function saveCategory(

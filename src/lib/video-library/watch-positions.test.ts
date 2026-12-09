@@ -23,6 +23,7 @@ function videoWithParts(repo: FakeVideoLibraryRepository, lengths: number[]) {
     hasCaptions: false,
     categories: [],
     tags: [],
+    actors: [],
     createdBy: null,
     files: lengths.map((length, index) => ({
       relativePath: `MISC/v-part${index + 1}.mp4`,

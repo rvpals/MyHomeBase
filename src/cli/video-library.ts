@@ -13,6 +13,7 @@ import {
   getVideo,
   getVideoLibrarySettings,
   listIntakeFiles,
+  listVideoActors,
   listVideos,
   parseDuration,
   prefillFromIntake,
@@ -37,12 +38,14 @@ import { formatBytes } from "@/lib/system-info/format-bytes";
 import { listUsers } from "@/lib/user";
 import { deps } from "@/lib/wiring";
 import { parseFlags } from "./parse-flags";
+import { messageOf } from "./error-message";
 
 /**
  * The Video Library from the terminal — the same use-cases the web app's screens call,
  * through the same `index.ts` and the same `deps`.
  *
- *   video-library list [--search beach] [--category Drama] [--tag Sea] [--kind vr|flat]
+ *   video-library list [--search beach] [--category Drama] [--tag Sea] [--actor "Aoi Sora"] [--kind vr|flat]
+ *   video-library actors   (every actor named on a video, with how many)
  *   video-library show --id 17
  *   video-library intake
  *   video-library intake --folder "/volume1/drop/ABP-073 [Prestige] - Some text"   (a metadata folder)
@@ -50,7 +53,7 @@ import { parseFlags } from "./parse-flags";
  *   video-library file --names "part1.mp4,part2.mp4" ...   (several files, one video)
  *   video-library file --folder "<full path>" ...   (a metadata folder: ID, title, .nfo, fanart)
  *        [--vr yes|no] [--language japanese|chinese|english] [--captions yes|no]
- *        [--length 1:30:05] [--description "..."] [--categories "A,B"] [--tags "C,D"]
+ *        [--length 1:30:05] [--description "..."] [--categories "A,B"] [--tags "C,D"] [--actors "E,F"]
  *   video-library positions --user min [--clear 17]   (where a reader stopped; Start over)
  *   video-library resume [on|off]   ("Resume video when playing again"; no value prints it)
  *   video-library personal --id 17 [--rating 0-5] [--note "..."]   (the Personal tab)
@@ -83,6 +86,7 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
           search: flags.search ?? "",
           categories: flags.category ? [flags.category] : [],
           tags: flags.tag ? [flags.tag] : [],
+          actors: flags.actor ? [flags.actor] : [],
           kind: (flags.kind as "all" | "vr" | "flat" | undefined) ?? "all",
         });
         for (const video of videos) {
@@ -94,6 +98,12 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
           );
         }
         console.log(`${videos.length} video(s). Library folder: ${settings.libraryFolder || "(not set)"}`);
+        return;
+      }
+      case "actors": {
+        const actors = listVideoActors(deps.videoLibraryRepo);
+        for (const actor of actors) console.log(`${actor.name}  (${actor.videoCount} video${actor.videoCount === 1 ? "" : "s"})`);
+        console.log(`${actors.length} actor(s).`);
         return;
       }
       case "show": {
@@ -119,6 +129,7 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
         );
         if (video.categories.length > 0) console.log(`Categories: ${video.categories.join(", ")}`);
         if (video.tags.length > 0) console.log(`Tags: ${video.tags.join(", ")}`);
+        if (video.actors.length > 0) console.log(`Actors: ${video.actors.join(", ")}`);
         if (video.personalRating > 0) console.log(`Personal rating: ${"★".repeat(video.personalRating)}${"☆".repeat(5 - video.personalRating)}`);
         if (video.personalNote !== "") console.log(`Personal note: ${video.personalNote}`);
         for (const shot of screenshots) console.log(`Screenshot ${shot.sortOrder}: ${shot.relativePath}`);
@@ -252,6 +263,8 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
             hasCaptions: yes(flags.captions, false),
             categories: list(flags.categories),
             tags: list(flags.tags),
+            // A metadata folder's .nfo actors unless --actors is given.
+            actors: flags.actors !== undefined ? list(flags.actors) : prefill.actors,
           },
           null,
         );
@@ -353,12 +366,12 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
       }
       default:
         console.error(
-          "Usage: video-library list | show --id N | intake | file --name FILE [--title ...] | keywords [--word W] | review | templates | favorites | albums [--id N] | positions --user NAME [--clear ID] | resume [on|off] | personal --id N [--rating 0-5] [--note TEXT] | bookmarks [--id N] [--by category|tag [--group NAME]] | bookmark-add --id N --at T [--part P] [--note TEXT] | bookmark-edit --bookmark B [--at T] [--note TEXT] | bookmark-delete --bookmark B | bookmark-note [on|off]",
+          "Usage: video-library list [--actor NAME] | actors | show --id N | intake | file --name FILE [--title ...] | keywords [--word W] | review | templates | favorites | albums [--id N] | positions --user NAME [--clear ID] | resume [on|off] | personal --id N [--rating 0-5] [--note TEXT] | bookmarks [--id N] [--by category|tag [--group NAME]] | bookmark-add --id N --at T [--part P] [--note TEXT] | bookmark-edit --bookmark B [--at T] [--note TEXT] | bookmark-delete --bookmark B | bookmark-note [on|off]",
         );
         process.exitCode = 1;
     }
   } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
+    console.error(messageOf(error));
     process.exitCode = 1;
   }
 }

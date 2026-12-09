@@ -83,6 +83,7 @@ export class FakeVideoLibraryRepository implements VideoLibraryRepository {
       isFavorite: this.favorites.has(stored.id),
       categories: [...rest.categories],
       tags: [...rest.tags],
+      actors: [...rest.actors],
     };
   }
 
@@ -125,11 +126,13 @@ export class FakeVideoLibraryRepository implements VideoLibraryRepository {
               video.videoCode,
               video.title,
               video.description,
+              ...video.actors,
               ...this.bookmarks.filter((bookmark) => bookmark.videoId === video.id).map((bookmark) => bookmark.note),
             ].some((text) => lower(text).includes(search)),
       )
       .filter((video) => filter.categories.every((name) => video.categories.some((c) => lower(c) === lower(name))))
       .filter((video) => filter.tags.every((name) => video.tags.some((t) => lower(t) === lower(name))))
+      .filter((video) => filter.actors.every((name) => video.actors.some((a) => lower(a) === lower(name))))
       .filter((video) => (filter.kind === "vr" ? video.isVr : filter.kind === "flat" ? !video.isVr : true))
       .sort((a, b) => b.id - a.id)
       .map((video) => this.toVideo(video));
@@ -175,6 +178,7 @@ export class FakeVideoLibraryRepository implements VideoLibraryRepository {
       personalNote: "",
       categories: [...input.categories],
       tags: [...input.tags],
+      actors: [...input.actors],
       createdBy: input.createdBy,
       createdAt: NOW,
       updatedAt: NOW,
@@ -187,7 +191,13 @@ export class FakeVideoLibraryRepository implements VideoLibraryRepository {
   updateVideo(id: number, input: VideoWriteData): Video {
     const stored = this.videos.get(id)!;
     this.ensureTaxonomy(input.categories, input.tags);
-    this.videos.set(id, { ...stored, ...input, categories: [...input.categories], tags: [...input.tags] });
+    this.videos.set(id, {
+      ...stored,
+      ...input,
+      categories: [...input.categories],
+      tags: [...input.tags],
+      actors: [...input.actors],
+    });
     return this.getVideoById(id)!;
   }
 
@@ -237,6 +247,18 @@ export class FakeVideoLibraryRepository implements VideoLibraryRepository {
 
   listTags(): VideoTaxonomyItem[] {
     return [...this.tags.values()].map(({ icon, ...item }) => ({ ...item, hasIcon: icon !== null }));
+  }
+
+  listActorNames(): { name: string; videoCount: number }[] {
+    const byKey = new Map<string, { name: string; videoCount: number }>();
+    for (const video of this.videos.values()) {
+      for (const name of video.actors) {
+        const entry = byKey.get(lower(name));
+        if (entry) entry.videoCount += 1;
+        else byKey.set(lower(name), { name, videoCount: 1 });
+      }
+    }
+    return [...byKey.values()].sort((a, b) => a.name.localeCompare(b.name));
   }
 
   private upsert(map: FakeVideoLibraryRepository["categories"], name: string, description: string) {

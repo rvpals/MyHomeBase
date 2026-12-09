@@ -67,6 +67,8 @@ export interface Video {
   personalNote: string;
   categories: string[];
   tags: string[];
+  /** The actors (migration 0205), in the order typed — the lead first. A free list. */
+  actors: string[];
   createdBy: number | null;
   createdAt: string;
   updatedAt: string;
@@ -181,6 +183,8 @@ export interface IntakePrefill {
   /** The first part's first `( … )`, or `""`. From a metadata folder: the `.nfo` lines. */
   description: string;
   isVr: boolean;
+  /** From a metadata folder's `.nfo` `<actor><name>`s, in order; `[]` otherwise. */
+  actors: string[];
   /** A metadata folder's full path — absent when filing from the intake folder. */
   sourceFolder?: string;
   /** That folder's `.mp4` files: the form's "other files" to add as parts. */

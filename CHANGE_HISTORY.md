@@ -1,5 +1,66 @@
 # Change History
 
+## 2026-12-08 — Video Library actors, an outside-service timeout, and the rest of the reuse list
+
+Two migrations: **0204** (seeds `http_request_timeout_seconds` = 0) and **0205** (two new
+`vid_` tables, with a backfill). No `DEFAULT_MODULES` change, no new dependency, no new
+icon slot.
+
+**Video Library — Actors**
+
+- A video lists any number of actors, lead first, in the order typed. The File a video
+  and Edit forms have an **Actors** picker under Tags that suggests names already used
+  and takes new ones. A name typed in different case joins the spelling already in use.
+- Filing from a metadata folder fills Actors from the `.nfo`'s actors. The description
+  still gets its `Actor = …` line.
+- The Home list has an **Actor** filter and an Actors column, cards show an Actors line,
+  and the search box matches actor names.
+- A binned video keeps its actors through a restore.
+- The list is free-form: there's no actor list to manage.
+- Migration 0205 fills Actors for videos already filed, from their `Actor = …` line. It
+  skips names the description cap cut short and names over 100 characters.
+- CLI: `video-library file … --actors "A,B"`, `list --actor NAME`, `actors`, and `show`
+  prints the actors.
+
+**Administration — outside-service request timeout**
+
+- Configuration → Application has a new **Outside services: request timeout** setting.
+  It applies to Google sign-in, place search (Nominatim), lyrics, Songfacts, weather and
+  YouTube, which had no timeout before. **The default, 0, means no timeout**, so nothing
+  changes until an admin picks a number between 1 and 120 seconds. Services that already
+  had their own timeout keep it.
+
+**Small visible changes from the reuse work**
+
+- The games' sound buttons, Minesweeper's flag mode, Sudoku's notes mode and the data
+  grid's Select toggle now tell screen readers whether they are on. Five games share one
+  game-over panel.
+- On a phone, a list shown as cards now searches and sorts the same way as on desktop.
+- Deleting or changing a ticked selection asks in the app's own confirm box instead of
+  the browser's. This covers System Messages, Visits, Rosters, the Clips bin, Expense sign
+  and delete, and Gallery favorites.
+- Journal CSV import uses the shared column-mapping table. Two CSV columns with the same
+  header no longer overwrite each other.
+- A few switches (Daily Glance's Measure by, AI Export format, the Classroom register's
+  List/Card) use the shared view-mode switch and look like it.
+- If the browser blocks storage, remembered toggles still work for the visit.
+
+**Internal**
+
+- The whole Medium and Low lists in `REUSE_ANALYSIS.md` (M1–M19, L1–L9) replace copies
+  with one shared version each. Already committed on the branch: folder-root helpers for
+  the file stores (M2), the relative-path guard, local stamps and real-date check (M3–M5),
+  `EmptyState` (M6), `TextureTileGrid` (M7), `ViewModeSwitch` reuse (M10), `gainToneClass`
+  (M14), `requireModulePage` + `firstParam` (M16), and shared chart chrome (M19). New in
+  this release: one image
+  response for 20 image routes (17 of them now send `nosniff`), `messageOf` in the CLI,
+  `useStoredValue`, `parseUtcStamp`, `useFloatingSlot` for the floating tools, the shared
+  section icons for the tree and strip, shared coordinate and clock formatting, a lazy
+  location map, one list of image upload types, `escapeHtml` and HTTP Range parsing in
+  `lib/shared`, and one graph-canvas theme. M9 was closed with no change.
+  New components: `SoundToggle`, `GameOverPanel`, `LazyLocationMap`, and the helpers in
+  `components.md`.
+
 ## 2026-12-08 — Refactoring all H items: shared pieces in place of copies, one security fix
 
 No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot. Mostly

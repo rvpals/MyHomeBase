@@ -17,6 +17,7 @@ import {
   listIntakeFiles,
   listRecycledVideos,
   listTags,
+  listVideoActors,
   listVideoComboGroups,
   listVideoCombos,
   listVideoPrefillTemplates,
@@ -72,6 +73,7 @@ export async function VideoLibrarySection({
   category,
   tag,
   kind,
+  actor,
   videoId,
   intakeFileNames = [],
   intakeFolder,
@@ -87,6 +89,8 @@ export async function VideoLibrarySection({
   tag?: string;
   /** `all` / `vr` / `flat`, raw — the filter schema reads anything else as `all`. */
   kind?: string;
+  /** From `?actor=` on the list (migration 0205). */
+  actor?: string;
   /** From `?edit=` on the edit route. */
   videoId?: number;
   /** From `?file=` (repeated) on the new route — the parts, in the order picked. */
@@ -117,6 +121,7 @@ export async function VideoLibrarySection({
     search: search ?? "",
     categories: category ? [category] : [],
     tags: tag ? [tag] : [],
+    actors: actor ? [actor] : [],
     kind: kind ?? "all",
   });
   const videos = view === "main" ? listVideos(deps.videoLibraryRepo, filter) : [];
@@ -233,6 +238,9 @@ export async function VideoLibrarySection({
     view === "main" || view === "tree" || view === "metadata" || view === "templates" || view === "new" || view === "edit";
   const categories = needsTaxonomy ? listCategories(deps.videoLibraryRepo) : [];
   const tags = needsTaxonomy ? listTags(deps.videoLibraryRepo) : [];
+  // The actor names in use (migration 0205): the list's filter and the editor's suggestions.
+  const needsActors = view === "main" || view === "new" || view === "edit";
+  const actorNames = needsActors ? listVideoActors(deps.videoLibraryRepo).map((entry) => entry.name) : [];
   const recycled = view === "recycled" ? listRecycledVideos(deps.videoLibraryRepo) : [];
 
   // Taxonomy combos (migration 0198): managed on Meta Data, picked in either editor.
@@ -276,6 +284,8 @@ export async function VideoLibrarySection({
               search={filter.search}
               category={category ?? ""}
               tag={tag ?? ""}
+              actors={actorNames}
+              actor={actor ?? ""}
               kind={filter.kind}
               isLibraryConfigured={isLibraryConfigured}
               albums={albums}
@@ -390,6 +400,7 @@ export async function VideoLibrarySection({
                 libraryFolder={settings.libraryFolder}
                 categories={categories}
                 tags={tags}
+                actorNames={actorNames}
                 combos={combos}
               />
             ) : (
@@ -408,6 +419,7 @@ export async function VideoLibrarySection({
                 libraryFolder={settings.libraryFolder}
                 categories={categories}
                 tags={tags}
+                actorNames={actorNames}
                 combos={combos}
                 bookmarks={editBookmarks}
                 showBookmarkNote={settings.showBookmarkNote}

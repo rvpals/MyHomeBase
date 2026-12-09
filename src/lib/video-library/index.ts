@@ -254,6 +254,7 @@ export {
   listIntakeFiles,
   listRecycledVideos,
   listTags,
+  listVideoActors,
   listVideos,
   prefillFromIntake,
   inspectIntakeFolder,

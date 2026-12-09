@@ -107,6 +107,11 @@ export function VideoLibraryCard({
             {video.description}
           </p>
         )}
+        {video.actors.length > 0 && (
+          <p className="truncate text-xs text-muted" title={video.actors.join(", ")}>
+            <span className="text-ink">Actors:</span> {video.actors.join(", ")}
+          </p>
+        )}
         {chips.length > 0 && <TaxonomyChipRow size="md" items={chips} />}
         {resume && <VideoResumeLabel resume={resume} className="mt-auto pt-1" />}
         {isLibraryConfigured && (

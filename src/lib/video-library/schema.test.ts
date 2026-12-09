@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  actorListSchema,
   fileVideoSchema,
+  VIDEO_ACTOR_NAME_MAX,
+  VIDEO_ACTORS_MAX,
   formatDuration,
   intakeFileNameSchema,
   parseDuration,
@@ -18,6 +21,19 @@ describe("videoCodeSchema", () => {
     for (const bad of ["A B-1", "A/B-1", "A\\B", "..", "a:b"]) {
       expect(videoCodeSchema.safeParse(bad).success).toBe(false);
     }
+  });
+});
+
+describe("actorListSchema", () => {
+  it("trims, collapses spaces, drops blanks and case-repeats, and keeps the typed order", () => {
+    expect(actorListSchema.parse(["  Ken  Ito ", "", "Ann", "ken ito", "  "])).toEqual(["Ken Ito", "Ann"]);
+    expect(actorListSchema.parse(undefined)).toEqual([]);
+  });
+
+  it("refuses a name too long and too many names", () => {
+    expect(actorListSchema.safeParse(["x".repeat(VIDEO_ACTOR_NAME_MAX + 1)]).success).toBe(false);
+    const tooMany = Array.from({ length: VIDEO_ACTORS_MAX + 1 }, (_, index) => `Actor ${index}`);
+    expect(actorListSchema.safeParse(tooMany).success).toBe(false);
   });
 });
 

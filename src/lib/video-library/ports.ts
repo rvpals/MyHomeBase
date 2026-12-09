@@ -29,6 +29,8 @@ export interface VideoWriteData {
   hasCaptions: boolean;
   categories: string[];
   tags: string[];
+  /** In order, already trimmed and de-duplicated (migration 0205). */
+  actors: string[];
 }
 
 /** One part as the repository writes it: what only the move and the header know. */
@@ -87,6 +89,8 @@ export interface VideoLibraryRepository extends TaxonomyComboRepository {
 
   listCategories(): VideoTaxonomyItem[];
   listTags(): VideoTaxonomyItem[];
+  /** Every distinct actor name on a live video, A–Z, with how many videos list it (0205). */
+  listActorNames(): { name: string; videoCount: number }[];
   /** Creates it, or returns the existing row. An empty description never wipes one. */
   upsertCategory(name: string, description: string): VideoTaxonomyItem;
   upsertTag(name: string, description: string): VideoTaxonomyItem;

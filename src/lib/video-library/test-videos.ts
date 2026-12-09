@@ -36,6 +36,7 @@ export function testVideo(
     personalNote: "",
     categories: [],
     tags: [],
+    actors: [],
     createdBy: null,
     createdAt: "",
     updatedAt: "",

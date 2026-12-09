@@ -177,7 +177,7 @@ function toLanguage(value: string): VideoLanguage {
   return (VIDEO_LANGUAGES as readonly string[]).includes(value) ? (value as VideoLanguage) : DEFAULT_VIDEO_LANGUAGE;
 }
 
-function toVideo(row: VideoRow, categories: string[], tags: string[], files: VideoFile[]): Video {
+function toVideo(row: VideoRow, categories: string[], tags: string[], files: VideoFile[], actors: string[]): Video {
   return {
     id: row.id,
     videoCode: row.video_code,
@@ -195,6 +195,7 @@ function toVideo(row: VideoRow, categories: string[], tags: string[], files: Vid
     personalNote: row.personal_note,
     categories,
     tags,
+    actors,
     createdBy: row.created_by,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -250,6 +251,7 @@ export class SqliteVideoLibraryRepository implements VideoLibraryRepository {
       where.push(
         `(v.video_code LIKE @search ESCAPE '\\' OR v.title LIKE @search ESCAPE '\\'
           OR v.description LIKE @search ESCAPE '\\'
+          OR EXISTS (SELECT 1 FROM vid_video_actors va WHERE va.video_id = v.id AND va.actor_name LIKE @search ESCAPE '\\')
           OR EXISTS (SELECT 1 FROM vid_bookmarks b WHERE b.video_id = v.id AND b.note LIKE @search ESCAPE '\\'))`,
       );
       params.search = likePattern(filter.search);
@@ -269,6 +271,11 @@ export class SqliteVideoLibraryRepository implements VideoLibraryRepository {
       );
       params[`tag${index}`] = name;
     });
+    filter.actors.forEach((name, index) => {
+      // The column is NOCASE (migration 0205), so `=` already ignores case.
+      where.push(`EXISTS (SELECT 1 FROM vid_video_actors va WHERE va.video_id = v.id AND va.actor_name = @actor${index})`);
+      params[`actor${index}`] = name;
+    });
     if (filter.kind === "vr") where.push("v.is_vr = 1");
     if (filter.kind === "flat") where.push("v.is_vr = 0");
 
@@ -286,7 +293,60 @@ export class SqliteVideoLibraryRepository implements VideoLibraryRepository {
     const categories = this.namesForMany("vid_video_categories", "category_name", ids);
     const tags = this.namesForMany("vid_video_tags", "tag_name", ids);
     const files = this.filesForMany(ids);
-    return rows.map((row) => toVideo(row, categories.get(row.id) ?? [], tags.get(row.id) ?? [], files.get(row.id) ?? []));
+    const actors = this.actorsForMany(ids);
+    return rows.map((row) =>
+      toVideo(row, categories.get(row.id) ?? [], tags.get(row.id) ?? [], files.get(row.id) ?? [], actors.get(row.id) ?? []),
+    );
+  }
+
+  /** These videos' actors in one query (migration 0205), keyed by video, in typed order. */
+  private actorsForMany(videoIds: number[]): Map<number, string[]> {
+    const placeholders = videoIds.map(() => "?").join(", ");
+    const rows = this.db
+      .prepare(
+        `SELECT video_id, actor_name FROM vid_video_actors
+          WHERE video_id IN (${placeholders}) ORDER BY video_id, sort_order, actor_name`,
+      )
+      .all(...videoIds) as { video_id: number; actor_name: string }[];
+    const byVideo = new Map<number, string[]>();
+    for (const row of rows) {
+      const list = byVideo.get(row.video_id);
+      if (list) list.push(row.actor_name);
+      else byVideo.set(row.video_id, [row.actor_name]);
+    }
+    return byVideo;
+  }
+
+  private actorsFor(videoId: number): string[] {
+    return this.actorsForMany([videoId]).get(videoId) ?? [];
+  }
+
+  /**
+   * Replaces a video's actors with `actors`, in order. Each name takes the spelling
+   * already in use elsewhere in the library, so "aoi sora" typed fresh joins "Aoi Sora".
+   */
+  private writeActors(videoId: number, actors: string[]): void {
+    this.db.prepare(`DELETE FROM vid_video_actors WHERE video_id = ?`).run(videoId);
+    const insert = this.db.prepare(
+      `INSERT OR IGNORE INTO vid_video_actors (video_id, actor_name, sort_order)
+       VALUES (@videoId,
+               COALESCE((SELECT actor_name FROM vid_video_actors WHERE actor_name = @name LIMIT 1), @name),
+               @sortOrder)`,
+    );
+    actors.forEach((name, sortOrder) => insert.run({ videoId, name, sortOrder }));
+  }
+
+  listActorNames(): { name: string; videoCount: number }[] {
+    // MIN() picks one spelling per actor; the column is NOCASE, so the GROUP BY ignores case.
+    return (
+      this.db
+        .prepare(
+          `SELECT MIN(a.actor_name) AS name, COUNT(DISTINCT a.video_id) AS video_count
+             FROM vid_video_actors a JOIN vid_videos v ON v.id = a.video_id
+            GROUP BY a.actor_name ORDER BY name`,
+        )
+        .all() as { name: string; video_count: number }[]
+    ).map((row) => ({ name: row.name, videoCount: row.video_count }));
   }
 
   /** Every part of these videos in one query, keyed by video, in play order. */
@@ -347,6 +407,7 @@ export class SqliteVideoLibraryRepository implements VideoLibraryRepository {
       this.namesFor("vid_video_categories", "category_name", id),
       this.namesFor("vid_video_tags", "tag_name", id),
       this.filesFor(id),
+      this.actorsFor(id),
     );
   }
 
@@ -393,6 +454,7 @@ export class SqliteVideoLibraryRepository implements VideoLibraryRepository {
         });
       const newId = Number(result.lastInsertRowid);
       this.writeTaxonomy(newId, data.categories, data.tags);
+      this.writeActors(newId, data.actors);
       this.insertFiles(newId, data.files, 1);
       return newId;
     })(input);
@@ -475,6 +537,7 @@ export class SqliteVideoLibraryRepository implements VideoLibraryRepository {
       this.db.prepare(`DELETE FROM vid_video_categories WHERE video_id = ?`).run(id);
       this.db.prepare(`DELETE FROM vid_video_tags WHERE video_id = ?`).run(id);
       this.writeTaxonomy(id, data.categories, data.tags);
+      this.writeActors(id, data.actors);
     })(input);
     return this.getVideoById(id)!;
   }
@@ -512,6 +575,7 @@ export class SqliteVideoLibraryRepository implements VideoLibraryRepository {
     this.db.transaction(() => {
       this.db.prepare(`DELETE FROM vid_video_categories WHERE video_id = ?`).run(id);
       this.db.prepare(`DELETE FROM vid_video_tags WHERE video_id = ?`).run(id);
+      this.db.prepare(`DELETE FROM vid_video_actors WHERE video_id = ?`).run(id);
       this.db.prepare(`DELETE FROM vid_video_screenshots WHERE video_id = ?`).run(id);
       this.db.prepare(`DELETE FROM vid_video_files WHERE video_id = ?`).run(id);
       this.db.prepare(`DELETE FROM vid_videos WHERE id = ?`).run(id);
@@ -717,6 +781,12 @@ export class SqliteVideoLibraryRepository implements VideoLibraryRepository {
            SELECT ?, tag_name FROM vid_video_tags WHERE video_id = ?`,
         )
         .run(recycledId, id);
+      this.db
+        .prepare(
+          `INSERT INTO vid_recycled_video_actors (recycled_video_id, actor_name, sort_order)
+           SELECT ?, actor_name, sort_order FROM vid_video_actors WHERE video_id = ?`,
+        )
+        .run(recycledId, id);
       this.deleteVideo(id);
       return recycledId;
     })();
@@ -815,6 +885,16 @@ export class SqliteVideoLibraryRepository implements VideoLibraryRepository {
         names("vid_recycled_video_categories", "category_name"),
         names("vid_recycled_video_tags", "tag_name"),
       );
+      this.writeActors(
+        binned.video_id,
+        (
+          this.db
+            .prepare(
+              `SELECT actor_name FROM vid_recycled_video_actors WHERE recycled_video_id = ? ORDER BY sort_order, actor_name`,
+            )
+            .all(recycledId) as { actor_name: string }[]
+        ).map((row) => row.actor_name),
+      );
       this.deleteRecycledVideo(recycledId);
       return binned.video_id;
     })();
@@ -827,6 +907,7 @@ export class SqliteVideoLibraryRepository implements VideoLibraryRepository {
       this.db.prepare(`DELETE FROM vid_recycled_video_files WHERE recycled_video_id = ?`).run(recycledId);
       this.db.prepare(`DELETE FROM vid_recycled_video_categories WHERE recycled_video_id = ?`).run(recycledId);
       this.db.prepare(`DELETE FROM vid_recycled_video_tags WHERE recycled_video_id = ?`).run(recycledId);
+      this.db.prepare(`DELETE FROM vid_recycled_video_actors WHERE recycled_video_id = ?`).run(recycledId);
       this.db.prepare(`DELETE FROM vid_recycled_videos WHERE id = ?`).run(recycledId);
     })();
   }

@@ -115,6 +115,7 @@ export function VideoLibraryEditorView({
   libraryFolder,
   categories,
   tags,
+  actorNames = [],
   combos = [],
   bookmarks = [],
   showBookmarkNote = true,
@@ -140,6 +141,8 @@ export function VideoLibraryEditorView({
   libraryFolder: string;
   categories: VideoTaxonomyItem[];
   tags: VideoTaxonomyItem[];
+  /** Every actor name already on a video (migration 0205), for the Actors suggestions. */
+  actorNames?: string[];
   /** Saved taxonomy combos (migration 0198), for the "Prefill Category/Tags Combo" button. */
   combos?: VideoTaxonomyCombo[];
   /** Edit mode: this video's bookmarks (migration 0203), for the Bookmarks tab. */
@@ -162,6 +165,8 @@ export function VideoLibraryEditorView({
   const [hasCaptions, setHasCaptions] = useState(video?.hasCaptions ?? false);
   const [chosenCategories, setChosenCategories] = useState<string[]>(video?.categories ?? []);
   const [chosenTags, setChosenTags] = useState<string[]>(video?.tags ?? []);
+  // A metadata folder's .nfo actors arrive prefilled (Min, 2026-12-08).
+  const [chosenActors, setChosenActors] = useState<string[]>(video?.actors ?? prefill?.actors ?? []);
   const [error, setError] = useState<string>();
   const [busyMessage, setBusyMessage] = useState<string>();
 
@@ -277,6 +282,7 @@ export function VideoLibraryEditorView({
       hasCaptions,
       categories: chosenCategories,
       tags: chosenTags,
+      actors: chosenActors,
     };
     startTransition(async () => {
       if (video) {
@@ -474,6 +480,15 @@ export function VideoLibraryEditorView({
             options={tags.map((item) => item.name)}
             allowCreate
             createPlaceholder="Filter or add a tag…"
+          />
+          <TokenPicker
+            label="Actors"
+            hint="Who is in it, lead first. Pick a name already used or type a new one."
+            value={chosenActors}
+            onChange={setChosenActors}
+            options={actorNames}
+            allowCreate
+            createPlaceholder="Filter or add an actor…"
           />
         </div>
 
