@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { SESSION_COOKIE_NAME, getCurrentUser } from "@/lib/auth";
 import { getUserAvatar } from "@/lib/user";
 import { deps } from "@/lib/wiring";
+import { imageResponse } from "@/app/api/image-response";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const sessionId = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
@@ -16,10 +17,5 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const avatar = getUserAvatar(userId, deps.userRepo);
   if (!avatar) return new NextResponse(null, { status: 404 });
 
-  return new NextResponse(new Uint8Array(avatar.data), {
-    headers: {
-      "Content-Type": avatar.mimeType,
-      "Cache-Control": "private, max-age=300",
-    },
-  });
+  return imageResponse(avatar.data, avatar.mimeType, { cache: "short" });
 }

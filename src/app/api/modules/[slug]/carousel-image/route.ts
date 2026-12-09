@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { SESSION_COOKIE_NAME, getCurrentUser } from "@/lib/auth";
 import { getModuleCarouselImage } from "@/lib/modules";
 import { deps } from "@/lib/wiring";
+import { imageResponse } from "@/app/api/image-response";
 
 // Serves a module's carousel graphic. This is the only place those bytes are
 // read — `sys_modules` is loaded on every authenticated page, so keeping the
@@ -23,15 +24,10 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
   const image = getModuleCarouselImage(deps.moduleRepo, slug);
   if (!image) return new NextResponse(null, { status: 404 });
 
-  return new NextResponse(new Uint8Array(image.data), {
-    headers: {
-      "Content-Type": image.mimeType,
-      // Private: it's behind a session. Immutable and long-lived because every
-      // caller addresses this with a `?v=` built from `updated_at` — a replaced
-      // image arrives under a new URL, so there is nothing to revalidate. The
-      // old 5-minute max-age just meant re-downloading the artwork on every
-      // visit, which is exactly what made the carousel feel slow.
-      "Cache-Control": "private, max-age=31536000, immutable",
-    },
-  });
+  // Private: it's behind a session. Immutable and long-lived because every
+  // caller addresses this with a `?v=` built from `updated_at` — a replaced
+  // image arrives under a new URL, so there is nothing to revalidate. The
+  // old 5-minute max-age just meant re-downloading the artwork on every
+  // visit, which is exactly what made the carousel feel slow.
+  return imageResponse(image.data, image.mimeType, { cache: "immutable" });
 }

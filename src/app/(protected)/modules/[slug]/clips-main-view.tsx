@@ -19,6 +19,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useStoredValue, writeStoredValue } from "@/components/use-stored-value";
 import { Button } from "@/components/button";
 import { CollapsibleCard } from "@/components/collapsible-card";
 import { Tabs } from "@/components/tabs";
@@ -103,34 +104,13 @@ export function ClipsMainView({
   const [searchText, setSearchText] = useState(search);
   const [recolouring, setRecolouring] = useState<number | undefined>(undefined);
 
-  // Board is the default, and the stored choice is read AFTER mount rather than
-  // during render: `localStorage` does not exist on the server, so reading it in the
-  // initial state would render one thing on the server and another in the browser.
-  const [viewMode, setViewMode] = useState<ClipsViewMode>("board");
-
-  useEffect(() => {
-    try {
-      const stored = window.localStorage.getItem(VIEW_MODE_KEY);
-      // The stored choice is unknowable during render; one extra render is the
-      // price of correct hydration. Runs once on mount and never re-fires — the
-      // same pattern, and the same reason, as Admin → Locations → Location Manager.
-      if (stored === "board" || stored === "list") {
-        // eslint-disable-next-line react-hooks/set-state-in-effect -- see above.
-        setViewMode(stored);
-      }
-    } catch {
-      // A browser with storage blocked still gets a working board — the choice
-      // simply does not persist. Never a reason to fail to draw the screen.
-    }
-  }, []);
+  // Board is the default; the device's stored choice replaces it once known (the
+  // server has no storage, so the first render always says "board").
+  const storedViewMode = useStoredValue(VIEW_MODE_KEY);
+  const viewMode: ClipsViewMode = storedViewMode === "list" ? "list" : "board";
 
   function chooseViewMode(mode: ClipsViewMode) {
-    setViewMode(mode);
-    try {
-      window.localStorage.setItem(VIEW_MODE_KEY, mode);
-    } catch {
-      // As above.
-    }
+    writeStoredValue(VIEW_MODE_KEY, mode);
   }
 
   /** Rewrites one search param, dropping it when it is cleared. */

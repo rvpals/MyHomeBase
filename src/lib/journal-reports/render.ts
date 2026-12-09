@@ -17,6 +17,7 @@
 // not as markup. Escaping rather than stripping, so no entry text is altered.
 
 import type { JournalEntry } from "@/lib/journal";
+import { escapeHtml } from "@/lib/shared/html";
 import type {
   JournalReport,
   JournalReportDetail,
@@ -24,15 +25,8 @@ import type {
   ReportPartKind,
 } from "./types";
 
-/** `&`, `<`, `>`, `"` and `'` — the five that matter inside text and attributes. */
-export function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
+// Re-exported under the name this module has always offered it by.
+export { escapeHtml };
 
 /** Escaped, then newlines become <br> so a multi-line entry keeps its shape. */
 function escapeMultiline(value: string): string {

@@ -2,6 +2,7 @@ import { parseSearchResults } from "./parse";
 import { buildSearchTerm, pickBestCandidate, youtubeSearchUrl } from "./youtube";
 import type { VideoClient } from "./ports";
 import type { VideoCandidate, VideoLookup, VideoQuery } from "./types";
+import { timeoutSignal } from "@/lib/settings/http-timeout";
 
 // YouTube publishes no free search API -- the official Data API v3 charges 100 quota
 // units per search against a 10,000/day allowance, which is ~100 lookups a day and
@@ -30,6 +31,12 @@ const USER_AGENT =
  * `mus_track_video` -- this client is stateless so a second module could reuse it.
  */
 export class YouTubeVideoClient implements VideoClient {
+  /**
+   * The request timeout in ms, read per call (`undefined` = none). Wired from the
+   * `http_request_timeout_seconds` application setting; no timeout when not given.
+   */
+  constructor(private readonly timeoutMs: () => number | undefined = () => undefined) {}
+
   async lookup(query: VideoQuery): Promise<VideoLookup> {
     const searchUrl = youtubeSearchUrl(query);
     if (buildSearchTerm(query) === "") return { status: "not_found", searchUrl };
@@ -49,6 +56,7 @@ export class YouTubeVideoClient implements VideoClient {
   /** The results page. Throws when it cannot be read -- see `lookup`. */
   private async getSearchPage(url: string): Promise<string> {
     const response = await fetch(url, {
+      signal: timeoutSignal(this.timeoutMs()),
       headers: {
         "User-Agent": USER_AGENT,
         Accept: "text/html",
@@ -76,7 +84,7 @@ export class YouTubeVideoClient implements VideoClient {
       const target = `https://www.youtube.com/watch?v=${encodeURIComponent(candidate.videoId)}`;
       const response = await fetch(
         `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(target)}`,
-        { headers: { "User-Agent": USER_AGENT, Accept: "application/json" } },
+        { signal: timeoutSignal(this.timeoutMs()), headers: { "User-Agent": USER_AGENT, Accept: "application/json" } },
       );
       if (!response.ok) return candidate;
 

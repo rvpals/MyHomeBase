@@ -9,6 +9,7 @@ import {
 } from "@/lib/journal";
 import { deps } from "@/lib/wiring";
 import { parseFlags } from "./parse-flags";
+import { messageOf } from "./error-message";
 
 /**
  * Journal persons from the terminal (migration 0189) — the same use-cases the
@@ -45,7 +46,7 @@ export async function journalPersonsCommand(args: string[]): Promise<void> {
         process.exitCode = 1;
     }
   } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
+    console.error(messageOf(error));
     process.exitCode = 1;
   }
 }

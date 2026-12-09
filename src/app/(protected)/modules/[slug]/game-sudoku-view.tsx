@@ -25,6 +25,9 @@ import {
   type SudokuState,
 } from "@/lib/games";
 import { saveScoreAction } from "./games-actions";
+import { GameOverPanel } from "@/components/game-over-panel";
+import { SoundToggle } from "@/components/sound-toggle";
+import { formatClock } from "@/components/format";
 
 // The Sudoku board. A client component that owns only presentation state — the
 // selected cell, the notes toggle and the clock. Every rule comes from @/lib/games
@@ -39,12 +42,6 @@ const GAME_KEY = "sudoku";
 
 /** The nine digits, for the pad. Typed as the grid's digit so no cast is needed below. */
 const PAD_DIGITS: readonly SudokuDigit[] = [1, 2, 3, 4, 5, 6, 7, 8, 9];
-
-/** `m:ss`, so a nine-minute solve does not read as 540. */
-function formatClock(seconds: number): string {
-  const minutes = Math.floor(seconds / 60);
-  return `${minutes}:${String(seconds % 60).padStart(2, "0")}`;
-}
 
 /* ---------------------------------------------------------------------------------
    Sound. Synthesized rather than loaded, so the game ships no audio files.
@@ -387,15 +384,7 @@ export function GameSudokuView({ bestScore }: { bestScore: number }) {
           ))}
           {/* After the difficulty group, not inside it — this is a separate decision
               that happens to share the row. */}
-          <Button
-            onClick={() => setSoundOn((value) => !value)}
-            variant="secondary"
-            size="sm"
-            aria-pressed={soundOn}
-            title={soundOn ? "Mute sound effects" : "Unmute sound effects"}
-          >
-            {soundOn ? "Sound on" : "Sound off"}
-          </Button>
+          <SoundToggle soundOn={soundOn} onToggle={() => setSoundOn((on) => !on)} />
         </div>
       </div>
 
@@ -547,7 +536,7 @@ export function GameSudokuView({ bestScore }: { bestScore: number }) {
             onClick={() => setNoteMode((value) => !value)}
             variant={noteMode ? "primary" : "secondary"}
             size="sm"
-            aria-pressed={noteMode}
+            ariaPressed={noteMode}
           >
             Notes
           </Button>
@@ -633,22 +622,16 @@ export function GameSudokuView({ bestScore }: { bestScore: number }) {
         would fight over one tree. modules.md records this.
       */}
       {solved && state && (
-        <div className="mx-auto max-w-sm rounded-xl border border-line bg-paper-raised p-4 text-center">
-          <h3 className="font-display text-base text-ink">Solved</h3>
-          <p className="mt-1 text-sm text-muted">
-            {SUDOKU_SETUP[state.difficulty].label} board in {formatClock(state.elapsedSeconds)} with{" "}
-            {state.mistakes.toLocaleString()}{" "}
-            {state.mistakes === 1 ? "mistake" : "mistakes"}
-            {/* Hints are only mentioned when they were used — a clean solve should not
-                be reminded of a button it did not need. */}
-            {state.hints > 0 &&
-              ` and ${state.hints.toLocaleString()} ${state.hints === 1 ? "hint" : "hints"}`}{" "}
-            — {liveScore.toLocaleString()} pts.
-          </p>
-          <Button onClick={() => newGame(state.difficulty)} size="sm" className="mt-3">
-            Play again
-          </Button>
-        </div>
+        <GameOverPanel title="Solved" onPlayAgain={() => newGame(state.difficulty)}>
+          {SUDOKU_SETUP[state.difficulty].label} board in {formatClock(state.elapsedSeconds)} with{" "}
+          {state.mistakes.toLocaleString()}{" "}
+          {state.mistakes === 1 ? "mistake" : "mistakes"}
+          {/* Hints are only mentioned when they were used — a clean solve should not
+              be reminded of a button it did not need. */}
+          {state.hints > 0 &&
+            ` and ${state.hints.toLocaleString()} ${state.hints === 1 ? "hint" : "hints"}`}{" "}
+          — {liveScore.toLocaleString()} pts.
+        </GameOverPanel>
       )}
 
       <p className="text-center text-xs text-muted max-lg:hidden">

@@ -15,6 +15,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { BulkConfirm } from "@/components/bulk-confirm";
 import { Button } from "@/components/button";
 import { DataGrid, type DataGridColumn } from "@/components/data-grid";
 import type { RecycledClip } from "@/lib/clips";
@@ -23,6 +24,7 @@ import {
   emptyClipsRecycleBinAction,
   restoreRecycledClipsAction,
 } from "./clips-actions";
+import { parseUtcStamp } from "@/lib/shared/utc-display";
 
 /**
  * A SQLite `datetime('now')` stamp, read as UTC and shown in the reader's zone.
@@ -33,8 +35,8 @@ import {
  * shared — it is a component-scoped detail of how one screen prints a column.
  */
 function formatWhen(value: string): string {
-  const parsed = new Date(`${value.replace(" ", "T")}Z`);
-  if (Number.isNaN(parsed.getTime())) return value;
+  const parsed = parseUtcStamp(value);
+  if (!parsed) return value;
   return parsed.toLocaleString(undefined, {
     year: "numeric",
     month: "short",
@@ -42,6 +44,12 @@ function formatWhen(value: string): string {
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+
+/** Ticked clips waiting on the "Delete forever" confirmation. */
+interface PendingPurge {
+  rows: RecycledClip[];
+  clearSelection: () => void;
 }
 
 export interface ClipsRecycledViewProps {
@@ -53,6 +61,8 @@ export function ClipsRecycledView({ clips }: ClipsRecycledViewProps) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // A "Delete forever" waiting on its confirmation dialog.
+  const [confirmPurge, setConfirmPurge] = useState<PendingPurge>();
 
   /**
    * Runs one bulk action and refreshes.
@@ -84,18 +94,15 @@ export function ClipsRecycledView({ clips }: ClipsRecycledViewProps) {
   }
 
   function handlePurge(rows: RecycledClip[], clearSelection: () => void) {
-    const count = rows.length;
-    if (
-      !confirm(
-        `Permanently delete ${count} clip${count === 1 ? "" : "s"}? This cannot be undone.`,
-      )
-    ) {
-      return;
-    }
-    void run(
+    setConfirmPurge({ rows, clearSelection });
+  }
+
+  async function runPurge({ rows, clearSelection }: PendingPurge) {
+    await run(
       () => deleteRecycledClipsForeverAction(rows.map((row) => row.recycledId)),
       clearSelection,
     );
+    setConfirmPurge(undefined);
   }
 
   function handleEmpty() {
@@ -249,6 +256,19 @@ export function ClipsRecycledView({ clips }: ClipsRecycledViewProps) {
         storageKey="myhomebase:clips-recycled"
         exportFileName="recycled-clips"
       />
+
+      {confirmPurge && (
+        <BulkConfirm
+          title="Permanently delete these clips?"
+          description="This cannot be undone."
+          count={confirmPurge.rows.length}
+          noun={{ one: "clip", many: "clips" }}
+          confirmLabel="Delete forever"
+          isBusy={busy}
+          onCancel={() => setConfirmPurge(undefined)}
+          onConfirm={() => void runPurge(confirmPurge)}
+        />
+      )}
     </div>
   );
 }

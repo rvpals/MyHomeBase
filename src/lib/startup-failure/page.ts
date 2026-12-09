@@ -1,25 +1,13 @@
 import { classifyFailure, isTransient } from "./log-tail";
 import type { FailurePageInput } from "./types";
 import { localDateTimeParts } from "@/lib/shared/date";
-
-/**
- * Escapes text for HTML.
- *
- * Non-negotiable here rather than a nicety: every line of `app.log` is untrusted
- * as far as this page is concerned. A log can contain an error message built from
- * a request path, a filename, or a database value, and any of those could carry
- * `<script>`. The page is served without authentication (it cannot check a session
- * — the database may be the thing that's broken), so escaping is the only thing
- * standing between a crafted log line and script execution on the app's own origin.
- */
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
+// Escaping is non-negotiable here rather than a nicety: every line of `app.log` is
+// untrusted as far as this page is concerned. A log can contain an error message
+// built from a request path, a filename, or a database value, and any of those could
+// carry `<script>`. The page is served without authentication (it cannot check a
+// session — the database may be the thing that's broken), so escaping is the only
+// thing standing between a crafted log line and script execution on the app's origin.
+import { escapeHtml } from "@/lib/shared/html";
 
 /** A timestamp a human reads, in the server's own timezone — which is the NAS's. */
 function formatTimestamp(when: Date): string {

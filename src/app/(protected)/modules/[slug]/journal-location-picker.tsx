@@ -18,10 +18,7 @@ import {
 } from "@/app/(protected)/admin/locations/manager/view";
 import { LocationPickerField, type PickedLocation } from "@/components/location-picker-field";
 import { JournalLocationLibraryPicker } from "./journal-location-library-picker";
-
-function formatCoords(latitude: number, longitude: number): string {
-  return `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
-}
+import { formatCoords } from "@/components/format";
 
 /**
  * Where a location comes from: searched/dropped on the map, or picked out of

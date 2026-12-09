@@ -21,6 +21,7 @@ import {
 import { centsToDollars, formatCents } from "@/lib/shared/money";
 import { deps } from "@/lib/wiring";
 import { parseFlags } from "./parse-flags";
+import { messageOf } from "./error-message";
 
 /** Same unit rules as the card: points bare, commodities in dollars, yields in percent. */
 function formatLevel(cents: number, unit: IndexUnit): string {
@@ -128,7 +129,7 @@ export async function marketIndexesCommand(args: string[]): Promise<void> {
       deps.quoteSummaryClient,
     );
   } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
+    console.error(messageOf(error));
     console.error(`Known symbols: ${MARKET_INDEX_SYMBOLS.join(", ")}`);
     process.exitCode = 1;
     return;

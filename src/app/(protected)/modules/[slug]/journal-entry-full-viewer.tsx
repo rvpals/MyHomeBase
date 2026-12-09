@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/button";
 import { EncryptionPrompt } from "@/components/encryption-prompt";
@@ -37,6 +36,7 @@ import { JournalDayExpenses } from "./journal-day-expenses";
 import { JournalPersonAges } from "./journal-person-ages";
 import { JournalEntryEditor } from "./journal-entry-editor";
 import { JournalPhotosCard } from "./journal-photos-card";
+import { LazyLocationMap } from "@/components/lazy-location-map";
 
 const JOURNAL_MODULE_PATH = "/modules/journal";
 
@@ -56,17 +56,7 @@ function taxonomyFilterHref(kind: "category" | "tag", name: string): string | un
 }
 
 // Leaflet touches `window`, so the map is client-only. Read-only here: no onPick.
-const LocationMap = dynamic(
-  () => import("@/components/location-map").then((module) => module.LocationMap),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="grid h-64 place-items-center rounded-md border border-line text-sm text-muted">
-        Loading map…
-      </div>
-    ),
-  },
-);
+const LocationMap = LazyLocationMap;
 
 /** Deep link to the same point on openstreetmap.org, for directions or a bigger view. */
 function openStreetMapUrl(location: EntryLocation): string {

@@ -1,3 +1,4 @@
+import { timeoutSignal } from "@/lib/settings/http-timeout";
 import type { GoogleOAuthClient, GoogleUserInfo } from "./ports";
 
 const AUTHORIZATION_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth";
@@ -22,7 +23,14 @@ interface UserInfoResponse {
 
 // The real client. The only file in this module that talks to Google.
 export class GoogleAuthClient implements GoogleOAuthClient {
-  constructor(private config: GoogleAuthClientConfig) {}
+  /**
+   * `timeoutMs` is the request timeout, read per call (`undefined` = none). Wired from
+   * the `http_request_timeout_seconds` application setting; no timeout when not given.
+   */
+  constructor(
+    private config: GoogleAuthClientConfig,
+    private readonly timeoutMs: () => number | undefined = () => undefined,
+  ) {}
 
   getAuthorizationUrl(state: string): string {
     const params = new URLSearchParams({
@@ -39,6 +47,7 @@ export class GoogleAuthClient implements GoogleOAuthClient {
 
   async exchangeCodeForUserInfo(code: string): Promise<GoogleUserInfo> {
     const tokenResponse = await fetch(TOKEN_ENDPOINT, {
+      signal: timeoutSignal(this.timeoutMs()),
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
@@ -55,6 +64,7 @@ export class GoogleAuthClient implements GoogleOAuthClient {
     const token = (await tokenResponse.json()) as TokenResponse;
 
     const userInfoResponse = await fetch(USERINFO_ENDPOINT, {
+      signal: timeoutSignal(this.timeoutMs()),
       headers: { Authorization: `Bearer ${token.access_token}` },
     });
     if (!userInfoResponse.ok) {

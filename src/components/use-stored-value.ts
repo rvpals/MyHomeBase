@@ -28,6 +28,14 @@ import { useCallback, useSyncExternalStore } from "react";
 
 const listeners = new Set<() => void>();
 
+/**
+ * Values this tab could not write to storage (blocked, full, private mode), held
+ * here so the choice still takes effect for the rest of the visit — it just isn't
+ * remembered. Without this, a blocked store would make every toggle built on this
+ * hook do nothing at all, where the effect-based copies it replaced still switched.
+ */
+const memoryFallback = new Map<string, string>();
+
 function subscribe(onChange: () => void): () => void {
   listeners.add(onChange);
   window.addEventListener("storage", onChange);
@@ -50,6 +58,8 @@ function subscribe(onChange: () => void): () => void {
  */
 export function useStoredValue(key: string): string | null {
   const getSnapshot = useCallback(() => {
+    const unsaved = memoryFallback.get(key);
+    if (unsaved !== undefined) return unsaved;
     try {
       return window.localStorage.getItem(key);
     } catch {
@@ -66,13 +76,15 @@ export function useStoredValue(key: string): string | null {
  * Writes `key` and tells this tab's subscribers.
  *
  * Swallows a storage failure on purpose — a full or blocked store means the
- * preference is not remembered, which is not worth breaking a click over.
+ * preference is not remembered, which is not worth breaking a click over. The
+ * value is kept in memory instead, so the click still takes effect this visit.
  */
 export function writeStoredValue(key: string, value: string): void {
   try {
     window.localStorage.setItem(key, value);
+    memoryFallback.delete(key);
   } catch {
-    // As above.
+    memoryFallback.set(key, value);
   }
   // `storage` does not fire in the tab that wrote, so this is the only thing
   // that updates the component that just called it.

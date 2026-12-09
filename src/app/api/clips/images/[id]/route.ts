@@ -4,6 +4,7 @@ import { SESSION_COOKIE_NAME, getCurrentUser } from "@/lib/auth";
 import { getModuleBySlug } from "@/lib/modules";
 import { userHasModuleAccess } from "@/lib/user";
 import { deps } from "@/lib/wiring";
+import { imageResponse } from "@/app/api/image-response";
 
 // Serves one image pasted into a clip. This is the ONLY place the image bytes are
 // read, which is what keeps them out of every clip list and out of the clip's own
@@ -35,17 +36,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const image = deps.clipsRepo.getClipImage(id);
   if (!image) return new NextResponse(null, { status: 404 });
 
-  return new NextResponse(new Uint8Array(image.data), {
-    headers: {
-      "Content-Type": image.mimeType,
-      // Private: it is behind a session and a module grant. Long max-age because a
-      // stored image is immutable — editing a clip adds a new row with a new id
-      // rather than rewriting these bytes, so a cached copy can never go stale.
-      "Cache-Control": "private, max-age=31536000, immutable",
-      // The upload allowlist refuses SVG (`@/lib/shared/image-upload`), so these are
-      // always raster. `nosniff` stops a mislabelled file being re-read as something
-      // that executes.
-      "X-Content-Type-Options": "nosniff",
-    },
-  });
+  // Long-lived because a stored image is immutable — editing a clip adds a new row
+  // with a new id rather than rewriting these bytes, so a cached copy can never go
+  // stale. The upload allowlist refuses SVG, so these are always raster.
+  return imageResponse(image.data, image.mimeType, { cache: "immutable" });
 }

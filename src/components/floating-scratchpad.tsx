@@ -12,7 +12,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/button";
 import { FloatingPuck, FloatingWindow } from "@/components/floating-window";
-import { useFloatingLayer } from "@/components/floating-layer";
+import { useFloatingSlot } from "@/components/floating-layer";
 import { SlotIcon } from "@/components/slot-icon";
 import { Tabs, type TabItem } from "@/components/tabs";
 import { getIconSlot } from "@/lib/icons";
@@ -258,7 +258,7 @@ export function FloatingScratchpad({
   initialCategoryId?: number;
   actions: ScratchpadActions;
 }) {
-  const layer = useFloatingLayer();
+  const floating = useFloatingSlot("scratchpad");
 
   const [activeCategoryId, setActiveCategoryId] = useState<number | undefined>(
     initialCategoryId,
@@ -682,13 +682,9 @@ export function FloatingScratchpad({
     content: panel,
   }));
 
-  if (!layer) return null;
+  if (!floating || floating.state === "closed") return null;
 
-  const floatingState = layer.states.scratchpad ?? "closed";
-  if (floatingState === "closed") return null;
-
-  if (floatingState === "minimized") {
-    const puck = layer.puckSlots.find((candidate) => candidate.id === "scratchpad");
+  if (floating.state === "minimized") {
     return (
       <FloatingPuck
         label={
@@ -696,13 +692,7 @@ export function FloatingScratchpad({
             ? `Scratchpad — ${activeCategory.name} (${notes.length})`
             : "Scratchpad"
         }
-        index={puck?.index ?? 0}
-        corner={puck?.corner ?? "bottom-right"}
-        // Where this reader dragged it, if they have. Absent leaves it corner-docked.
-        position={layer.positions.scratchpad}
-        onMove={(position) => layer.setPosition("scratchpad", position)}
-        onRestore={() => layer.restore("scratchpad")}
-        onClose={() => layer.close("scratchpad")}
+        {...floating.puckProps}
       >
         <PuckNotes categoryName={activeCategory?.name} count={notes.length} />
       </FloatingPuck>
@@ -718,11 +708,11 @@ export function FloatingScratchpad({
       // Both flush first, so minimizing or closing mid-sentence keeps the sentence.
       onClose={() => {
         void flush();
-        layer.close("scratchpad");
+        floating.windowProps.onClose();
       }}
       onMinimize={() => {
         void flush();
-        layer.minimize("scratchpad");
+        floating.windowProps.onMinimize();
       }}
       // Wider than the calculator's window and narrower than the cap: a list beside a
       // textarea needs the room, but `size="window"` is content-sized, so an explicit

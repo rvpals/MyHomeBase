@@ -13,10 +13,11 @@
 // caller inherit the wrong one in silence.
 
 import { useState, type ReactNode } from "react";
-import dynamic from "next/dynamic";
 import { Button } from "@/components/button";
 import type { GeoPlace } from "@/lib/geocoding";
 import type { LatLng } from "@/components/location-map";
+import { LazyLocationMap } from "@/components/lazy-location-map";
+import { formatCoords } from "@/components/format";
 
 /** What a place-search action returns — the shape both modules' actions share. */
 export interface PlaceSearchResult {
@@ -46,24 +47,10 @@ export interface PickedLocation {
 }
 
 // Leaflet touches `window`, so the map is loaded client-only.
-const LocationMap = dynamic(
-  () => import("@/components/location-map").then((module) => module.LocationMap),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="grid h-64 place-items-center rounded-md border border-line text-sm text-muted">
-        Loading map…
-      </div>
-    ),
-  },
-);
+const LocationMap = LazyLocationMap;
 
 const INPUT_CLASS =
   "w-full rounded-md border border-line bg-paper px-3 py-1.5 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass";
-
-function formatCoords(latitude: number, longitude: number): string {
-  return `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
-}
 
 // Controlled — the parent owns the value. Used by the admin location manager, the
 // journal's multi-location picker (for its "draft" point), the journal Preferences

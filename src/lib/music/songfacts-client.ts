@@ -1,6 +1,7 @@
 import { parseSongfacts, parseSongfactsSubject } from "./songfacts-parse";
 import { songfactsCandidates, type SongStory, type StoryQuery } from "./story";
 import type { StoryClient } from "./ports";
+import { timeoutSignal } from "@/lib/settings/http-timeout";
 
 // Songfacts identifies its pages by a slug, not a query, and publishes no API. The
 // same courtesy the lyrics client extends to LRCLIB applies here for stronger reasons:
@@ -24,6 +25,12 @@ const USER_AGENT = "MyHomeBase/0.1.0 (self-hosted personal music library)";
  * this. One lookup per track played.
  */
 export class SongfactsStoryClient implements StoryClient {
+  /**
+   * The request timeout in ms, read per call (`undefined` = none). Wired from the
+   * `http_request_timeout_seconds` application setting; no timeout when not given.
+   */
+  constructor(private readonly timeoutMs: () => number | undefined = () => undefined) {}
+
   async lookup(query: StoryQuery): Promise<SongStory> {
     const candidates = songfactsCandidates(query);
     if (candidates.length === 0) return notFound();
@@ -66,6 +73,7 @@ export class SongfactsStoryClient implements StoryClient {
   /** One page, or `undefined` for a 404 -- the normal result of a wrong slug guess. */
   private async get(url: string): Promise<string | undefined> {
     const response = await fetch(url, {
+      signal: timeoutSignal(this.timeoutMs()),
       headers: { "User-Agent": USER_AGENT, Accept: "text/html" },
       redirect: "follow",
     });

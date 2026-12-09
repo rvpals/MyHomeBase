@@ -16,6 +16,7 @@ import {
 import type { ImageUploadMimeType } from "@/lib/shared/image-upload";
 import { deps } from "@/lib/wiring";
 import { parseFlags } from "./parse-flags";
+import { messageOf } from "./error-message";
 
 /**
  * Journal prefill templates from the terminal — the same use-cases the Templates
@@ -168,7 +169,7 @@ function setField(flags: Record<string, string>): void {
     });
     console.log(`Saved "${saved.name}" (${saved.fields.length} field(s)).`);
   } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
+    console.error(messageOf(error));
     process.exitCode = 1;
   }
 }
@@ -241,7 +242,7 @@ function setIcon(name: string | undefined, file: string | undefined): void {
     setPrefillTemplateIcon(deps.journalRepo, template.id, { mimeType, base64Data });
     console.log(`Set the icon for "${template.name}" from ${file}.`);
   } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
+    console.error(messageOf(error));
     process.exitCode = 1;
   }
 }

@@ -23,7 +23,8 @@
 // nothing else in the app marks a list of people present. If a second caller
 // appears, that's the moment to promote it.
 
-import { memo, useCallback, useEffect, useState, useTransition } from "react";
+import { memo, useCallback, useState, useTransition } from "react";
+import { useStoredValue, writeStoredValue } from "@/components/use-stored-value";
 import { useRouter } from "next/navigation";
 import { AttendanceActionIcon } from "@/components/attendance-action-icon";
 import { Button } from "@/components/button";
@@ -282,27 +283,16 @@ export function RegisterPanel({
   const [loadedSession] = useState(sheet.session);
   // Which student's action picker is open, if any.
   const [pickerStudentId, setPickerStudentId] = useState<number>();
-  const [view, setView] = useState<RegisterView>("list");
+  // The device's remembered layout, read through the shared store: the server
+  // render (and the first client one) say "list", then the stored choice.
+  const storedView = useStoredValue(VIEW_STORAGE_KEY);
+  const view: RegisterView = storedView === "card" ? "card" : "list";
   const [message, setMessage] = useState<string>();
   const [error, setError] = useState<string>();
   const [isPending, startTransition] = useTransition();
 
-  // Read in an effect rather than in the initializer: touching localStorage
-  // during the first render makes the server and client markup disagree.
-  //
-  // Which is also why `set-state-in-effect` is disabled here instead of obeyed.
-  // The stored view is unknowable during render — `window` does not exist on the
-  // server — so the one extra render this costs is the price of correct hydration,
-  // not an accident. It runs once on mount and never re-fires.
-  useEffect(() => {
-    const stored = window.localStorage.getItem(VIEW_STORAGE_KEY);
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (stored === "list" || stored === "card") setView(stored);
-  }, []);
-
   function chooseView(next: RegisterView) {
-    setView(next);
-    window.localStorage.setItem(VIEW_STORAGE_KEY, next);
+    writeStoredValue(VIEW_STORAGE_KEY, next);
   }
 
   // `useCallback` with no dependencies, which the functional-updater form below

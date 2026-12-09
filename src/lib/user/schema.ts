@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { IMAGE_UPLOAD_MIME_TYPES } from "@/lib/shared/image-upload";
 
 export const userRoleSchema = z.enum(["admin", "user"]);
 
@@ -66,7 +67,8 @@ export const setGoogleEmailSchema = z.object({
 
 export type SetGoogleEmailInput = z.infer<typeof setGoogleEmailSchema>;
 
-export const ALLOWED_AVATAR_MIME_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"] as const;
+/** The avatar types: the app-wide raster upload set (PNG, JPEG, WebP, GIF). */
+export const ALLOWED_AVATAR_MIME_TYPES = IMAGE_UPLOAD_MIME_TYPES;
 export const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
 
 export const setAvatarSchema = z.object({

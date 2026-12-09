@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState, type ChangeEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { BulkConfirm } from "@/components/bulk-confirm";
 import { Button } from "@/components/button";
 import { CollapsibleCard } from "@/components/collapsible-card";
 import { DataGrid, type DataGridColumn } from "@/components/data-grid";
@@ -620,6 +621,13 @@ function GroupHeaderRow({
   );
 }
 
+/** A bulk sign change or delete on ticked transactions, waiting on its confirmation. */
+interface PendingBulkAction {
+  action: { kind: "sign"; mode: AmountSignMode } | { kind: "delete" };
+  rows: ExpenseTransaction[];
+  clearSelection: () => void;
+}
+
 export function ExpenseTransactionsView({
   transactions,
   accounts,
@@ -696,6 +704,8 @@ export function ExpenseTransactionsView({
     { rows: ExpenseTransaction[]; clearSelection: () => void } | undefined
   >(undefined);
   const [isBulkBusy, setIsBulkBusy] = useState(false);
+  // A bulk sign change or delete waiting on its confirmation dialog.
+  const [confirmBulk, setConfirmBulk] = useState<PendingBulkAction>();
   // Whether the day dialog is showing. Seeded from ?date= and then owned here,
   // so closing it is instant rather than a round trip — the URL is tidied in the
   // same handler, but the dialog does not wait for the navigation to finish.
@@ -761,16 +771,19 @@ export function ExpenseTransactionsView({
    * count reported back can be smaller — rows already on the wanted side don't
    * move.
    */
-  async function handleAmountSign(
+  function handleAmountSign(
     mode: AmountSignMode,
     rows: ExpenseTransaction[],
     clearSelection: () => void,
   ) {
-    const what =
-      mode === "flip"
-        ? `Flip the sign on ${rows.length} transaction(s)?`
-        : `Make ${rows.length} selected transaction(s) ${mode}? Rows already ${mode} are left as they are.`;
-    if (!window.confirm(what)) return;
+    setConfirmBulk({ action: { kind: "sign", mode }, rows, clearSelection });
+  }
+
+  async function runAmountSign(
+    mode: AmountSignMode,
+    rows: ExpenseTransaction[],
+    clearSelection: () => void,
+  ) {
     setIsBulkBusy(true);
     try {
       const result = await setTransactionAmountSignsAction(
@@ -793,8 +806,18 @@ export function ExpenseTransactionsView({
     }
   }
 
-  async function handleBulkDelete(rows: ExpenseTransaction[], clearSelection: () => void) {
-    if (!window.confirm(`Delete ${rows.length} transaction(s)? This can't be undone.`)) return;
+  function handleBulkDelete(rows: ExpenseTransaction[], clearSelection: () => void) {
+    setConfirmBulk({ action: { kind: "delete" }, rows, clearSelection });
+  }
+
+  /** Runs the confirmed bulk action, then closes its dialog either way. */
+  async function runConfirmedBulk({ action, rows, clearSelection }: PendingBulkAction) {
+    if (action.kind === "sign") await runAmountSign(action.mode, rows, clearSelection);
+    else await runBulkDelete(rows, clearSelection);
+    setConfirmBulk(undefined);
+  }
+
+  async function runBulkDelete(rows: ExpenseTransaction[], clearSelection: () => void) {
     setIsBulkBusy(true);
     try {
       const result = await deleteTransactionsAction(rows.map((row) => row.id));
@@ -1200,6 +1223,41 @@ export function ExpenseTransactionsView({
           // never resolves.
           error={dayExpenses === undefined ? `"${requestedDate}" is not a date.` : undefined}
           onClose={closeDayDialog}
+        />
+      )}
+
+      {/* Worth confirming even for `flip`, which undoes itself: amounts drive every
+          total as a net sum, so a mis-click moves a category by twice the amount. A
+          sign change is reversible, so `primary`; a delete is not. */}
+      {confirmBulk && (
+        <BulkConfirm
+          title={
+            confirmBulk.action.kind === "delete"
+              ? "Delete these transactions?"
+              : confirmBulk.action.mode === "flip"
+                ? "Flip the sign on these transactions?"
+                : `Make these transactions ${confirmBulk.action.mode}?`
+          }
+          description={
+            confirmBulk.action.kind === "delete"
+              ? "This can't be undone."
+              : confirmBulk.action.mode === "flip"
+                ? undefined
+                : `Rows already ${confirmBulk.action.mode} are left as they are.`
+          }
+          count={confirmBulk.rows.length}
+          noun={{ one: "transaction", many: "transactions" }}
+          confirmLabel={
+            confirmBulk.action.kind === "delete"
+              ? "Delete"
+              : confirmBulk.action.mode === "flip"
+                ? "Flip sign"
+                : `Make ${confirmBulk.action.mode}`
+          }
+          tone={confirmBulk.action.kind === "delete" ? "danger" : "primary"}
+          isBusy={isBulkBusy}
+          onCancel={() => setConfirmBulk(undefined)}
+          onConfirm={() => void runConfirmedBulk(confirmBulk)}
         />
       )}
     </div>

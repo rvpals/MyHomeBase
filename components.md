@@ -1212,7 +1212,12 @@ when the dialog needs fields rather than a yes/no.
 **Used by:** [`JournalEntriesGrid`](#journalentriesgrid), for all three of its selection
 actions — Delete (`danger`) and the Lock/Unlock pair (`primary`, sharing one piece of
 state that carries the target lock as a boolean) — which puts it on every journal screen
-that lists entries.
+that lists entries. Also, each replacing a `window.confirm` on a ticked selection:
+Admin → System Messages (Delete, with the locked rows as the caveat) and its Visits tab
+(Delete); Classroom → Rosters (Delete students, naming up to three as the caveat); Clips →
+Recycle bin (Delete forever); Expense → Transactions (Flip / force sign, `primary`, and
+Delete); Picture Gallery → Favorites (Remove from favorites, `primary`, only when two or
+more are ticked).
 
 **The count is the point.** A bulk action's real hazard isn't that the reader didn't mean
 to press the button, it's that they've lost track of what's ticked — so a dialog that only
@@ -2828,6 +2833,88 @@ The module and music texture controls are laid out differently and keep their ow
 
 ---
 
+## useStoredValue / writeStoredValue
+
+**A per-device choice kept in `localStorage`, read without a flash.** The hook form of
+"remember which view this reader picked": a list/card switch, a fold, a board size.
+
+- **Source:** [src/components/use-stored-value.ts](src/components/use-stored-value.ts)
+- **Import:** `import { useStoredValue, writeStoredValue } from "@/components/use-stored-value";`
+- **Client component:** yes (a hook)
+
+`useStoredValue(key)` returns the raw string at `key`, or `null`. It's `null` on the server
+and on the first client render, so hydration is safe; the caller maps `null` to its default.
+`writeStoredValue(key, value)` writes it and re-renders every reader in this tab. Readers in
+other tabs follow through the `storage` event.
+
+```tsx
+const view: RegisterView = useStoredValue(VIEW_STORAGE_KEY) === "card" ? "card" : "list";
+function chooseView(next: RegisterView) {
+  writeStoredValue(VIEW_STORAGE_KEY, next);
+}
+```
+
+**Use this rather than `useState` plus a mount effect that reads storage.** That older shape
+renders the default first and the stored value a frame later, and needs a lint suppression.
+**Keep the key and the stored strings exactly as they were** when converting one, or readers
+lose their saved choice.
+
+**Blocked or full storage:** the write is kept in memory for the visit, so the toggle still
+works; it just isn't remembered.
+
+**Not for:** a value written continuously (a scroll position re-renders every reader on each
+write), or merged JSON objects with their own parse and debounce (`DataGrid`'s view state,
+`ChartToolbar`, the chess preferences).
+
+**Used by:** the Classroom register's List/Card; Clips home and the Games arcade view modes;
+Admin → Location Manager's view, map and Venn basis; Code Library and Video Library view
+modes; the Journal phone calendar's fold; Pac-Man's board size; both ticker-viewer chart
+marks; and the app shell's section panel open/closed.
+
+---
+
+## SoundToggle
+
+**The games' "Sound on / Sound off" button.** One control across the arcade.
+
+- **Source:** [src/components/sound-toggle.tsx](src/components/sound-toggle.tsx)
+- **Import:** `import { SoundToggle } from "@/components/sound-toggle";`
+
+| Prop | Type | Notes |
+|------|------|-------|
+| `soundOn` | `boolean` | |
+| `onToggle` | `() => void` | The game flips its own state (and Chess also saves it). |
+| `disabled?` | `boolean` | |
+
+A small secondary `Button` with `ariaPressed` and a "Mute/Unmute sound effects" tooltip. The
+sound state itself stays in each game, unpersisted except in Chess.
+
+**Used by:** 2048, Arrows, Battleship, Blackjack, Bridge, Chess, Mahjong Match, Minesweeper,
+Pac-Man, Pictionary, Sudoku and Tetris. Mahjong keeps its own icon-only 🔊/🔇 button.
+
+---
+
+## GameOverPanel
+
+**The end-of-game box under a board:** the outcome, one summary line, "Play again".
+
+- **Source:** [src/components/game-over-panel.tsx](src/components/game-over-panel.tsx)
+- **Import:** `import { GameOverPanel } from "@/components/game-over-panel";`
+
+| Prop | Type | Notes |
+|------|------|-------|
+| `title` | `ReactNode` | "Game over", "Solved", "Victory". |
+| `children` | `ReactNode` | The summary line, inline content. |
+| `note?` | `ReactNode` | A smaller line under it (Battleship: whether the score saved). |
+| `onPlayAgain` | `() => void` | |
+
+**A plain bordered box, not a `Modal`.** The games already sit inside the arcade's Modal, and
+two nested Modals fight over Escape and focus.
+
+**Used by:** Minesweeper, Sudoku, Tetris, Battleship and Blackjack.
+
+---
+
 ## ModuleCarousel
 
 **The home screen's module picker.** On `full` (desktop) it's a **wrapping grid** of every
@@ -4172,9 +4259,12 @@ this — don't hand-roll a second header/select/sample table.
 **Used by:** the Expense statement importer
 [expense-import-view.tsx](src/app/(protected)/modules/[slug]/expense-import-view.tsx) and the
 Investments importer
-[stock-import-view.tsx](src/app/(protected)/modules/[slug]/stock-import-view.tsx). The field
+[stock-import-view.tsx](src/app/(protected)/modules/[slug]/stock-import-view.tsx), and the
+Journal importer
+[journal-import-view.tsx](src/app/(protected)/modules/[slug]/journal-import-view.tsx), which puts
+its date-format box and split-on picker in `renderFieldOptions`. The field
 lists come from the lib (`EXPENSE_IMPORT_FIELDS`, `POSITION_IMPORT_FIELDS`,
-`TRANSACTION_IMPORT_FIELDS`, `PERFORMANCE_IMPORT_FIELDS`), not from the view.
+`TRANSACTION_IMPORT_FIELDS`, `PERFORMANCE_IMPORT_FIELDS`, `JOURNAL_IMPORT_FIELDS`), not from the view.
 
 **Notes:** it holds **no** mapping or exclusion state — a mapping is domain data that gets
 saved, so the caller owns `mapping`/`excludedRowIndexes` and applies every change. Cells and
@@ -6381,7 +6471,10 @@ the app's brass pin. Used by the Journal's location field, entry screen and Loca
 overview, and by [`PhotoMapDialog`](#photomapdialog).
 
 - **Source:** [src/components/location-map.tsx](src/components/location-map.tsx)
-- **Import:** `const LocationMap = dynamic(() => import("@/components/location-map").then((m) => m.LocationMap), { ssr: false });`
+- **Import:** `import { LazyLocationMap } from "@/components/lazy-location-map";` — the client-only
+  `dynamic()` wrapper every screen used to repeat (Leaflet touches `window` at import).
+  `LazyLocationMapTall` is the same map with an h-80 loading placeholder, for the photo map
+  dialog. Don't write a fresh `dynamic(() => import("@/components/location-map"))`.
 - **Client component:** yes
 
 | Prop | Type | Notes |

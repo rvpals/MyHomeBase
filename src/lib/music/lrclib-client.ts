@@ -1,5 +1,6 @@
 import { isDurationMatch, shouldSendDuration, type LyricsQuery } from "./lyrics";
 import type { LyricsClient, LyricsLookupResult } from "./ports";
+import { timeoutSignal } from "@/lib/settings/http-timeout";
 
 const LRCLIB_BASE = "https://lrclib.net/api";
 
@@ -38,6 +39,12 @@ interface LrclibTrack {
  * against the audio element, which is not built.
  */
 export class LrclibLyricsClient implements LyricsClient {
+  /**
+   * The request timeout in ms, read per call (`undefined` = none). Wired from the
+   * `http_request_timeout_seconds` application setting; no timeout when not given.
+   */
+  constructor(private readonly timeoutMs: () => number | undefined = () => undefined) {}
+
   async lookup(query: LyricsQuery): Promise<LyricsLookupResult> {
     // Step 1: the exact lookup.
     const exact = await this.get(query, false);
@@ -64,6 +71,7 @@ export class LrclibLyricsClient implements LyricsClient {
     }
 
     const response = await fetch(`${LRCLIB_BASE}/get?${params.toString()}`, {
+      signal: timeoutSignal(this.timeoutMs()),
       headers: { "User-Agent": USER_AGENT },
     });
 
@@ -83,7 +91,7 @@ export class LrclibLyricsClient implements LyricsClient {
     const term = [query.artist, query.title].filter((part) => part !== "").join(" ");
     const response = await fetch(
       `${LRCLIB_BASE}/search?q=${encodeURIComponent(term)}`,
-      { headers: { "User-Agent": USER_AGENT } },
+      { signal: timeoutSignal(this.timeoutMs()), headers: { "User-Agent": USER_AGENT } },
     );
 
     if (!response.ok) {

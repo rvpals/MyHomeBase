@@ -916,7 +916,7 @@ function RecipeEditor({
               <input
                 ref={fileInput}
                 type="file"
-                accept="image/png,image/jpeg,image/webp,image/gif"
+                accept={IMAGE_UPLOAD_MIME_TYPES.join(",")}
                 className="hidden"
                 onChange={(event) => {
                   const file = event.target.files?.[0];
@@ -1165,7 +1165,7 @@ function RecipeViewer({
               <input
                 ref={pictureInput}
                 type="file"
-                accept="image/png,image/jpeg,image/webp,image/gif"
+                accept={IMAGE_UPLOAD_MIME_TYPES.join(",")}
                 className="hidden"
                 onChange={(event) => {
                   const file = event.target.files?.[0];

@@ -26,6 +26,7 @@ import {
   type MusicExtension,
 } from "@/lib/music";
 import { deps } from "@/lib/wiring";
+import { messageOf } from "./error-message";
 
 const MUSIC_LIBRARY_SLUG = "music-library";
 
@@ -139,7 +140,7 @@ export async function scanMusicCommand(args: string[]): Promise<void> {
     if (summary.status === "failed") process.exitCode = 1;
   } catch (error) {
     clearInterval(timer);
-    console.error(`\nScan failed: ${error instanceof Error ? error.message : String(error)}`);
+    console.error(`\nScan failed: ${messageOf(error)}`);
     process.exitCode = 1;
   }
 }

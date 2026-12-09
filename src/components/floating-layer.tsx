@@ -126,6 +126,53 @@ export function useFloatingLayer(): FloatingLayerValue | undefined {
   return useContext(FloatingLayerContext);
 }
 
+/** One floating component's wiring: its state, and the props its puck and window take. */
+export interface FloatingSlot {
+  state: FloatingState;
+  /** Spread onto `<FloatingPuck>` when `state` is `"minimized"`. */
+  puckProps: {
+    index: number;
+    corner: PuckCorner;
+    position: PuckPosition | undefined;
+    onMove: (position: PuckPosition) => void;
+    onRestore: () => void;
+    onClose: () => void;
+  };
+  /** Spread onto `<FloatingWindow>` when `state` is `"open"`. */
+  windowProps: { onClose: () => void; onMinimize: () => void };
+}
+
+/**
+ * The layer's wiring for one floating component — what the clock, calculator and
+ * scratchpad each built by hand. `undefined` outside the provider, per
+ * `useFloatingLayer`'s contract: render nothing then rather than crash.
+ */
+export function useFloatingSlot(id: FloatingId): FloatingSlot | undefined {
+  const layer = useFloatingLayer();
+  if (!layer) return undefined;
+
+  const puck = layer.puckSlots.find((candidate) => candidate.id === id);
+  return {
+    state: layer.states[id] ?? "closed",
+    puckProps: {
+      // `?? 0` is unreachable while `resolvePuckSlots` derives its list from the same
+      // states, but a puck at index 0 is a better failure than one that doesn't render.
+      index: puck?.index ?? 0,
+      // The reader's docked corner, defaulting when the slot is somehow missing.
+      corner: puck?.corner ?? "bottom-right",
+      // Where this reader dragged it, if they have. Absent leaves it corner-docked.
+      position: layer.positions[id],
+      onMove: (position) => layer.setPosition(id, position),
+      onRestore: () => layer.restore(id),
+      onClose: () => layer.close(id),
+    },
+    windowProps: {
+      onClose: () => layer.close(id),
+      onMinimize: () => layer.minimize(id),
+    },
+  };
+}
+
 export function FloatingLayerProvider({
   children,
   enabled,

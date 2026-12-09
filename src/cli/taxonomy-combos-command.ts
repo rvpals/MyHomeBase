@@ -23,6 +23,7 @@ import {
 } from "@/lib/taxonomy-combo-store";
 import { mimeTypeForFile } from "./journal-templates";
 import { parseFlags } from "./parse-flags";
+import { messageOf } from "./error-message";
 
 /**
  * The taxonomy-combo subcommands, once, for every module whose combos live in
@@ -88,7 +89,7 @@ export async function runTaxonomyCombosCommand(
         );
     }
   } catch (error) {
-    fail(error instanceof Error ? error.message : String(error));
+    fail(messageOf(error));
   }
 }
 

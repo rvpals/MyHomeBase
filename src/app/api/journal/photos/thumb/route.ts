@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { imageResponse } from "@/app/api/image-response";
 import { routeModuleAccess } from "@/app/api/route-access";
 import {
   photoRelativePathSchema,
@@ -43,9 +44,7 @@ export async function GET(request: Request) {
   );
   if (thumbnail === undefined) return new NextResponse(null, { status: 404 });
 
-  return new NextResponse(new Uint8Array(thumbnail.data), {
-    // Private and an hour, matching the full-size route: behind a session, and a
-    // photo's content does not change in practice.
-    headers: { "Content-Type": thumbnail.mimeType, "Cache-Control": "private, max-age=3600" },
-  });
+  // Private and an hour, matching the full-size route: behind a session, and a
+  // photo's content does not change in practice.
+  return imageResponse(thumbnail.data, thumbnail.mimeType, { cache: "hour" });
 }

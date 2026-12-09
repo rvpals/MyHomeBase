@@ -14,6 +14,7 @@ import {
 } from "@/lib/csv-file-browser";
 import { deps } from "@/lib/wiring";
 import { parseFlags } from "./parse-flags";
+import { messageOf } from "./error-message";
 
 /**
  * The Tools module's CSV File Browser, from the terminal — the same use-cases
@@ -87,7 +88,7 @@ export async function browseCsvCommand(args: string[]): Promise<void> {
 
     await runRead(fileId, flags.offset);
   } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
+    console.error(messageOf(error));
     process.exitCode = 1;
   }
 }

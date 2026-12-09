@@ -902,7 +902,7 @@ function DataGridFull<T>({
         size="sm"
         variant={selectMode ? "primary" : "secondary"}
         onClick={() => setSelectMode((on) => !on)}
-        aria-pressed={selectMode}
+        ariaPressed={selectMode}
       >
         Select
       </Button>

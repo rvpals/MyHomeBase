@@ -14,7 +14,7 @@
 // raises `onClick` rather than deciding anything.
 
 import { type ReactNode } from "react";
-import { formatCoords } from "@/app/(protected)/admin/locations/filter-chip";
+import { formatCoords } from "@/components/format";
 import type { SavedLocation } from "@/lib/sys-locations";
 
 /**

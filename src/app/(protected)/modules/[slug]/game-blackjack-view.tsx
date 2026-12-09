@@ -29,6 +29,8 @@ import {
   type HandResult,
 } from "@/lib/games";
 import { saveScoreAction } from "./games-actions";
+import { GameOverPanel } from "@/components/game-over-panel";
+import { SoundToggle } from "@/components/sound-toggle";
 
 // The Blackjack table. A client component that owns only presentation state — nothing
 // here decides what a hand is worth or what a bet pays. Every rule comes from
@@ -402,15 +404,7 @@ export function GameBlackjackView({ bestScore }: { bestScore: number }) {
           <Button onClick={newRun} variant="secondary" size="sm">
             New run
           </Button>
-          <Button
-            onClick={() => setSoundOn((value) => !value)}
-            variant="secondary"
-            size="sm"
-            aria-pressed={soundOn}
-            title={soundOn ? "Mute sound effects" : "Unmute sound effects"}
-          >
-            {soundOn ? "Sound on" : "Sound off"}
-          </Button>
+          <SoundToggle soundOn={soundOn} onToggle={() => setSoundOn((on) => !on)} />
         </div>
       </div>
 
@@ -559,30 +553,22 @@ export function GameBlackjackView({ bestScore }: { bestScore: number }) {
         Escape would close the whole game instead of this panel. modules.md records this.
       */}
       {finished && state && (
-        <div className="mx-auto max-w-sm rounded-xl border border-line bg-paper-raised p-4 text-center">
-          <h3 className="font-display text-base text-ink">
-            {state.outcome === "cashed-out" ? "Cashed out" : "Out of chips"}
-          </h3>
-          <p className="mt-1 text-sm text-muted">
-            {state.outcome === "cashed-out" ? (
-              <>
-                Banked {state.chips.toLocaleString()} chips over{" "}
-                {state.handsPlayed.toLocaleString()}{" "}
-                {state.handsPlayed === 1 ? "hand" : "hands"} — {scoreBlackjack(state).toLocaleString()}{" "}
-                pts.
-              </>
-            ) : (
-              <>
-                Broke after {state.handsPlayed.toLocaleString()}{" "}
-                {state.handsPlayed === 1 ? "hand" : "hands"}, having peaked at{" "}
-                {state.peakChips.toLocaleString()}. A run that goes broke scores nothing.
-              </>
-            )}
-          </p>
-          <Button onClick={newRun} size="sm" className="mt-3">
-            Play again
-          </Button>
-        </div>
+        <GameOverPanel title={state.outcome === "cashed-out" ? "Cashed out" : "Out of chips"} onPlayAgain={newRun}>
+          {state.outcome === "cashed-out" ? (
+            <>
+              Banked {state.chips.toLocaleString()} chips over{" "}
+              {state.handsPlayed.toLocaleString()}{" "}
+              {state.handsPlayed === 1 ? "hand" : "hands"} — {scoreBlackjack(state).toLocaleString()}{" "}
+              pts.
+            </>
+          ) : (
+            <>
+              Broke after {state.handsPlayed.toLocaleString()}{" "}
+              {state.handsPlayed === 1 ? "hand" : "hands"}, having peaked at{" "}
+              {state.peakChips.toLocaleString()}. A run that goes broke scores nothing.
+            </>
+          )}
+        </GameOverPanel>
       )}
 
       <p className="text-center text-xs text-muted max-lg:hidden">

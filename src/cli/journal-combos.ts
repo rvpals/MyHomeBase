@@ -21,6 +21,7 @@ import {
 import { deps } from "@/lib/wiring";
 import { mimeTypeForFile } from "./journal-templates";
 import { parseFlags } from "./parse-flags";
+import { messageOf } from "./error-message";
 
 /**
  * Journal taxonomy combos from the terminal — the same use-cases the Meta Data
@@ -132,7 +133,7 @@ function setGroup(flags: Record<string, string>): void {
     });
     console.log(`Saved the group "${saved.name}".`);
   } catch (error) {
-    fail(error instanceof Error ? error.message : String(error));
+    fail(messageOf(error));
   }
 }
 
@@ -159,7 +160,7 @@ function setGroupIcon(name: string | undefined, file: string | undefined): void 
     setTaxonomyComboGroupIcon(deps.journalRepo, group.id, { mimeType, base64Data });
     console.log(`Set the icon for "${group.name}" from ${file}.`);
   } catch (error) {
-    fail(error instanceof Error ? error.message : String(error));
+    fail(messageOf(error));
   }
 }
 
@@ -279,7 +280,7 @@ function setCombo(flags: Record<string, string>): void {
     console.log(`Saved "${saved.name}".`);
     console.log(`  ${describeTaxonomyCombo(saved)}`);
   } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
+    console.error(messageOf(error));
     process.exitCode = 1;
   }
 }

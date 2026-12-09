@@ -9,7 +9,7 @@
 
 import { ClockFace } from "@/components/clock-face";
 import { FloatingPuck, FloatingWindow } from "@/components/floating-window";
-import { useFloatingLayer } from "@/components/floating-layer";
+import { useFloatingSlot } from "@/components/floating-layer";
 import { SlotIcon } from "@/components/slot-icon";
 import { handAngles, hourMarkAngles, type ClockFaceOptions, type ClockReading } from "@/lib/clock";
 import { getIconSlot } from "@/lib/icons";
@@ -117,45 +117,22 @@ export function FloatingClock({
    */
   weather?: ReactNode;
 }) {
-  const layer = useFloatingLayer();
-  // `undefined` outside the provider, per `useFloatingLayer`'s contract. Nothing to
-  // draw in that case rather than a crash.
-  if (!layer) return null;
-
-  const state = layer.states.clock ?? "closed";
-  if (state === "closed") return null;
+  // `undefined` outside the provider. Nothing to draw in that case rather than a crash.
+  const floating = useFloatingSlot("clock");
+  if (!floating || floating.state === "closed") return null;
 
   const slot = CLOCK_SLOT ? <SlotIcon slot={CLOCK_SLOT} className="h-4 w-4" /> : undefined;
-  const puck = layer.puckSlots.find((candidate) => candidate.id === "clock");
 
-  if (state === "minimized") {
+  if (floating.state === "minimized") {
     return (
-      <FloatingPuck
-        label="Floating Clock"
-        // `?? 0` is unreachable while `resolvePuckSlots` derives its list from the same
-        // states this branch read, but a puck rendering at index 0 is a better failure
-        // than one that doesn't render.
-        index={puck?.index ?? 0}
-        // The reader's docked corner, defaulting when the slot is somehow missing.
-        corner={puck?.corner ?? "bottom-right"}
-        // Where this reader dragged it, if they have. Absent leaves it corner-docked.
-        position={layer.positions.clock}
-        onMove={(position) => layer.setPosition("clock", position)}
-        onRestore={() => layer.restore("clock")}
-        onClose={() => layer.close("clock")}
-      >
+      <FloatingPuck label="Floating Clock" {...floating.puckProps}>
         <PuckClock />
       </FloatingPuck>
     );
   }
 
   return (
-    <FloatingWindow
-      title="Clock"
-      titleIcon={slot}
-      onClose={() => layer.close("clock")}
-      onMinimize={() => layer.minimize("clock")}
-    >
+    <FloatingWindow title="Clock" titleIcon={slot} {...floating.windowProps}>
       {/* `size="sm"` — the window is smaller than the home card's column, so the face
           steps down with it. */}
       <ClockFace reading={reading} options={options} weather={weather} size="sm" />

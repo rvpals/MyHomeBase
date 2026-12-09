@@ -27,6 +27,8 @@ import {
   type MahjongMatchState,
 } from "@/lib/games";
 import { saveScoreAction } from "./games-actions";
+import { SoundToggle } from "@/components/sound-toggle";
+import { formatClock } from "@/components/format";
 
 // The Mahjong Match board. A client component that owns only presentation state — the
 // hint highlight, the clock and the sound toggle. Every rule comes from @/lib/games
@@ -84,12 +86,6 @@ const HALF_STEP = { x: 24, y: 32 };
 
 /** How far each layer is drawn up and left, in pixels — the stack's parallax. */
 const LAYER_OFFSET = 4;
-
-/** `m:ss`, so a nine-minute clear does not read as 540. */
-function formatClock(seconds: number): string {
-  const minutes = Math.floor(seconds / 60);
-  return `${minutes}:${String(seconds % 60).padStart(2, "0")}`;
-}
 
 /**
  * Mahjong Match's cue vocabulary, over the arcade's shared beeper.
@@ -407,9 +403,7 @@ export function GameMahjongMatchView({ bestScore }: { bestScore: number }) {
         >
           Shuffle{state && state.shuffles > 0 ? ` (${state.shuffles})` : ""}
         </Button>
-        <Button onClick={() => setSoundOn((on) => !on)} variant="secondary">
-          {soundOn ? "Sound on" : "Sound off"}
-        </Button>
+        <SoundToggle soundOn={soundOn} onToggle={() => setSoundOn((on) => !on)} />
       </div>
 
       {/* Status. A dead board is a nudge, not an ending — shuffles are unlimited. */}

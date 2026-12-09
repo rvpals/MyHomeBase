@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { BulkConfirm } from "@/components/bulk-confirm";
 import { Button } from "@/components/button";
 import { DataGrid, type DataGridColumn } from "@/components/data-grid";
 // Imported from the leaf module, not the `@/lib/messages` barrel: that barrel
@@ -15,6 +16,7 @@ import {
   pruneMessagesAction,
   setMessagesLockedAction,
 } from "./messages-actions";
+import { parseUtcStamp } from "@/lib/shared/utc-display";
 
 /**
  * The purge windows the button offers.
@@ -36,6 +38,16 @@ const PURGE_WINDOWS: { days: number; label: string }[] = [
   { days: 365, label: "Older than a year" },
 ];
 
+/** A bulk delete waiting on its confirmation dialog. */
+interface PendingDelete {
+  rows: SystemMessage[];
+  /** How many of `rows` are locked, so kept. */
+  lockedCount: number;
+  /** How many will actually go. */
+  deletable: number;
+  clearSelection: () => void;
+}
+
 /** Local to this screen, like Security's and About's. Not worth a shared component. */
 function StatTile({ label, value }: { label: string; value: number }) {
   return (
@@ -56,8 +68,8 @@ function StatTile({ label, value }: { label: string; value: number }) {
  * component-scoped detail of a different screen.
  */
 function formatWhen(value: string): string {
-  const parsed = new Date(`${value.replace(" ", "T")}Z`);
-  if (Number.isNaN(parsed.getTime())) return value;
+  const parsed = parseUtcStamp(value);
+  if (!parsed) return value;
   return parsed.toLocaleString(undefined, {
     year: "numeric",
     month: "short",
@@ -96,6 +108,7 @@ export function MessagesTab({ messages }: MessagesTabProps) {
   const [isLocking, setIsLocking] = useState(false);
   const [isPurging, setIsPurging] = useState(false);
   const [purgeDays, setPurgeDays] = useState(30);
+  const [confirmDelete, setConfirmDelete] = useState<PendingDelete>();
 
   const unreadCount = messages.filter((message) => !message.readAt).length;
   const lockedCount = messages.filter((message) => message.isLocked).length;
@@ -121,28 +134,21 @@ export function MessagesTab({ messages }: MessagesTabProps) {
       return;
     }
 
-    const lockedNote =
-      locked.length > 0
-        ? `
+    setConfirmDelete({ rows, lockedCount: locked.length, deletable, clearSelection });
+  }
 
-${plural(locked.length)} in the selection ${
-            locked.length === 1 ? "is" : "are"
-          } locked and will be kept.`
-        : "";
-    if (!window.confirm(`Delete ${plural(deletable)}? This cannot be undone.${lockedNote}`)) {
-      return;
-    }
-
+  async function runDelete(pending: PendingDelete) {
     setIsDeleting(true);
     try {
-      const result = await deleteMessagesAction(rows.map((row) => row.id));
+      const result = await deleteMessagesAction(pending.rows.map((row) => row.id));
       if (!result.ok) window.alert(result.error);
       else {
-        clearSelection();
+        pending.clearSelection();
         router.refresh();
       }
     } finally {
       setIsDeleting(false);
+      setConfirmDelete(undefined);
     }
   }
 
@@ -380,6 +386,28 @@ ${plural(locked.length)} in the selection ${
           recordViewTitle={(row) => row.title}
         />
       </div>
+
+      {confirmDelete && (
+        <BulkConfirm
+          title={`Delete ${plural(confirmDelete.deletable)}?`}
+          description="This cannot be undone."
+          count={confirmDelete.rows.length}
+          noun={{ one: "message", many: "messages" }}
+          caveat={
+            confirmDelete.lockedCount > 0 ? (
+              <>
+                {plural(confirmDelete.lockedCount)} in the selection{" "}
+                {confirmDelete.lockedCount === 1 ? "is" : "are"}{" "}
+                <span className="text-ink">locked</span> and will be kept.
+              </>
+            ) : undefined
+          }
+          confirmLabel="Delete"
+          isBusy={isDeleting}
+          onCancel={() => setConfirmDelete(undefined)}
+          onConfirm={() => void runDelete(confirmDelete)}
+        />
+      )}
     </div>
   );
 }

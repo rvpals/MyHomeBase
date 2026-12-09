@@ -19,6 +19,9 @@ import {
   type MinesweeperState,
 } from "@/lib/games";
 import { saveScoreAction } from "./games-actions";
+import { GameOverPanel } from "@/components/game-over-panel";
+import { SoundToggle } from "@/components/sound-toggle";
+import { formatClock } from "@/components/format";
 
 // The Minesweeper board. A client component that owns only presentation state — the
 // flag-mode toggle, the long-press timer and the clock. Every rule comes from
@@ -33,12 +36,6 @@ const GAME_KEY = "minesweeper";
 
 /** How long a touch must be held to count as a flag rather than a reveal. */
 const LONG_PRESS_MS = 400;
-
-/** `m:ss`, so a nine-minute clear does not read as 540. */
-function formatClock(seconds: number): string {
-  const minutes = Math.floor(seconds / 60);
-  return `${minutes}:${String(seconds % 60).padStart(2, "0")}`;
-}
 
 /**
  * The colour of each number, by mine count.
@@ -420,7 +417,7 @@ export function GameMinesweeperView({ bestScore }: { bestScore: number }) {
           onClick={() => setFlagMode((value) => !value)}
           variant={flagMode ? "primary" : "secondary"}
           size="sm"
-          aria-pressed={flagMode}
+          ariaPressed={flagMode}
           disabled={finished}
         >
           Flag mode
@@ -431,15 +428,7 @@ export function GameMinesweeperView({ bestScore }: { bestScore: number }) {
         {/* Beside the other controls rather than up with the difficulty group, which is
             a one-of-three choice this doesn't belong to. Not `disabled` on a finished
             board — muting the win or loss sting is a reasonable thing to want. */}
-        <Button
-          onClick={() => setSoundOn((value) => !value)}
-          variant="secondary"
-          size="sm"
-          aria-pressed={soundOn}
-          title={soundOn ? "Mute sound effects" : "Unmute sound effects"}
-        >
-          {soundOn ? "Sound on" : "Sound off"}
-        </Button>
+        <SoundToggle soundOn={soundOn} onToggle={() => setSoundOn((on) => !on)} />
       </div>
 
       <div aria-live="polite" className="min-h-6 text-center text-sm">
@@ -456,28 +445,20 @@ export function GameMinesweeperView({ bestScore }: { bestScore: number }) {
         records this.
       */}
       {finished && (
-        <div className="mx-auto max-w-sm rounded-xl border border-line bg-paper-raised p-4 text-center">
-          <h3 className="font-display text-base text-ink">
-            {cleared ? "Cleared" : "Hit a mine"}
-          </h3>
-          <p className="mt-1 text-sm text-muted">
-            {cleared ? (
-              <>
-                {setup.label} board in {formatClock(state.elapsedSeconds)} —{" "}
-                {liveScore.toLocaleString()} pts.
-              </>
-            ) : (
-              <>
-                {state.revealed.toLocaleString()} of{" "}
-                {(state.cols * state.rows - state.mines).toLocaleString()} safe squares
-                uncovered. A lost board scores nothing.
-              </>
-            )}
-          </p>
-          <Button onClick={() => newGame(state.difficulty)} size="sm" className="mt-3">
-            Play again
-          </Button>
-        </div>
+        <GameOverPanel title={cleared ? "Cleared" : "Hit a mine"} onPlayAgain={() => newGame(state.difficulty)}>
+          {cleared ? (
+            <>
+              {setup.label} board in {formatClock(state.elapsedSeconds)} —{" "}
+              {liveScore.toLocaleString()} pts.
+            </>
+          ) : (
+            <>
+              {state.revealed.toLocaleString()} of{" "}
+              {(state.cols * state.rows - state.mines).toLocaleString()} safe squares
+              uncovered. A lost board scores nothing.
+            </>
+          )}
+        </GameOverPanel>
       )}
 
       <p className="text-center text-xs text-muted max-lg:hidden">

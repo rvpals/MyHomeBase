@@ -41,6 +41,7 @@ import {
   type QueueDependencies,
 } from "@/lib/music";
 import { deps } from "@/lib/wiring";
+import { messageOf } from "./error-message";
 
 /** Math.random injected here, not defaulted in the library -- same as the web adapter. */
 function queueDeps(): QueueDependencies {
@@ -121,7 +122,7 @@ export async function playQueueCommand(args: string[]): Promise<void> {
 
     print(getPlayQueue(dependencies));
   } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
+    console.error(messageOf(error));
     process.exitCode = 1;
   }
 }

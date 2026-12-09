@@ -20,6 +20,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { notifyError } from "@/components/toast-notify";
 import { Button } from "@/components/button";
+import { BulkConfirm } from "@/components/bulk-confirm";
 import { DataGrid, type DataGridColumn } from "@/components/data-grid";
 import { BusyOverlay } from "@/components/busy-overlay";
 import { CullControls } from "@/components/cull-controls";
@@ -134,6 +135,11 @@ export function FavPhotosList({
   const [error, setError] = useState<string | undefined>(undefined);
   const [notice, setNotice] = useState<string | undefined>(undefined);
   const [isBulkBusy, setIsBulkBusy] = useState(false);
+  // A multi-photo remove waiting on its confirmation dialog.
+  const [confirmRemove, setConfirmRemove] = useState<{
+    relativePaths: string[];
+    onDone?: () => void;
+  }>();
 
   // Culling the kept photographs.
   //
@@ -194,21 +200,10 @@ export function FavPhotosList({
    * Only the bulk case confirms: a single row's button is one undo-able mistake, while
    * "remove 40 photos" is not something to do on a mis-tap.
    */
-  const handleRemove = useCallback(
+  const removeNow = useCallback(
     async (relativePaths: string[], onDone?: () => void) => {
-      if (relativePaths.length === 0) return;
       setError(undefined);
       setNotice(undefined);
-
-      if (
-        relativePaths.length > 1 &&
-        !window.confirm(
-          `Remove ${relativePaths.length} photos from your favorites? The pictures themselves are not deleted.`,
-        )
-      ) {
-        return;
-      }
-
       setIsBulkBusy(true);
       try {
         const result = await removeFavPhotosAction(relativePaths);
@@ -235,6 +230,18 @@ export function FavPhotosList({
       }
     },
     [refresh],
+  );
+
+  const handleRemove = useCallback(
+    async (relativePaths: string[], onDone?: () => void) => {
+      if (relativePaths.length === 0) return;
+      if (relativePaths.length > 1) {
+        setConfirmRemove({ relativePaths, onDone });
+        return;
+      }
+      await removeNow(relativePaths, onDone);
+    },
+    [removeNow],
   );
 
   /**
@@ -569,6 +576,24 @@ duplicate of ${fileNameOf(verdict.duplicateOf)}`))
         message={`Culled ${cullRun.progressDone} of ${cullRun.progressTotal} photographs…`}
         detail="Every photograph is opened and measured. Nothing is moved, deleted or unstarred."
       />
+
+      {/* Removing favourites deletes no picture, so `primary`, not `danger`. */}
+      {confirmRemove && (
+        <BulkConfirm
+          title="Remove these photos from your favorites?"
+          description="The pictures themselves are not deleted."
+          count={confirmRemove.relativePaths.length}
+          noun={{ one: "photo", many: "photos" }}
+          confirmLabel="Remove from favorites"
+          tone="primary"
+          isBusy={isBulkBusy}
+          onCancel={() => setConfirmRemove(undefined)}
+          onConfirm={async () => {
+            await removeNow(confirmRemove.relativePaths, confirmRemove.onDone);
+            setConfirmRemove(undefined);
+          }}
+        />
+      )}
     </div>
   );
 }

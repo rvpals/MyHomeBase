@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { BulkConfirm } from "@/components/bulk-confirm";
 import { Button } from "@/components/button";
 import { CollapsibleCard } from "@/components/collapsible-card";
 import { DataGrid, type DataGridColumn } from "@/components/data-grid";
@@ -30,6 +31,12 @@ import {
   markVisitsReviewedAction,
   unblockIpAddressAction,
 } from "./security-actions";
+
+/** Ticked visits waiting on the delete confirmation. */
+interface PendingVisitDelete {
+  rows: SiteVisit[];
+  clearSelection: () => void;
+}
 
 export interface VisitsTabProps {
   weeks: VisitWeekGroup[];
@@ -146,6 +153,8 @@ export function VisitsTab({
   // only — the address itself is validated by the lib schema on the way through.
   const [newBlockAddress, setNewBlockAddress] = useState("");
   const [newBlockLabel, setNewBlockLabel] = useState("");
+  // A bulk delete waiting on its confirmation dialog.
+  const [confirmDelete, setConfirmDelete] = useState<PendingVisitDelete>();
 
   /** Every mutation here refreshes rather than patching local state — one source of truth. */
   async function run(work: () => Promise<{ ok: boolean; error?: string }>) {
@@ -159,20 +168,17 @@ export function VisitsTab({
     }
   }
 
-  async function handleDelete(rows: SiteVisit[], clearSelection: () => void) {
-    if (
-      !window.confirm(
-        `Delete ${rows.length} visit${rows.length === 1 ? "" : "s"}? This cannot be undone.`,
-      )
-    ) {
-      return;
-    }
+  function handleDelete(rows: SiteVisit[], clearSelection: () => void) {
+    setConfirmDelete({ rows, clearSelection });
+  }
 
+  async function runDelete({ rows, clearSelection }: PendingVisitDelete) {
     await run(async () => {
       const result = await deleteSiteVisitsAction(rows.map((row) => row.id));
       if (result.ok) clearSelection();
       return result;
     });
+    setConfirmDelete(undefined);
   }
 
   async function handleAllow(rows: SiteVisit[], clearSelection: () => void) {
@@ -577,6 +583,19 @@ export function VisitsTab({
             </CollapsibleCard>
           ))}
         </div>
+      )}
+
+      {confirmDelete && (
+        <BulkConfirm
+          title={`Delete ${confirmDelete.rows.length === 1 ? "this visit" : "these visits"}?`}
+          description="This cannot be undone."
+          count={confirmDelete.rows.length}
+          noun={{ one: "visit", many: "visits" }}
+          confirmLabel="Delete"
+          isBusy={isBusy}
+          onCancel={() => setConfirmDelete(undefined)}
+          onConfirm={() => void runDelete(confirmDelete)}
+        />
       )}
     </div>
   );

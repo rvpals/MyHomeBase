@@ -34,6 +34,7 @@ import type { Viewport } from "@/lib/viewport";
 import { WeatherLocationField } from "./location-field";
 import type { ActionResult } from "./actions";
 import { PAGE_CONTAINER } from "../page-container";
+import { IMAGE_UPLOAD_MIME_TYPES } from "@/lib/shared/image-upload";
 
 /**
  * The writes this screen makes, injected rather than imported.
@@ -137,7 +138,7 @@ function AvatarSection({ user, actions }: { user: User; actions: AccountViewActi
             ref={fileInputRef}
             type="file"
             name="avatar"
-            accept="image/png,image/jpeg,image/webp,image/gif"
+            accept={IMAGE_UPLOAD_MIME_TYPES.join(",")}
             className="sr-only"
             onChange={(event) => setFileName(event.target.files?.[0]?.name)}
           />

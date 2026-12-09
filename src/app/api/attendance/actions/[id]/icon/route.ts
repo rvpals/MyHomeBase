@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getStudentActionIcon } from "@/lib/attendance";
 import { SESSION_COOKIE_NAME, getCurrentUser } from "@/lib/auth";
 import { deps } from "@/lib/wiring";
+import { imageResponse } from "@/app/api/image-response";
 
 // Serves a student action's uploaded icon. This is the only place the icon bytes
 // are read, which is what keeps them out of every action picker and register.
@@ -19,12 +20,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const icon = getStudentActionIcon(deps.attendanceRepo, actionId);
   if (!icon) return new NextResponse(null, { status: 404 });
 
-  return new NextResponse(new Uint8Array(icon.data), {
-    headers: {
-      "Content-Type": icon.mimeType,
-      // Private: it's behind a session. Short max-age so a replaced icon shows up
-      // quickly; callers also add a ?v= cache-buster from updatedAt.
-      "Cache-Control": "private, max-age=300",
-    },
-  });
+  // Private: it's behind a session. Short max-age so a replaced icon shows up
+  // quickly; callers also add a ?v= cache-buster from updatedAt.
+  return imageResponse(icon.data, icon.mimeType, { cache: "short" });
 }

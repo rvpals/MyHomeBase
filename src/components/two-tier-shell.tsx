@@ -22,7 +22,8 @@
 // side.
 
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
+import { useStoredValue, writeStoredValue } from "@/components/use-stored-value";
 import { ModuleMenu, UserMenu, type NavLink } from "./nav-menus";
 import { AppHeader, type Breadcrumb } from "./app-header";
 import { ModuleRail } from "./module-rail";
@@ -153,18 +154,12 @@ export function TwoTierShell({
   // this reads `useIsCompact()` rather than a `lg:` media query.
   const desktopNavStyle = useDesktopNavStyle();
   const isHorizontal = desktopNavStyle === "horizontal" && !isCompact;
-  const [panelOpen, setPanelOpen] = useState(true);
-
-  useEffect(() => {
-    // Syncing from an external system (localStorage) on mount, not reacting to
-    // React state.
-    /* eslint-disable-next-line react-hooks/set-state-in-effect */
-    setPanelOpen(window.localStorage.getItem(PANEL_KEY) !== "closed");
-  }, []);
-
-  useEffect(() => {
-    window.localStorage.setItem(PANEL_KEY, panelOpen ? "open" : "closed");
-  }, [panelOpen]);
+  // Open unless this device last closed it. The server (no storage) and the first
+  // client render say open, as before.
+  const panelOpen = useStoredValue(PANEL_KEY) !== "closed";
+  function setPanelOpen(open: boolean) {
+    writeStoredValue(PANEL_KEY, open ? "open" : "closed");
+  }
 
   // Mirrored onto <html> so globals.css can pad `.app-main` for whichever tiers
   // are showing. `.app-main` belongs to a server layout that cannot see this

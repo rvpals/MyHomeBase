@@ -12,8 +12,9 @@
 // whichever shape the person following it prefers. `design.md` keeps genuinely
 // shareable state in search params; this is the other kind.
 
-import { useSyncExternalStore, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { MasonryBoard } from "@/components/masonry-board";
+import { useStoredValue, writeStoredValue } from "@/components/use-stored-value";
 import { ViewModeSwitch } from "@/components/view-mode-switch";
 import { dealIntoColumns } from "@/lib/code-library";
 
@@ -47,58 +48,13 @@ export interface CodeLibraryBand {
   cards: CodeLibraryCard[];
 }
 
-/**
- * `localStorage` as an external store, read through `useSyncExternalStore`.
- *
- * The obvious shape — `useState("list")` plus an effect that reads storage after
- * mount — is what `react-hooks/set-state-in-effect` refuses, and rightly: it
- * renders once with the wrong value and again with the right one. This is the
- * API React provides for exactly this problem. `getServerSnapshot` is what makes
- * it safe during SSR, where there is no `window` at all.
- *
- * Listeners are module-level because a same-tab write fires no `storage` event —
- * that event is for *other* tabs. Subscribing to both means the switch also
- * follows along if this library is open in a second window.
- */
-const listeners = new Set<() => void>();
-
-function subscribe(onChange: () => void): () => void {
-  listeners.add(onChange);
-  window.addEventListener("storage", onChange);
-  return () => {
-    listeners.delete(onChange);
-    window.removeEventListener("storage", onChange);
-  };
-}
-
-function readMode(): CodeLibraryViewMode {
-  try {
-    return window.localStorage.getItem(VIEW_MODE_KEY) === "board" ? "board" : "list";
-  } catch {
-    // Private mode, blocked site data, a browser that throws on access. The
-    // preference simply does not persist — never a reason to fail to draw.
-    return "list";
-  }
-}
-
-/** The server has no storage, so everyone starts on the list there. */
-function serverMode(): CodeLibraryViewMode {
-  return "list";
-}
-
 export function CodeLibraryViewMode({ bands }: { bands: CodeLibraryBand[] }) {
-  const mode = useSyncExternalStore(subscribe, readMode, serverMode);
+  // The shared localStorage store: the server (no storage) starts everyone on the
+  // list, and the switch follows along in a second window too.
+  const mode: CodeLibraryViewMode = useStoredValue(VIEW_MODE_KEY) === "board" ? "board" : "list";
 
   function choose(next: CodeLibraryViewMode) {
-    try {
-      window.localStorage.setItem(VIEW_MODE_KEY, next);
-    } catch {
-      // As above — the choice just will not survive a reload.
-    }
-    // `storage` does not fire in the tab that wrote, so this tab is told
-    // directly. Without it the switch would not move until something else
-    // re-rendered.
-    for (const listener of listeners) listener();
+    writeStoredValue(VIEW_MODE_KEY, next);
   }
 
   return (

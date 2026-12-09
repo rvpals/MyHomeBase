@@ -34,35 +34,16 @@ import {
   type LocationTaxonomyKind,
   type SavedLocation,
 } from "@/lib/sys-locations";
-
-/** Node radius in graph units, before zoom. Grows a little with degree. */
-const BASE_RADIUS = 6;
-const MAX_RADIUS = 16;
-
-/** Zoom limits. Past these the picture is either a smear or one dot. */
-const MIN_ZOOM = 0.2;
-const MAX_ZOOM = 4;
-
-/**
- * Below this much kinetic energy the layout has settled and the loop stops.
- *
- * Stopping matters: a force simulation that keeps running redraws an identical
- * picture sixty times a second forever, which on a laptop is a fan spinning up
- * for nothing.
- */
-const REST_ENERGY = 0.05;
-
-/**
- * Frames to run before giving up on settling.
- *
- * A dense graph can jitter below the rest threshold without ever crossing it;
- * this stops the loop anyway, because a layout still twitching after ten seconds
- * is not going to improve.
- */
-const MAX_FRAMES = 600;
-
-/** How far the pointer may move between down and up and still count as a click. */
-const CLICK_SLOP = 4;
+import {
+  BASE_RADIUS,
+  CLICK_SLOP,
+  MAX_FRAMES,
+  MAX_RADIUS,
+  MAX_ZOOM,
+  MIN_ZOOM,
+  REST_ENERGY,
+  useThemeColors,
+} from "@/components/graph-canvas-theme";
 
 export interface LocationGraphViewProps<P extends SavedLocation = SavedLocation> {
   /** The places to graph. */
@@ -93,58 +74,6 @@ function displayName(place: SavedLocation): string {
  */
 function radiusOf(node: { degree: number }): number {
   return Math.min(BASE_RADIUS + node.degree * 0.8, MAX_RADIUS);
-}
-
-/**
- * The theme's colours, resolved to values canvas can use.
- *
- * Canvas takes no CSS classes, so the tokens have to be read off `:root` at
- * runtime. Re-read whenever the theme changes rather than once per mount: this
- * app swaps themes live, and a cached brass would leave the graph drawn in the
- * previous theme's accent until something else forced a remount.
- */
-function useThemeColors(): {
-  brass: string;
-  brassDark: string;
-  ink: string;
-  line: string;
-  paper: string;
-} {
-  const read = useCallback(() => {
-    if (typeof window === "undefined") {
-      return { brass: "#b9975b", brassDark: "#8a6f3e", ink: "#e8e3d8", line: "#3a3a3a", paper: "#1a1a1a" };
-    }
-    const styles = getComputedStyle(document.documentElement);
-    const token = (name: string, fallback: string) =>
-      styles.getPropertyValue(name).trim() || fallback;
-    return {
-      brass: token("--brass", "#b9975b"),
-      brassDark: token("--brass-dark", "#8a6f3e"),
-      ink: token("--ink", "#e8e3d8"),
-      line: token("--line", "#3a3a3a"),
-      paper: token("--paper", "#1a1a1a"),
-    };
-  }, []);
-
-  const [colors, setColors] = useState(read);
-
-  useEffect(() => {
-    // The theme is swapped by setting attributes on <html>, so that is what we
-    // watch. Cheaper and more reliable than polling the computed style.
-    const observer = new MutationObserver(() => setColors(read()));
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["data-theme", "class", "style"],
-    });
-     
-    // style is unknowable during render (no `window` on the server), so the
-    // first real read has to happen after mount.
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- computed theme colours are browser-only and absent on the server; this is the first read, and the observer above handles every later one.
-    setColors(read());
-    return () => observer.disconnect();
-  }, [read]);
-
-  return colors;
 }
 
 export function LocationGraphView<P extends SavedLocation>({

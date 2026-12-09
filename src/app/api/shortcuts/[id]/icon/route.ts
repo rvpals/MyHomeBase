@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { SESSION_COOKIE_NAME, getCurrentUser } from "@/lib/auth";
 import { deps } from "@/lib/wiring";
+import { imageResponse } from "@/app/api/image-response";
 
 // Serves a shortcut's uploaded icon. This is the only place those bytes are
 // read, which is what keeps them out of every home-screen render — every other
@@ -36,14 +37,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const icon = deps.userShortcutsRepo.getIcon(currentUser.id, id);
   if (!icon) return new NextResponse(null, { status: 404 });
 
-  return new NextResponse(new Uint8Array(icon.data), {
-    headers: {
-      "Content-Type": icon.mimeType,
-      // Private: it's behind a session, and here it is behind a *person* — a
-      // shared cache must never hand one reader's icon to another. Short
-      // max-age so a replaced picture shows up quickly; the caller also adds a
-      // ?v= cache-buster from updatedAt, which the icon writes bump.
-      "Cache-Control": "private, max-age=300",
-    },
-  });
+  // Private: it's behind a session, and here it is behind a *person* — a
+  // shared cache must never hand one reader's icon to another. Short
+  // max-age so a replaced picture shows up quickly; the caller also adds a
+  // ?v= cache-buster from updatedAt, which the icon writes bump.
+  return imageResponse(icon.data, icon.mimeType, { cache: "short" });
 }

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { routeModuleAccess } from "@/app/api/route-access";
 import { photoRelativePathSchema } from "@/lib/journal-photos";
 import { photoStore } from "@/app/(protected)/modules/[slug]/journal-photo-root";
+import { imageResponse } from "@/app/api/image-response";
 
 // Serves one photo's bytes from the archive to the journal entry's picture card.
 //
@@ -29,12 +30,7 @@ export async function GET(request: Request) {
   // which are "no such photo" to the viewer.
   if (photo === undefined) return new NextResponse(null, { status: 404 });
 
-  return new NextResponse(new Uint8Array(photo.data), {
-    headers: {
-      "Content-Type": photo.mimeType,
-      // Private: these bytes sit behind a session. Long max-age because a photo's
-      // content never changes — a replaced file gets a different name in practice.
-      "Cache-Control": "private, max-age=3600",
-    },
-  });
+  // Private: these bytes sit behind a session. Long max-age because a photo's
+  // content never changes — a replaced file gets a different name in practice.
+  return imageResponse(photo.data, photo.mimeType, { cache: "hour" });
 }

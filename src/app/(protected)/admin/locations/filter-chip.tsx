@@ -9,11 +9,6 @@
 // its dedup dialog and its whole action surface into the entry form's bundle
 // for the sake of a chip and a number format.
 
-/** `40.48268, -74.43705` -- five decimals is ~1m, past what any pin here means. */
-export function formatCoords(latitude: number, longitude: number): string {
-  return `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
-}
-
 /**
  * A toggleable filter chip.
  *

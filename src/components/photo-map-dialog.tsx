@@ -10,20 +10,10 @@
 // through `next/dynamic` with `ssr: false` because Leaflet touches `window` at module
 // scope; that is a rule of the component, not a choice here.
 
-import dynamic from "next/dynamic";
 import { Modal } from "@/components/modal";
+import { LazyLocationMapTall } from "@/components/lazy-location-map";
 
-const LocationMap = dynamic(
-  () => import("@/components/location-map").then((module) => module.LocationMap),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="grid h-80 place-items-center rounded-md border border-line text-sm text-muted">
-        Loading map…
-      </div>
-    ),
-  },
-);
+const LocationMap = LazyLocationMapTall;
 
 export interface PhotoMapDialogProps {
   /** Decimal degrees, as `readAllExifTags` derived them from the GPS block. */

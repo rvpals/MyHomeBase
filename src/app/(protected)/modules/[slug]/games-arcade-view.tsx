@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useStoredValue, writeStoredValue } from "@/components/use-stored-value";
 import { Button } from "@/components/button";
 import { Modal } from "@/components/modal";
 import { SlotIcon } from "@/components/slot-icon";
@@ -93,30 +94,13 @@ export function GamesArcadeView({
   const [isRulesOpen, setIsRulesOpen] = useState(false);
   const open = games.find((entry) => entry.game.key === openKey);
 
-  // Cards is the default, and the stored choice is read AFTER mount: `localStorage`
-  // does not exist on the server, so reading it in the initial state would hydrate
-  // differently. Same pattern as Clips' List/Board switch.
-  const [viewMode, setViewMode] = useState<ArcadeViewMode>("cards");
-
-  useEffect(() => {
-    try {
-      const stored = window.localStorage.getItem(VIEW_MODE_KEY);
-      if (stored === "cards" || stored === "list") {
-        // eslint-disable-next-line react-hooks/set-state-in-effect -- see above.
-        setViewMode(stored);
-      }
-    } catch {
-      // Storage blocked: the choice just doesn't persist.
-    }
-  }, []);
+  // Cards is the default; the device's stored choice replaces it once known (the
+  // server has no storage). Same as Clips' List/Board switch.
+  const storedViewMode = useStoredValue(VIEW_MODE_KEY);
+  const viewMode: ArcadeViewMode = storedViewMode === "list" ? "list" : "cards";
 
   function chooseViewMode(mode: ArcadeViewMode) {
-    setViewMode(mode);
-    try {
-      window.localStorage.setItem(VIEW_MODE_KEY, mode);
-    } catch {
-      // As above.
-    }
+    writeStoredValue(VIEW_MODE_KEY, mode);
   }
 
   /*

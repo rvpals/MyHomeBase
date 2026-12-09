@@ -26,7 +26,7 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import { Comments } from "@/components/comments";
-import { computeRowBands } from "@/lib/shared/table";
+import { computeRowBands, matchesSearch, sortRows } from "@/lib/shared/table";
 import { SelectModeHelp } from "@/components/data-grid-select-help";
 // Types only: `data-grid` imports this file in turn, and `import type` is erased, so
 // the cycle never reaches runtime. Keep it that way — see `data-grid-select-help`.
@@ -89,21 +89,15 @@ const PAGE_STEP = 50;
 const DEFAULT_STRIPE_CLASS = "bg-[color-mix(in_srgb,var(--paper-raised)_94%,var(--ink))]";
 
 /**
- * Lower-cased text of a row's searchable cells, for the search box: each column's
- * sortable `value` plus any extra `searchValue` text it offers, matching what the
- * wide grid searches so a phone and a desktop find the same rows.
+ * A row's searchable cells, for the search box: each column's sortable `value` plus
+ * any extra `searchValue` text it offers. Matched with the wide grid's own
+ * `matchesSearch`, so a phone and a desktop find the same rows: every typed word must
+ * appear, in any cell.
  */
-function searchableText<T>(row: T, columns: DataGridColumn<T>[]): string {
+function searchableValues<T>(row: T, columns: DataGridColumn<T>[]): CellValue[] {
   return columns
     .flatMap((column) => [column.value?.(row), column.searchValue?.(row)])
-    .filter((value): value is CellValue => value != null)
-    .join(" ")
-    .toLowerCase();
-}
-
-function compareValues(a: CellValue, b: CellValue): number {
-  if (typeof a === "number" && typeof b === "number") return a - b;
-  return String(a ?? "").localeCompare(String(b ?? ""));
+    .filter((value): value is CellValue => value != null);
 }
 
 export function DataGridCompact<T>({
@@ -139,17 +133,17 @@ export function DataGridCompact<T>({
   const showSearch = showToolbar && enableSearch;
 
   const visible = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    const filtered = needle
-      ? rows.filter((row) => searchableText(row, columns).includes(needle))
-      : rows;
+    const filtered =
+      query.trim() === ""
+        ? rows
+        : rows.filter((row) => matchesSearch(searchableValues(row, columns), query));
 
     if (!sortKey) return filtered;
     const column = columns.find((candidate) => candidate.key === sortKey);
     if (!column?.value) return filtered;
-    // Copied before sorting: `rows` is the caller's array and must not be
-    // reordered underneath them.
-    return [...filtered].sort((a, b) => compareValues(column.value!(a), column.value!(b)));
+    // The wide grid's sort: numeric-aware text ("Item 9" before "Item 10"), empty cells
+    // last. `sortRows` copies, so the caller's array is never reordered.
+    return sortRows(filtered, column.value, "asc");
   }, [rows, columns, query, sortKey]);
 
   // Selection is always a subset of what the search currently shows, so the count in

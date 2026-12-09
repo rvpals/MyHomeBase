@@ -4,6 +4,7 @@ import { SESSION_COOKIE_NAME, getCurrentUser } from "@/lib/auth";
 import { getOverrideImage } from "@/lib/icons";
 import { DEFAULT_ICON_SET_ID, getSetting } from "@/lib/settings";
 import { deps } from "@/lib/wiring";
+import { imageResponse } from "@/app/api/image-response";
 
 // Serves the raster bytes of a slot icon override. This is the only place those bytes
 // are read — `listForSet` deliberately leaves the BLOB behind, so overriding an icon
@@ -27,15 +28,6 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slo
   const icon = getOverrideImage(deps.iconOverridesRepo, slot, setId);
   if (!icon) return new NextResponse(null, { status: 404 });
 
-  return new NextResponse(new Uint8Array(icon.data), {
-    headers: {
-      "Content-Type": icon.mimeType,
-      // Private: it's behind a session. Immutable-ish caching is safe because callers
-      // append a ?v= built from `updated_at`, so a replaced icon arrives on a new URL.
-      "Cache-Control": "private, max-age=300",
-      // The upload allowlist excludes SVG for this column, but a mislabelled raster
-      // must not be re-sniffed as one.
-      "X-Content-Type-Options": "nosniff",
-    },
-  });
+  // Callers append a ?v= built from `updated_at`, so a replaced icon arrives on a new URL.
+  return imageResponse(icon.data, icon.mimeType, { cache: "short" });
 }

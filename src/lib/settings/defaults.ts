@@ -54,6 +54,12 @@ import { DEFAULT_BORDER_WIDTHS, borderWidthsToValue } from "./border-widths";
 import { DEFAULT_SCRIPT_FONT, SCRIPT_FONT_SETTING_KEYS } from "./script-fonts";
 import { DEFAULT_CHROME_STYLE } from "./chrome-style";
 import { DEFAULT_ICON_SET_ID } from "./icon-sets";
+import {
+  DEFAULT_HTTP_TIMEOUT_SECONDS,
+  HTTP_TIMEOUT_DESCRIPTION,
+  HTTP_TIMEOUT_SETTING_KEY,
+  httpTimeoutValue,
+} from "./http-timeout";
 import { DEFAULT_COLOR_THEME_ID } from "./themes";
 import type { Setting } from "./types";
 
@@ -63,7 +69,8 @@ import type { Setting } from "./types";
 // migrations/0067_seed_home_widgets_setting.sql, and
 // migrations/0121_seed_chrome_style_setting.sql, and
 // migrations/0122_seed_border_widths_setting.sql, and
-// migrations/0188_seed_control_center_config.sql.
+// migrations/0188_seed_control_center_config.sql, and
+// migrations/0204_seed_http_request_timeout.sql.
 // "Reset to Default" restores the table to exactly this list — keep both in sync.
 export const DEFAULT_APP_SETTINGS: Setting[] = [
   {
@@ -288,6 +295,13 @@ export const DEFAULT_APP_SETTINGS: Setting[] = [
     key: VR_VIDEO_ROOT_SETTING_KEY,
     value: "",
     description: VR_VIDEO_ROOT_DESCRIPTION,
+  },
+  {
+    // The outside-service request timeout — see migrations/0204. 0 = no timeout, which
+    // is how those clients behaved before the setting existed.
+    key: HTTP_TIMEOUT_SETTING_KEY,
+    value: httpTimeoutValue(DEFAULT_HTTP_TIMEOUT_SECONDS),
+    description: HTTP_TIMEOUT_DESCRIPTION,
   },
   {
     // Blank means "nothing to show" — see migrations/0041.

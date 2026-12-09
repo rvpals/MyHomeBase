@@ -27,7 +27,24 @@ H1 stage 2 and H2 stages B/C are not being pursued.
 | M14 | `gainToneClass` + `M/stock-format.ts` | **Written**: 12 tone copies (each keeps its zero rule), and the two Tax Lots views' five formatters | — |
 | M16 | `requireModulePage` + `firstParam` | **Written**: the four module pages, and 40 first-element reads in the two page files | — |
 | M19 | `chart-chrome.ts` | **Written**: line, XY and candle charts. Bar and pie left (different frame) | — |
-| M1, M8, M9, M11–M13, M15, M17, M18, L1–L9 | | Not started | |
+| M11 | Reuse `BulkConfirm` | **Written**: the 7 `window.confirm`s on a ticked selection (System Messages, Visits, Rosters, Clips bin, Expense sign + delete, Gallery favorites). Single-item confirms and "Empty the bin" left | — |
+| M12 | Reuse `messageOf` in the CLI | **Written**: 20 places in 14 command files | — |
+| M17 | Outside-service request timeout | **Written, built differently from proposed**: no `fetchWithTimeout` wrapper (9 clients already use `AbortSignal.timeout`). Instead a configurable `http_request_timeout_seconds` setting (migration 0204, Application configuration), **default 0 = no timeout**, read per request by the 6 clients that had none. `icon-fetch` moved onto `AbortSignal.timeout` | — |
+| M18 | `DataGridCompact` uses the shared sort/search | **Written**: fixes B6 | — |
+| M1 | `imageResponse` (`src/app/api/image-response.ts`) | **Written**: 20 image routes plus the 3 old helpers as wrappers; 17 of those routes gain `nosniff`. Downloads, attachments, receipts and the zip left | — |
+| M8 | `SoundToggle` + new `GameOverPanel` | **Written**: 12 games' sound buttons and 5 game-over panels. The doc was wrong that `GameOverPanel` existed; it was created. Mahjong's emoji toggle left. Fixes **B1** in full, including Minesweeper flag mode, Sudoku notes mode and `DataGrid`'s Select toggle | — |
+| M9 | `NumberField` blur commit | **Closed, no change**: the premise was wrong, `NumberField` already commits on blur. Moving the bare inputs onto it would add steppers and silent clamping | — |
+| M13 | Reuse `useStoredValue` | **Written**: 13 keys in 10 files. The hook gained an in-memory fallback so a toggle still works when storage is blocked. Left: chess prefs, chart toolbar, `DataGrid`, nav-tree scroll, the Journal jump-date format (already read synchronously on a client-only sheet) | — |
+| M15 | Reuse `parseUtcStamp` | **Written**: the 3 `formatWhen` copies and the 2 `parseStampMs` copies (one now imports the other) | — |
+| L1 | `useFloatingSlot` | **Written**: clock, calculator, scratchpad (the scratchpad still flushes before close/minimize) | — |
+| L2 | `SectionIcon` + `groupSectionRuns` (`section-nav-shared.tsx`) | **Written, smaller than proposed**: `NavTree` and `SectionStrip`. The dropdowns left; since H7 they're ~3 lines on `useDismissable` | — |
+| L3 | `formatCoords`, `formatClock` (`src/components/format.ts`) | **Written**: 3 + 3 copies; two shared components no longer import from an admin screen. `plural` left (3 one-word copies); CLI `formatClock` differs | — |
+| L4 | `LazyLocationMap` / `LazyLocationMapTall` | **Written**: 4 screens, placeholders kept at their heights | — |
+| L5 | `IMAGE_UPLOAD_MIME_TYPES` | **Written**: account and recipes `accept`s; `ALLOWED_AVATAR_MIME_TYPES` is an alias | — |
+| L6 | Journal import uses `CsvMappingTable` | **Written**: fixes duplicate CSV headers colliding; takes the registry table's look | — |
+| L7 | `lib/shared/range.ts` | **Written**: moved with its test; `music/range.ts` re-exports, Video imports shared | — |
+| L8 | `lib/shared/html.ts` `escapeHtml` | **Written**: journal reports (re-exported) and the startup-failure page | — |
+| L9 | `graph-canvas-theme.ts` | **Written, smaller than proposed**: `useThemeColors` + 7 constants. The two `GraphList`s differ in markup and wording and are left | — |
 | B1, B3–B15 | | Not started. B2 is fixed by H5 | |
 
 **Gates, last full run 2026-12-08** (working tree = all of the above, plus Min's

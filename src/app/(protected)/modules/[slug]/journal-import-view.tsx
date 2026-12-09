@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/button";
+import { CSV_MAPPING_OPTION_INPUT_CLASS, CsvMappingTable } from "@/components/csv-mapping-table";
 import { FileDropzone } from "@/components/file-dropzone";
 import { Modal } from "@/components/modal";
 import type {
@@ -31,8 +32,6 @@ import { readFileAsText } from "@/components/read-file";
 // Shared form-input styling from design.md.
 const INPUT_CLASS =
   "rounded-md border border-line bg-paper px-3 py-1.5 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass";
-const SMALL_INPUT_CLASS =
-  "w-full rounded-md border border-line bg-paper px-2 py-1 text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass";
 
 const DELIMITER_CHOICES = [
   { value: ",", label: "Comma" },
@@ -278,84 +277,48 @@ export function JournalImportView({
             </label>
           )}
 
-          <div className="overflow-x-auto rounded-md border border-line">
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-line bg-paper-raised">
-                  {preview.headers.map((header) => (
-                    <th key={header} className="px-3 py-2 font-medium text-muted">
-                      {header}
-                    </th>
-                  ))}
-                </tr>
-                <tr className="border-b border-line">
-                  {preview.headers.map((header, index) => (
-                    <th key={header} className="px-3 py-2 align-top">
-                      <select
-                        value={mapping[String(index)] ?? ""}
-                        onChange={(event) => updateMapping(index, event.target.value)}
-                        className={SMALL_INPUT_CLASS}
-                      >
-                        <option value="">Ignore</option>
-                        {JOURNAL_IMPORT_FIELDS.map((field) => (
-                          <option key={field.value} value={field.value}>
-                            {field.label}
-                          </option>
-                        ))}
-                      </select>
-                    </th>
-                  ))}
-                </tr>
-                <tr className="border-b border-line">
-                  {preview.headers.map((header, index) => {
-                    const field = mapping[String(index)];
-                    const options = fieldOptions[String(index)] ?? {};
-                    return (
-                      <th key={header} className="px-3 py-2 align-top font-normal">
-                        {field === "date" && (
-                          <input
-                            value={options.dateFormat ?? ""}
-                            onChange={(event) => updateOption(index, { dateFormat: event.target.value })}
-                            placeholder="Date format, e.g. M/D/YY"
-                            className={SMALL_INPUT_CLASS}
-                          />
-                        )}
-                        {field && LIST_FIELDS.has(field) && (
-                          <select
-                            // No `?? ","` fallback: the value must be the one
-                            // the import will actually use, so an unset option
-                            // shows the placeholder rather than quietly
-                            // claiming "Comma" was chosen.
-                            value={options.delimiter ?? ""}
-                            onChange={(event) => updateOption(index, { delimiter: event.target.value })}
-                            className={SMALL_INPUT_CLASS}
-                          >
-                            <option value="">Split on: choose…</option>
-                            {DELIMITER_CHOICES.map((choice) => (
-                              <option key={choice.label} value={choice.value}>
-                                Split on: {choice.label}
-                              </option>
-                            ))}
-                          </select>
-                        )}
-                      </th>
-                    );
-                  })}
-                </tr>
-              </thead>
-              <tbody>
-                {preview.sampleRows.map((row, rowIndex) => (
-                  <tr key={rowIndex} className="border-b border-line last:border-b-0 align-top">
-                    {preview.headers.map((_, cellIndex) => (
-                      <td key={cellIndex} className="max-w-xs truncate px-3 py-2 text-ink" title={row[cellIndex] ?? ""}>
-                        {row[cellIndex] ?? ""}
-                      </td>
+          {/* The registry table, keyed by column position — two columns with the same
+              header no longer collide, as they did when this was keyed by header text. */}
+          <CsvMappingTable
+            headers={preview.headers}
+            sampleRows={preview.sampleRows}
+            fields={JOURNAL_IMPORT_FIELDS}
+            mapping={mapping}
+            onMappingChange={updateMapping}
+            renderFieldOptions={(index, field) => {
+              const options = fieldOptions[String(index)] ?? {};
+              if (field === "date") {
+                return (
+                  <input
+                    value={options.dateFormat ?? ""}
+                    onChange={(event) => updateOption(index, { dateFormat: event.target.value })}
+                    placeholder="Date format, e.g. M/D/YY"
+                    className={CSV_MAPPING_OPTION_INPUT_CLASS}
+                  />
+                );
+              }
+              if (LIST_FIELDS.has(field)) {
+                return (
+                  <select
+                    // No `?? ","` fallback: the value must be the one the import will
+                    // actually use, so an unset option shows the placeholder rather
+                    // than quietly claiming "Comma" was chosen.
+                    value={options.delimiter ?? ""}
+                    onChange={(event) => updateOption(index, { delimiter: event.target.value })}
+                    className={CSV_MAPPING_OPTION_INPUT_CLASS}
+                  >
+                    <option value="">Split on: choose…</option>
+                    {DELIMITER_CHOICES.map((choice) => (
+                      <option key={choice.label} value={choice.value}>
+                        Split on: {choice.label}
+                      </option>
                     ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                  </select>
+                );
+              }
+              return null;
+            }}
+          />
 
           <div className="flex flex-wrap items-end gap-2">
             <label className="block text-sm">

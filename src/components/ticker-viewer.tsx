@@ -18,7 +18,8 @@
 
 "use client";
 
-import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
+import { useStoredValue, writeStoredValue } from "@/components/use-stored-value";
 import { Modal } from "@/components/modal";
 import { Button } from "@/components/button";
 import { ChartCandle } from "@/components/chart-candle";
@@ -562,29 +563,11 @@ function TodayBox({
   // mark is. Its own key, though: wanting candles on a 5-year daily window says
   // nothing about wanting them on a single session, and one shared key would
   // couple two unrelated choices.
-  const [mark, setMark] = useState<PriceMark>("line");
-
-  useEffect(() => {
-    // Read in an effect, not the initializer: `localStorage` doesn't exist on the
-    // server, and reading it during render would disagree with the served HTML.
-    try {
-      const stored = window.localStorage.getItem(INTRADAY_MARK_STORAGE_KEY);
-      /* eslint-disable-next-line react-hooks/set-state-in-effect --
-         Syncing from an external system (localStorage) on mount, the same pattern
-         as `useChartDisplay` and the Price History card. */
-      if (stored === "line" || stored === "candles") setMark(stored);
-    } catch {
-      // Storage can be unavailable (private browsing); the line default stands.
-    }
-  }, []);
+  // Line until the device's stored choice is known (the server has no storage).
+  const mark: PriceMark = useStoredValue(INTRADAY_MARK_STORAGE_KEY) === "candles" ? "candles" : "line";
 
   function onSelectMark(next: PriceMark) {
-    setMark(next);
-    try {
-      window.localStorage.setItem(INTRADAY_MARK_STORAGE_KEY, next);
-    } catch {
-      // Not worth surfacing — the choice still holds for this session.
-    }
+    writeStoredValue(INTRADAY_MARK_STORAGE_KEY, next);
   }
 
   // Candles are offered only when the provider gave a full bar for every point,
@@ -1491,29 +1474,11 @@ function ChartPanel({
   // fetched, where switching range refetches. Remembered across mounts the same
   // way each chart's display options are — a reader who prefers candles opens the
   // next ticker on candles.
-  const [mark, setMark] = useState<PriceMark>("line");
-
-  useEffect(() => {
-    // Read in an effect, not the initializer: `localStorage` doesn't exist on the
-    // server, and reading it during render would disagree with the served HTML.
-    try {
-      const stored = window.localStorage.getItem(MARK_STORAGE_KEY);
-      /* eslint-disable-next-line react-hooks/set-state-in-effect --
-         Syncing from an external system (localStorage) on mount, the same pattern
-         as `useChartDisplay`. */
-      if (stored === "line" || stored === "candles") setMark(stored);
-    } catch {
-      // Storage can be unavailable (private browsing); the line default stands.
-    }
-  }, []);
+  // Line until the device's stored choice is known (the server has no storage).
+  const mark: PriceMark = useStoredValue(MARK_STORAGE_KEY) === "candles" ? "candles" : "line";
 
   function onSelectMark(next: PriceMark) {
-    setMark(next);
-    try {
-      window.localStorage.setItem(MARK_STORAGE_KEY, next);
-    } catch {
-      // Not worth surfacing — the choice still holds for this session.
-    }
+    writeStoredValue(MARK_STORAGE_KEY, next);
   }
 
   // Recharts wants plain numbers, and dollars read better on an axis than cents.

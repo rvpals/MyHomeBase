@@ -35,6 +35,9 @@ import {
 } from "@/lib/scheduled-refresh/settings";
 import type { ScheduledRefreshSettings } from "@/lib/scheduled-refresh/types";
 import type { TextIndexJobSettings } from "@/lib/documents/text-index-job";
+// `last_run_at` holds a SQLite-style UTC stamp; read as UTC, or the next-run time
+// drifts by the host's offset (five hours in US Eastern).
+import { parseStampMs } from "./history";
 import {
   JOB_KEYS,
   type ActiveTaskRow,
@@ -54,23 +57,6 @@ const PRUNE_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
 /** The two jobs with no switch: armed whenever the server is up. */
 const ALWAYS_ARMED = new Set<string>([JOB_KEYS.authEventPrune, JOB_KEYS.siteVisitPrune]);
-
-/**
- * Parses a stored stamp into epoch ms.
- *
- * `sys_scheduled_runs.last_run_at` holds a SQLite-style UTC timestamp
- * (`YYYY-MM-DD HH:MM:SS`), which `Date.parse` treats as *local* time in some
- * engines and UTC in others. The space is replaced with `T` and a `Z` appended so
- * it is unambiguously UTC everywhere -- without this the next-run time drifts by
- * the host's offset, which on a machine running in US Eastern is five hours.
- */
-function parseStampMs(stamp: string): number | undefined {
-  const normalized = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(stamp.trim())
-    ? `${stamp.trim().replace(" ", "T")}Z`
-    : stamp.trim();
-  const ms = Date.parse(normalized);
-  return Number.isNaN(ms) ? undefined : ms;
-}
 
 /** The outcome shown for a job, distinguishing "never ran" from "died mid-pass". */
 function resolveStatus(

@@ -1,5 +1,6 @@
 import type { GeocodingClient } from "./ports";
 import type { GeoPlace } from "./types";
+import { timeoutSignal } from "@/lib/settings/http-timeout";
 
 const NOMINATIM_BASE = "https://nominatim.openstreetmap.org";
 
@@ -29,9 +30,16 @@ function isValid(place: GeoPlace): boolean {
 
 // Real client over the public Nominatim (OpenStreetMap) service.
 export class NominatimGeocodingClient implements GeocodingClient {
+  /**
+   * The request timeout in ms, read per call (`undefined` = none). Wired from the
+   * `http_request_timeout_seconds` application setting; no timeout when not given.
+   */
+  constructor(private readonly timeoutMs: () => number | undefined = () => undefined) {}
+
   async search(query: string, limit: number): Promise<GeoPlace[]> {
     const url = `${NOMINATIM_BASE}/search?format=jsonv2&addressdetails=0&limit=${limit}&q=${encodeURIComponent(query)}`;
     const response = await fetch(url, {
+      signal: timeoutSignal(this.timeoutMs()),
       headers: { "User-Agent": USER_AGENT, "Accept-Language": "en" },
     });
     if (!response.ok) {
@@ -44,6 +52,7 @@ export class NominatimGeocodingClient implements GeocodingClient {
   async reverse(latitude: number, longitude: number): Promise<GeoPlace | undefined> {
     const url = `${NOMINATIM_BASE}/reverse?format=jsonv2&lat=${latitude}&lon=${longitude}`;
     const response = await fetch(url, {
+      signal: timeoutSignal(this.timeoutMs()),
       headers: { "User-Agent": USER_AGENT, "Accept-Language": "en" },
     });
     if (!response.ok) {

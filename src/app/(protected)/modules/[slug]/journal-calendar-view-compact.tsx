@@ -15,7 +15,8 @@
 
 "use client";
 
-import { useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useStoredValue, writeStoredValue } from "@/components/use-stored-value";
 import Link from "next/link";
 import { Button } from "@/components/button";
 import { Modal } from "@/components/modal";
@@ -72,37 +73,13 @@ const SCOPE_LABELS: Record<CompactCalendarScope, string> = {
 
 // --- The folded state: a reader's habit, kept in this browser ----------------
 //
-// Read through useSyncExternalStore rather than an effect that calls setState:
+// Read through the shared `useStoredValue` rather than an effect that calls setState:
 // the server has no localStorage, so the server snapshot is "unfolded" and the
 // client switches after hydration without a mismatch warning.
 
 const FOLDED_STORAGE_KEY = "myhomebase:journal-calendar-compact-folded";
-const foldedListeners = new Set<() => void>();
-
-function subscribeFolded(onChange: () => void) {
-  foldedListeners.add(onChange);
-  window.addEventListener("storage", onChange);
-  return () => {
-    foldedListeners.delete(onChange);
-    window.removeEventListener("storage", onChange);
-  };
-}
-
-function readFolded(): boolean {
-  try {
-    return window.localStorage.getItem(FOLDED_STORAGE_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
 function writeFolded(folded: boolean) {
-  try {
-    window.localStorage.setItem(FOLDED_STORAGE_KEY, folded ? "1" : "0");
-  } catch {
-    // Private mode or blocked storage: the fold still works for this visit.
-  }
-  foldedListeners.forEach((listener) => listener());
+  writeStoredValue(FOLDED_STORAGE_KEY, folded ? "1" : "0");
 }
 
 type Sheet = "menu" | "jump" | "help";
@@ -138,7 +115,7 @@ export function JournalCalendarViewCompact({
     jumping,
   } = calendar;
 
-  const folded = useSyncExternalStore(subscribeFolded, readFolded, () => false);
+  const folded = useStoredValue(FOLDED_STORAGE_KEY) === "1";
   const isFolded = scope === "month" && folded;
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [isSelecting, setIsSelecting] = useState(false);

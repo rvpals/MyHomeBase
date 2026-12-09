@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { routeModuleAccess } from "@/app/api/route-access";
 import { trackIdSchema } from "@/lib/music";
 import { deps } from "@/lib/wiring";
+import { imageResponse } from "@/app/api/image-response";
 
 // Serves an album's cover art. The ONLY reader of the `mus_albums.cover_image` bytes
 // -- every other query on that table uses an explicit column list exposing just
@@ -19,10 +20,5 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   const cover = deps.musicRepo.getAlbumCover(parsedId.data);
   if (cover === undefined) return new NextResponse(null, { status: 404 });
 
-  return new NextResponse(new Uint8Array(cover.data), {
-    headers: {
-      "Content-Type": cover.mimeType,
-      "Cache-Control": "private, max-age=3600",
-    },
-  });
+  return imageResponse(cover.data, cover.mimeType, { cache: "hour" });
 }

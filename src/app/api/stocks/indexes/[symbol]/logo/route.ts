@@ -4,6 +4,7 @@ import { SESSION_COOKIE_NAME, getCurrentUser } from "@/lib/auth";
 import { getOrFetchIndexLogo } from "@/lib/index-logos";
 import { findMarketIndex } from "@/lib/market-indexes";
 import { deps } from "@/lib/wiring";
+import { imageResponse } from "@/app/api/image-response";
 
 // Serves a market index's icon, downloading and caching it on first request.
 // Mirrors the ticker-logo route: the bytes are read here and nowhere else, so
@@ -31,11 +32,6 @@ export async function GET(_request: Request, { params }: { params: Promise<{ sym
   // component then draws its monogram fallback.
   if (!logo) return new NextResponse(null, { status: 404 });
 
-  return new NextResponse(new Uint8Array(logo.data), {
-    headers: {
-      "Content-Type": logo.mimeType,
-      // Index icons essentially never change, and they're behind a session.
-      "Cache-Control": "private, max-age=86400",
-    },
-  });
+  // Index icons essentially never change, and they're behind a session.
+  return imageResponse(logo.data, logo.mimeType, { cache: "day" });
 }

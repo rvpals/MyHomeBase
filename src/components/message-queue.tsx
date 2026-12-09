@@ -22,6 +22,7 @@ import { Modal } from "./modal";
 import { SlotIcon } from "./slot-icon";
 import { Tabs } from "./tabs";
 import { TreeIcon } from "./tree-icons";
+import { parseUtcStamp } from "@/lib/shared/utc-display";
 
 const MESSAGES_SLOT = getIconSlot("chrome_header_messages")!;
 
@@ -54,8 +55,8 @@ function formatWhen(value: string): string {
   // SQLite writes `YYYY-MM-DD HH:MM:SS` in UTC. `Date` needs the `T` and the
   // zone to read it as one; without them Safari returns Invalid Date and the
   // row shows "Invalid Date" where a time should be.
-  const parsed = new Date(`${value.replace(" ", "T")}Z`);
-  if (Number.isNaN(parsed.getTime())) return value;
+  const parsed = parseUtcStamp(value);
+  if (!parsed) return value;
   return parsed.toLocaleString(undefined, {
     month: "short",
     day: "numeric",

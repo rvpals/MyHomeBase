@@ -5,6 +5,7 @@
 // stored: the first is derived from the two timestamps, and the second is the
 // ABSENCE of them. Computing both here keeps the view free of date arithmetic.
 
+import { parseUtcStamp } from "@/lib/shared/utc-display";
 import type {
   ScheduledRunHistoryEntry,
   ScheduledRunHistoryView,
@@ -14,19 +15,13 @@ import type {
 /**
  * A stored stamp as epoch millis.
  *
- * The columns hold a SQLite-style UTC timestamp (`YYYY-MM-DD HH:MM:SS`), which
- * `Date.parse` treats as *local* in some engines and UTC in others. The `T` and the
- * trailing `Z` make it unambiguous -- without them a duration computed from two
- * stamps would still be right (both drift equally), but a stamp rendered against
- * any other clock would be hours out.
+ * The columns hold a SQLite-style UTC timestamp (`YYYY-MM-DD HH:MM:SS`, written by
+ * `toSqliteTimestampUtc` or `datetime('now')`), read as UTC by the shared
+ * `parseUtcStamp` -- never through bare `Date.parse`, which treats that shape as
+ * *local* in some engines and would put a rendered stamp hours out.
  */
 export function parseStampMs(stamp: string): number | undefined {
-  const trimmed = stamp.trim();
-  const normalized = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(trimmed)
-    ? `${trimmed.replace(" ", "T")}Z`
-    : trimmed;
-  const ms = Date.parse(normalized);
-  return Number.isNaN(ms) ? undefined : ms;
+  return parseUtcStamp(stamp)?.getTime();
 }
 
 /**

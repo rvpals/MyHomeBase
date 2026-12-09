@@ -91,6 +91,7 @@ import {
 } from "./music-magic/repository";
 import { SqliteScheduledRunRepository } from "./scheduled-jobs/repository";
 import { SqliteSettingsRepository } from "./settings/repository";
+import { resolveHttpTimeoutMs } from "./settings/http-timeout";
 import { SqliteAppStateRepository } from "./app-state/repository";
 import { SqliteSystemLogRepository, createSystemLogger } from "./system-log";
 import { withSystemLog } from "./scheduled-jobs/logged-repository";
@@ -191,16 +192,33 @@ const toolsCsvUploadRoot =
   process.env.MYHOMEBASE_TOOLS_CSV_UPLOAD_ROOT ??
   path.join(path.dirname(dbPath), "csv-uploads");
 
+/**
+ * The outside-service request timeout, in ms or `undefined` for none — the
+ * `http_request_timeout_seconds` application setting (migrations/0204). Read on every
+ * call, so an admin's change lands on the next request without a restart. Handed to
+ * the clients that have no timeout of their own: Google sign-in, Nominatim, LRCLIB,
+ * Songfacts, Open-Meteo and YouTube.
+ *
+ * A function declaration, so the clients built above `settingsRepoForLogger` can take
+ * it; it only touches that repository when called, which is at request time.
+ */
+function httpTimeoutMs(): number | undefined {
+  return resolveHttpTimeoutMs(settingsRepoForLogger.listSettings());
+}
+
 // Google sign-in is only enabled when all three env vars are set — every
 // adapter treats `deps.googleOAuthClient === undefined` as "feature off"
 // rather than reading env vars itself.
 const googleOAuthClient: GoogleOAuthClient | undefined =
   process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET && process.env.GOOGLE_REDIRECT_URI
-    ? new GoogleAuthClient({
-        clientId: process.env.GOOGLE_CLIENT_ID,
-        clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-        redirectUri: process.env.GOOGLE_REDIRECT_URI,
-      })
+    ? new GoogleAuthClient(
+        {
+          clientId: process.env.GOOGLE_CLIENT_ID,
+          clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+          redirectUri: process.env.GOOGLE_REDIRECT_URI,
+        },
+        httpTimeoutMs,
+      )
     : undefined;
 
 // Self-signup can mint an admin account only when the visitor supplies the
@@ -468,14 +486,14 @@ export const deps = {
   musicFileStore: new NodeMusicFileStore(musicRoot),
   musicRoot,
   musicMetadataReader: new MusicMetadataReader(musicRoot),
-  lyricsClient: new LrclibLyricsClient(),
+  lyricsClient: new LrclibLyricsClient(httpTimeoutMs),
   // Scrapes songfacts.com, which has no API. Nothing is cached: the story is fetched
   // for viewing when a track starts and lives only in the player's memory.
-  storyClient: new SongfactsStoryClient(),
+  storyClient: new SongfactsStoryClient(httpTimeoutMs),
   // Reads youtube.com's public results page, which needs no key -- the official Data
   // API v3 bills 100 quota units per search against 10,000/day. The pick IS cached
   // (mus_track_video), and is only ever fetched on an explicit button press.
-  videoClient: new YouTubeVideoClient(),
+  videoClient: new YouTubeVideoClient(httpTimeoutMs),
   // Magic Playlists. Two ports rather than one: the candidate source only reads the
   // catalog, so a test can fake the eligible tracks without faking saved-list storage.
   magicListRepo: new SqliteMagicListRepository(db),
@@ -623,8 +641,8 @@ export const deps = {
   // Sector data rides on the quoteSummary client the detail tab already uses —
   // same provider, same crumb handling, no second HTTP client.
   tickerProfileClient: new YahooTickerProfileClient(marketDataClient),
-  geocodingClient: new NominatimGeocodingClient(),
-  weatherClient: new OpenMeteoWeatherClient(),
+  geocodingClient: new NominatimGeocodingClient(httpTimeoutMs),
+  weatherClient: new OpenMeteoWeatherClient(httpTimeoutMs),
   googleOAuthClient,
   adminSignupSecret,
   adminOnlySignupOverride,

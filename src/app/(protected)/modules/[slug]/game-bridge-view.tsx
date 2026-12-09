@@ -39,6 +39,7 @@ import {
   type Seat,
 } from "@/lib/games";
 import { saveScoreAction } from "./games-actions";
+import { SoundToggle } from "@/components/sound-toggle";
 
 // The Bridge table. A client component that owns only presentation state — which card
 // is hovered, the bidding box's chosen level, the sound toggle. Every rule comes from
@@ -486,14 +487,7 @@ export function GameBridgeView({ bestScore }: { bestScore: number }) {
             New deal
           </Button>
         )}
-        <Button
-          size="sm"
-          variant="secondary"
-          onClick={() => setSoundOn((on) => !on)}
-          ariaLabel={soundOn ? "Turn sound off" : "Turn sound on"}
-        >
-          {soundOn ? "Sound on" : "Sound off"}
-        </Button>
+        <SoundToggle soundOn={soundOn} onToggle={() => setSoundOn((on) => !on)} />
       </div>
     </div>
   );

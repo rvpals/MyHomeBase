@@ -11,7 +11,7 @@
 // renders this.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import dynamic from "next/dynamic";
+import { useStoredValue, writeStoredValue } from "@/components/use-stored-value";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/button";
 import { CollapsibleCard } from "@/components/collapsible-card";
@@ -36,7 +36,8 @@ import {
 } from "@/lib/sys-locations";
 import { LocationPickerField, type PickedLocation } from "@/components/location-picker-field";
 import { LocationDedupModal } from "../dedup-view";
-import { FilterChip, formatCoords } from "../filter-chip";
+import { FilterChip } from "../filter-chip";
+import { formatCoords } from "@/components/format";
 import {
   createSavedLocationAction,
   deleteSavedLocationAction,
@@ -47,20 +48,11 @@ import {
   searchSavedLocationsAction,
   updateSavedLocationAction,
 } from "../actions";
+import { LazyLocationMap } from "@/components/lazy-location-map";
 
 // Leaflet touches `window`, so the map inside the editor is loaded client-only —
 // same reason and same treatment as the entry form's picker.
-const LocationMap = dynamic(
-  () => import("@/components/location-map").then((module) => module.LocationMap),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="grid h-64 place-items-center rounded-md border border-line text-sm text-muted">
-        Loading map…
-      </div>
-    ),
-  },
-);
+const LocationMap = LazyLocationMap;
 
 const INPUT_CLASS =
   "w-full rounded-md border border-line bg-paper px-3 py-1.5 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass";
@@ -899,9 +891,16 @@ export function LocationManagerView({
   // see `shown` below — so a stale set from a filter since cleared can't show.
   const [results, setResults] = useState<SavedLocationWithUsage[] | undefined>(undefined);
   const [editing, setEditing] = useState<SavedLocationWithUsage | undefined>(undefined);
-  const [view, setView] = useState<LocationListView>("list");
-  const [mapMode, setMapMode] = useState<MapMode>("compact");
-  const [vennBasis, setVennBasis] = useState<LocationTaxonomyKind>("tag");
+  // The device's three remembered choices, read through the shared store. Until
+  // they are known (always, on the server) the screen renders exactly as it did
+  // before anyone chose: list, compact map, by tag.
+  const storedView = useStoredValue(VIEW_STORAGE_KEY);
+  const view: LocationListView =
+    storedView === "card" || storedView === "venn" || storedView === "graph" ? storedView : "list";
+  const storedMap = useStoredValue(MAP_STORAGE_KEY);
+  const mapMode: MapMode = storedMap === "tall" || storedMap === "hidden" ? storedMap : "compact";
+  const vennBasis: LocationTaxonomyKind =
+    useStoredValue(VENN_BASIS_STORAGE_KEY) === "category" ? "category" : "tag";
   /**
    * The names the Venn draws, or undefined to follow the most-used ones.
    *
@@ -928,36 +927,6 @@ export function LocationManagerView({
   const [reloadToken, setReloadToken] = useState(0);
   /** The token the search effect last acted on, to tell a write from a keystroke. */
   const lastReloadToken = useRef(0);
-
-  // Read on mount rather than in the `useState` initialiser: `window` does not
-  // exist on the server, so touching it during the first render would make the
-  // server and client markup disagree. Defaulting to "list" means the screen
-  // renders exactly as it did before anyone has chosen.
-  useEffect(() => {
-    const storedView = window.localStorage.getItem(VIEW_STORAGE_KEY);
-    const storedMap = window.localStorage.getItem(MAP_STORAGE_KEY);
-    const storedBasis = window.localStorage.getItem(VENN_BASIS_STORAGE_KEY);
-     
-    // choices are unknowable during render; one extra render is the price of
-    // correct hydration. Runs once on mount and never re-fires.
-    if (
-      storedView === "list" ||
-      storedView === "card" ||
-      storedView === "venn" ||
-      storedView === "graph"
-    ) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- syncing state to a prop or to browser-only data that is unknowable during render; runs on mount or when that input changes, not in a loop.
-      setView(storedView);
-    }
-    if (storedMap === "compact" || storedMap === "tall" || storedMap === "hidden") {
-       
-      setMapMode(storedMap);
-    }
-    if (storedBasis === "tag" || storedBasis === "category") {
-       
-      setVennBasis(storedBasis);
-    }
-  }, []);
 
   /**
    * `?edit=<id>` opens that place's editor.
@@ -1000,20 +969,17 @@ export function LocationManagerView({
   }, [editParam, searchParams, router, pathname]);
 
   function chooseView(next: LocationListView) {
-    setView(next);
-    window.localStorage.setItem(VIEW_STORAGE_KEY, next);
+    writeStoredValue(VIEW_STORAGE_KEY, next);
   }
 
   function chooseMapMode(next: MapMode) {
-    setMapMode(next);
-    window.localStorage.setItem(MAP_STORAGE_KEY, next);
+    writeStoredValue(MAP_STORAGE_KEY, next);
   }
 
   /** Switching axis drops the hand-picked names — see `vennNames`. */
   function chooseVennBasis(next: LocationTaxonomyKind) {
-    setVennBasis(next);
     setVennNames(undefined);
-    window.localStorage.setItem(VENN_BASIS_STORAGE_KEY, next);
+    writeStoredValue(VENN_BASIS_STORAGE_KEY, next);
   }
 
   const isFiltered = query.trim() !== "" || activeCategories.length > 0 || activeTags.length > 0;

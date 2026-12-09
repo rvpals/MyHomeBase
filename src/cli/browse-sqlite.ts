@@ -12,6 +12,7 @@ import {
 } from "@/lib/sqlite-browser";
 import { deps } from "@/lib/wiring";
 import { parseFlags } from "./parse-flags";
+import { messageOf } from "./error-message";
 
 /**
  * The Tools module's SQLite File Browser, from the terminal — the same
@@ -73,7 +74,7 @@ export async function browseSqliteCommand(args: string[]): Promise<void> {
 
     await runRead(databaseId, flags.table);
   } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
+    console.error(messageOf(error));
     process.exitCode = 1;
   }
 }

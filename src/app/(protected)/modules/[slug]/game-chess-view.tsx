@@ -78,6 +78,7 @@ import {
   saveChessGameAction,
   saveScoreAction,
 } from "./games-actions";
+import { SoundToggle } from "@/components/sound-toggle";
 
 // Chess against the computer.
 //
@@ -1234,18 +1235,15 @@ export function GameChessView({ bestScore }: { bestScore: number }) {
         >
           New game
         </Button>
-        <Button
-          size="sm"
-          variant="secondary"
-          onClick={() => {
+        {/* Chess remembers the choice with its other preferences, so the toggle saves it. */}
+        <SoundToggle
+          soundOn={soundOn}
+          onToggle={() => {
             const next = !soundOn;
             setSoundOn(next);
             remember({ sound: next });
           }}
-          ariaPressed={soundOn}
-        >
-          {soundOn ? "Sound on" : "Sound off"}
-        </Button>
+        />
       </div>
 
       {promotion && (

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useStoredValue, writeStoredValue } from "@/components/use-stored-value";
 import { Button } from "@/components/button";
 import { useGameSounds } from "@/components/use-game-sounds";
 import {
@@ -20,6 +21,7 @@ import {
   type PacmanTile,
 } from "@/lib/games";
 import { saveScoreAction } from "./games-actions";
+import { SoundToggle } from "@/components/sound-toggle";
 
 // The Pac-Man maze. A client component that owns only presentation state and the
 // clock — every rule comes from @/lib/games (src/lib/games/game-pacman.ts), so
@@ -365,36 +367,12 @@ export function GamePacmanView({ bestScore }: { bestScore: number }) {
    * database would mean a migration and would also make it shared, when the right
    * size depends on whose monitor is in front of it.
    */
-  const [boardScale, setBoardScale] = useState<BoardScale>(1);
-  const scaleLoadedRef = useRef(false);
+  // 1x until the device's stored choice is known (the server has no storage).
+  const boardScale: BoardScale = parseBoardScale(useStoredValue(SCALE_STORAGE_KEY)) ?? 1;
 
-  // Read on mount, not in the initialiser: `localStorage` does not exist on the
-  // server, so reading it during render would make the first client render disagree
-  // with the server's HTML. The board therefore draws once at 1x before a stored
-  // preference lands, which is the same trade `chart-toolbar.tsx` makes.
-  useEffect(() => {
-    try {
-      const stored = parseBoardScale(window.localStorage.getItem(SCALE_STORAGE_KEY));
-      /* eslint-disable-next-line react-hooks/set-state-in-effect --
-         Syncing from an external system (localStorage) on mount, not reacting to
-         React state. Same pattern as the chart toolbar's stored display. */
-      if (stored) setBoardScale(stored);
-    } catch {
-      // Storage can be unavailable (private browsing). 1x still applies.
-    }
-    scaleLoadedRef.current = true;
-  }, []);
-
-  // Guarded by `scaleLoadedRef` so this does not write 1x back over the stored value
-  // on the first pass, before the read above has run.
-  useEffect(() => {
-    if (!scaleLoadedRef.current) return;
-    try {
-      window.localStorage.setItem(SCALE_STORAGE_KEY, String(boardScale));
-    } catch {
-      // Not worth surfacing — the session still honours the choice.
-    }
-  }, [boardScale]);
+  function setBoardScale(next: (current: BoardScale) => BoardScale) {
+    writeStoredValue(SCALE_STORAGE_KEY, String(next(boardScale)));
+  }
 
   const sounds = useSounds(soundOn);
 
@@ -774,14 +752,7 @@ export function GamePacmanView({ bestScore }: { bestScore: number }) {
           </Button>
           {/* Worded exactly as Tetris's and Arrow Clearing's, so the arcade's noisy
               games all present the same control. */}
-          <Button
-            onClick={() => setSoundOn((value) => !value)}
-            variant="secondary"
-            size="sm"
-            title={soundOn ? "Mute sound effects" : "Unmute sound effects"}
-          >
-            {soundOn ? "Sound on" : "Sound off"}
-          </Button>
+          <SoundToggle soundOn={soundOn} onToggle={() => setSoundOn((on) => !on)} />
           {/*
             Board size. A cycling button rather than a select, because there are only
             three steps and the control sits in a row of buttons — a dropdown here

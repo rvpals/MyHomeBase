@@ -43,29 +43,16 @@ import {
   type TaxonomyGraph,
   type TaxonomyKind,
 } from "@/lib/shared/taxonomy-graph";
-
-/** Node radius in graph units, before zoom. Grows a little with degree. */
-const BASE_RADIUS = 6;
-const MAX_RADIUS = 16;
-
-/** Zoom limits. Past these the picture is either a smear or one dot. */
-const MIN_ZOOM = 0.2;
-const MAX_ZOOM = 4;
-
-/**
- * Below this much kinetic energy the layout has settled and the loop stops.
- *
- * Stopping matters: a force simulation that keeps running redraws an identical
- * picture sixty times a second forever, which on a laptop is a fan spinning up
- * for nothing.
- */
-const REST_ENERGY = 0.05;
-
-/** Frames to run before giving up on settling. */
-const MAX_FRAMES = 600;
-
-/** How far the pointer may move between down and up and still count as a click. */
-const CLICK_SLOP = 4;
+import {
+  BASE_RADIUS,
+  CLICK_SLOP,
+  MAX_FRAMES,
+  MAX_RADIUS,
+  MAX_ZOOM,
+  MIN_ZOOM,
+  REST_ENERGY,
+  useThemeColors,
+} from "@/components/graph-canvas-theme";
 
 export interface TaxonomyGraphViewProps<S extends GraphSubject = GraphSubject> {
   /** The subjects to graph. */
@@ -129,66 +116,6 @@ function radiusOf(node: { degree: number }): number {
 function weightedRadius(weight: number, maxWeight: number): number {
   if (maxWeight <= 0 || weight <= 0) return BASE_RADIUS;
   return BASE_RADIUS + (MAX_RADIUS - BASE_RADIUS) * Math.sqrt(weight / maxWeight);
-}
-
-/**
- * The theme's colours, resolved to values canvas can use.
- *
- * Canvas takes no CSS classes, so the tokens have to be read off `:root` at
- * runtime — design.md's rule is that colours are theme tokens, and a literal
- * hex here would be wrong on most of the themes. Re-read whenever the theme
- * changes rather than once per mount: this app swaps themes live, and a cached
- * accent would leave the graph drawn in the previous theme's colours.
- *
- * Same approach as `location-graph-view.tsx`; the fallbacks only apply on the
- * server, where there is no computed style to read.
- */
-function useThemeColors(): {
-  brass: string;
-  brassDark: string;
-  ink: string;
-  line: string;
-  paper: string;
-} {
-  const read = useCallback(() => {
-    if (typeof window === "undefined") {
-      return {
-        brass: "#b9975b",
-        brassDark: "#8a6f3e",
-        ink: "#e8e3d8",
-        line: "#3a3a3a",
-        paper: "#1a1a1a",
-      };
-    }
-    const styles = getComputedStyle(document.documentElement);
-    const token = (name: string, fallback: string) =>
-      styles.getPropertyValue(name).trim() || fallback;
-    return {
-      brass: token("--brass", "#b9975b"),
-      brassDark: token("--brass-dark", "#8a6f3e"),
-      ink: token("--ink", "#e8e3d8"),
-      line: token("--line", "#3a3a3a"),
-      paper: token("--paper", "#1a1a1a"),
-    };
-  }, []);
-
-  const [colors, setColors] = useState(read);
-
-  useEffect(() => {
-    const observer = new MutationObserver(() => setColors(read()));
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["data-theme", "class", "style"],
-    });
-     
-    // style is unknowable during render (no `window` on the server), so the
-    // first real read has to happen after mount.
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- computed theme colours are browser-only and absent on the server; this is the first read, and the observer above handles every later one.
-    setColors(read());
-    return () => observer.disconnect();
-  }, [read]);
-
-  return colors;
 }
 
 export function TaxonomyGraphView<S extends GraphSubject>({

@@ -1,4 +1,4 @@
-import { contentRangeHeader, parseRangeHeader, type ByteRange } from "@/lib/music/range";
+import { contentRangeHeader, parseRangeHeader, type ByteRange } from "@/lib/shared/range";
 import { isVideoFileName } from "./formats";
 
 // The HTTP Range answer for one video file, over any read-only store.

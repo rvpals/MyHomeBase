@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { SESSION_COOKIE_NAME, getCurrentUser } from "@/lib/auth";
 import { getAccountImage } from "@/lib/expense";
 import { deps } from "@/lib/wiring";
+import { imageResponse } from "@/app/api/image-response";
 
 // Serves a credit-card account's image. This is the only place the image bytes
 // are read, which is what keeps them out of every account list. Mirrors the
@@ -19,12 +20,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const image = getAccountImage(deps.expenseRepo, accountId);
   if (!image) return new NextResponse(null, { status: 404 });
 
-  return new NextResponse(new Uint8Array(image.data), {
-    headers: {
-      "Content-Type": image.mimeType,
-      // Private: it's behind a session. Short max-age so a replaced image shows
-      // up quickly; callers also add a ?v= cache-buster from updatedAt.
-      "Cache-Control": "private, max-age=300",
-    },
-  });
+  // Private: it's behind a session. Short max-age so a replaced image shows
+  // up quickly; callers also add a ?v= cache-buster from updatedAt.
+  return imageResponse(image.data, image.mimeType, { cache: "short" });
 }

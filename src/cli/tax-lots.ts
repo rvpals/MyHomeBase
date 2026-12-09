@@ -49,6 +49,7 @@ import {
 } from "@/lib/tax-lots";
 import { deps } from "@/lib/wiring";
 import { parseFlags } from "./parse-flags";
+import { messageOf } from "./error-message";
 
 function pad(value: string, width: number): string {
   return value.padEnd(width);
@@ -376,7 +377,7 @@ export async function taxLotsCommand(args: string[]): Promise<void> {
     try {
       runMultiTicker(flags);
     } catch (error) {
-      console.error(error instanceof Error ? error.message : String(error));
+      console.error(messageOf(error));
       console.error("Usage: tax-lots --tickers NVDA,AAPL,MSFT");
       process.exitCode = 1;
     }
@@ -387,7 +388,7 @@ export async function taxLotsCommand(args: string[]): Promise<void> {
     try {
       runAdhoc(args, flags, hasSwitch("from-trades"));
     } catch (error) {
-      console.error(error instanceof Error ? error.message : String(error));
+      console.error(messageOf(error));
       console.error(
         "Usage: tax-lots --adhoc --ticker NVDA --lot 2019-03-15:10:180 --lot 2021-01-04:5:130",
       );
@@ -401,7 +402,7 @@ export async function taxLotsCommand(args: string[]): Promise<void> {
     try {
       runNormalize(flags);
     } catch (error) {
-      console.error(error instanceof Error ? error.message : String(error));
+      console.error(messageOf(error));
       console.error(
         "Usage: tax-lots --normalize --ticker NVDA --date 2019-03-15 --shares 10 --price 180",
       );
@@ -443,7 +444,7 @@ export async function taxLotsCommand(args: string[]): Promise<void> {
       today: flags.today ?? todayIsoLocal(),
     });
   } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
+    console.error(messageOf(error));
     process.exitCode = 1;
     return;
   }

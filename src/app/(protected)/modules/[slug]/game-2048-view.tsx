@@ -15,6 +15,7 @@ import {
   type Direction,
 } from "@/lib/games";
 import { saveScoreAction } from "./games-actions";
+import { SoundToggle } from "@/components/sound-toggle";
 
 // The 2048 board. A client component that owns only presentation state — the rules
 // all come from @/lib/games (src/lib/games/game-2048.ts), so nothing here decides
@@ -309,15 +310,7 @@ export function Game2048View({ bestScore }: { bestScore: number }) {
             New game
           </Button>
           {/* Worded as the other games' toggle, so the arcade presents one control. */}
-          <Button
-            onClick={() => setSoundOn((value) => !value)}
-            variant="secondary"
-            size="sm"
-            aria-pressed={soundOn}
-            title={soundOn ? "Mute sound effects" : "Unmute sound effects"}
-          >
-            {soundOn ? "Sound on" : "Sound off"}
-          </Button>
+          <SoundToggle soundOn={soundOn} onToggle={() => setSoundOn((on) => !on)} />
         </div>
       </div>
 

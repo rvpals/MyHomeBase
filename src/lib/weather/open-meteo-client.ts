@@ -6,6 +6,7 @@ import type {
   WeatherForecast,
 } from "./types";
 import { describeWeatherCode } from "./wmo";
+import { timeoutSignal } from "@/lib/settings/http-timeout";
 
 const OPEN_METEO_BASE = "https://api.open-meteo.com/v1/forecast";
 
@@ -28,6 +29,12 @@ function fallbackUnit(unit: TemperatureUnit): string {
 
 // Real client over Open-Meteo (free, no API key required).
 export class OpenMeteoWeatherClient implements WeatherClient {
+  /**
+   * The request timeout in ms, read per call (`undefined` = none). Wired from the
+   * `http_request_timeout_seconds` application setting; no timeout when not given.
+   */
+  constructor(private readonly timeoutMs: () => number | undefined = () => undefined) {}
+
   async getCurrent(
     latitude: number,
     longitude: number,
@@ -71,7 +78,7 @@ export class OpenMeteoWeatherClient implements WeatherClient {
     latitude: number,
     longitude: number,
   ): Promise<OpenMeteoResponse> {
-    const response = await fetch(url);
+    const response = await fetch(url, { signal: timeoutSignal(this.timeoutMs()) });
     if (!response.ok) {
       throw new Error(
         `Open-Meteo request failed (HTTP ${response.status}) for ${latitude},${longitude}.`,

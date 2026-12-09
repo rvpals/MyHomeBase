@@ -33,6 +33,7 @@ import {
   saveArrowRunAction,
   saveScoreAction,
 } from "./games-actions";
+import { SoundToggle } from "@/components/sound-toggle";
 
 // The Arrow Clearing board. A client component that owns only presentation state —
 // every rule (what blocks what, how a board is generated, what a solve scores) comes
@@ -1060,14 +1061,7 @@ export function GameArrowsView({
           >
             Hint
           </Button>
-          <Button
-            onClick={() => setSoundOn((value) => !value)}
-            variant="secondary"
-            size="sm"
-            title={soundOn ? "Mute sound effects" : "Unmute sound effects"}
-          >
-            {soundOn ? "Sound on" : "Sound off"}
-          </Button>
+          <SoundToggle soundOn={soundOn} onToggle={() => setSoundOn((on) => !on)} />
           {/*
             A one-off checkbox rather than a registered component: `components.md` has no
             checkbox yet, and one control inside one game is not the place to define the

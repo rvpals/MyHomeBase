@@ -21,7 +21,7 @@ import { Button } from "@/components/button";
 import type { SavedLocationWithUsage } from "@/lib/sys-locations";
 import type { JournalLocationInput } from "./journal-actions";
 import { locationTaxonomyIconsAction, searchSysLocationsAction } from "./journal-actions";
-import { formatCoords } from "@/app/(protected)/admin/locations/filter-chip";
+import { formatCoords } from "@/components/format";
 import { LocationFilterChips } from "@/components/location-filter-chips";
 
 const INPUT_CLASS =

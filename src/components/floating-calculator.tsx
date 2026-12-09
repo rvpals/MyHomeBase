@@ -10,7 +10,7 @@
 import { useCallback, useState } from "react";
 import { CalculatorKeypad } from "@/components/calculator-keypad";
 import { FloatingPuck, FloatingWindow } from "@/components/floating-window";
-import { useFloatingLayer } from "@/components/floating-layer";
+import { useFloatingSlot } from "@/components/floating-layer";
 import { SlotIcon } from "@/components/slot-icon";
 import {
   applyKey,
@@ -134,7 +134,7 @@ export function FloatingCalculator({
   initialHistory: readonly CalculationEntry[];
   actions: CalculatorActions;
 }) {
-  const layer = useFloatingLayer();
+  const floating = useFloatingSlot("calculator");
 
   // Seeded from the stored values, so a reopened window remembers its last answer and
   // the mode the reader set. The in-progress *expression* is deliberately not stored —
@@ -204,26 +204,15 @@ export function FloatingCalculator({
     setLocalHistory([]);
   }, [actions]);
 
-  if (!layer) return null;
+  if (!floating || floating.state === "closed") return null;
 
-  const floatingState = layer.states.calculator ?? "closed";
-  if (floatingState === "closed") return null;
-
-  if (floatingState === "minimized") {
-    const puck = layer.puckSlots.find((candidate) => candidate.id === "calculator");
+  if (floating.state === "minimized") {
     return (
       <FloatingPuck
         label={
           state.lastResult ? `Floating Calculator — ${state.lastResult}` : "Floating Calculator"
         }
-        index={puck?.index ?? 0}
-        // The reader's docked corner, defaulting when the slot is somehow missing.
-        corner={puck?.corner ?? "bottom-right"}
-        // Where this reader dragged it, if they have. Absent leaves it corner-docked.
-        position={layer.positions.calculator}
-        onMove={(position) => layer.setPosition("calculator", position)}
-        onRestore={() => layer.restore("calculator")}
-        onClose={() => layer.close("calculator")}
+        {...floating.puckProps}
       >
         <PuckResult lastResult={state.lastResult} />
       </FloatingPuck>
@@ -236,8 +225,7 @@ export function FloatingCalculator({
       titleIcon={
         CALCULATOR_SLOT ? <SlotIcon slot={CALCULATOR_SLOT} className="h-4 w-4" /> : undefined
       }
-      onClose={() => layer.close("calculator")}
-      onMinimize={() => layer.minimize("calculator")}
+      {...floating.windowProps}
       // Narrower than the default floating window: a keypad has a natural width and
       // stretching it to 80vw on a monitor would leave enormous keys around a tiny sum.
       className="lg:h-auto lg:max-h-[min(90vh,46rem)] lg:w-[22rem]"

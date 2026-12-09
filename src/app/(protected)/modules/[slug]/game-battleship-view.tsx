@@ -44,6 +44,8 @@ import {
   type BattleshipState,
 } from "@/lib/games";
 import { saveScoreAction } from "./games-actions";
+import { GameOverPanel } from "@/components/game-over-panel";
+import { SoundToggle } from "@/components/sound-toggle";
 
 // Battleship against the computer. A client component that owns only presentation
 // state — which ship is selected, which way it points, where the pointer is, and the
@@ -623,28 +625,19 @@ export function GameBattleshipView({ bestScore }: { bestScore: number }) {
 
       {/* A plain bordered div, not a Modal — see the Minesweeper view for why. */}
       {over && (
-        <div className="mx-auto max-w-sm rounded-xl border border-line bg-paper-raised p-4 text-center">
-          <h3 className="font-display text-base text-ink">
-            {state.winner === "player" ? "Victory" : "Fleet lost"}
-          </h3>
-          <p className="mt-1 text-sm text-muted">
-            {state.winner === "player" ? (
-              <>
-                {setup.label}: the enemy fleet sunk in {view.shotsFired} shots —{" "}
-                {scoreBattleship(state).toLocaleString()} pts.
-              </>
-            ) : (
-              <>
-                The computer sank all five of your ships. You sank {view.opponentSunk.length}. A
-                lost game scores nothing.
-              </>
-            )}
-          </p>
-          {saveNote && <p className="mt-1 text-xs text-muted">{saveNote}</p>}
-          <Button onClick={() => newGame(state.difficulty)} size="sm" className="mt-3">
-            Play again
-          </Button>
-        </div>
+        <GameOverPanel title={state.winner === "player" ? "Victory" : "Fleet lost"} note={saveNote} onPlayAgain={() => newGame(state.difficulty)}>
+          {state.winner === "player" ? (
+            <>
+              {setup.label}: the enemy fleet sunk in {view.shotsFired} shots —{" "}
+              {scoreBattleship(state).toLocaleString()} pts.
+            </>
+          ) : (
+            <>
+              The computer sank all five of your ships. You sank {view.opponentSunk.length}. A
+              lost game scores nothing.
+            </>
+          )}
+        </GameOverPanel>
       )}
 
       <div className="flex justify-center gap-2">
@@ -653,15 +646,7 @@ export function GameBattleshipView({ bestScore }: { bestScore: number }) {
             New game
           </Button>
         )}
-        <Button
-          onClick={() => setSoundOn((value) => !value)}
-          variant="secondary"
-          size="sm"
-          aria-pressed={soundOn}
-          title={soundOn ? "Mute sound effects" : "Unmute sound effects"}
-        >
-          {soundOn ? "Sound on" : "Sound off"}
-        </Button>
+        <SoundToggle soundOn={soundOn} onToggle={() => setSoundOn((on) => !on)} />
       </div>
 
       <p className="text-center text-xs text-muted max-lg:hidden">

@@ -25,6 +25,8 @@ import {
   type TetrisState,
 } from "@/lib/games";
 import { saveScoreAction } from "./games-actions";
+import { GameOverPanel } from "@/components/game-over-panel";
+import { SoundToggle } from "@/components/sound-toggle";
 
 // The Tetris board. A client component that owns only presentation state and the
 // clock — every rule comes from @/lib/games (src/lib/games/game-tetris.ts), so
@@ -525,14 +527,7 @@ export function GameTetrisView({ bestScore }: { bestScore: number }) {
           </Button>
           {/* Worded exactly as Arrow Clearing's, so the arcade's two noisy games
               present the same control. */}
-          <Button
-            onClick={() => setSoundOn((value) => !value)}
-            variant="secondary"
-            size="sm"
-            title={soundOn ? "Mute sound effects" : "Unmute sound effects"}
-          >
-            {soundOn ? "Sound on" : "Sound off"}
-          </Button>
+          <SoundToggle soundOn={soundOn} onToggle={() => setSoundOn((on) => !on)} />
         </div>
       </div>
 
@@ -701,17 +696,11 @@ export function GameTetrisView({ bestScore }: { bestScore: number }) {
         traps would fight over one tree. modules.md records this.
       */}
       {over && (
-        <div className="mx-auto max-w-sm rounded-xl border border-line bg-paper-raised p-4 text-center">
-          <h3 className="font-display text-base text-ink">Game over</h3>
-          <p className="mt-1 text-sm text-muted">
-            {(state?.lines ?? 0).toLocaleString()} lines cleared over{" "}
-            {(state?.pieces ?? 0).toLocaleString()} pieces, reaching level{" "}
-            {(state?.level ?? 1).toLocaleString()}.
-          </p>
-          <Button onClick={newGame} size="sm" className="mt-3">
-            Play again
-          </Button>
-        </div>
+        <GameOverPanel title="Game over" onPlayAgain={newGame}>
+          {(state?.lines ?? 0).toLocaleString()} lines cleared over{" "}
+          {(state?.pieces ?? 0).toLocaleString()} pieces, reaching level{" "}
+          {(state?.level ?? 1).toLocaleString()}.
+        </GameOverPanel>
       )}
 
       <p className="text-center text-xs text-muted max-lg:hidden">

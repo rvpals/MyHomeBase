@@ -39,11 +39,12 @@ import {
   type TreeModule,
   type TreeSection,
 } from "@/lib/navigation";
-import { getIconSlot, sectionSlotId } from "@/lib/icons";
+import { getIconSlot } from "@/lib/icons";
 import { navTextureVars, type ResolvedNavTexture } from "@/lib/nav-texture";
 import { ModuleIcon } from "./module-icons";
 import { SLOT_NAMESPACES as SHARED_SLOT_NAMESPACES } from "./nav-slot-namespaces";
 import { NavLinkRow, NavRowPending } from "./nav-pending";
+import { SectionIcon, groupSectionRuns, type SectionRun } from "./section-nav-shared";
 import { SlotIcon } from "./slot-icon";
 import { TreeIcon } from "./tree-icons";
 
@@ -137,22 +138,6 @@ export interface NavTreeProps {
 // of this component reads exactly as it did.
 const SLOT_NAMESPACES = SHARED_SLOT_NAMESPACES;
 
-/** A section's icon, as an override-aware slot when its module has a namespace. */
-function SectionIcon({
-  moduleSlug,
-  section,
-  className,
-}: {
-  moduleSlug: string;
-  section: TreeSection;
-  className?: string;
-}) {
-  const namespace = SLOT_NAMESPACES[moduleSlug] ?? moduleSlug;
-  const slot = getIconSlot(sectionSlotId(namespace, section.id));
-  if (slot) return <SlotIcon slot={slot} className={className} />;
-  return <TreeIcon name={section.icon} className={className} />;
-}
-
 /** One section row. Shared by the tree and its filtered form. */
 function SectionRow({
   moduleSlug,
@@ -226,7 +211,7 @@ function SectionList({
    */
   grouped?: boolean;
 }) {
-  const runs = grouped ? groupSections(sections) : [{ sections }];
+  const runs = grouped ? groupSectionRuns(sections) : [{ sections }];
 
   return (
     <ul className="flex flex-col gap-1.5 py-1.5 pl-4 pr-1.5">
@@ -258,38 +243,10 @@ function SectionList({
   );
 }
 
-/** A run of adjacent sections sharing a `group` (or a run of ungrouped ones). */
-interface SectionRun {
-  group?: string;
-  groupHref?: string;
-  groupIcon?: string;
-  sections: TreeSection[];
-}
-
-/**
- * Splits a module's sections into consecutive runs by `group`.
- *
- * Adjacency is the rule, not identity: a group interrupted by another and resumed
- * draws as two boxes rather than one box with a hole in it. `TreeSection` documents
- * that expectation, and `adminNav`'s order satisfies it.
- */
-function groupSections(sections: TreeSection[]): SectionRun[] {
-  const runs: SectionRun[] = [];
-  for (const section of sections) {
-    const current = runs[runs.length - 1];
-    if (current && current.group === section.group) {
-      current.sections.push(section);
-      continue;
-    }
-    runs.push({
-      group: section.group,
-      groupHref: section.groupHref,
-      groupIcon: section.groupIcon,
-      sections: [section],
-    });
-  }
-  return runs;
-}
+// Runs by `group` come from the shared `groupSectionRuns`. Adjacency is the rule: a
+// group interrupted by another and resumed draws as two boxes rather than one box
+// with a hole in it. `TreeSection` documents that expectation, and `adminNav`'s
+// order satisfies it.
 
 /** One section row on the module's spine, with its elbow. The ungrouped shape. */
 function SpinedRow({

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { SESSION_COOKIE_NAME, getCurrentUser } from "@/lib/auth";
 import { getOrFetchTickerLogo, isValidTicker } from "@/lib/ticker-logos";
 import { deps } from "@/lib/wiring";
+import { imageResponse } from "@/app/api/image-response";
 
 // Serves a ticker's logo, downloading and caching it on first request. This is
 // the only place the bytes are read, which is what keeps them out of every page
@@ -21,11 +22,6 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tic
   // draws its monogram fallback.
   if (!logo) return new NextResponse(null, { status: 404 });
 
-  return new NextResponse(new Uint8Array(logo.data), {
-    headers: {
-      "Content-Type": logo.mimeType,
-      // Logos essentially never change, and they're behind a session.
-      "Cache-Control": "private, max-age=86400",
-    },
-  });
+  // Logos essentially never change, and they're behind a session.
+  return imageResponse(logo.data, logo.mimeType, { cache: "day" });
 }

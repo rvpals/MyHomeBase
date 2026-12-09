@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { SESSION_COOKIE_NAME, getCurrentUser } from "@/lib/auth";
 import { getDashboardTextureImage } from "@/lib/dashboard-texture";
 import { deps } from "@/lib/wiring";
+import { imageResponse } from "@/app/api/image-response";
 
 // Serves a dashboard background picture. This is the only place those bytes are
 // read — the settings row is loaded on the home dashboard's render, so keeping
@@ -37,12 +38,7 @@ export async function GET(request: Request) {
   );
   if (!image) return new NextResponse(null, { status: 404 });
 
-  return new NextResponse(new Uint8Array(image.data), {
-    headers: {
-      "Content-Type": image.mimeType,
-      // Private: it's behind a session. Short max-age so a replaced picture
-      // shows up quickly; the CSS url also carries a ?v= cache-buster.
-      "Cache-Control": "private, max-age=300",
-    },
-  });
+  // Private: it's behind a session. Short max-age so a replaced picture
+  // shows up quickly; the CSS url also carries a ?v= cache-buster.
+  return imageResponse(image.data, image.mimeType, { cache: "short" });
 }

@@ -3,6 +3,7 @@
 // The roster: add a student, and select several to add to an existing class.
 
 import { useState, useTransition } from "react";
+import { BulkConfirm } from "@/components/bulk-confirm";
 import { Button } from "@/components/button";
 import { notifyError, notifyResult } from "@/components/toast-notify";
 import { CollapsibleCard } from "@/components/collapsible-card";
@@ -246,6 +247,7 @@ function RosterSelectionActions({
   const [message, setMessage] = useState<string>();
   const [error, setError] = useState<string>();
   const [isPending, startTransition] = useTransition();
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   function handleAdd() {
     setError(undefined);
@@ -280,18 +282,14 @@ function RosterSelectionActions({
   function handleDelete() {
     setError(undefined);
     setMessage(undefined);
+    setConfirmingDelete(true);
+  }
 
-    // Deleting a person off the roster is not undoable, and the count is the
-    // part worth reading back before confirming.
-    const names =
-      students.length <= 3
-        ? students.map((student) => `${student.firstName} ${student.lastName}`).join(", ")
-        : `${students.length} students`;
-    if (!window.confirm(`Delete ${names} from the roster? This can’t be undone.`)) return;
-
+  function runDelete() {
     startTransition(async () => {
       const result = await deleteStudentsAction(students.map((student) => student.id));
       notifyResult(result, "Students deleted", "delete the students");
+      setConfirmingDelete(false);
 
       if (!result.ok) {
         setError(result.error);
@@ -302,6 +300,13 @@ function RosterSelectionActions({
       onDone();
     });
   }
+
+  // Deleting a person off the roster is not undoable, and who is going is the part
+  // worth reading back before confirming — so up to three are named.
+  const namedStudents =
+    students.length <= 3
+      ? students.map((student) => `${student.firstName} ${student.lastName}`).join(", ")
+      : undefined;
 
   return (
     <span className="flex flex-wrap items-center gap-2">
@@ -334,6 +339,20 @@ function RosterSelectionActions({
       </Button>
       {message && <span className="text-sm text-emerald-400">{message}</span>}
       {error && <span className="text-sm text-red-400">{error}</span>}
+
+      {confirmingDelete && (
+        <BulkConfirm
+          title="Delete these students from the roster?"
+          description="This can’t be undone."
+          count={students.length}
+          noun={{ one: "student", many: "students" }}
+          caveat={namedStudents}
+          confirmLabel="Delete"
+          isBusy={isPending}
+          onCancel={() => setConfirmingDelete(false)}
+          onConfirm={runDelete}
+        />
+      )}
     </span>
   );
 }

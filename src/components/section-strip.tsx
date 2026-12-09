@@ -26,60 +26,13 @@
 
 import { useRef, useState } from "react";
 import { useDismissable } from "./use-dismissable";
-import { getIconSlot, sectionSlotId } from "@/lib/icons";
 import type { TreeSection } from "@/lib/navigation";
-import { slotNamespaceFor } from "./nav-slot-namespaces";
 import { NavLinkRow, NavRowPending } from "./nav-pending";
-import { SlotIcon } from "./slot-icon";
 import { TreeIcon } from "./tree-icons";
-
-/** A section's icon, resolved through its module's slot namespace. */
-function SectionIcon({
-  moduleSlug,
-  section,
-  className,
-}: {
-  moduleSlug: string;
-  section: TreeSection;
-  className?: string;
-}) {
-  const slot = getIconSlot(sectionSlotId(slotNamespaceFor(moduleSlug), section.id));
-  if (slot) return <SlotIcon slot={slot} className={className} />;
-  return <TreeIcon name={section.icon} className={className} />;
-}
-
-/**
- * A run of sections sharing one `group`, as the strip's own model.
- *
- * `undefined` label means the ungrouped run — the chips drawn inline. Built by
- * walking the array once rather than grouping by key, because adjacency is what
- * defines a group here (see `TreeSection.group`), and `groupBy` would silently
- * merge a group that was interrupted and resumed.
- */
-interface SectionRun {
-  label?: string;
-  href?: string;
-  icon?: string;
-  sections: TreeSection[];
-}
-
-function buildRuns(sections: TreeSection[]): SectionRun[] {
-  const runs: SectionRun[] = [];
-  sections.forEach((section) => {
-    const previous = runs[runs.length - 1];
-    if (previous && previous.label === section.group) {
-      previous.sections.push(section);
-      return;
-    }
-    runs.push({
-      label: section.group,
-      href: section.groupHref,
-      icon: section.groupIcon,
-      sections: [section],
-    });
-  });
-  return runs;
-}
+// Shared with `NavTree`. A run whose `group` is `undefined` is the ungrouped one —
+// the chips drawn inline. Adjacency defines a group (see `TreeSection.group`), so a
+// group interrupted and resumed is two runs.
+import { SectionIcon, groupSectionRuns, type SectionRun } from "./section-nav-shared";
 
 /** One section, as a chip. */
 function SectionChip({
@@ -162,8 +115,8 @@ function SectionMenu({
             : "border-line bg-paper-raised text-muted hover:text-ink"
         }`}
       >
-        {run.icon && <TreeIcon name={run.icon} className="h-3.5 w-3.5 shrink-0" />}
-        <span className="truncate">{run.label}</span>
+        {run.groupIcon && <TreeIcon name={run.groupIcon} className="h-3.5 w-3.5 shrink-0" />}
+        <span className="truncate">{run.group}</span>
         <span aria-hidden className="text-[0.65rem] opacity-70">
           &#9662;
         </span>
@@ -176,17 +129,17 @@ function SectionMenu({
           role="menu"
           className="absolute left-0 top-[calc(100%+4px)] z-30 min-w-[13rem] rounded-lg border border-line bg-paper-raised p-1 shadow-lg"
         >
-          {run.href && (
+          {run.groupHref && (
             <NavLinkRow
-              href={run.href}
-              active={activeHref === run.href}
+              href={run.groupHref}
+              active={activeHref === run.groupHref}
               className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm ${
-                activeHref === run.href
+                activeHref === run.groupHref
                   ? "bg-brass-soft font-medium text-brass-dark"
                   : "text-ink hover:bg-line/60"
               }`}
             >
-              <span className="truncate">{run.label} overview</span>
+              <span className="truncate">{run.group} overview</span>
             </NavLinkRow>
           )}
           {run.sections.map((section) => (
@@ -235,7 +188,7 @@ export interface SectionStripProps {
  */
 export function SectionStrip({ moduleSlug, sections, activeHref }: SectionStripProps) {
   if (sections.length === 0) return null;
-  const runs = buildRuns(sections);
+  const runs = groupSectionRuns(sections);
 
   return (
     // `chrome-bar` is the same styling hook `AppHeader` uses, so the admin's
@@ -246,7 +199,7 @@ export function SectionStrip({ moduleSlug, sections, activeHref }: SectionStripP
       className="chrome-bar flex flex-wrap items-center gap-1.5 border-line bg-paper px-3 py-2"
     >
       {runs.map((run, index) =>
-        run.label === undefined ? (
+        run.group === undefined ? (
           run.sections.map((section) => (
             <SectionChip
               key={section.href}
@@ -259,7 +212,7 @@ export function SectionStrip({ moduleSlug, sections, activeHref }: SectionStripP
           <SectionMenu
             // Runs are positional, and two runs can share a label if a group is
             // interrupted and resumed — the index is the honest key.
-            key={`${run.label}-${index}`}
+            key={`${run.group}-${index}`}
             moduleSlug={moduleSlug}
             run={run}
             activeHref={activeHref}

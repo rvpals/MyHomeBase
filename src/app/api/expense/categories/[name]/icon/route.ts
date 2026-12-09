@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { SESSION_COOKIE_NAME, getCurrentUser } from "@/lib/auth";
 import { getCategoryIcon } from "@/lib/expense";
 import { deps } from "@/lib/wiring";
+import { imageResponse } from "@/app/api/image-response";
 
 // Serves an expense category's icon. This is the only place the icon bytes are
 // read, which is what keeps them out of every category list. Mirrors the
@@ -21,12 +22,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ nam
   const icon = getCategoryIcon(deps.expenseRepo, name);
   if (!icon) return new NextResponse(null, { status: 404 });
 
-  return new NextResponse(new Uint8Array(icon.data), {
-    headers: {
-      "Content-Type": icon.mimeType,
-      // Private: it's behind a session. Short max-age so a replaced icon shows up
-      // quickly; callers also add a ?v= cache-buster from updatedAt.
-      "Cache-Control": "private, max-age=300",
-    },
-  });
+  // Private: it's behind a session. Short max-age so a replaced icon shows up
+  // quickly; callers also add a ?v= cache-buster from updatedAt.
+  return imageResponse(icon.data, icon.mimeType, { cache: "short" });
 }

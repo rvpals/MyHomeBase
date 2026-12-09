@@ -117,10 +117,10 @@ export function buildFetchedIconSvg(name: string, iconSvg: string): string | und
 
 /** Fetches one URL as text, with a timeout and a size cap. */
 async function fetchText(url: string): Promise<string | undefined> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
-    const response = await fetch(url, { signal: controller.signal });
+    // The signal also covers reading the body, so a server that answers and then
+    // stalls mid-stream is cut off too.
+    const response = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
     if (!response.ok) return undefined;
     const text = await response.text();
     if (text.length > MAX_FETCHED_BYTES) return undefined;
@@ -131,8 +131,6 @@ async function fetchText(url: string): Promise<string | undefined> {
     // A network failure is not an error here — the caller falls back to a
     // locally drawn glyph, which is the whole point of keeping that table.
     return undefined;
-  } finally {
-    clearTimeout(timer);
   }
 }
 

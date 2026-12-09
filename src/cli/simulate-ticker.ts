@@ -15,6 +15,7 @@ import {
 } from "@/lib/stock-simulation";
 import { deps } from "@/lib/wiring";
 import { parseFlags } from "./parse-flags";
+import { messageOf } from "./error-message";
 
 const DEFAULT_RANGES = "1mo,6mo,1y";
 
@@ -58,7 +59,7 @@ export async function simulateTickerCommand(args: string[]): Promise<void> {
       ranges: ranges as SimulationRange[],
     });
   } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
+    console.error(messageOf(error));
     process.exitCode = 1;
     return;
   }

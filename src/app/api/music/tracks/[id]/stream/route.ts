@@ -15,7 +15,7 @@ import { deps } from "@/lib/wiring";
 // that can seek and one that must download a whole FLAC first, and on iOS Safari the
 // difference between playing and not playing at all: it refuses an <audio> source
 // whose server does not advertise `Accept-Ranges` and answer 206. The parsing itself
-// is pure and unit-tested in src/lib/music/range.ts.
+// is pure and unit-tested in src/lib/shared/range.ts.
 //
 // Mirrors the existing binary routes (module carousel image, account icons, avatars)
 // for the session check, and adds HEAD because audio elements probe with it.

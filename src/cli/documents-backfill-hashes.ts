@@ -5,6 +5,7 @@ import {
 } from "@/lib/documents";
 import { deps } from "@/lib/wiring";
 import { parseFlags } from "./parse-flags";
+import { messageOf } from "./error-message";
 
 /** How many files one run hashes unless `--limit` says otherwise. */
 const DEFAULT_LIMIT = 500;
@@ -45,7 +46,7 @@ export async function documentsBackfillHashesCommand(args: string[]): Promise<vo
   try {
     result = await backfillContentHashes(deps.documentsRepo, files, { limit, dryRun });
   } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
+    console.error(messageOf(error));
     process.exitCode = 1;
     return;
   }

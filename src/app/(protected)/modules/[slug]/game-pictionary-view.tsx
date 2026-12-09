@@ -29,6 +29,7 @@ import {
   type PictionaryTier,
   type PictionaryWord,
 } from "@/lib/games";
+import { SoundToggle } from "@/components/sound-toggle";
 
 // The Pictionary table. A client component that owns only presentation state — the
 // strokes on the canvas, the pen, the clock interval and the typed roster. Every rule
@@ -392,15 +393,7 @@ export function GamePictionaryView({
         </div>
 
         <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => setSoundOn((value) => !value)}
-            ariaPressed={soundOn}
-            title={soundOn ? "Mute sound effects" : "Unmute sound effects"}
-          >
-            {soundOn ? "Sound on" : "Sound off"}
-          </Button>
+          <SoundToggle soundOn={soundOn} onToggle={() => setSoundOn((on) => !on)} />
           {state && (
             <Button size="sm" variant="secondary" onClick={() => setState(undefined)}>
               New session

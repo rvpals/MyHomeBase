@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { SESSION_COOKIE_NAME, getCurrentUser } from "@/lib/auth";
 import { getRecipeImage } from "@/lib/household";
 import { deps } from "@/lib/wiring";
+import { imageResponse } from "@/app/api/image-response";
 
 // Serves a recipe's picture. This is the only place the image bytes are read, which
 // is what keeps them out of every recipe list. Mirrors the expense-account image
@@ -19,12 +20,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const image = getRecipeImage(deps.householdRepo, recipeId);
   if (!image) return new NextResponse(null, { status: 404 });
 
-  return new NextResponse(new Uint8Array(image.data), {
-    headers: {
-      "Content-Type": image.mimeType,
-      // Private: it's behind a session. Short max-age so a replaced picture shows
-      // up quickly; the view also adds a ?v= cache-buster from updatedAt.
-      "Cache-Control": "private, max-age=300",
-    },
-  });
+  // Private: it's behind a session. Short max-age so a replaced picture shows
+  // up quickly; the view also adds a ?v= cache-buster from updatedAt.
+  return imageResponse(image.data, image.mimeType, { cache: "short" });
 }

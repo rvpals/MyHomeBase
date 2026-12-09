@@ -13,6 +13,7 @@ import {
 } from "@/lib/documents";
 import { deps } from "@/lib/wiring";
 import { parseFlags } from "./parse-flags";
+import { messageOf } from "./error-message";
 
 /**
  * Document Library prefill templates from the terminal — the same use-cases the
@@ -168,7 +169,7 @@ function setField(flags: Record<string, string>): void {
     });
     console.log(`Saved "${saved.name}" (${saved.fields.length} field(s)).`);
   } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
+    console.error(messageOf(error));
     process.exitCode = 1;
   }
 }
