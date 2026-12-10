@@ -7,9 +7,11 @@
 //   -> video ID `ABP-073`, the `[...]` (the studio) ignored, and the text after ` - `
 //      the TITLE (Min's call).
 // The .nfo (Kodi-style XML): `title`, `plot`, `tagline`, every `genre`, and every
-//   `<actor><name>…</name></actor>` go into the DESCRIPTION as `key = value` lines. Genres
-//   are not turned into tags (Min's call): the reader decides from the text.
-// `fanart.jpg` is the thumbnail. The folder's other files are left where they are.
+//   `<actor><name>…</name></actor>` go into the DESCRIPTION as `key = value` lines. The
+//   genres ALSO prefill the form's TAGS (Min, 2026-12-09 — reversing the 12-07 call); a
+//   `<genre>` holding `a, b, c` is split into three. Unknown tags are created on save.
+// `<ID>.jpg` is the thumbnail (2026-12-09), else `fanart.jpg`. Both stay in the folder,
+// as do its other files.
 
 import { guessVideoCodeFromFileName } from "./library-layout";
 import { VIDEO_DESCRIPTION_MAX_LENGTH } from "./schema";
@@ -83,8 +85,17 @@ export function findNfoFileName(fileNames: readonly string[], videoCode: string)
   return nfos.length === 1 ? nfos[0] : undefined;
 }
 
-/** `fanart.jpg` / `fanart.jpeg`, any case, or undefined. */
-export function findFanartFileName(fileNames: readonly string[]): string | undefined {
+/**
+ * The picture that becomes the thumbnail: `<ID>.jpg` / `<ID>.jpeg` first (Min,
+ * 2026-12-09 — the release's own cover), else `fanart.jpg` / `fanart.jpeg`. Any case;
+ * undefined when neither is there (or there is no ID and no fanart).
+ */
+export function findThumbnailFileName(fileNames: readonly string[], videoCode: string): string | undefined {
+  if (videoCode !== "") {
+    const id = videoCode.toLowerCase();
+    const cover = fileNames.find((name) => name.toLowerCase() === `${id}.jpg` || name.toLowerCase() === `${id}.jpeg`);
+    if (cover) return cover;
+  }
   return fileNames.find((name) => /^fanart\.jpe?g$/i.test(name));
 }
 
@@ -137,7 +148,14 @@ export function parseVideoNfo(xml: string): VideoNfo {
     title: allTags(outside, "title")[0] ?? "",
     plot: allTags(outside, "plot")[0] ?? "",
     tagline: allTags(outside, "tagline")[0] ?? "",
-    genres: unique(allTags(outside, "genre")),
+    // One genre per `<genre>` normally, but some scrapers pack a list into one:
+    // `<genre>Drama, Romance</genre>`. Split on commas (ASCII, full-width, ideographic).
+    genres: unique(
+      allTags(outside, "genre")
+        .flatMap((genre) => genre.split(/[,，、]/))
+        .map((genre) => genre.trim())
+        .filter((genre) => genre !== ""),
+    ),
     actors: unique(actorBlocks.flatMap((block) => allTags(block, "name").slice(0, 1))),
   };
 }

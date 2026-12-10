@@ -12,7 +12,7 @@ import { videoLibraryNewFolderHref } from "./video-library-sections";
 //
 // Pick a folder anywhere on the NAS — a release folder such as
 // `ABP-073 [Prestige] - some text description` holding its .mp4 part(s), `ABP-073.nfo`
-// and `fanart.jpg` — see what was found in it, then File it, which opens the usual form
+// and `ABP-073.jpg` (else `fanart.jpg`) — see what was found in it, then File it, which opens the usual form
 // filled from the folder (the rules are `prefillFromIntakeFolder` in lib). Filing moves
 // the video file(s) and its .nfo (beside the video, named like it, 2026-12-07); fanart.jpg and everything else stay in the folder (Min's call).
 //
@@ -53,10 +53,12 @@ export function VideoLibraryIntakeFolder({
     <div className="flex flex-col gap-3">
       <p className="text-sm text-muted">
         Pick a folder on the NAS named like <code className="text-ink">ABP-073 [Prestige] - some text description</code>,
-        holding the video file(s), an <code className="text-ink">ABP-073.nfo</code> and a{" "}
-        <code className="text-ink">fanart.jpg</code>. The video ID and title come from the folder name, the description
-        from the .nfo (title, tagline, plot, genre, actors as <code className="text-ink">key = value</code> lines), and the
-        thumbnail from fanart.jpg. The video files and the .nfo are moved (the .nfo renamed to match the video); fanart.jpg and the rest stay in the folder.
+        holding the video file(s), an <code className="text-ink">ABP-073.nfo</code> and an{" "}
+        <code className="text-ink">ABP-073.jpg</code> (or a <code className="text-ink">fanart.jpg</code>). The video ID
+        and title come from the folder name, the description from the .nfo (title, tagline, plot, genre, actors as{" "}
+        <code className="text-ink">key = value</code> lines), the tags from its genres, and the thumbnail from ABP-073.jpg —
+        or fanart.jpg when there is none. The video files and the .nfo are moved (the .nfo renamed to match the video); the
+        pictures and the rest stay in the folder.
       </p>
 
       <div className="flex flex-wrap gap-2">
@@ -88,7 +90,9 @@ export function VideoLibraryIntakeFolder({
             <dt className="text-muted">.nfo</dt>
             <dd className="text-ink">{summary.nfoFileName ?? "— not found (no description)"}</dd>
             <dt className="text-muted">Thumbnail</dt>
-            <dd className="text-ink">{summary.fanartFileName ?? "— no fanart.jpg"}</dd>
+            <dd className="text-ink">
+              {summary.thumbnailFileName ?? `— no ${summary.videoCode || "<ID>"}.jpg or fanart.jpg`}
+            </dd>
             <dt className="text-muted">Video files</dt>
             <dd className="text-ink">
               {summary.mp4Files.length === 0 ? (
@@ -128,7 +132,7 @@ export function VideoLibraryIntakeFolder({
           onBrowse={browseIntakeSourceFoldersAction}
           onCancel={() => setIsBrowsing(false)}
           onPick={inspect}
-          hint="Open the release folder itself — the one holding the video file(s), the .nfo and fanart.jpg — then pick it."
+          hint="Open the release folder itself — the one holding the video file(s), the .nfo and the <ID>.jpg or fanart.jpg — then pick it."
         />
       )}
     </div>

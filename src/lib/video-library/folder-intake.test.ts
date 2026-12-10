@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   describeVideoNfo,
-  findFanartFileName,
   findNfoFileName,
+  findThumbnailFileName,
   folderBaseName,
   isPathInside,
   parseIntakeFolderName,
@@ -52,8 +52,18 @@ describe("folder helpers", () => {
     expect(findNfoFileName(["a.mp4", "abp-073.NFO", "other.nfo"], "ABP-073")).toBe("abp-073.NFO");
     expect(findNfoFileName(["movie.nfo"], "ABP-073")).toBe("movie.nfo");
     expect(findNfoFileName(["one.nfo", "two.nfo"], "ABP-073")).toBeUndefined();
-    expect(findFanartFileName(["poster.jpg", "FanArt.JPEG"])).toBe("FanArt.JPEG");
-    expect(findFanartFileName(["poster.jpg"])).toBeUndefined();
+    expect(findThumbnailFileName(["poster.jpg", "FanArt.JPEG"], "ABP-073")).toBe("FanArt.JPEG");
+    expect(findThumbnailFileName(["poster.jpg"], "ABP-073")).toBeUndefined();
+  });
+
+  it("takes <ID>.jpg for the thumbnail before fanart.jpg, any case", () => {
+    expect(findThumbnailFileName(["fanart.jpg", "abp-073.JPG"], "ABP-073")).toBe("abp-073.JPG");
+    expect(findThumbnailFileName(["fanart.jpg", "ABP-073.jpeg"], "ABP-073")).toBe("ABP-073.jpeg");
+    // Another release's cover is not this one's.
+    expect(findThumbnailFileName(["ABP-074.jpg", "fanart.jpg"], "ABP-073")).toBe("fanart.jpg");
+    // No ID: only fanart can match.
+    expect(findThumbnailFileName([".jpg", "fanart.jpg"], "")).toBe("fanart.jpg");
+    expect(findThumbnailFileName(["ABP-073.png"], "ABP-073")).toBeUndefined();
   });
 });
 
@@ -79,6 +89,13 @@ describe("parseVideoNfo / describeVideoNfo", () => {
       genres: ["Drama", "Romance"],
       actors: ["Actor One", "Actor Two"],
     });
+  });
+
+  it("splits a comma-packed <genre> into separate genres, de-duplicated", () => {
+    expect(
+      parseVideoNfo("<movie><genre>Drama, Romance ,drama</genre><genre>Comedy，Short、Romance</genre><genre> , </genre></movie>")
+        .genres,
+    ).toEqual(["Drama", "Romance", "Comedy", "Short"]);
   });
 
   it("does not take an actor's own title-like tags for the movie's", () => {

@@ -292,7 +292,7 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
           console.log(`Video ID   ${summary.videoCode || "(none)"}`);
           console.log(`Title      ${summary.title || "(none in the folder name)"}`);
           console.log(`.nfo       ${summary.nfoFileName ?? "(not found)"}`);
-          console.log(`Thumbnail  ${summary.fanartFileName ?? "(no fanart.jpg)"}`);
+          console.log(`Thumbnail  ${summary.thumbnailFileName ?? `(no ${summary.videoCode || "<ID>"}.jpg or fanart.jpg)`}`);
           for (const file of summary.mp4Files) console.log(`Part       ${formatBytes(file.byteSize)}  ${file.fileName}`);
           if (summary.mp4Files.length === 0) console.log("Part       (no .mp4 at the top of this folder)");
           return;

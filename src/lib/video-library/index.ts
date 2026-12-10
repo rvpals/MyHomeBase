@@ -100,7 +100,7 @@ export {
 // Intake from a folder that contains meta data (2026-12-07): the pure rules.
 export {
   describeVideoNfo,
-  findFanartFileName,
+  findThumbnailFileName,
   findNfoFileName,
   folderBaseName,
   isPathInside,

@@ -69,7 +69,7 @@ import {
 } from "./schema";
 import {
   describeVideoNfo,
-  findFanartFileName,
+  findThumbnailFileName,
   findNfoFileName,
   folderBaseName,
   isPathInside,
@@ -251,6 +251,7 @@ export async function prefillFromIntake(
     description: guessDescriptionFromFileName(first),
     isVr: inspected.some((part) => part.headerSaysVr) || fileNames.some(fileNameLooksVr),
     actors: [],
+    tags: [],
   };
 }
 
@@ -258,12 +259,12 @@ export async function prefillFromIntake(
 // Intake from a folder that contains meta data (2026-12-07)
 // ---------------------------------------------------------------------------
 
-/** The largest `fanart.jpg` read into memory. Real ones are a few MB. */
+/** The largest thumbnail picture (`<ID>.jpg` / `fanart.jpg`) read into memory. Real ones are a few MB. */
 const MAX_FANART_BYTES = 30 * 1024 * 1024;
 
 /**
  * What a metadata folder holds — its ID and title from the folder's name, its `.mp4`
- * parts (by name), and whether a `.nfo` and a `fanart.jpg` are there. Reads only file
+ * parts (by name), its `.nfo`, and the thumbnail picture (`<ID>.jpg`, else `fanart.jpg`). Reads only file
  * names; what the Intake screen shows before File it.
  */
 export async function inspectIntakeFolder(files: VideoLibraryFiles, folder: string): Promise<IntakeFolderSummary> {
@@ -282,16 +283,17 @@ export async function inspectIntakeFolder(files: VideoLibraryFiles, folder: stri
     title: parsed.description,
     mp4Files,
     nfoFileName: findNfoFileName(names, videoCode),
-    fanartFileName: findFanartFileName(names),
+    thumbnailFileName: findThumbnailFileName(names, videoCode),
   };
 }
 
 /**
  * What the File a video form starts with for a metadata folder: every `.mp4` as a part
  * (by name), the ID from the folder's name, the title from its ` - description`, the
- * description built from the `.nfo`, and `fanart.jpg` shrunk to the thumbnail size.
+ * description built from the `.nfo`, and `<ID>.jpg` (else `fanart.jpg`) shrunk to the
+ * thumbnail size.
  *
- * A missing or unreadable `.nfo` or `fanart.jpg` is not an error — the form opens with
+ * A missing or unreadable `.nfo` or picture is not an error — the form opens with
  * less filled in, and `notes` says what. A folder with no `.mp4` is refused. Nothing is
  * moved or written here.
  */
@@ -313,6 +315,7 @@ export async function prefillFromIntakeFolder(
   let nfoTitle = "";
   let description = "";
   let actors: string[] = [];
+  let tags: string[] = [];
   if (summary.nfoFileName === undefined) {
     notes.push(`No ${summary.videoCode || "<ID>"}.nfo was found, so the description is empty.`);
   } else {
@@ -324,24 +327,25 @@ export async function prefillFromIntakeFolder(
       nfoTitle = nfo.title;
       description = describeVideoNfo(nfo);
       actors = nfo.actors;
+      tags = nfo.genres;
       if (description === "") notes.push(`${summary.nfoFileName} holds none of title, plot, tagline, genre or actor.`);
     }
   }
 
   let thumbnail: IntakePrefill["thumbnail"];
-  if (summary.fanartFileName === undefined) {
-    notes.push("No fanart.jpg was found, so there is no thumbnail.");
+  if (summary.thumbnailFileName === undefined) {
+    notes.push(`No ${summary.videoCode || "<ID>"}.jpg or fanart.jpg was found, so there is no thumbnail.`);
   } else {
-    const stat = await files.store.statFile(root, summary.fanartFileName);
-    const bytes = stat && stat.bytes <= MAX_FANART_BYTES ? await files.store.readFile(root, summary.fanartFileName) : undefined;
+    const stat = await files.store.statFile(root, summary.thumbnailFileName);
+    const bytes = stat && stat.bytes <= MAX_FANART_BYTES ? await files.store.readFile(root, summary.thumbnailFileName) : undefined;
     if (!bytes) {
-      notes.push(stat ? `${summary.fanartFileName} is too large to use (over 30 MB).` : `${summary.fanartFileName} could not be read.`);
+      notes.push(stat ? `${summary.thumbnailFileName} is too large to use (over 30 MB).` : `${summary.thumbnailFileName} could not be read.`);
     } else {
       try {
         const shrunk = await processor.shrinkToJpeg({ data: bytes, mimeType: "image/jpeg" }, VIDEO_THUMBNAIL_MAX_EDGE);
         thumbnail = { mimeType: "image/jpeg", base64Data: shrunk.data.toString("base64") };
       } catch (error) {
-        notes.push(`${summary.fanartFileName} is not a picture this server can read (${error instanceof Error ? error.message : String(error)}).`);
+        notes.push(`${summary.thumbnailFileName} is not a picture this server can read (${error instanceof Error ? error.message : String(error)}).`);
       }
     }
   }
@@ -354,6 +358,8 @@ export async function prefillFromIntakeFolder(
     description,
     // Into the field as well as the description's `Actor = …` line (Min, 2026-12-08).
     actors,
+    // The genres as tags, as well as the description's `Genre = …` line (Min, 2026-12-09).
+    tags,
     sourceFolder: root,
     sourceFiles: summary.mp4Files,
     thumbnail,

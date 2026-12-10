@@ -27,8 +27,10 @@ export function VideoLibraryInstructions({ section }: { section: VideoLibrarySec
           <li>
             <strong>Intake from a folder</strong>: pick a release folder anywhere on the NAS (
             <code>ABP-073 [Prestige] - title</code>) and its video file(s), <code>ABP-073.nfo</code>{" "}
-            and <code>fanart.jpg</code> fill the form — ID and title from the folder name, the description from the .nfo,
-            the thumbnail from fanart.jpg. The video files and the .nfo move (the .nfo renamed to match the video, e.g. ABP-073.nfo beside ABP-073.mp4); fanart.jpg and the rest stay in the folder.
+            and <code>ABP-073.jpg</code> (or <code>fanart.jpg</code>) fill the form — ID and title from the folder name, the
+            description from the .nfo, the tags from its genres, the thumbnail from ABP-073.jpg, else fanart.jpg. The video
+            files and the .nfo move (the .nfo renamed to match the video, e.g. ABP-073.nfo beside ABP-073.mp4); the pictures
+            and the rest stay in the folder.
           </li>
           <li>
             <strong>Upload a file</strong>: send a video (.mp4, .m4v, .mov, .mkv, .webm or .avi) from this device into the

@@ -202,11 +202,13 @@ export interface IntakePrefill {
   isVr: boolean;
   /** From a metadata folder's `.nfo` `<actor><name>`s, in order; `[]` otherwise. */
   actors: string[];
+  /** From a metadata folder's `.nfo` `<genre>`s, as tags (2026-12-09); `[]` otherwise. */
+  tags: string[];
   /** A metadata folder's full path — absent when filing from the intake folder. */
   sourceFolder?: string;
   /** That folder's `.mp4` files: the form's "other files" to add as parts. */
   sourceFiles?: IntakeFile[];
-  /** `fanart.jpg`, shrunk to the thumbnail size, ready to save once the video is filed. */
+  /** `<ID>.jpg` (else `fanart.jpg`), shrunk to the thumbnail size, ready to save once the video is filed. */
   thumbnail?: { mimeType: string; base64Data: string };
   /** What was missing or unreadable in the folder, for the form to say. */
   notes?: string[];
@@ -224,7 +226,8 @@ export interface IntakeFolderSummary {
   /** The top-level `.mp4` files, by name — the parts, in that order. */
   mp4Files: IntakeFile[];
   nfoFileName?: string;
-  fanartFileName?: string;
+  /** The picture the thumbnail is made from: `<ID>.jpg`, else `fanart.jpg`. */
+  thumbnailFileName?: string;
 }
 
 /**

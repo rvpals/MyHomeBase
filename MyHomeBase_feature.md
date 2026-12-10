@@ -625,14 +625,16 @@ filing one **moves** it into the **library folder**.
   it holds, and **File it**. The form opens filled: the **video ID** from the folder name
   (the `[company]` is ignored), the **title** from its text after ` - `, the
   **description** from `<ID>.nfo` as `key = value` lines (Title, Tagline, Plot, Genre,
-  Actor — genres are not made into tags), every `.mp4` as the parts in name order, and
-  `fanart.jpg` as the **thumbnail**. A missing `.nfo` or fanart only leaves that blank, and
+  Actor), the **tags** from its genres (a genre holding `a, b, c` gives three tags; a
+  tag not yet in the list is created on save), every `.mp4` as the parts in name order, and
+  `<ID>.jpg` as the **thumbnail** — or `fanart.jpg` when there is no `<ID>.jpg`. A missing
+  `.nfo` or picture only leaves that blank, and
   the form says so. Filing moves the video file(s) and the `.nfo`.
   - The `.nfo` goes beside the video, named like it: `ABP-073.nfo` beside `ABP-073.mp4`,
     or beside `ABP-073-part1.mp4` for a video in parts. It never overwrites a file; a
     taken name gets `-2`.
   - If any move fails, every file goes back to the folder.
-  - `fanart.jpg` and anything else stay in the folder.
+  - The pictures (`<ID>.jpg`, `fanart.jpg`) and anything else stay in the folder.
   - Deleting the video for good with its files deletes its `.nfo` too; recycling leaves it.
   A folder inside the library is refused. No preview or frame
   grab for these files — the player only reads the configured folders.

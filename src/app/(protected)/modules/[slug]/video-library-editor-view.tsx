@@ -164,7 +164,8 @@ export function VideoLibraryEditorView({
   const [language, setLanguage] = useState<VideoLanguage>(video?.language ?? "japanese");
   const [hasCaptions, setHasCaptions] = useState(video?.hasCaptions ?? false);
   const [chosenCategories, setChosenCategories] = useState<string[]>(video?.categories ?? []);
-  const [chosenTags, setChosenTags] = useState<string[]>(video?.tags ?? []);
+  // A metadata folder's .nfo genres arrive as tags (Min, 2026-12-09).
+  const [chosenTags, setChosenTags] = useState<string[]>(video?.tags ?? prefill?.tags ?? []);
   // A metadata folder's .nfo actors arrive prefilled (Min, 2026-12-08).
   const [chosenActors, setChosenActors] = useState<string[]>(video?.actors ?? prefill?.actors ?? []);
   const [error, setError] = useState<string>();
@@ -340,7 +341,7 @@ export function VideoLibraryEditorView({
             <div className="rounded-md border border-line bg-paper px-3 py-2 text-sm">
               <p className="text-ink">
                 Filing from <code className="break-all">{prefill.sourceFolder}</code>. Its video file(s) move into the
-                library with the .nfo beside them (named like the video); fanart.jpg and anything else stay in the folder.
+                library with the .nfo beside them (named like the video); the pictures and anything else stay in the folder.
               </p>
               {(prefill.notes ?? []).length > 0 && (
                 <ul className="mt-1 list-disc pl-5 text-xs text-muted">

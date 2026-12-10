@@ -1,5 +1,21 @@
 # Change History
 
+## 2026-12-09 (late) — Video Library folder intake: genres as tags, `<ID>.jpg` thumbnail
+
+No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.
+
+**Video Library — Intake from a folder**
+
+- The `.nfo` **genres now fill the form's Tags**. They are still written into the
+  description's `Genre = …` line as well. A single genre holding a list (`Drama, Romance`)
+  becomes one tag per item, and duplicates are dropped whatever their case. A tag that
+  isn't in the list yet is created when the video is saved.
+- The **thumbnail comes from `<ID>.jpg`** (or `<ID>.jpeg`), the release's own cover, in
+  any letter case. When there's no such file it falls back to `fanart.jpg` as before. Both
+  pictures stay in the folder.
+- The folder summary's Thumbnail row shows which picture was picked. The intake text,
+  the instructions card and the CLI's `file --folder` summary mention `<ID>.jpg`.
+
 ## 2026-12-09 (night) — Media Center navigation folder, Video Library tweaks
 
 No migration, no `DEFAULT_MODULES` change, no new dependency. One new icon slot:

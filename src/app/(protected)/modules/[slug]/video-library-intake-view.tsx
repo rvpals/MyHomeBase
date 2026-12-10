@@ -27,7 +27,7 @@ const SOURCE_OPTIONS: readonly ViewModeOption<IntakeSource>[] = [
   {
     key: "folder",
     label: "Intake from a folder",
-    hint: "Pick a release folder on the NAS: its video file(s), <ID>.nfo and fanart.jpg fill the form",
+    hint: "Pick a release folder on the NAS: its video file(s), <ID>.nfo and <ID>.jpg (or fanart.jpg) fill the form",
   },
   { key: "upload", label: "Upload a file", hint: "Send a video from this device into the intake folder" },
 ];

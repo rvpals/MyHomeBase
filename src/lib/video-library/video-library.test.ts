@@ -523,7 +523,7 @@ describe("intake from a folder that contains meta data", () => {
       title: "Some text description",
       // The fake share lower-cases names, as SMB ignores case; the real store keeps them.
       nfoFileName: "abp-073.nfo",
-      fanartFileName: "fanart.jpg",
+      thumbnailFileName: "fanart.jpg",
     });
     expect(summary.mp4Files.map((file) => file.fileName)).toEqual(["abp-073.mp4"]);
   });
@@ -537,11 +537,22 @@ describe("intake from a folder that contains meta data", () => {
       description: "Title = Nfo title\nPlot = The plot.\nGenre = Drama\nActor = Ann",
       // Both: the description keeps its Actor line, and the field is filled (Min, 2026-12-08).
       actors: ["Ann"],
+      // The genres become tags too, and the Genre line stays (Min, 2026-12-09).
+      tags: ["Drama"],
       sourceFolder: FOLDER,
       notes: [],
     });
     expect(prefill.thumbnail?.mimeType).toBe("image/jpeg");
     expect(processor.calls).toEqual([640]);
+  });
+
+  it("makes the thumbnail from <ID>.jpg rather than fanart.jpg when both are there", async () => {
+    const { files, store, processor } = folderSetup();
+    store.put(FOLDER, "ABP-073.jpg", "cover-bytes");
+    expect((await inspectIntakeFolder(files, FOLDER)).thumbnailFileName).toBe("abp-073.jpg");
+    const prefill = await prefillFromIntakeFolder(files, processor, FOLDER);
+    expect(prefill.thumbnail?.mimeType).toBe("image/jpeg");
+    expect(prefill.notes).toEqual([]);
   });
 
   it("opens with notes, not an error, when the .nfo and fanart are missing", async () => {
@@ -551,6 +562,7 @@ describe("intake from a folder that contains meta data", () => {
     const prefill = await prefillFromIntakeFolder(files, processor, FOLDER);
     expect(prefill.description).toBe("");
     expect(prefill.actors).toEqual([]);
+    expect(prefill.tags).toEqual([]);
     expect(prefill.thumbnail).toBeUndefined();
     expect(prefill.notes).toHaveLength(2);
     expect(processor.calls).toEqual([]);
