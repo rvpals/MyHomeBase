@@ -212,6 +212,34 @@ export interface IntakePrefill {
   thumbnail?: { mimeType: string; base64Data: string };
   /** What was missing or unreadable in the folder, for the form to say. */
   notes?: string[];
+  /**
+   * Picked files on the NAS (2026-12-10): the folder, relative to the intake folder
+   * (`""` = the intake folder itself). Present only for that kind of intake — what
+   * tells the form to file through `fileVideoFromPickedFiles`.
+   */
+  pickFolder?: string;
+  /** The related files found by the video's ID: the `.nfo` moves beside it, the `.jpg` is deleted. */
+  relatedFiles?: { nfoFileName?: string; thumbnailFileName?: string };
+}
+
+/** One video file in the pick browser, with the related files its ID finds. */
+export interface IntakeBrowseFile extends IntakeFile {
+  /** From the file name; `""` when it carries none (then nothing related is found). */
+  videoCode: string;
+  nfoFileName?: string;
+  thumbnailFileName?: string;
+}
+
+/** One level of the pick browser, inside the intake folder. */
+export interface IntakeBrowseListing {
+  /** Relative to the intake folder; `""` is the intake folder itself. */
+  path: string;
+  /** The level above, or `null` at the intake folder. */
+  parent: string | null;
+  /** Sub-folder names, A–Z. */
+  folders: string[];
+  /** The video files at this level, by name. */
+  files: IntakeBrowseFile[];
 }
 
 /** What a metadata folder holds, as the Intake screen shows it before filing. */

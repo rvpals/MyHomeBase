@@ -99,6 +99,73 @@ export function findThumbnailFileName(fileNames: readonly string[], videoCode: s
   return fileNames.find((name) => /^fanart\.jpe?g$/i.test(name));
 }
 
+// ---------------------------------------------------------------------------
+// Picking files on the NAS (Min, 2026-12-10): one folder holding many releases side by
+// side — `ABP-4444 (my description).mp4`, `ABP-4444.nfo`, `ABP-4444.jpg`, and the next
+// release's files beside them. A video's related files are found by its ID alone.
+// ---------------------------------------------------------------------------
+
+/** A picked video's related files, found by its ID. Either may be absent. */
+export interface RelatedFiles {
+  nfoFileName?: string;
+  thumbnailFileName?: string;
+}
+
+/**
+ * How closely `fileName` carries `videoCode`, or undefined when it does not at all.
+ * 0: the stem is the ID (`ABP-073.jpg`); 1: it starts with it (`ABP-073-poster.jpg`,
+ * `ABP-073 (text).nfo`); 2: the ID is somewhere in it (`[HD] ABP-073.jpg`).
+ *
+ * Fuzzy on the separator — `ABP-073`, `abp073`, `ABP_073` and `ABP 073` all match — but
+ * the ID must stand alone on both sides, so `ABP-073` never matches `ABP-0730.jpg` or
+ * `XABP-073.jpg`.
+ */
+export function relatedFileRank(fileName: string, videoCode: string): 0 | 1 | 2 | undefined {
+  const tokens = videoCode.split(/[^A-Za-z0-9]+/).filter((token) => token !== "");
+  if (tokens.length === 0) return undefined;
+  const escaped = tokens.map((token) => token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const pattern = new RegExp(`(^|[^A-Za-z0-9])(${escaped.join("[-_ .]?")})(?![A-Za-z0-9])`, "i");
+  const stem = fileName.replace(/\.[^.]+$/, "");
+  const match = pattern.exec(stem);
+  if (!match) return undefined;
+  if (match.index === 0 && match[1] === "") return match[2].length === stem.length ? 0 : 1;
+  return 2;
+}
+
+/** The best of `fileNames` with one of `extensions` for `videoCode`: closest rank, then A–Z. */
+function bestRelated(fileNames: readonly string[], videoCode: string, extensions: RegExp): string | undefined {
+  let best: { name: string; rank: number } | undefined;
+  for (const name of fileNames) {
+    if (!extensions.test(name)) continue;
+    const rank = relatedFileRank(name, videoCode);
+    if (rank === undefined) continue;
+    if (!best || rank < best.rank || (rank === best.rank && name.localeCompare(best.name) < 0)) best = { name, rank };
+  }
+  return best?.name;
+}
+
+/**
+ * A picked video's `.nfo` and `.jpg`/`.jpeg` among the folder's files, by its ID. No
+ * `fanart.jpg` fallback: in a folder of many releases it belongs to none of them.
+ * Nothing is found for a video with no ID.
+ */
+export function findRelatedFiles(fileNames: readonly string[], videoCode: string): RelatedFiles {
+  if (videoCode.trim() === "") return {};
+  return {
+    nfoFileName: bestRelated(fileNames, videoCode, /\.nfo$/i),
+    thumbnailFileName: bestRelated(fileNames, videoCode, /\.jpe?g$/i),
+  };
+}
+
+/**
+ * A picked video's description: the file name's `( … )` text first, then the `.nfo`'s
+ * `key = value` lines after a blank line. Kept under the description's length cap.
+ */
+export function describePickedVideo(fileNameText: string, nfoLines: string): string {
+  const text = [fileNameText.trim(), nfoLines.trim()].filter((part) => part !== "").join("\n\n");
+  return text.length <= VIDEO_DESCRIPTION_MAX_LENGTH ? text : `${text.slice(0, VIDEO_DESCRIPTION_MAX_LENGTH - 1)}…`;
+}
+
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 
 /** A tag's inner text as plain text: CDATA unwrapped, inner tags dropped, entities decoded, spaces collapsed. */
@@ -139,7 +206,7 @@ function unique(values: readonly string[]): string[] {
  * all XML, just these tags, so a malformed file yields what it can rather than an error.
  *
  * `title`, `plot` and `tagline` are the first of each OUTSIDE any `<actor>` block (an
- * actor may carry tags of its own). `genre` and the actors' `name`s are all of them.
+ * actor may carry tags of its own). `genre`, the actors' `name`s and `artist` are all of them.
  */
 export function parseVideoNfo(xml: string): VideoNfo {
   const actorBlocks = [...xml.matchAll(/<actor(?:\s[^>]*)?>([\s\S]*?)<\/actor\s*>/gi)].map((match) => match[1]);
@@ -156,7 +223,9 @@ export function parseVideoNfo(xml: string): VideoNfo {
         .map((genre) => genre.trim())
         .filter((genre) => genre !== ""),
     ),
-    actors: unique(actorBlocks.flatMap((block) => allTags(block, "name").slice(0, 1))),
+    // Each `<actor>`'s first `<name>`, then any `<artist>` (Min, 2026-12-10 — some
+    // scrapers name the performer that way), one list without repeats.
+    actors: unique([...actorBlocks.flatMap((block) => allTags(block, "name").slice(0, 1)), ...allTags(outside, "artist")]),
   };
 }
 

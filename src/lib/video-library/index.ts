@@ -41,6 +41,8 @@ export {
   intakeFileNameSchema,
   intakeFileNamesSchema,
   intakeSourceFolderSchema,
+  intakePickFolderSchema,
+  filePickedVideoSchema,
   intakeUploadFileNameSchema,
   isVideoUploadTooLargeError,
   VideoUploadTooLargeError,
@@ -65,6 +67,7 @@ export {
   type CreateBookmarkInput,
   type UpdateBookmarkInput,
   type FileVideoInput,
+  type FilePickedVideoInput,
   type ReorderVideoPartsInput,
   type PurgeRecycledVideosInput,
   type UpdateVideoInput,
@@ -99,7 +102,11 @@ export {
 
 // Intake from a folder that contains meta data (2026-12-07): the pure rules.
 export {
+  describePickedVideo,
   describeVideoNfo,
+  findRelatedFiles,
+  relatedFileRank,
+  type RelatedFiles,
   findThumbnailFileName,
   findNfoFileName,
   folderBaseName,
@@ -270,6 +277,9 @@ export {
   prefillFromIntake,
   inspectIntakeFolder,
   prefillFromIntakeFolder,
+  browseIntakeFiles,
+  prefillFromPickedFiles,
+  fileVideoFromPickedFiles,
   purgeRecycledVideos,
   readVideoScreenshot,
   removeVideoScreenshot,
@@ -300,6 +310,8 @@ export type {
 export type {
   IntakeFile,
   IntakeFolderSummary,
+  IntakeBrowseFile,
+  IntakeBrowseListing,
   IntakePartPrefill,
   IntakePrefill,
   RecycledVideo,

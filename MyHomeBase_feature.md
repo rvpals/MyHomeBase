@@ -614,8 +614,8 @@ A catalogue of the .mp4 videos on the NAS, modelled on Documents. Videos arrive 
 **intake folder** — dropped there on the NAS, or uploaded from the Intake screen — and
 filing one **moves** it into the **library folder**.
 
-- **Intake** has a **Source** switch: **Intake from a folder** (first, the default) or
-  **Upload a file**, which sends one video file of at most **500 MB** from this device into
+- **Intake** has a **Source** switch: **Intake from a folder** (first, the default),
+  **Pick files on the NAS**, or **Upload a file**, which sends one video file of at most **500 MB** from this device into
   the intake folder, with a progress bar and Cancel, then opens the New Video form for it.
   The cap is checked before sending and enforced again by the server as the bytes arrive;
   a name already in the folder is refused. The upload box warns that a NAS reverse proxy
@@ -638,6 +638,29 @@ filing one **moves** it into the **library folder**.
   - Deleting the video for good with its files deletes its `.nfo` too; recycling leaves it.
   A folder inside the library is refused. No preview or frame
   grab for these files — the player only reads the configured folders.
+- **Pick files on the NAS** — for a folder holding many releases side by
+  side. Browse **inside the intake folder only** (never out of it), filter the list (every
+  word must match), and tick a video file — or several, as **one video's parts** in tick
+  order. Only video files are listed; each shows the `.nfo` and `.jpg` its video ID finds.
+  - The file is named `<ID> (description).mp4`. Its related files are `<ID>.nfo` and
+    `<ID>.jpg`/`.jpeg` in the same folder, matched ignoring case and the separator
+    (`ABP-4444`, `abp4444`, `ABP_4444`), the exact name before a longer one
+    (`ABP-4444-poster.jpg`); a longer ID (`ABP-44440`) never matches, and `fanart.jpg` is
+    never used.
+  - The form opens filled: the **ID** from the file name; the **description** is the
+    `( … )` text, then the `.nfo`'s `key = value` lines after a blank line; the **title**
+    is the `.nfo`'s title, else the `( … )` text; **tags** from its genres; **actors** from
+    its actor names and `<artist>`s; the **thumbnail** from `<ID>.jpg`.
+  - Filing moves the video file(s) and the `.nfo` (beside the video, named like it), then
+    **deletes `<ID>.jpg`** for good once the video is saved. A failed delete leaves the
+    video filed and says which file is left. Every other file in the folder is untouched.
+    The related files are found again on the server from the file's name, never taken
+    from the browser. A frame can be grabbed from these files — they are inside the
+    intake folder, which the player reads.
+- Each intake source has its own **Instruction** card (closed by default) with the
+  steps, the naming it expects, what fills the form, what happens to the files, and
+  examples.
+- `.nfo` `<artist>` names join the actors for every intake that reads a `.nfo`.
 - The **New Video form** opens filled with the length (read from the mp4 header) and a
   guessed video ID, title and VR flag. It also takes the thumbnail and screenshots —
   uploaded, or grabbed from the intake file — and saves them as soon as the video is filed.

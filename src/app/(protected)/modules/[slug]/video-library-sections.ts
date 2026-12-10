@@ -197,6 +197,15 @@ export function videoLibraryNewFolderHref(folder: string): string {
   return `${BASE_PATH}/new?folder=${encodeURIComponent(folder)}`;
 }
 
+/**
+ * File picked files (Pick files on the NAS, 2026-12-10): `pick` is the folder RELATIVE to
+ * the intake folder (`""` = the intake folder itself), then one `?file=` per part, in order.
+ */
+export function videoLibraryNewPickHref(pickFolder: string, fileNames: readonly string[]): string {
+  const files = fileNames.map((name) => `&file=${encodeURIComponent(name)}`).join("");
+  return `${BASE_PATH}/new?pick=${encodeURIComponent(pickFolder)}${files}`;
+}
+
 /** One album, opened on the Albums screen. */
 export function videoLibraryAlbumHref(albumId: number): string {
   return `${BASE_PATH}/albums?album=${albumId}`;

@@ -38,6 +38,10 @@ import {
   type SaveVideoAlbumInput,
   prefillFromIntake,
   inspectIntakeFolder,
+  browseIntakeFiles,
+  fileVideoFromPickedFiles,
+  type FilePickedVideoInput,
+  type IntakeBrowseListing,
   videoFolderSchema,
   removeVideoPart,
   reorderVideoParts,
@@ -114,6 +118,24 @@ export async function fileVideoAction(input: FileVideoInput): Promise<ActionResu
     refreshModule();
     // The id goes back so the form can open the editor, where pictures are added.
     return { ok: true, id: video.id };
+  } catch (error) {
+    return toErrorResult(error, "Could not file that video.");
+  }
+}
+
+/**
+ * Files picked files (Pick files on the NAS, 2026-12-10): moves the parts and the `.nfo`
+ * into the library, then deletes the `<ID>.jpg`. A delete that failed comes back as
+ * `warnings` — the video is filed either way.
+ */
+export async function filePickedVideoAction(
+  input: FilePickedVideoInput,
+): Promise<ActionResult & { id?: number; warnings?: string[] }> {
+  try {
+    const reader = await requireModuleAccess(ACCESS_MODULE_SLUG);
+    const { video, warnings } = await fileVideoFromPickedFiles(deps.videoLibraryRepo, videoLibraryFiles(), input, reader.id);
+    refreshModule();
+    return { ok: true, id: video.id, warnings };
   } catch (error) {
     return toErrorResult(error, "Could not file that video.");
   }
@@ -774,6 +796,22 @@ export async function inspectIntakeFolderAction(
     return { ok: true, summary: await inspectIntakeFolder(videoLibraryFiles(), folder) };
   } catch (error) {
     return toErrorResult(error, "Could not read that folder.");
+  }
+}
+
+/**
+ * One level of the "Pick files on the NAS" browser: sub-folders and video files, each
+ * with its related files. `folder` is relative to the intake folder and the use-case
+ * refuses anything that would leave it. Module access, like the folder browser above.
+ */
+export async function browseIntakeFilesAction(
+  folder: string,
+): Promise<ActionResult & { listing?: IntakeBrowseListing }> {
+  try {
+    await requireModuleAccess(ACCESS_MODULE_SLUG);
+    return { ok: true, listing: await browseIntakeFiles(videoLibraryFiles(), folder) };
+  } catch (error) {
+    return toErrorResult(error, "Could not open that folder.");
   }
 }
 

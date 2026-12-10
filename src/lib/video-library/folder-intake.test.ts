@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  describePickedVideo,
   describeVideoNfo,
+  findRelatedFiles,
+  relatedFileRank,
   findNfoFileName,
   findThumbnailFileName,
   folderBaseName,
@@ -120,6 +123,72 @@ describe("parseVideoNfo / describeVideoNfo", () => {
 
   it("keeps the description under its 5,000-character cap", () => {
     const long = describeVideoNfo(parseVideoNfo(`<plot>${"x".repeat(6000)}</plot>`));
+    expect(long.length).toBe(5000);
+    expect(long.endsWith("…")).toBe(true);
+  });
+
+  it("takes <artist> as an actor too, after the <actor> names, without repeats", () => {
+    expect(
+      parseVideoNfo("<movie><actor><name>Ann</name></actor><artist>Bea</artist><artist>ann</artist></movie>").actors,
+    ).toEqual(["Ann", "Bea"]);
+  });
+});
+
+describe("relatedFileRank / findRelatedFiles (pick files on the NAS)", () => {
+  it("ranks the bare ID first, then a name starting with it, then one containing it", () => {
+    expect(relatedFileRank("ABP-4444.jpg", "ABP-4444")).toBe(0);
+    expect(relatedFileRank("ABP-4444-poster.jpg", "ABP-4444")).toBe(1);
+    expect(relatedFileRank("ABP-4444 (my description).nfo", "ABP-4444")).toBe(1);
+    expect(relatedFileRank("[HD] ABP-4444.jpg", "ABP-4444")).toBe(2);
+  });
+
+  it("ignores case and the separator", () => {
+    expect(relatedFileRank("abp4444.JPG", "ABP-4444")).toBe(0);
+    expect(relatedFileRank("ABP_4444.nfo", "ABP-4444")).toBe(0);
+    expect(relatedFileRank("abp 4444.nfo", "ABP-4444")).toBe(0);
+  });
+
+  it("never matches a longer ID or one glued to other letters", () => {
+    expect(relatedFileRank("ABP-44440.jpg", "ABP-4444")).toBeUndefined();
+    expect(relatedFileRank("XABP-4444.jpg", "ABP-4444")).toBeUndefined();
+    expect(relatedFileRank("ABP-4445.jpg", "ABP-4444")).toBeUndefined();
+    expect(relatedFileRank("anything.jpg", "")).toBeUndefined();
+  });
+
+  it("finds the closest .nfo and .jpg among a folder of many releases", () => {
+    const folder = [
+      "ABP-4444 (my description).mp4",
+      "ABP-4444-poster.jpg",
+      "ABP-4444.jpg",
+      "ABP-4444.nfo",
+      "ABP-4445 (another).mp4",
+      "ABP-4445.jpg",
+      "ABP-4445.nfo",
+      "fanart.jpg",
+    ];
+    expect(findRelatedFiles(folder, "ABP-4444")).toEqual({ nfoFileName: "ABP-4444.nfo", thumbnailFileName: "ABP-4444.jpg" });
+    expect(findRelatedFiles(folder, "ABP-4445")).toEqual({ nfoFileName: "ABP-4445.nfo", thumbnailFileName: "ABP-4445.jpg" });
+  });
+
+  it("takes a .jpeg, never fanart.jpg, and finds nothing for a video with no ID", () => {
+    expect(findRelatedFiles(["abp-4444.JPEG", "fanart.jpg"], "ABP-4444")).toEqual({
+      nfoFileName: undefined,
+      thumbnailFileName: "abp-4444.JPEG",
+    });
+    expect(findRelatedFiles(["fanart.jpg", "a.nfo"], "ABP-4444")).toEqual({ nfoFileName: undefined, thumbnailFileName: undefined });
+    expect(findRelatedFiles(["ABP-4444.jpg"], "")).toEqual({});
+  });
+});
+
+describe("describePickedVideo", () => {
+  it("puts the file name's text first, then the .nfo lines after a blank line", () => {
+    expect(describePickedVideo("my description", "Title = T\nGenre = Drama")).toBe("my description\n\nTitle = T\nGenre = Drama");
+    expect(describePickedVideo("", "Title = T")).toBe("Title = T");
+    expect(describePickedVideo(" text ", "")).toBe("text");
+  });
+
+  it("keeps it under the 5,000-character cap", () => {
+    const long = describePickedVideo("x".repeat(3000), "y".repeat(3000));
     expect(long.length).toBe(5000);
     expect(long.endsWith("…")).toBe(true);
   });

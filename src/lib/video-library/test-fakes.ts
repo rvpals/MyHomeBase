@@ -808,8 +808,18 @@ export class FakeVideoLibraryFileStore implements VideoLibraryFileStore {
     return { kind: "ok", path };
   }
 
+  /**
+   * The sub-folders of `absolutePath`: every root (a file's or one in `folders`) one level
+   * below it, A–Z. A sub-folder exists here when a file was `put` under it as a root —
+   * `put(\`${INTAKE}/Drop\`, "a.mp4")` — or it was added to `folders`.
+   */
   async listFolders(absolutePath: string): Promise<FolderListing> {
-    return { path: absolutePath, parent: null, folders: [] };
+    const prefix = `${absolutePath}/`;
+    const roots = [...[...this.files.keys()].map((key) => key.slice(0, key.indexOf("|"))), ...this.folders];
+    const children = new Set(
+      roots.filter((root) => root.startsWith(prefix)).map((root) => root.slice(prefix.length).split("/")[0]),
+    );
+    return { path: absolutePath, parent: null, folders: [...children].sort() };
   }
 }
 

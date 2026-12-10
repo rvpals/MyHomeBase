@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   addVideoPartsFromIntake,
   addVideoScreenshot,
+  browseIntakeFiles,
+  fileVideoFromPickedFiles,
+  prefillFromPickedFiles,
   deleteVideo,
   removeVideoPart,
   reorderVideoParts,
@@ -678,5 +681,133 @@ describe("intake from a folder that contains meta data", () => {
     await deleteVideo(repo, files, { id: video.id, deleteFile: true });
     expect(store.has(LIBRARY, "Drama/ABP/ABP-073.mp4")).toBe(false);
     expect(store.has(LIBRARY, "Drama/ABP/ABP-073.nfo")).toBe(false);
+  });
+});
+
+describe("pick files on the NAS (2026-12-10)", () => {
+  const DROP = `${INTAKE}/Drop`;
+  const VIDEO = "ABP-4444 (my description for this video file).mp4";
+  const NFO = "<movie><title>Nfo title</title><genre>Drama, Romance</genre><actor><name>Ann</name></actor><artist>Bea</artist></movie>";
+
+  /** A folder of two releases side by side, one level inside the intake folder. */
+  function pickSetup() {
+    const { repo, files, store } = setup();
+    store.folders.add(INTAKE);
+    store.put(DROP, VIDEO, "video-bytes");
+    store.put(DROP, "ABP-4444.nfo", NFO);
+    store.put(DROP, "ABP-4444.jpg", "jpeg-bytes");
+    store.put(DROP, "ABP-4445 (another).mkv", "other-video");
+    store.put(DROP, "ABP-4445.nfo", "<movie><title>Other</title></movie>");
+    store.put(DROP, "ABP-4445.jpg", "other-jpeg");
+    return { repo, files, store, processor: new FakeVideoImageProcessor() };
+  }
+
+  it("browses inside the intake folder: sub-folders, then video files with their related files", async () => {
+    const { files } = pickSetup();
+    const top = await browseIntakeFiles(files, "");
+    expect(top).toMatchObject({ path: "", parent: null, folders: ["Drop"], files: [] });
+
+    const drop = await browseIntakeFiles(files, "Drop");
+    expect(drop.path).toBe("Drop");
+    expect(drop.parent).toBe("");
+    // Video files only, by name; the fake share lower-cases names.
+    expect(drop.files.map((file) => [file.videoCode, file.nfoFileName, file.thumbnailFileName])).toEqual([
+      ["ABP-4444", "abp-4444.nfo", "abp-4444.jpg"],
+      ["ABP-4445", "abp-4445.nfo", "abp-4445.jpg"],
+    ]);
+  });
+
+  it("never leaves the intake folder", async () => {
+    const { files } = pickSetup();
+    await expect(browseIntakeFiles(files, "../VIDEO")).rejects.toThrow("inside the intake folder");
+    await expect(browseIntakeFiles(files, "C:/Windows")).rejects.toThrow("inside the intake folder");
+    // A leading slash is read as relative, so it stays inside too.
+    expect((await browseIntakeFiles(files, "/Drop")).path).toBe("Drop");
+  });
+
+  it("prefills: ID and ( … ) text from the file name, the .nfo's lines, tags, actors and artists, <ID>.jpg", async () => {
+    const { files, processor } = pickSetup();
+    const prefill = await prefillFromPickedFiles(files, processor, "Drop", [VIDEO]);
+    expect(prefill).toMatchObject({
+      videoCode: "ABP-4444",
+      title: "Nfo title",
+      description:
+        "my description for this video file\n\nTitle = Nfo title\nGenre = Drama, Romance\nActor = Ann, Bea",
+      tags: ["Drama", "Romance"],
+      actors: ["Ann", "Bea"],
+      sourceFolder: DROP,
+      pickFolder: "Drop",
+      relatedFiles: { nfoFileName: "abp-4444.nfo", thumbnailFileName: "abp-4444.jpg" },
+      notes: [],
+    });
+    expect(prefill.thumbnail?.mimeType).toBe("image/jpeg");
+  });
+
+  it("uses the ( … ) text as the title when there is no .nfo, and says what is missing", async () => {
+    const { files, store, processor } = pickSetup();
+    await store.deleteFile(DROP, "ABP-4444.nfo");
+    await store.deleteFile(DROP, "ABP-4444.jpg");
+    const prefill = await prefillFromPickedFiles(files, processor, "Drop", [VIDEO]);
+    expect(prefill.title).toBe("my description for this video file");
+    expect(prefill.description).toBe("my description for this video file");
+    expect(prefill.thumbnail).toBeUndefined();
+    expect(prefill.notes).toHaveLength(2);
+  });
+
+  it("files: the video and its .nfo move, the .jpg is deleted, the other release is untouched", async () => {
+    const { repo, files, store } = pickSetup();
+    const { video, warnings } = await fileVideoFromPickedFiles(
+      repo,
+      files,
+      { intakeFileNames: [VIDEO], pickFolder: "Drop", videoCode: "ABP-4444", title: "T", categories: ["Drama"] },
+      null,
+    );
+    expect(warnings).toEqual([]);
+    expect(onlyPath(video)).toBe("Drama/ABP/ABP-4444.mp4");
+    expect(store.has(DROP, VIDEO)).toBe(false);
+    expect(store.has(LIBRARY, "Drama/ABP/ABP-4444.nfo")).toBe(true);
+    expect(store.has(DROP, "ABP-4444.nfo")).toBe(false);
+    expect(store.has(DROP, "ABP-4444.jpg")).toBe(false);
+    expect(store.has(DROP, "ABP-4445 (another).mkv")).toBe(true);
+    expect(store.has(DROP, "ABP-4445.nfo")).toBe(true);
+    expect(store.has(DROP, "ABP-4445.jpg")).toBe(true);
+  });
+
+  it("finds the related files from the file name, not from the ID typed on the form", async () => {
+    const { repo, files, store } = pickSetup();
+    await fileVideoFromPickedFiles(
+      repo,
+      files,
+      { intakeFileNames: [VIDEO], pickFolder: "Drop", videoCode: "ABP-4445", title: "T" },
+      null,
+    );
+    expect(store.has(DROP, "ABP-4444.jpg")).toBe(false);
+    expect(store.has(DROP, "ABP-4445.jpg")).toBe(true);
+    expect(store.has(DROP, "ABP-4445.nfo")).toBe(true);
+  });
+
+  it("keeps everything, the .jpg included, when the entry cannot be written", async () => {
+    const { repo, files, store } = pickSetup();
+    repo.failNextCreate = new Error("disk full");
+    await expect(
+      fileVideoFromPickedFiles(repo, files, { intakeFileNames: [VIDEO], pickFolder: "Drop", videoCode: "ABP-4444", title: "T" }, null),
+    ).rejects.toThrow("disk full");
+    expect(store.has(DROP, VIDEO)).toBe(true);
+    expect(store.has(DROP, "ABP-4444.nfo")).toBe(true);
+    expect(store.has(DROP, "ABP-4444.jpg")).toBe(true);
+  });
+
+  it("keeps the filing and warns when the .jpg cannot be deleted", async () => {
+    const { repo, files, store } = pickSetup();
+    store.undeletable.add("abp-4444.jpg");
+    const { video, warnings } = await fileVideoFromPickedFiles(
+      repo,
+      files,
+      { intakeFileNames: [VIDEO], pickFolder: "Drop", videoCode: "ABP-4444", title: "T" },
+      null,
+    );
+    expect(repo.getVideoById(video.id)).toBeDefined();
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain("abp-4444.jpg");
   });
 });

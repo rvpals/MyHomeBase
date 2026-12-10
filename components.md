@@ -89,6 +89,7 @@ belongs in `src/components/` as usual.
 | [`CullControls`](#cullcontrols) | **Photo culling controls** — the Cull button, keep-best-N, the keeper/set-aside counts and the dim toggle | [src/components/cull-controls.tsx](src/components/cull-controls.tsx) | yes |
 | [`DesktopWidgetsConfig`](#desktopwidgetsconfig) | **Choosing which cards a screen shows, and their order** — a row per widget with a drag handle and a visibility checkbox | [src/components/desktop-widgets-config.tsx](src/components/desktop-widgets-config.tsx) | yes |
 | [`FolderBrowser`](#folderbrowser) | **Picks a folder on the server** — modal, one level at a time | [src/components/folder-browser.tsx](src/components/folder-browser.tsx) | yes |
+| [`ServerFileBrowser`](#serverfilebrowser) | **Ticks files on the server** — inline, inside one root, with a filter; ticks kept in order | [src/components/server-file-browser.tsx](src/components/server-file-browser.tsx) | yes |
 | [`VideoPlayer`](#videoplayer) | **THE video player** — plays a server `.mp4`, flat or 180°/360° VR: WebXR headset session, or full-window | [src/components/video-player.tsx](src/components/video-player.tsx) | yes |
 | [`CustomizableCard`](#customizablecard) | **Redesign sandbox** — a clone of `CollapsibleCard`, free to restyle | [src/components/customizable-card.tsx](src/components/customizable-card.tsx) | yes |
 | [`Tabs`](#tabs) | One-of-N panels in the same space | [src/components/tabs.tsx](src/components/tabs.tsx) | yes |
@@ -1991,6 +1992,52 @@ Application (the Camera Roll Sorter root and the Code Tester's VR video folder),
 target — its browse action is confined to that root and returns `parent: null` there),
 and Administration → Code Tester → VR Video (confined to the VR video folder app setting; its
 action also returns the folder's `.mp4` files, which the dialog ignores and the card lists).
+
+## ServerFileBrowser
+
+**Ticks files on the server**, walking folders inside one root — the file-picking sibling
+of [`FolderBrowser`](#folderbrowser), which only picks folders.
+
+**Inline, not a modal:** a folder of a few hundred files needs the page's room and a
+filter box, and the caller shows what was ticked right below it. A breadcrumb (every step
+opens that level) and **↑ Up** navigate; Up is disabled when the listing's `parent` is
+`null`, so a caller that answers `null` at its root keeps the reader inside it. The
+filter matches **every word**, any case, against folder and file names. Ticks are kept in
+**tick order** (numbered 1., 2., … when there are several) and **cleared on every
+navigation** — a selection always belongs to one folder.
+
+- **Source:** [src/components/server-file-browser.tsx](src/components/server-file-browser.tsx)
+- **Import:** `import { ServerFileBrowser } from "@/components/server-file-browser";`
+- **Client component:** yes
+
+| Prop | Type | Notes |
+|------|------|-------|
+| `startPath` | `string` | Where it opens, in the caller's own path form (the Video Library's is relative to its intake folder, `""` = the top). |
+| `onBrowse` | `(path: string) => Promise<ServerFileBrowserResult<F>>` | Lists one folder: `{ path, parent, folders, files }`. **Supplied by the caller** — pass your screen's own server action, which keeps its access check at the boundary. |
+| `onSelectionChange` | `(folder: string, files: F[]) => void` | Raised on every tick, untick and navigation, with the ticked files in tick order. |
+| `rootLabel?` | `string` | The breadcrumb's first step. Default `Top`. |
+| `multiple?` | `boolean` | Default `true`. `false` renders radio buttons — one file at a time. |
+| `renderDetail?` | `(file: F) => ReactNode` | A muted line under each name — its size, what the caller found for it. The component imports no lib, so a size is formatted here by the caller. |
+| `emptyText?` | `string` | Shown for a folder with no files and no sub-folders. |
+| `className?` | `string` | Merged last. |
+
+`F` is the caller's file type; it only needs `fileName`.
+
+```tsx
+<ServerFileBrowser<IntakeBrowseFile>
+  startPath=""
+  rootLabel="Intake folder"
+  onBrowse={browseIntakeFilesAction}
+  onSelectionChange={(path, files) => { setFolder(path); setPicked(files); }}
+  renderDetail={(file) => `${formatBytes(file.byteSize)} · ${file.nfoFileName ?? "no .nfo"}`}
+/>
+```
+
+**Narrow:** rows go full width with a taller tap target and a bigger tick box; the list
+scrolls inside `60vh`; the breadcrumb wraps.
+
+**Call sites:** Video Library → Intake → Pick files on the NAS
+([video-library-intake-pick.tsx](src/app/(protected)/modules/[slug]/video-library-intake-pick.tsx)).
 
 ## VideoPlayer
 

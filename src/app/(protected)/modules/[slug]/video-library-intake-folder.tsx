@@ -51,14 +51,10 @@ export function VideoLibraryIntakeFolder({
 
   return (
     <div className="flex flex-col gap-3">
+      {/* The full rules and examples are in the Instruction card above (2026-12-10). */}
       <p className="text-sm text-muted">
-        Pick a folder on the NAS named like <code className="text-ink">ABP-073 [Prestige] - some text description</code>,
-        holding the video file(s), an <code className="text-ink">ABP-073.nfo</code> and an{" "}
-        <code className="text-ink">ABP-073.jpg</code> (or a <code className="text-ink">fanart.jpg</code>). The video ID
-        and title come from the folder name, the description from the .nfo (title, tagline, plot, genre, actors as{" "}
-        <code className="text-ink">key = value</code> lines), the tags from its genres, and the thumbnail from ABP-073.jpg —
-        or fanart.jpg when there is none. The video files and the .nfo are moved (the .nfo renamed to match the video); the
-        pictures and the rest stay in the folder.
+        Pick a release folder on the NAS named like{" "}
+        <code className="text-ink">ABP-073 [Prestige] - some text description</code>.
       </p>
 
       <div className="flex flex-wrap gap-2">

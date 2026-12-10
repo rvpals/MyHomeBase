@@ -1,5 +1,32 @@
 # Change History
 
+## 2026-12-10 (evening) — Video Library intake: Pick files on the NAS
+
+No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.
+
+**Video Library — Intake**
+
+- A third **Source**: **Pick files on the NAS**, for a folder holding many releases side
+  by side. Browse inside the intake folder only, filter the list (every word must match),
+  and tick a video file — or several, as one video's parts in tick order. Each row shows
+  the `.nfo` and `.jpg` its video ID finds.
+- Related files are matched by ID ignoring case and separator (`ABP-4444`, `abp4444`,
+  `ABP_4444`), exact name before a longer one; a longer ID never matches and `fanart.jpg`
+  is never used.
+- The form opens filled: ID from the file name, description from the `( … )` text plus
+  the `.nfo`'s `key = value` lines, title, tags (genres), actors and the `<ID>.jpg`
+  thumbnail. Filing moves the video file(s) and the `.nfo`, then deletes `<ID>.jpg`. The
+  related files are re-found on the server from the file name, never taken from the browser.
+- Each intake source now has its own collapsible **Instruction** card.
+- `.nfo` `<artist>` names now join the actors for every intake that reads a `.nfo`.
+- CLI: `video-library intake --pick <folder>` lists a level; `video-library file --pick
+  <folder> --name ...` files picked files.
+
+**Components**
+
+- New reusable `ServerFileBrowser` — ticks files on the server inside one root, with a
+  filter and ticks kept in order.
+
 ## 2026-12-10 — Personal rating and note while filing a video; browser smoke test removed
 
 No migration, no `DEFAULT_MODULES` change, no new icon slot. One dependency removed:

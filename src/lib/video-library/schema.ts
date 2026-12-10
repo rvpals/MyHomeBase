@@ -265,6 +265,28 @@ export const fileVideoSchema = videoFieldsSchema.extend({
 });
 export type FileVideoInput = z.input<typeof fileVideoSchema>;
 
+/**
+ * A folder INSIDE the intake folder, for "Pick files on the NAS" (Min, 2026-12-10): a
+ * path relative to it, `""` being the intake folder itself. Never absolute, never `..` —
+ * the browser cannot leave the intake folder. Normalised to forward slashes.
+ */
+export const intakePickFolderSchema = z
+  .string()
+  .max(1000, "That path is too long.")
+  .transform((value) => value.trim().replace(/\\/g, "/").split("/").filter((s) => s !== "" && s !== ".").join("/"))
+  .refine((value) => !value.includes("\0"), "That is not a folder path.")
+  .refine((value) => !/^[A-Za-z]:/.test(value) && !value.split("/").includes(".."), "Pick a folder inside the intake folder.");
+
+/**
+ * Filing picked files: the parts are top-level files of `pickFolder`. Their `.nfo` and
+ * `<ID>.jpg` are found again on the server from the first part's name — never taken
+ * from the browser — so a crafted request cannot move or delete any other file.
+ */
+export const filePickedVideoSchema = fileVideoSchema.omit({ sourceFolder: true }).extend({
+  pickFolder: intakePickFolderSchema,
+});
+export type FilePickedVideoInput = z.input<typeof filePickedVideoSchema>;
+
 /** Adding intake files to a filed video, as its next parts. */
 export const addVideoPartsSchema = z.object({
   videoId: z.number().int().positive(),

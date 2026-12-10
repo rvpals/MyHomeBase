@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { ViewModeSwitch, type ViewModeOption } from "@/components/view-mode-switch";
 import { PAGE_CONTAINER } from "../../page-container";
 import { VideoLibraryIntakeFolder } from "./video-library-intake-folder";
+import { VideoLibraryIntakeInstructions } from "./video-library-intake-instructions";
+import { VideoLibraryIntakePick } from "./video-library-intake-pick";
 import { VideoLibraryIntakeUpload } from "./video-library-intake-upload";
 import { videoLibraryNewHref } from "./video-library-sections";
 
@@ -12,8 +14,12 @@ import { videoLibraryNewHref } from "./video-library-sections";
 //
 // - "Intake from a folder" (first, the default): pick a folder anywhere on the NAS; its
 //   video file(s), <ID>.nfo and fanart.jpg fill the New Video form (2026-12-07).
+// - "Pick files on the NAS" (2026-12-10): browse inside the intake folder and tick video
+//   file(s); their <ID>.nfo and <ID>.jpg are found by ID.
 // - "Upload a file": send a video from this device into the intake folder, then open the
 //   New Video form for it.
+//
+// Each panel opens with its own Instruction card (Min, 2026-12-10).
 //
 // The "NAS intake folder" list was removed (Min, 2026-12-09): the folder browser starts
 // in the intake folder, so it covers the same files.
@@ -21,13 +27,18 @@ import { videoLibraryNewHref } from "./video-library-sections";
 // Narrow: the Source switch becomes a dropdown; each panel is full width.
 
 /** A `ViewModeSwitch`, not tabs: each is just a way to the same form. */
-type IntakeSource = "folder" | "upload";
+type IntakeSource = "folder" | "pick" | "upload";
 
 const SOURCE_OPTIONS: readonly ViewModeOption<IntakeSource>[] = [
   {
     key: "folder",
     label: "Intake from a folder",
     hint: "Pick a release folder on the NAS: its video file(s), <ID>.nfo and <ID>.jpg (or fanart.jpg) fill the form",
+  },
+  {
+    key: "pick",
+    label: "Pick files on the NAS",
+    hint: "Tick video file(s) inside the intake folder: their <ID>.nfo and <ID>.jpg are found by the video ID",
   },
   { key: "upload", label: "Upload a file", hint: "Send a video from this device into the intake folder" },
 ];
@@ -65,15 +76,23 @@ export function VideoLibraryIntakeView({
           compact="select"
         />
 
-        {source === "folder" ? (
-          <VideoLibraryIntakeFolder startFolder={intakeFolder} isLibraryConfigured={isLibraryConfigured} />
-        ) : (
-          <VideoLibraryIntakeUpload
-            onUploaded={(fileName) => {
-              if (isLibraryConfigured) router.push(videoLibraryNewHref([fileName]));
-              else router.refresh();
-            }}
-          />
+        {source === "folder" && (
+          <div className="flex flex-col gap-3">
+            <VideoLibraryIntakeInstructions source="folder" />
+            <VideoLibraryIntakeFolder startFolder={intakeFolder} isLibraryConfigured={isLibraryConfigured} />
+          </div>
+        )}
+        {source === "pick" && <VideoLibraryIntakePick isLibraryConfigured={isLibraryConfigured} />}
+        {source === "upload" && (
+          <div className="flex flex-col gap-3">
+            <VideoLibraryIntakeInstructions source="upload" />
+            <VideoLibraryIntakeUpload
+              onUploaded={(fileName) => {
+                if (isLibraryConfigured) router.push(videoLibraryNewHref([fileName]));
+                else router.refresh();
+              }}
+            />
+          </div>
         )}
       </div>
     </div>

@@ -100,6 +100,7 @@ function renderSection(
   videoKind: string | undefined,
   videoIntakeFiles: string[],
   videoIntakeFolder: string | undefined,
+  videoPickFolder: string | undefined,
   videoTreeId: number | undefined,
   videoAlbumId: number | undefined,
 ) {
@@ -271,6 +272,7 @@ function renderSection(
         videoId={Number(requestedReportEdit) || undefined}
         intakeFileNames={videoIntakeFiles}
         intakeFolder={videoIntakeFolder}
+        pickFolder={videoPickFolder}
         treeVideoId={videoTreeId}
         albumId={videoAlbumId}
         // The same raw `?keyword=` Documents' Keywords screen reads.
@@ -394,6 +396,9 @@ export default async function ModuleSectionPage({
     file?: string | string[];
     // The Video Library: a metadata folder to file from (`new?folder=<full path>`).
     folder?: string | string[];
+    // The Video Library: picked files' folder, relative to the intake folder
+    // (`new?pick=<folder>&file=…`). `""` is the intake folder itself, so presence matters.
+    pick?: string | string[];
     // The Video Library's tree screen: the video shown below its list. Its own name
     // rather than Documents' `doc`, so neither module's URL reads as the other's.
     video?: string | string[];
@@ -435,6 +440,7 @@ export default async function ModuleSectionPage({
     kind,
     file,
     folder,
+    pick,
     video,
     album,
   } = await searchParams;
@@ -445,6 +451,8 @@ export default async function ModuleSectionPage({
   // video, in play order. So every value is kept, unlike the first-element rule above.
   const videoIntakeFiles = Array.isArray(file) ? file : file ? [file] : [];
   const videoIntakeFolder = (firstParam(folder)) || undefined;
+  // Kept even when `""` (the intake folder itself): only its absence means "not picking".
+  const videoPickFolder = Array.isArray(pick) ? pick[0] : pick;
   const parsedTreeVideoId = Number(firstParam(video));
   const videoTreeId = Number.isInteger(parsedTreeVideoId) && parsedTreeVideoId > 0 ? parsedTreeVideoId : undefined;
   // The Video Library Albums screen's open album: a row id, same rule.
@@ -606,6 +614,7 @@ export default async function ModuleSectionPage({
     videoKind,
     videoIntakeFiles,
     videoIntakeFolder,
+    videoPickFolder,
     videoTreeId,
     videoAlbumId,
   );

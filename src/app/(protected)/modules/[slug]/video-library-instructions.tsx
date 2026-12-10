@@ -33,9 +33,16 @@ export function VideoLibraryInstructions({ section }: { section: VideoLibrarySec
             and the rest stay in the folder.
           </li>
           <li>
+            <strong>Pick files on the NAS</strong>: browse inside the intake folder, filter, and tick a video file named{" "}
+            <code>ABP-4444 (description).mp4</code> — or several, as one video&apos;s parts. Its <code>ABP-4444.nfo</code>{" "}
+            and <code>ABP-4444.jpg</code> are found by the video ID; the .nfo moves beside the video and the .jpg is deleted
+            once it is saved.
+          </li>
+          <li>
             <strong>Upload a file</strong>: send a video (.mp4, .m4v, .mov, .mkv, .webm or .avi) from this device into the
             intake folder; the form opens for it once the upload finishes.
           </li>
+          <li>Each source has its own Instruction card, with the details and examples.</li>
           <li>
             Filing moves the files into the library folder, under the video&apos;s first category:{" "}
             <code>CATEGORY/PREFIX/CODE.mp4</code>. A category is required — left empty, it is MISC. The{" "}

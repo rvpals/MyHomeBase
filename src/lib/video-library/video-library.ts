@@ -15,7 +15,7 @@
 // - **Deleting** removes rows FIRST, then files. A crash between leaves files nothing
 //   points at, still on disk, rather than an entry pointing at a deleted file.
 
-import { inspectAvi, inspectMatroska, inspectMp4, videoContainerOf } from "@/lib/video";
+import { inspectAvi, inspectMatroska, inspectMp4, joinVideoPath, videoContainerOf } from "@/lib/video";
 import { decodeImageUpload, type ImageUploadInput } from "@/lib/shared/image-upload";
 import {
   fileNameLooksVr,
@@ -47,9 +47,11 @@ import {
   VIDEO_THUMBNAIL_MAX_EDGE,
   addVideoPartsSchema,
   deleteVideoSchema,
+  filePickedVideoSchema,
   fileVideoSchema,
   VideoUploadTooLargeError,
   intakeFileNamesSchema,
+  intakePickFolderSchema,
   intakeSourceFolderSchema,
   intakeUploadFileNameSchema,
   purgeRecycledVideosSchema,
@@ -60,6 +62,7 @@ import {
   videoTaxonomySchema,
   type AddVideoPartsInput,
   type DeleteVideoInput,
+  type FilePickedVideoInput,
   type FileVideoInput,
   type PurgeRecycledVideosInput,
   type ReorderVideoPartsInput,
@@ -68,15 +71,19 @@ import {
   type VideoImageUploadInput,
 } from "./schema";
 import {
+  describePickedVideo,
   describeVideoNfo,
+  findRelatedFiles,
   findThumbnailFileName,
   findNfoFileName,
   folderBaseName,
   isPathInside,
   parseIntakeFolderName,
   parseVideoNfo,
+  type VideoNfo,
 } from "./folder-intake";
 import type {
+  IntakeBrowseListing,
   IntakeFile,
   IntakeFolderSummary,
   IntakePartPrefill,
@@ -312,59 +319,222 @@ export async function prefillFromIntakeFolder(
   const base = await prefillFromIntake(files, summary.mp4Files.map((file) => file.fileName), root);
   const notes: string[] = [];
 
-  let nfoTitle = "";
-  let description = "";
-  let actors: string[] = [];
-  let tags: string[] = [];
-  if (summary.nfoFileName === undefined) {
-    notes.push(`No ${summary.videoCode || "<ID>"}.nfo was found, so the description is empty.`);
-  } else {
-    const bytes = await files.store.readFile(root, summary.nfoFileName);
-    if (!bytes) {
-      notes.push(`${summary.nfoFileName} could not be read.`);
-    } else {
-      const nfo = parseVideoNfo(bytes.toString("utf8"));
-      nfoTitle = nfo.title;
-      description = describeVideoNfo(nfo);
-      actors = nfo.actors;
-      tags = nfo.genres;
-      if (description === "") notes.push(`${summary.nfoFileName} holds none of title, plot, tagline, genre or actor.`);
-    }
-  }
-
-  let thumbnail: IntakePrefill["thumbnail"];
-  if (summary.thumbnailFileName === undefined) {
-    notes.push(`No ${summary.videoCode || "<ID>"}.jpg or fanart.jpg was found, so there is no thumbnail.`);
-  } else {
-    const stat = await files.store.statFile(root, summary.thumbnailFileName);
-    const bytes = stat && stat.bytes <= MAX_FANART_BYTES ? await files.store.readFile(root, summary.thumbnailFileName) : undefined;
-    if (!bytes) {
-      notes.push(stat ? `${summary.thumbnailFileName} is too large to use (over 30 MB).` : `${summary.thumbnailFileName} could not be read.`);
-    } else {
-      try {
-        const shrunk = await processor.shrinkToJpeg({ data: bytes, mimeType: "image/jpeg" }, VIDEO_THUMBNAIL_MAX_EDGE);
-        thumbnail = { mimeType: "image/jpeg", base64Data: shrunk.data.toString("base64") };
-      } catch (error) {
-        notes.push(`${summary.thumbnailFileName} is not a picture this server can read (${error instanceof Error ? error.message : String(error)}).`);
-      }
-    }
-  }
+  const nfo = await readNfo(files, root, summary.nfoFileName, summary.videoCode, notes);
+  const description = nfo ? describeVideoNfo(nfo) : "";
+  if (nfo && description === "") notes.push(`${summary.nfoFileName} holds none of title, plot, tagline, genre or actor.`);
+  const thumbnail = await readThumbnail(files, processor, root, summary.thumbnailFileName, notes, () =>
+    `No ${summary.videoCode || "<ID>"}.jpg or fanart.jpg was found, so there is no thumbnail.`,
+  );
 
   return {
     ...base,
     videoCode: summary.videoCode || base.videoCode,
     // The folder name's description is the title (Min's call); then the .nfo's; then the guess.
-    title: summary.title || nfoTitle || base.title,
+    title: summary.title || nfo?.title || base.title,
     description,
     // Into the field as well as the description's `Actor = …` line (Min, 2026-12-08).
-    actors,
+    actors: nfo?.actors ?? [],
     // The genres as tags, as well as the description's `Genre = …` line (Min, 2026-12-09).
-    tags,
+    tags: nfo?.genres ?? [],
     sourceFolder: root,
     sourceFiles: summary.mp4Files,
     thumbnail,
     notes,
   };
+}
+
+/**
+ * Reads and parses a `.nfo`, or says in `notes` why there is none. Undefined when there
+ * is no file or it cannot be read — never an error, the form opens with less filled in.
+ */
+async function readNfo(
+  files: VideoLibraryFiles,
+  root: string,
+  nfoFileName: string | undefined,
+  videoCode: string,
+  notes: string[],
+): Promise<VideoNfo | undefined> {
+  if (nfoFileName === undefined) {
+    notes.push(`No ${videoCode || "<ID>"}.nfo was found, so the description has no .nfo lines.`);
+    return undefined;
+  }
+  const bytes = await files.store.readFile(root, nfoFileName);
+  if (!bytes) {
+    notes.push(`${nfoFileName} could not be read.`);
+    return undefined;
+  }
+  return parseVideoNfo(bytes.toString("utf8"));
+}
+
+/**
+ * Shrinks a picture to the thumbnail size, or says in `notes` why there is none. A
+ * missing, oversized or unreadable picture is a note, never an error.
+ */
+async function readThumbnail(
+  files: VideoLibraryFiles,
+  processor: VideoImageProcessor,
+  root: string,
+  fileName: string | undefined,
+  notes: string[],
+  missingNote: () => string,
+): Promise<IntakePrefill["thumbnail"]> {
+  if (fileName === undefined) {
+    notes.push(missingNote());
+    return undefined;
+  }
+  const stat = await files.store.statFile(root, fileName);
+  const bytes = stat && stat.bytes <= MAX_FANART_BYTES ? await files.store.readFile(root, fileName) : undefined;
+  if (!bytes) {
+    notes.push(stat ? `${fileName} is too large to use (over 30 MB).` : `${fileName} could not be read.`);
+    return undefined;
+  }
+  try {
+    const shrunk = await processor.shrinkToJpeg({ data: bytes, mimeType: "image/jpeg" }, VIDEO_THUMBNAIL_MAX_EDGE);
+    return { mimeType: "image/jpeg", base64Data: shrunk.data.toString("base64") };
+  } catch (error) {
+    notes.push(`${fileName} is not a picture this server can read (${error instanceof Error ? error.message : String(error)}).`);
+    return undefined;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Pick files on the NAS (Min, 2026-12-10)
+//
+// Browse inside the intake folder, pick one or more video files (one video's parts), and
+// their `.nfo` and `<ID>.jpg` are found by the first part's ID. Filing moves the parts
+// and the `.nfo` (beside the video, named like it) into the library, then DELETES the
+// `.jpg` — its picture is already the thumbnail (Min's call, 2026-12-10).
+// ---------------------------------------------------------------------------
+
+/**
+ * The full path of a folder inside the intake folder. The relative path is validated by
+ * the schema (no `..`, nothing absolute), so the result can never leave the intake
+ * folder; a library folder nested inside it is refused, as everywhere else.
+ */
+function pickedFolderRoot(files: VideoLibraryFiles, rawFolder: string): { root: string; relative: string } {
+  const intakeRoot = requireIntakeRoot(files);
+  const relative = intakePickFolderSchema.parse(rawFolder);
+  const root = joinVideoPath(intakeRoot, relative);
+  if (files.libraryRoot.trim() !== "" && isPathInside(files.libraryRoot, root)) {
+    throw new Error("That folder is inside the library folder — the videos there are already filed.");
+  }
+  return { root, relative };
+}
+
+/** The related files of a picked file, found among its folder's files by the ID in its name. */
+async function relatedFilesOf(files: VideoLibraryFiles, root: string, fileName: string) {
+  const videoCode = guessVideoCodeFromFileName(fileName);
+  return { videoCode, ...findRelatedFiles(await files.store.listFileNames(root), videoCode) };
+}
+
+/**
+ * One level of the pick browser: its sub-folders and its video files, each with the
+ * `.nfo` and `.jpg` its ID finds. `folder` is relative to the intake folder (`""` = the
+ * intake folder); `parent` is `null` there, so the browser can never climb out.
+ */
+export async function browseIntakeFiles(files: VideoLibraryFiles, folder: string): Promise<IntakeBrowseListing> {
+  const { root, relative } = pickedFolderRoot(files, folder);
+  const listing = await files.store.listFolders(root);
+  const names = await files.store.listFileNames(root);
+  const videos = [...(await files.store.listIntake(root))].sort((a, b) =>
+    a.fileName.localeCompare(b.fileName, undefined, { numeric: true, sensitivity: "base" }),
+  );
+  const parentOf = (path: string) => (path === "" ? null : path.split("/").slice(0, -1).join("/"));
+  return {
+    path: relative,
+    parent: parentOf(relative),
+    // A library folder nested in the intake folder is not offered: its files are filed.
+    folders: listing.folders.filter(
+      (name) => files.libraryRoot.trim() === "" || !isPathInside(files.libraryRoot, joinVideoPath(root, name)),
+    ),
+    files: videos.map((file) => {
+      const videoCode = guessVideoCodeFromFileName(file.fileName);
+      return { ...file, videoCode, ...findRelatedFiles(names, videoCode) };
+    }),
+  };
+}
+
+/**
+ * What the File a video form starts with for picked files (one video's parts, in the
+ * order picked). From the first part's name `<ID> (some description).mp4`: the ID, and
+ * the `( … )` text as the description's first line. From `<ID>.nfo`: its `key = value`
+ * lines after that, the title, the genres as tags, the actors and artists. From
+ * `<ID>.jpg`: the thumbnail. Missing pieces are notes, not errors. Nothing moves here.
+ */
+export async function prefillFromPickedFiles(
+  files: VideoLibraryFiles,
+  processor: VideoImageProcessor,
+  folder: string,
+  rawFileNames: string[],
+): Promise<IntakePrefill> {
+  const { root, relative } = pickedFolderRoot(files, folder);
+  const base = await prefillFromIntake(files, rawFileNames, root);
+  const related = await relatedFilesOf(files, root, base.parts[0].fileName);
+  const notes: string[] = [];
+  if (related.videoCode === "") notes.push("No video ID was found in the file name, so no .nfo or .jpg was looked for.");
+
+  const nfo =
+    related.videoCode === "" ? undefined : await readNfo(files, root, related.nfoFileName, related.videoCode, notes);
+  const fileNameText = guessDescriptionFromFileName(base.parts[0].fileName);
+  const thumbnail =
+    related.videoCode === ""
+      ? undefined
+      : await readThumbnail(files, processor, root, related.thumbnailFileName, notes, () =>
+          `No ${related.videoCode}.jpg was found, so there is no thumbnail.`,
+        );
+
+  const sourceFiles = [...(await files.store.listIntake(root))].sort((a, b) =>
+    a.fileName.localeCompare(b.fileName, undefined, { numeric: true, sensitivity: "base" }),
+  );
+  return {
+    ...base,
+    // The .nfo's title, else the `( … )` text, else the file-name guess.
+    title: nfo?.title || fileNameText || base.title,
+    description: describePickedVideo(fileNameText, nfo ? describeVideoNfo(nfo) : ""),
+    actors: nfo?.actors ?? [],
+    tags: nfo?.genres ?? [],
+    sourceFolder: root,
+    sourceFiles,
+    thumbnail,
+    notes,
+    pickFolder: relative,
+    relatedFiles: { nfoFileName: related.nfoFileName, thumbnailFileName: related.thumbnailFileName },
+  };
+}
+
+/**
+ * Files picked files as a new video. The parts and the `.nfo` move exactly as a metadata
+ * folder's do (and go back together if anything fails). Only once the entry is written
+ * is the `<ID>.jpg` deleted; a delete that fails does not undo the filing — it comes
+ * back in `warnings`, naming the file left behind.
+ *
+ * The related files are found again here, from the first part's name, rather than
+ * taken from the request.
+ */
+export async function fileVideoFromPickedFiles(
+  repo: VideoLibraryRepository,
+  files: VideoLibraryFiles,
+  input: FilePickedVideoInput,
+  createdBy: number | null,
+): Promise<{ video: Video; warnings: string[] }> {
+  const parsed = filePickedVideoSchema.parse(input);
+  const { root } = pickedFolderRoot(files, parsed.pickFolder);
+  const related = await relatedFilesOf(files, root, parsed.intakeFileNames[0]);
+  const video = await fileParts(repo, files, parsed, root, createdBy, related.nfoFileName);
+
+  const warnings: string[] = [];
+  if (related.thumbnailFileName !== undefined) {
+    try {
+      await files.store.deleteFile(root, related.thumbnailFileName);
+    } catch (error) {
+      warnings.push(
+        `The video was filed, but ${related.thumbnailFileName} could not be deleted (${
+          error instanceof Error ? error.message : String(error)
+        }). It is still in ${root}.`,
+      );
+    }
+  }
+  return { video, warnings };
 }
 
 /**
@@ -463,6 +633,26 @@ export async function fileVideoFromIntake(
   // The intake folder, or a metadata folder anywhere on the NAS. A failed filing moves
   // the files back to wherever they came from.
   const intakeRoot = sourceRootFor(files, parsed.sourceFolder);
+  // From a metadata folder, its `<ID>.nfo` moves too (2026-12-07), found the way the form
+  // found it (`inspectIntakeFolder`: the folder's own ID, else its only `.nfo`).
+  const nfoFileName =
+    parsed.sourceFolder !== undefined ? (await inspectIntakeFolder(files, intakeRoot)).nfoFileName : undefined;
+  return fileParts(repo, files, parsed, intakeRoot, createdBy, nfoFileName);
+}
+
+/**
+ * The filing both ways share: checks, headers, library paths, the moves (with the
+ * `.nfo`, when there is one, named like the video and in the same move, so a failure
+ * anywhere puts every file back where it came from), then the entry.
+ */
+async function fileParts(
+  repo: VideoLibraryRepository,
+  files: VideoLibraryFiles,
+  parsed: Omit<ReturnType<typeof fileVideoSchema.parse>, "sourceFolder">,
+  intakeRoot: string,
+  createdBy: number | null,
+  nfoFileName: string | undefined,
+): Promise<Video> {
   const libraryRoot = requireLibraryRoot(files);
   assertCodeIsFree(repo, parsed.videoCode);
   // A category is mandatory (Min, 2026-12-07): none chosen means MISC — both on the row
@@ -484,12 +674,7 @@ export async function fileVideoFromIntake(
     isMultiPart,
   );
   const moves = parts.map((part, index) => ({ intakeFileName: part.fileName, relativePath: paths[index] }));
-  // From a metadata folder, its `<ID>.nfo` moves too (2026-12-07), named like the video and
-  // in the same move, so a failure anywhere puts every file back where it came from.
-  if (parsed.sourceFolder !== undefined) {
-    const nfoMove = await planNfoMove(files, intakeRoot, libraryRoot, paths[0], isMultiPart);
-    if (nfoMove) moves.push(nfoMove);
-  }
+  if (nfoFileName !== undefined) moves.push(await planNfoMove(files, nfoFileName, libraryRoot, paths[0], isMultiPart));
   await moveIntoLibrary(files, intakeRoot, libraryRoot, moves);
 
   try {
@@ -524,20 +709,17 @@ export async function fileVideoFromIntake(
 const MAX_NFO_SUFFIX = 99;
 
 /**
- * The metadata folder's `.nfo`, and where it goes: beside the video's first part, named
- * like it (`nfoPathFor`). Found the way the form found it (`inspectIntakeFolder`: the
- * folder's own ID, else its only `.nfo`). A name already taken in the library gets the
- * videos' `-2` rule rather than overwriting anything. Undefined when the folder has none.
+ * Where a filing's `.nfo` goes: beside the video's first part, named like it
+ * (`nfoPathFor`). A name already taken in the library gets the videos' `-2` rule rather
+ * than overwriting anything.
  */
 async function planNfoMove(
   files: VideoLibraryFiles,
-  sourceRoot: string,
+  nfoFileName: string,
   libraryRoot: string,
   firstPartPath: string,
   isMultiPart: boolean,
-): Promise<{ intakeFileName: string; relativePath: string } | undefined> {
-  const { nfoFileName } = await inspectIntakeFolder(files, sourceRoot);
-  if (nfoFileName === undefined) return undefined;
+): Promise<{ intakeFileName: string; relativePath: string }> {
   const wanted = nfoPathFor(firstPartPath, isMultiPart);
   for (let n = 1; n <= MAX_NFO_SUFFIX; n += 1) {
     const candidate = withCollisionSuffix(wanted, n);

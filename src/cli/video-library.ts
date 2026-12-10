@@ -28,6 +28,9 @@ import {
   prefillFromIntake,
   inspectIntakeFolder,
   prefillFromIntakeFolder,
+  browseIntakeFiles,
+  prefillFromPickedFiles,
+  fileVideoFromPickedFiles,
   setVideoThumbnail,
   clearWatchPosition,
   listWatchPositions,
@@ -75,6 +78,9 @@ const HEADSHOT_MIME_BY_EXTENSION: Record<string, string> = {
  *   video-library file --name "drop.mp4" --title "Beach" [--code 3DVR-344]
  *   video-library file --names "part1.mp4,part2.mp4" ...   (several files, one video)
  *   video-library file --folder "<full path>" ...   (a metadata folder: ID, title, .nfo, fanart)
+ *   video-library intake --pick "Drop"   (one level inside the intake folder; a bare --pick is its top)
+ *   video-library file --pick "Drop" --name "ABP-4444 (text).mp4" ...   (picked file(s): <ID>.nfo
+ *        moves beside the video, <ID>.jpg is the thumbnail and is then DELETED)
  *        [--vr yes|no] [--language japanese|chinese|english] [--captions yes|no]
  *        [--length 1:30:05] [--description "..."] [--categories "A,B"] [--tags "C,D"] [--actors "E,F"]
  *        [--rating 1-5] [--note "..."]   (the personal rating and note)
@@ -286,6 +292,20 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
         return;
       }
       case "intake": {
+        if (flags.pick !== undefined) {
+          // Pick files on the NAS (2026-12-10): one level inside the intake folder.
+          const listing = await browseIntakeFiles(files, flags.pick);
+          console.log(`In         ${listing.path === "" ? "(the intake folder)" : listing.path}`);
+          for (const name of listing.folders) console.log(`Folder     ${name}/`);
+          for (const file of listing.files) {
+            console.log(
+              `Video      ${formatBytes(file.byteSize)}  ${file.fileName}  [${file.videoCode || "no ID"} · ${
+                file.nfoFileName ?? "no .nfo"
+              } · ${file.thumbnailFileName ?? "no .jpg"}]`,
+            );
+          }
+          return;
+        }
         if (flags.folder) {
           // A metadata folder: what File it would start from (2026-12-07).
           const summary = await inspectIntakeFolder(files, flags.folder);
@@ -316,36 +336,56 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
         if (names.length === 0 && !flags.folder) {
           throw new Error("--name (or --names, or --folder) is required: the file(s) in the intake folder.");
         }
-        const prefill = flags.folder
-          ? await prefillFromIntakeFolder(files, deps.videoImageProcessor, flags.folder)
-          : await prefillFromIntake(files, names);
+        // `--pick <folder>` (relative to the intake folder; "" is the intake folder) with
+        // `--name`/`--names`: picked files, their .nfo and <ID>.jpg found by ID (2026-12-10).
+        const prefill =
+          flags.pick !== undefined
+            ? await prefillFromPickedFiles(files, deps.videoImageProcessor, flags.pick, names)
+            : flags.folder
+              ? await prefillFromIntakeFolder(files, deps.videoImageProcessor, flags.folder)
+              : await prefillFromIntake(files, names);
         for (const note of prefill.notes ?? []) console.log(`Note: ${note}`);
         const yes = (value: string | undefined, fallback: boolean) =>
           value === undefined ? fallback : ["yes", "true", "1", "y"].includes(value.toLowerCase());
         const list = (value: string | undefined) => (value ?? "").split(",");
-        const video = await fileVideoFromIntake(
-          deps.videoLibraryRepo,
-          files,
-          {
-            intakeFileNames: prefill.parts.map((part) => part.fileName),
-            sourceFolder: prefill.sourceFolder,
-            videoCode: flags.code ?? prefill.videoCode,
-            title: flags.title ?? prefill.title,
-            description: flags.description ?? prefill.description,
-            durationSeconds: flags.length ? parseLength(flags.length) : prefill.durationSeconds,
-            isVr: yes(flags.vr, prefill.isVr),
-            language: (flags.language as VideoLanguage | undefined) ?? "japanese",
-            hasCaptions: yes(flags.captions, false),
-            categories: list(flags.categories),
-            tags: list(flags.tags),
-            // A metadata folder's .nfo actors unless --actors is given.
-            actors: flags.actors !== undefined ? list(flags.actors) : prefill.actors,
-            // The form's Personal rating and note (2026-12-10); the schema checks them.
-            personalRating: flags.rating === undefined ? undefined : Number(flags.rating),
-            personalNote: flags.note,
-          },
-          null,
-        );
+        const fields = {
+          intakeFileNames: prefill.parts.map((part) => part.fileName),
+          videoCode: flags.code ?? prefill.videoCode,
+          title: flags.title ?? prefill.title,
+          description: flags.description ?? prefill.description,
+          durationSeconds: flags.length ? parseLength(flags.length) : prefill.durationSeconds,
+          isVr: yes(flags.vr, prefill.isVr),
+          language: (flags.language as VideoLanguage | undefined) ?? "japanese",
+          hasCaptions: yes(flags.captions, false),
+          categories: list(flags.categories),
+          // The .nfo's genres unless --tags is given, as the form prefills them.
+          tags: flags.tags !== undefined ? list(flags.tags) : prefill.tags,
+          // A metadata folder's .nfo actors unless --actors is given.
+          actors: flags.actors !== undefined ? list(flags.actors) : prefill.actors,
+          // The form's Personal rating and note (2026-12-10); the schema checks them.
+          personalRating: flags.rating === undefined ? undefined : Number(flags.rating),
+          personalNote: flags.note,
+        };
+        let video;
+        if (prefill.pickFolder !== undefined) {
+          // Moves the parts and the .nfo, then deletes the <ID>.jpg (its picture is in
+          // `prefill.thumbnail`, saved below).
+          const filed = await fileVideoFromPickedFiles(
+            deps.videoLibraryRepo,
+            files,
+            { ...fields, pickFolder: prefill.pickFolder },
+            null,
+          );
+          video = filed.video;
+          for (const warning of filed.warnings) console.log(`Warning: ${warning}`);
+        } else {
+          video = await fileVideoFromIntake(
+            deps.videoLibraryRepo,
+            files,
+            { ...fields, sourceFolder: prefill.sourceFolder },
+            null,
+          );
+        }
         if (prefill.thumbnail) {
           await setVideoThumbnail(deps.videoLibraryRepo, deps.videoImageProcessor, {
             videoId: video.id,

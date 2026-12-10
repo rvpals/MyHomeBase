@@ -24,6 +24,7 @@ import {
   listVideoPrefillTemplates,
   listVideos,
   prefillFromIntakeFolder,
+  prefillFromPickedFiles,
   prefillFromIntake,
   rankVideoKeywords,
   reviewVideoLibrary,
@@ -78,6 +79,7 @@ export async function VideoLibrarySection({
   videoId,
   intakeFileNames = [],
   intakeFolder,
+  pickFolder,
   treeVideoId,
   keyword,
   albumId,
@@ -98,6 +100,8 @@ export async function VideoLibrarySection({
   intakeFileNames?: string[];
   /** From `?folder=` on the new route — a metadata folder's full path, filed whole. */
   intakeFolder?: string;
+  /** From `?pick=` on the new route — picked files' folder, relative to the intake folder (`""` = it). */
+  pickFolder?: string;
   /** From `?video=` on the tree screen — the video shown below its list. */
   treeVideoId?: number;
   /** From `?keyword=` on the Keywords screen — the picked word. */
@@ -142,7 +146,14 @@ export async function VideoLibrarySection({
   let prefill: IntakePrefill | undefined;
   let prefillError: string | undefined;
   if (view === "new") {
-    if (intakeFolder !== undefined) {
+    if (pickFolder !== undefined) {
+      // Pick files on the NAS (2026-12-10): related files found by the video's ID.
+      try {
+        prefill = await prefillFromPickedFiles(files, deps.videoImageProcessor, pickFolder, intakeFileNames);
+      } catch (error) {
+        prefillError = errorText(error, "Those files could not be read.");
+      }
+    } else if (intakeFolder !== undefined) {
       // Intake from a folder that contains meta data (2026-12-07).
       try {
         prefill = await prefillFromIntakeFolder(files, deps.videoImageProcessor, intakeFolder);
@@ -390,10 +401,20 @@ export async function VideoLibrarySection({
                 // A metadata folder is NOT a playable root (the stream route serves only
                 // the configured folders), so it gets no paths and the grabber stays off;
                 // its own .mp4s are the "other files" a part can be added from.
+                //
+                // Picked files sit inside the intake folder, so they ARE playable: the
+                // grabber gets each file's path under it.
                 intakePaths={
-                  prefill.sourceFolder
-                    ? {}
-                    : Object.fromEntries(intakeFiles.map((file) => [file.fileName, intakePathOf(file.fileName)]))
+                  prefill.pickFolder !== undefined
+                    ? Object.fromEntries(
+                        (prefill.sourceFiles ?? []).map((file) => [
+                          file.fileName,
+                          intakePathOf(prefill.pickFolder ? `${prefill.pickFolder}/${file.fileName}` : file.fileName),
+                        ]),
+                      )
+                    : prefill.sourceFolder
+                      ? {}
+                      : Object.fromEntries(intakeFiles.map((file) => [file.fileName, intakePathOf(file.fileName)]))
                 }
                 intakeFiles={prefill.sourceFiles ?? intakeFiles}
                 libraryFolder={settings.libraryFolder}

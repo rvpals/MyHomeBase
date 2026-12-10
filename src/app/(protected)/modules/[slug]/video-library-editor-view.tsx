@@ -43,6 +43,7 @@ import {
   addScreenshotAction,
   clearThumbnailAction,
   fileVideoAction,
+  filePickedVideoAction,
   inspectIntakePartsAction,
   setFavoriteAction,
   removeScreenshotAction,
@@ -310,13 +311,24 @@ export function VideoLibraryEditorView({
       // Moving a multi-GB file is a rename on one volume — instant — but a copy across
       // volumes is not, so the overlay says what is happening rather than freezing.
       setBusyMessage(partOrder.length > 1 ? `Moving ${partOrder.length} files into the library…` : "Moving the file into the library…");
-      const result = await fileVideoAction({
-        intakeFileNames: partOrder,
-        sourceFolder: prefill.sourceFolder,
-        ...fields,
-        personalRating,
-        personalNote,
-      });
+      // Picked files file through their own action: the server finds their .nfo and
+      // <ID>.jpg again by ID, moves the .nfo and deletes the .jpg (2026-12-10).
+      const result: Awaited<ReturnType<typeof filePickedVideoAction>> =
+        prefill.pickFolder !== undefined
+          ? await filePickedVideoAction({
+              intakeFileNames: partOrder,
+              pickFolder: prefill.pickFolder,
+              ...fields,
+              personalRating,
+              personalNote,
+            })
+          : await fileVideoAction({
+              intakeFileNames: partOrder,
+              sourceFolder: prefill.sourceFolder,
+              ...fields,
+              personalRating,
+              personalNote,
+            });
       if (!result.ok || result.id === undefined) {
         setBusyMessage(undefined);
         notifyResult(result, "Video filed", "file the video");
@@ -340,6 +352,8 @@ export function VideoLibraryEditorView({
       setBusyMessage(undefined);
       if (failed.length === 0) notifySuccess("Video filed");
       else notifyWarning(`Video filed, but these pictures were not saved — add them again here: ${failed.join("; ")}`);
+      // A related .jpg that could not be deleted: the filing stands, the file is named.
+      for (const warning of result.warnings ?? []) notifyWarning(warning);
       router.push(videoLibraryEditHref(newId));
     });
   }
@@ -356,10 +370,32 @@ export function VideoLibraryEditorView({
               what the folder lacked. */}
           {!isEditing && prefill?.sourceFolder && (
             <div className="rounded-md border border-line bg-paper px-3 py-2 text-sm">
-              <p className="text-ink">
-                Filing from <code className="break-all">{prefill.sourceFolder}</code>. Its video file(s) move into the
-                library with the .nfo beside them (named like the video); the pictures and anything else stay in the folder.
-              </p>
+              {prefill.pickFolder !== undefined ? (
+                <p className="text-ink">
+                  Filing from <code className="break-all">{prefill.sourceFolder}</code>. The video file(s) move into the
+                  library
+                  {prefill.relatedFiles?.nfoFileName ? (
+                    <>
+                      , with <code className="break-all">{prefill.relatedFiles.nfoFileName}</code> beside them (renamed
+                      like the video)
+                    </>
+                  ) : null}
+                  .
+                  {prefill.relatedFiles?.thumbnailFileName ? (
+                    <>
+                      {" "}
+                      <code className="break-all">{prefill.relatedFiles.thumbnailFileName}</code> is{" "}
+                      <strong>deleted</strong> once the video is saved — its picture is the thumbnail.
+                    </>
+                  ) : null}{" "}
+                  Other files in the folder are not touched.
+                </p>
+              ) : (
+                <p className="text-ink">
+                  Filing from <code className="break-all">{prefill.sourceFolder}</code>. Its video file(s) move into the
+                  library with the .nfo beside them (named like the video); the pictures and anything else stay in the folder.
+                </p>
+              )}
               {(prefill.notes ?? []).length > 0 && (
                 <ul className="mt-1 list-disc pl-5 text-xs text-muted">
                   {(prefill.notes ?? []).map((note) => (

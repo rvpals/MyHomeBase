@@ -1,0 +1,267 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { CollapsibleCard } from "@/components/collapsible-card";
+import { VIDEO_EXTENSIONS_TEXT } from "@/lib/video/formats";
+
+// Video Library → Intake: one "Instruction" card per source (Min, 2026-12-10) — what
+// the source is for, the steps, the naming it expects, what fills the form, what happens
+// to the files, and a worked example. Closed by default; the card remembers being opened.
+//
+// The rules described here are the library's (`folder-intake.ts`, `prefillFromIntake*`,
+// `fileVideoFrom*`). When one of those changes, change its card too.
+//
+// Route-local: the text belongs to this screen only.
+//
+// Narrow: the card is full width; the example trees scroll sideways inside their box
+// rather than widening the page.
+
+export type IntakeInstructionSource = "folder" | "upload" | "pick";
+
+function Heading({ children }: { children: ReactNode }) {
+  return <h3 className="mt-2 text-sm font-medium text-ink first:mt-0">{children}</h3>;
+}
+
+function Example({ children }: { children: string }) {
+  return (
+    <pre className="overflow-x-auto rounded-md border border-line bg-paper px-3 py-2 text-xs leading-relaxed text-ink">
+      {children}
+    </pre>
+  );
+}
+
+const LIST_CLASS = "flex list-disc flex-col gap-1 pl-5";
+const STEPS_CLASS = "flex list-decimal flex-col gap-1 pl-5";
+
+function FolderInstructions() {
+  return (
+    <>
+      <p>
+        For a <strong>release folder</strong>: one folder holding one video — its video file(s), an <code>.nfo</code> and a
+        cover picture. The folder can be anywhere on the NAS.
+      </p>
+
+      <Heading>Steps</Heading>
+      <ol className={STEPS_CLASS}>
+        <li>
+          <strong>Choose a folder…</strong>, open the release folder itself, then <strong>Use this folder</strong>.
+        </li>
+        <li>Check what was found: the video ID, the title, the .nfo, the thumbnail and the video files.</li>
+        <li>
+          <strong>File it</strong> opens the File a video form, already filled in. Change anything, pick a category, then
+          save.
+        </li>
+      </ol>
+
+      <Heading>What the folder should look like</Heading>
+      <ul className={LIST_CLASS}>
+        <li>
+          Folder name: <code>&lt;ID&gt; [Studio] - &lt;title&gt;</code>. The <code>[Studio]</code> part is ignored; both it
+          and the <code> - title</code> are optional.
+        </li>
+        <li>
+          Every video file ({VIDEO_EXTENSIONS_TEXT}) at the top of the folder becomes a part, in name order (2 before 10).
+        </li>
+        <li>
+          <code>&lt;ID&gt;.nfo</code> — or the folder&apos;s only .nfo.
+        </li>
+        <li>
+          <code>&lt;ID&gt;.jpg</code> for the thumbnail — or <code>fanart.jpg</code> when there is none.
+        </li>
+      </ul>
+
+      <Heading>What fills the form</Heading>
+      <ul className={LIST_CLASS}>
+        <li>Video ID: from the folder name (else guessed from the first video file&apos;s name).</li>
+        <li>Title: the folder name&apos;s text after &quot; - &quot;, else the .nfo&apos;s title.</li>
+        <li>
+          Description: the .nfo&apos;s title, tagline, plot, genres and actors as <code>key = value</code> lines.
+        </li>
+        <li>Tags: the .nfo&apos;s genres. Actors: its actor names and artists.</li>
+        <li>Thumbnail: the picture, shrunk.</li>
+      </ul>
+
+      <Heading>What happens to the files</Heading>
+      <ul className={LIST_CLASS}>
+        <li>
+          The video file(s) move into the library, to <code>&lt;Category&gt;/&lt;ID prefix&gt;/&lt;ID&gt;.mp4</code> (no
+          category picked = MISC).
+        </li>
+        <li>The .nfo moves beside them, renamed like the video.</li>
+        <li>The pictures and anything else stay in the folder.</li>
+        <li>If the save fails, every moved file goes back.</li>
+      </ul>
+
+      <Heading>Example</Heading>
+      <Example>{`/volume1/drop/ABP-073 [Prestige] - Summer story/
+    ABP-073.mp4
+    ABP-073.nfo
+    ABP-073.jpg`}</Example>
+      <p>
+        Video ID <code>ABP-073</code>, title <em>Summer story</em>, thumbnail from ABP-073.jpg. Filed under the category
+        Drama it becomes <code>Drama/ABP/ABP-073.mp4</code> and <code>Drama/ABP/ABP-073.nfo</code>; ABP-073.jpg stays in the
+        folder.
+      </p>
+      <Example>{`ABP-073 - Two parts/
+    ABP-073-1.mp4
+    ABP-073-2.mp4
+    ABP-073.nfo`}</Example>
+      <p>
+        One video with two parts: <code>ABP-073-part1.mp4</code>, <code>ABP-073-part2.mp4</code> and one{" "}
+        <code>ABP-073.nfo</code>.
+      </p>
+    </>
+  );
+}
+
+function UploadInstructions() {
+  return (
+    <>
+      <p>
+        For a video on <strong>this device</strong> (a phone, a laptop) rather than on the NAS. It is copied into the
+        intake folder, then filed like any other intake file.
+      </p>
+
+      <Heading>Steps</Heading>
+      <ol className={STEPS_CLASS}>
+        <li>Drag a video onto the box, or click it to choose one. One file at a time, {VIDEO_EXTENSIONS_TEXT}.</li>
+        <li>Wait for the bar to finish. The file lands in the intake folder under its own name.</li>
+        <li>The File a video form opens for it. Check the guesses, pick a category, then save.</li>
+      </ol>
+
+      <Heading>What fills the form (all guesses from the file name)</Heading>
+      <ul className={LIST_CLASS}>
+        <li>
+          Video ID: letters then digits anywhere in the name, with the dash put back — <code>abp073</code> →{" "}
+          <code>ABP-073</code>.
+        </li>
+        <li>Title: the name without its extension.</li>
+        <li>
+          Description: the text in the first <code>( … )</code>.
+        </li>
+        <li>
+          VR: ticked when the file&apos;s header says so, or the name carries 180, 360, VR, SBS, LR, TB, 3DH or OU.
+        </li>
+        <li>Length: read from the file&apos;s header.</li>
+      </ul>
+
+      <Heading>What happens to the file</Heading>
+      <ul className={LIST_CLASS}>
+        <li>Saving moves it from the intake folder into the library, renamed to the video ID.</li>
+        <li>A file already in the intake folder with the same name is refused — rename yours and upload again.</li>
+        <li>Bigger files: copy them into the NAS intake folder and use Pick files on the NAS instead.</li>
+      </ul>
+
+      <Heading>Example</Heading>
+      <Example>{`[HD] abp-073 (hotel room) 180.mp4`}</Example>
+      <p>
+        Video ID <code>ABP-073</code>, description <em>hotel room</em>, VR ticked (the 180). Filed under Drama it becomes{" "}
+        <code>Drama/ABP/ABP-073.mp4</code>.
+      </p>
+    </>
+  );
+}
+
+function PickInstructions() {
+  return (
+    <>
+      <p>
+        For a folder holding <strong>many videos side by side</strong>, each with its own .nfo and picture. You pick the
+        video file; its related files are found by its video ID. Only folders inside the intake folder can be opened.
+      </p>
+
+      <Heading>Steps</Heading>
+      <ol className={STEPS_CLASS}>
+        <li>Open folders from the list (Up and the path above it go back). Only video files are listed.</li>
+        <li>
+          Type in the filter to narrow a long list — every word must appear in the name: <code>abp 4444</code>.
+        </li>
+        <li>
+          Tick the video file. Tick several only when they are the <strong>parts of one video</strong> — they play in the
+          order ticked (1., 2., …).
+        </li>
+        <li>Check the .nfo and picture found for it, then <strong>File it</strong>. Check the form, pick a category, save.</li>
+      </ol>
+
+      <Heading>How the files must be named</Heading>
+      <ul className={LIST_CLASS}>
+        <li>
+          Video: <code>&lt;ID&gt; (description).mp4</code> — or .mkv, .avi and the other types the app plays.
+        </li>
+        <li>
+          Related files: <code>&lt;ID&gt;.nfo</code> and <code>&lt;ID&gt;.jpg</code> (or .jpeg) in the same folder.
+        </li>
+        <li>
+          The match ignores case and the separator (<code>ABP-4444</code>, <code>abp4444</code>, <code>ABP_4444</code>), and
+          prefers the exact name over a longer one like <code>ABP-4444-poster.jpg</code>. A longer ID never matches —{" "}
+          <code>ABP-44440.jpg</code> is not ABP-4444&apos;s.
+        </li>
+        <li>
+          <code>fanart.jpg</code> is never used here: in a shared folder it belongs to no one video.
+        </li>
+      </ul>
+
+      <Heading>What fills the form</Heading>
+      <ul className={LIST_CLASS}>
+        <li>Video ID: from the file name.</li>
+        <li>
+          Description: the <code>( … )</code> text first, then the .nfo&apos;s <code>key = value</code> lines after a blank
+          line.
+        </li>
+        <li>Title: the .nfo&apos;s title, else the ( … ) text.</li>
+        <li>Tags: the .nfo&apos;s genres. Actors: its actor names and artists.</li>
+        <li>Thumbnail: the &lt;ID&gt;.jpg, shrunk.</li>
+      </ul>
+
+      <Heading>What happens to the files</Heading>
+      <ul className={LIST_CLASS}>
+        <li>The video file(s) move into the library, renamed to the video ID.</li>
+        <li>The .nfo moves beside them, renamed like the video.</li>
+        <li>
+          The <code>&lt;ID&gt;.jpg</code> is <strong>deleted</strong> once the video is saved — for good, not to a recycle
+          bin. Its picture is already the thumbnail.
+        </li>
+        <li>Every other file in the folder — the other videos and their files — is not touched.</li>
+        <li>If the save fails, nothing is deleted and every moved file goes back.</li>
+      </ul>
+
+      <Heading>Example</Heading>
+      <Example>{`Intake folder / Drop /
+    ABP-4444 (my description for this video file).mp4
+    ABP-4444.nfo
+    ABP-4444.jpg
+    ABP-4445 (another video).mkv
+    ABP-4445.nfo
+    ABP-4445.jpg`}</Example>
+      <p>
+        Tick <code>ABP-4444 (my description for this video file).mp4</code>: video ID <code>ABP-4444</code>, description
+        starting <em>my description for this video file</em>, then the lines from ABP-4444.nfo, thumbnail from
+        ABP-4444.jpg. Filed under Drama it becomes <code>Drama/ABP/ABP-4444.mp4</code> and{" "}
+        <code>Drama/ABP/ABP-4444.nfo</code>; ABP-4444.jpg is deleted; the three ABP-4445 files stay where they are.
+      </p>
+    </>
+  );
+}
+
+const TITLES: Record<IntakeInstructionSource, string> = {
+  folder: "Instruction: Intake from a folder",
+  upload: "Instruction: Upload a file",
+  pick: "Instruction: Pick files on the NAS",
+};
+
+/**
+ * The Instruction card for one intake source, closed until opened. Named after its source,
+ * since the screen's own "Instruction" card (all of Intake, in `video-library-section.tsx`)
+ * sits above it.
+ */
+export function VideoLibraryIntakeInstructions({ source }: { source: IntakeInstructionSource }) {
+  return (
+    <CollapsibleCard title={TITLES[source]}>
+      <div className="flex flex-col gap-2 text-sm text-muted [&_code]:text-ink">
+        {source === "folder" && <FolderInstructions />}
+        {source === "upload" && <UploadInstructions />}
+        {source === "pick" && <PickInstructions />}
+      </div>
+    </CollapsibleCard>
+  );
+}
