@@ -6,6 +6,7 @@ import { BusyOverlay } from "@/components/busy-overlay";
 import { Button } from "@/components/button";
 import { CollapsibleCard } from "@/components/collapsible-card";
 import { FileDropzone } from "@/components/file-dropzone";
+import { StarRating } from "@/components/star-rating";
 import { Tabs } from "@/components/tabs";
 import { isPlayableVideoFileName, UNPLAYABLE_VIDEO_NOTE, videoContainerOf } from "@/lib/video/formats";
 import { notifyResult, notifySuccess, notifyWarning } from "@/components/toast-notify";
@@ -22,6 +23,7 @@ import {
   VIDEO_LANGUAGES,
   VIDEO_LANGUAGE_LABELS,
   VIDEO_MAX_SCREENSHOTS,
+  VIDEO_PERSONAL_NOTE_MAX,
   formatDuration,
   parseDuration,
   type VideoLanguage,
@@ -168,6 +170,10 @@ export function VideoLibraryEditorView({
   const [chosenTags, setChosenTags] = useState<string[]>(video?.tags ?? prefill?.tags ?? []);
   // A metadata folder's .nfo actors arrive prefilled (Min, 2026-12-08).
   const [chosenActors, setChosenActors] = useState<string[]>(video?.actors ?? prefill?.actors ?? []);
+  // New mode only (Min, 2026-12-10): saved with the filing, not on their own. On Edit
+  // they live on the Personal tab, which saves each as it changes.
+  const [personalRating, setPersonalRating] = useState(0);
+  const [personalNote, setPersonalNote] = useState("");
   const [error, setError] = useState<string>();
   const [busyMessage, setBusyMessage] = useState<string>();
 
@@ -246,6 +252,8 @@ export function VideoLibraryEditorView({
       language,
       isVr,
       hasCaptions,
+      personalRating,
+      personalNote,
     });
     setDescription(next.description);
     setChosenCategories(next.categories);
@@ -253,6 +261,8 @@ export function VideoLibraryEditorView({
     setLanguage(next.language);
     setIsVr(next.isVr);
     setHasCaptions(next.hasCaptions);
+    setPersonalRating(next.personalRating);
+    setPersonalNote(next.personalNote);
   }
 
   /**
@@ -300,7 +310,13 @@ export function VideoLibraryEditorView({
       // Moving a multi-GB file is a rename on one volume — instant — but a copy across
       // volumes is not, so the overlay says what is happening rather than freezing.
       setBusyMessage(partOrder.length > 1 ? `Moving ${partOrder.length} files into the library…` : "Moving the file into the library…");
-      const result = await fileVideoAction({ intakeFileNames: partOrder, sourceFolder: prefill.sourceFolder, ...fields });
+      const result = await fileVideoAction({
+        intakeFileNames: partOrder,
+        sourceFolder: prefill.sourceFolder,
+        ...fields,
+        personalRating,
+        personalNote,
+      });
       if (!result.ok || result.id === undefined) {
         setBusyMessage(undefined);
         notifyResult(result, "Video filed", "file the video");
@@ -329,7 +345,8 @@ export function VideoLibraryEditorView({
   }
 
   // The form itself. On Edit it is the Details tab, beside Personal (migration 0202); on
-  // File a video it is the whole screen, since there is no video to be personal about yet.
+  // File a video it is the whole screen, and carries the personal rating and note itself
+  // (saved with the filing, since there is no video yet to save them to one by one).
   // Its state lives up here, so switching tabs loses no unsaved change.
   const details = (
     <>
@@ -491,6 +508,35 @@ export function VideoLibraryEditorView({
             allowCreate
             createPlaceholder="Filter or add an actor…"
           />
+
+          {/* Filing only: saved with File video. On Edit these are the Personal tab. */}
+          {!isEditing && (
+            <>
+              <div className="flex flex-col gap-1">
+                <span className={LABEL_CLASS}>Personal rating</span>
+                <StarRating
+                  value={personalRating}
+                  onChange={setPersonalRating}
+                  disabled={isPending}
+                  label="Personal rating for this video"
+                />
+                <span className="text-xs text-muted">Optional. Click the current star again to clear it.</span>
+              </div>
+              <label className="flex flex-col gap-1">
+                <span className={LABEL_CLASS}>Personal note</span>
+                <textarea
+                  className={`${INPUT_CLASS} min-h-20`}
+                  value={personalNote}
+                  maxLength={VIDEO_PERSONAL_NOTE_MAX}
+                  placeholder="Anything worth remembering about this video."
+                  onChange={(event) => setPersonalNote(event.target.value)}
+                />
+                <span className="self-end text-xs text-muted tabular-nums">
+                  {personalNote.length} / {VIDEO_PERSONAL_NOTE_MAX}
+                </span>
+              </label>
+            </>
+          )}
         </div>
 
         <div className="flex flex-col gap-4">

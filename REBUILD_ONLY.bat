@@ -11,7 +11,7 @@ REM to find out whether the code in the working tree still builds -- type errors
 REM lint errors, bad imports, a missing module, a route that fails to compile.
 REM
 REM What it deliberately does NOT run: the quality gates. No unit tests, no
-REM lib-boundary check, no migration dry-run, no Playwright smoke. A green run
+REM lib-boundary check, no migration dry-run. A green run
 REM here means "it compiles", not "it works".
 REM
 REM Type checking and ESLint are not skipped, though -- `next build` performs
@@ -50,5 +50,5 @@ if not exist "%~dp0.next\standalone\server.js" (
 
 echo.
 echo === Build OK: the code compiles ===
-echo Gates NOT run: unit tests, lib-boundary, migration dry-run, browser smoke.
+echo Gates NOT run: unit tests, lib-boundary, migration dry-run.
 exit /b 0

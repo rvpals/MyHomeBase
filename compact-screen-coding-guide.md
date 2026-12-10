@@ -319,8 +319,7 @@ apply ([coding-guide.md → *Icons: use a slot*](coding-guide.md)):
 
 ### Verify (ask first, per CLAUDE.md)
 17. Gates: typecheck, lint, lib-boundary, the affected `src/lib/<domain>` tests and
-    `src/lib/icons` if slots changed. Skip the browser smoke (it conflicts with the dev
-    server; Min checks UI by eye).
+    `src/lib/icons` if slots changed. No gate opens a page; Min checks UI by eye.
 18. **Check both layouts by eye.** Pin **compact** on the Account page to see the phone
     layout on a desktop browser, then check on a real phone. Then unpin and click through
     the **full** layout, because lifting state into a hook changed where its code lives

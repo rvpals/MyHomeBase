@@ -237,6 +237,17 @@ export const intakeSourceFolderSchema = z
   .refine((value) => !value.includes("\0"), "That is not a folder path.")
   .refine((value) => /^(\/|[A-Za-z]:[\\/]|\\\\)/.test(value), "Pick a folder by its full path.");
 
+/** The longest personal note (migration 0202): a paragraph or two, not a document. */
+export const VIDEO_PERSONAL_NOTE_MAX = 2000;
+
+/** A personal rating: 1–5 stars, 0 = not rated. */
+const personalRatingSchema = z.number().int().min(0, "A rating is 0 to 5 stars.").max(5, "A rating is 0 to 5 stars.");
+
+const personalNoteSchema = z
+  .string()
+  .trim()
+  .max(VIDEO_PERSONAL_NOTE_MAX, `A personal note is at most ${VIDEO_PERSONAL_NOTE_MAX} characters.`);
+
 export const fileVideoSchema = videoFieldsSchema.extend({
   intakeFileNames: intakeFileNamesSchema,
   /**
@@ -244,6 +255,13 @@ export const fileVideoSchema = videoFieldsSchema.extend({
    * otherwise. `intakeFileNames` are then that folder's top-level files.
    */
   sourceFolder: intakeSourceFolderSchema.optional(),
+  /**
+   * The personal rating and note (migration 0202), set while filing (Min, 2026-12-10).
+   * Only here, never on `videoFieldsSchema`: Edit's Save uses that, and carrying them
+   * there would overwrite what the Personal tab saved on its own.
+   */
+  personalRating: personalRatingSchema.default(0),
+  personalNote: personalNoteSchema.default(""),
 });
 export type FileVideoInput = z.input<typeof fileVideoSchema>;
 
@@ -369,9 +387,6 @@ export const updateBookmarkSchema = z
   .refine((input) => input.positionSeconds !== undefined || input.note !== undefined, "Nothing to change.");
 export type UpdateBookmarkInput = z.input<typeof updateBookmarkSchema>;
 
-/** The longest personal note (migration 0202): a paragraph or two, not a document. */
-export const VIDEO_PERSONAL_NOTE_MAX = 2000;
-
 /**
  * A change to a video's personal rating and/or note (migration 0202). Either may be left
  * out and keeps its stored value: the star saves on a click and the note on blur, each on
@@ -381,12 +396,8 @@ export const videoPersonalSchema = z
   .object({
     videoId: z.number().int().positive(),
     /** 1–5 stars; 0 clears the rating. */
-    rating: z.number().int().min(0, "A rating is 0 to 5 stars.").max(5, "A rating is 0 to 5 stars.").optional(),
-    note: z
-      .string()
-      .trim()
-      .max(VIDEO_PERSONAL_NOTE_MAX, `A personal note is at most ${VIDEO_PERSONAL_NOTE_MAX} characters.`)
-      .optional(),
+    rating: personalRatingSchema.optional(),
+    note: personalNoteSchema.optional(),
   })
   .refine((input) => input.rating !== undefined || input.note !== undefined, "Nothing to change.");
 export type VideoPersonalInput = z.input<typeof videoPersonalSchema>;

@@ -174,6 +174,7 @@ export {
 export {
   VIDEO_PREFILL_FIELDS,
   VIDEO_PREFILL_FIELD_INFO,
+  VIDEO_PREFILL_RATINGS,
   applyVideoPrefillTemplate,
   describeVideoPrefillFields,
   saveVideoPrefillTemplateSchema,

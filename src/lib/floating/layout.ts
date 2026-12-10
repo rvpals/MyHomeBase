@@ -15,7 +15,7 @@ import type { FloatingId, FloatingState, PuckCorner, PuckPosition, PuckSlot } fr
  * resolves to — the CSS owns that arithmetic (`--floating-puck-size`). Keeping the
  * ordering here is what makes the stacking testable with no browser, which is the only
  * way this particular bug class gets caught: two pucks overlapping is invisible to
- * `/verify` (Playwright's WebKit doesn't emulate insets, per design.md).
+ * `/verify`, which opens no page in a browser.
  *
  * **Stacking is per corner.** Each corner queues independently, so two pucks the reader
  * has docked in different corners both sit at index 0 — and only the corner the music

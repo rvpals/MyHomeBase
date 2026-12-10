@@ -7,15 +7,12 @@
 #
 # Usage:
 #   .\full_test.bat                  # everything
-#   .\full_test.bat -SkipE2e         # skip the browser sweep (the slow stage)
 #   .\full_test.bat -StopOnFirst     # classic fail-fast, like `npm run verify`
 #
 # Exit code is 0 only when every stage that ran passed.
 
 [CmdletBinding()]
 param(
-  # Skip stage 5 (Playwright). Everything else still runs.
-  [switch]$SkipE2e,
   # Stop at the first failing stage instead of running them all.
   [switch]$StopOnFirst
 )
@@ -86,7 +83,6 @@ Write-Host ''
 Write-Host 'MyHomeBase - full quality gate' -ForegroundColor White
 Write-Host "Repo: $RepoRoot" -ForegroundColor DarkGray
 Write-Host "Logs: $LogDir" -ForegroundColor DarkGray
-if ($SkipE2e)     { Write-Host 'Mode: -SkipE2e (browser sweep will not run)' -ForegroundColor Yellow }
 if ($StopOnFirst) { Write-Host 'Mode: -StopOnFirst (fail fast)' -ForegroundColor Yellow }
 
 # Stage 0. Clear .next FIRST. tsconfig typechecks .next/dev/types/**, and those
@@ -106,23 +102,6 @@ Invoke-Stage -Name 'Unit tests'     -Command 'npm test'
 # Stage 4. Migration dry-run. Works on a COPY in .verify/; the script itself
 # aborts if MYHOMEBASE_DB is unset or resolves inside the repo's data/ folder.
 Invoke-Stage -Name 'Migration dry-run' -Command 'npm run db:migrate:dry-run'
-
-# Stage 5. Browser sweep over every route.
-if ($SkipE2e) {
-  Write-Host ''
-  Write-Host 'SKIP  Browser smoke test  (-SkipE2e)' -ForegroundColor DarkGray
-  $Results.Add([pscustomobject]@{
-    Name = 'Browser smoke test'; Passed = $true; Skipped = $true; Critical = $false
-    Seconds = 0; Log = $null
-  })
-} else {
-  # Preflight aborts if 3000/3100 are already listening. Do not skip it: clearing
-  # .next under a running dev server corrupts it, and once left ~1600 orphaned
-  # Turbopack workers saturating the machine.
-  Invoke-Stage -Name 'E2E preflight'  -Command 'npm run verify:preflight' -Critical
-  Invoke-Stage -Name 'Prepare smoke DB' -Command 'npm run verify:prepare-db' -Critical
-  Invoke-Stage -Name 'Browser smoke test' -Command 'npm run test:e2e'
-}
 
 # ---- Summary -----------------------------------------------------------------
 
@@ -169,6 +148,4 @@ foreach ($r in $failed) {
   }
 }
 
-Write-Host ''
-Write-Host 'Playwright HTML report (if the sweep failed): npx playwright show-report' -ForegroundColor DarkGray
 exit 1

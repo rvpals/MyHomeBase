@@ -77,6 +77,7 @@ const HEADSHOT_MIME_BY_EXTENSION: Record<string, string> = {
  *   video-library file --folder "<full path>" ...   (a metadata folder: ID, title, .nfo, fanart)
  *        [--vr yes|no] [--language japanese|chinese|english] [--captions yes|no]
  *        [--length 1:30:05] [--description "..."] [--categories "A,B"] [--tags "C,D"] [--actors "E,F"]
+ *        [--rating 1-5] [--note "..."]   (the personal rating and note)
  *   video-library positions --user min [--clear 17]   (where a reader stopped; Start over)
  *   video-library resume [on|off]   ("Resume video when playing again"; no value prints it)
  *   video-library personal --id 17 [--rating 0-5] [--note "..."]   (the Personal tab)
@@ -339,6 +340,9 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
             tags: list(flags.tags),
             // A metadata folder's .nfo actors unless --actors is given.
             actors: flags.actors !== undefined ? list(flags.actors) : prefill.actors,
+            // The form's Personal rating and note (2026-12-10); the schema checks them.
+            personalRating: flags.rating === undefined ? undefined : Number(flags.rating),
+            personalNote: flags.note,
           },
           null,
         );

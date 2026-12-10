@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/button";
 import { DataGrid, type DataGridColumn } from "@/components/data-grid";
 import { Modal } from "@/components/modal";
+import { StarRating } from "@/components/star-rating";
 import { notifyResult } from "@/components/toast-notify";
 import { TokenPicker } from "@/components/token-picker";
 // Pure leaves, not the barrel.
@@ -21,7 +22,7 @@ import { PAGE_CONTAINER } from "../../page-container";
 import { deleteTemplateAction, saveTemplateAction, setTemplateEnabledAction } from "./video-library-actions";
 
 // Video Library → Prefill Templates: named sets of field values the File a video form
-// can start from. The list, plus an editor dialog where each of the six fields is
+// can start from. The list, plus an editor dialog where each of the eight fields is
 // either left out of the template or given a value. Narrow: the list's compact layout,
 // and the dialog's fields stack.
 
@@ -46,6 +47,8 @@ const DEFAULT_VALUES: Record<VideoPrefillField, string> = {
   language: "japanese",
   isVr: "yes",
   hasCaptions: "yes",
+  personalRating: "3",
+  personalNote: "",
 };
 
 function draftFrom(template?: VideoPrefillTemplate): Draft {
@@ -326,6 +329,16 @@ function FieldEditor({
           <option value="yes">Yes</option>
           <option value="no">No</option>
         </select>
+      )}
+      {included && info.kind === "rating" && (
+        <StarRating
+          value={Number(value) || 0}
+          // A template's rating is 1–5: clicking the current star keeps it rather than clearing.
+          onChange={(stars) => {
+            if (stars > 0) onValueChange(String(stars));
+          }}
+          label={info.label}
+        />
       )}
     </div>
   );

@@ -1,5 +1,33 @@
 # Change History
 
+## 2026-12-10 — Personal rating and note while filing a video; browser smoke test removed
+
+No migration, no `DEFAULT_MODULES` change, no new icon slot. One dependency removed:
+`@playwright/test`.
+
+**Video Library — File a video**
+
+- The File a video form now has **Personal rating** (stars) and **Personal note** under
+  Actors. Unlike the Personal tab on Edit, they are saved **with File video**, in the same
+  insert as the video. Clicking the current star clears it; the note is trimmed and
+  capped at the usual length. A bad rating or an over-long note is refused before any
+  file moves.
+- CLI: `video-library file ... [--rating 1-5] [--note "..."]`.
+
+**Video Library — Prefill Templates**
+
+- A template can hold a **personal rating** (1–5 stars) and a **personal note**, making
+  eight fields. Like the description, they fill only when blank: the rating when no star
+  is picked, the note when it's empty. Stored in `fields_json` with the rest, so older
+  templates keep working unchanged.
+
+**Platform — verification gate**
+
+- The Playwright browser smoke test is gone: the `e2e/` specs, `playwright.config.ts`,
+  the smoke-database and preflight scripts, `npm run test:e2e`, and the `@playwright/test`
+  dependency. `npm run verify`, `full_test.bat` (and its `-SkipE2e` flag) and
+  `run_gates.bat` now stop at the migration dry-run. The UI is checked by eye.
+
 ## 2026-12-09 (late) — Video Library folder intake: genres as tags, `<ID>.jpg` thumbnail
 
 No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.

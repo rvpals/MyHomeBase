@@ -21,6 +21,8 @@ const blank: VideoPrefillFormState = {
   language: "japanese",
   isVr: false,
   hasCaptions: false,
+  personalRating: 0,
+  personalNote: "",
 };
 
 describe("applyVideoPrefillTemplate", () => {
@@ -48,6 +50,25 @@ describe("applyVideoPrefillTemplate", () => {
     expect(next.description).toBe("Mine");
     expect(next.tags).toEqual(["Own"]);
   });
+
+  const personal = {
+    fields: [
+      { field: "personalRating" as const, value: "4" },
+      { field: "personalNote" as const, value: "Watch the second half." },
+    ],
+  };
+
+  it("fills the personal rating and note when they are blank", () => {
+    const next = applyVideoPrefillTemplate(personal, blank);
+    expect(next.personalRating).toBe(4);
+    expect(next.personalNote).toBe("Watch the second half.");
+  });
+
+  it("never replaces a star already picked or a note already typed", () => {
+    const next = applyVideoPrefillTemplate(personal, { ...blank, personalRating: 2, personalNote: "Mine" });
+    expect(next.personalRating).toBe(2);
+    expect(next.personalNote).toBe("Mine");
+  });
 });
 
 describe("the template schema and stored JSON", () => {
@@ -64,6 +85,19 @@ describe("the template schema and stored JSON", () => {
     ).toBe(false);
     expect(saveVideoPrefillTemplateSchema.safeParse({ ...base, fields: [{ field: "language", value: "french" }] }).success).toBe(false);
     expect(saveVideoPrefillTemplateSchema.safeParse({ ...base, fields: [{ field: "isVr", value: "maybe" }] }).success).toBe(false);
+  });
+
+  it("takes a 1–5 personal rating and refuses 0, 6 and an over-long note", () => {
+    const base = { name: "T" };
+    const rated = (value: string) =>
+      saveVideoPrefillTemplateSchema.safeParse({ ...base, fields: [{ field: "personalRating", value }] }).success;
+    expect(rated("5")).toBe(true);
+    expect(rated("0")).toBe(false);
+    expect(rated("6")).toBe(false);
+    expect(
+      saveVideoPrefillTemplateSchema.safeParse({ ...base, fields: [{ field: "personalNote", value: "x".repeat(2001) }] })
+        .success,
+    ).toBe(false);
   });
 
   it("reads rotted JSON as empty and drops a bad entry alone", () => {

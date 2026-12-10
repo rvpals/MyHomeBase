@@ -584,9 +584,11 @@ export class SqliteVideoLibraryRepository implements VideoLibraryRepository {
       const result = this.db
         .prepare(
           `INSERT INTO vid_videos
-             (video_code, title, description, duration_seconds, is_vr, language, has_captions, created_by)
+             (video_code, title, description, duration_seconds, is_vr, language, has_captions,
+              personal_rating, personal_note, created_by)
            VALUES
-             (@videoCode, @title, @description, @durationSeconds, @isVr, @language, @hasCaptions, @createdBy)`,
+             (@videoCode, @title, @description, @durationSeconds, @isVr, @language, @hasCaptions,
+              @personalRating, @personalNote, @createdBy)`,
         )
         .run({
           videoCode: data.videoCode,
@@ -596,6 +598,8 @@ export class SqliteVideoLibraryRepository implements VideoLibraryRepository {
           isVr: data.isVr ? 1 : 0,
           language: data.language,
           hasCaptions: data.hasCaptions ? 1 : 0,
+          personalRating: data.personalRating ?? 0,
+          personalNote: data.personalNote ?? "",
           createdBy: data.createdBy,
         });
       const newId = Number(result.lastInsertRowid);

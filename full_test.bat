@@ -2,7 +2,6 @@
 REM Full quality gate for MyHomeBase - see scripts/full-test.ps1 for the stages.
 REM
 REM   full_test.bat                 run everything
-REM   full_test.bat -SkipE2e        skip the Playwright browser sweep
 REM   full_test.bat -StopOnFirst    fail fast, like `npm run verify`
 REM
 REM Unlike `npm run verify`, a failing stage does not stop the rest: one run

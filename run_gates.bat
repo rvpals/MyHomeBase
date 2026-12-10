@@ -4,25 +4,17 @@ REM Runs every quality gate, cheapest first, and stops at the first failure.
 REM
 REM Usage:
 REM   run_gates.bat             run all gates
-REM   run_gates.bat --no-e2e    skip the Playwright browser smoke (the slow one)
 REM
 REM Order (same as `npm run verify` and CLAUDE.md):
-REM   1. typecheck  2. lint  3. lib-boundary  4. unit tests
-REM   5. migration dry-run  6. browser smoke (preflight, prepare DB, Playwright)
+REM   1. typecheck  2. lint  3. lib-boundary  4. unit tests  5. migration dry-run
 REM
 REM Want every failure in one run instead of only the first? Use full_test.bat.
 REM
-REM Database safety: the dry-run and smoke work on copies in .verify\ and abort
-REM if MYHOMEBASE_DB is unset or points inside the repo's data\ folder. Never
+REM Database safety: the dry-run works on a copy in .verify\ and aborts if
+REM MYHOMEBASE_DB is unset or points inside the repo's data\ folder. Never
 REM point MYHOMEBASE_DB at the live NAS file.
-REM
-REM The smoke needs ports 3000 and 3100 free. If the preflight says a port is
-REM busy, stop your dev server yourself; this script will not kill it.
 
 cd /d "%~dp0"
-
-set "SKIP_E2E="
-if /i "%~1"=="--no-e2e" set "SKIP_E2E=1"
 
 echo === Clearing .next cache ===
 call npm run clean:next || goto :fail_clean
@@ -33,26 +25,11 @@ call :gate "lib-boundary"        "npm run check:lib-boundary"   || goto :failed
 call :gate "unit tests"          "npm test"                     || goto :failed
 call :gate "migration dry-run"   "npm run db:migrate:dry-run"   || goto :failed
 
-if defined SKIP_E2E (
-    echo.
-    echo === Skipping browser smoke ^(--no-e2e^) ===
-    goto :passed
-)
-
-call :gate "smoke preflight"     "npm run verify:preflight"     || goto :failed
-call :gate "smoke DB prepare"    "npm run verify:prepare-db"    || goto :failed
-call :gate "browser smoke"       "npm run test:e2e"             || goto :failed
-
-:passed
 echo.
 echo ==========================================
-if defined SKIP_E2E (
-    echo  All gates PASSED ^(browser smoke skipped^)
-) else (
-    echo  All gates PASSED
-)
+echo  All gates PASSED
 echo ==========================================
-echo A green smoke run does not replace checking the UI by eye.
+echo The gates do not open any page; check the UI by eye.
 exit /b 0
 
 :failed

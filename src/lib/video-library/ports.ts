@@ -46,6 +46,9 @@ export interface VideoFileWriteData {
 export interface VideoCreateData extends VideoWriteData {
   files: VideoFileWriteData[];
   createdBy: number | null;
+  /** Set while filing (migration 0202); omitted = not rated, no note. */
+  personalRating?: number;
+  personalNote?: string;
 }
 
 export interface ScreenshotWriteData {

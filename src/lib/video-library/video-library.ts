@@ -504,6 +504,8 @@ export async function fileVideoFromIntake(
       categories,
       tags: parsed.tags,
       actors: parsed.actors,
+      personalRating: parsed.personalRating,
+      personalNote: parsed.personalNote,
       files: parts.map((part, index) => ({
         relativePath: paths[index],
         originalFileName: part.fileName,

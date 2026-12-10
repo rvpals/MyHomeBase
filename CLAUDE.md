@@ -108,23 +108,20 @@ Once approved, keep token use low. The earlier blanket ban existed to cut token 
 because gates are unsafe, so the fix is to trim what you show, not to skip them.
 
 - **Cheapest first, stop at the first failure.** Order: `npm run typecheck`, `npm run lint`,
-  `npm run check:lib-boundary`, `npm test`, `npm run db:migrate:dry-run`, then the browser smoke.
+  `npm run check:lib-boundary`, `npm test`, `npm run db:migrate:dry-run`.
 - **Run only what the change can affect.** Lib-only edit: the affected test file
   (`npx vitest run src/lib/<domain>`), typecheck, lib-boundary. Add lint when TSX changed.
-  Run the dry-run only when `migrations/` changed. Run the Playwright smoke only when routes,
-  UI or navigation changed. Run the full `npm run verify` once, at the end, for multi-file work.
+  Run the dry-run only when `migrations/` changed. Run the full `npm run verify` once, at
+  the end, for multi-file work.
 - **Show only failures.** Pipe through `tail -40` or `grep`; never paste full green output.
   Report one line per gate: pass/fail and the failing `file:line`.
 - **On red, fix and re-run from that stage.** Don't re-run a green gate if nothing it
   covers changed.
-- **The browser smoke is slow** (clears `.next`, boots its own server on 3100, preflight needs
-  3000 and 3100 free). Don't run it for a change it can't see, and stop if the preflight
-  reports a busy port rather than killing the user's dev server.
 - **Never point a gate, script or query at the real database.** The `.verify/` copy rules
   below still apply to every run.
 
-Min still tests the UI by eye; a green smoke run does not replace that. Say so when a
-change is visual.
+No gate opens a page in a browser; Min tests the UI by eye. Say so when a change is
+visual.
 
 **Report honestly.** Close a change by naming:
 1. **Every file** created or modified, by path.

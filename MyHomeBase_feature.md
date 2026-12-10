@@ -682,8 +682,8 @@ filing one **moves** it into the **library folder**.
   list with its pictures and a Play button.
 - **Keywords** ranks the words titles and descriptions use; pick one to list its videos,
   ✕ to stop ranking a noise word.
-- **Prefill Templates** — named sets of description, categories, tags, language, VR and
-  captions that the File a video form can start from.
+- **Prefill Templates** — named sets of description, categories, tags, language, VR,
+  captions, personal rating and personal note that the File a video form can start from.
 - **Prefill Category/Tags Combo** — on File a video and on Edit alike, a button above
   Categories opens the saved combos: pick a group's tile, then one of its combos (search
   spans every group, matching names, groups, categories and tags). A combo **replaces**
@@ -765,7 +765,10 @@ filing one **moves** it into the **library folder**.
   panel. A star saves when clicked, and clicking the current star clears it; the note
   saves when you leave the box. A rated video shows small stars on its Home card and
   list row. Both survive the recycle bin. A `video-library personal --id N [--rating 0-5]
-  [--note TEXT]` CLI sets them.
+  [--note TEXT]` CLI sets them. They can also be set **while filing**: the File a video
+  form has both under Actors, saved with **File video** rather than on their own, and a
+  prefill template can start them (only when no star is picked and the note is empty).
+  CLI: `video-library file ... [--rating 1-5] [--note TEXT]`.
 - **Resume where you left off.** The player remembers, for each reader, where they
   stopped in each video (the part and the time), flat or VR, in a window or a headset.
   Pressing Play on such a video asks **Resume** or **Start over** first. Cards, list rows,
@@ -843,6 +846,6 @@ filing one **moves** it into the **library folder**.
 - **Deploys to a Synology NAS** (ARM), self-migrating, with a deployment history that
   carries the build log, bulk delete and prune.
 - **Backups** of the production database taken by a Node script before a release.
-- **A verification gate**: typecheck, lint, library boundary, unit tests, a migration
-  dry-run against a copy, and a browser smoke test.
+- **A verification gate**: typecheck, lint, library boundary, unit tests, and a migration
+  dry-run against a copy.
 - **A CLI** mirroring the web app — every use-case is callable from both.

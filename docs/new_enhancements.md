@@ -527,7 +527,7 @@ The following would contradict a standing decision, so they were left out on pur
 - **Restyling `TreeNav` or `ModuleRail`**: neither shows on any normal screen.
 - **A bottom tab row or compact-only nav in a module**: the shared bar owns that edge.
 - **Compact list layout for Admin or Attendance**: Min said leave them.
-- **Browser smoke as a routine gate**: Min checks the UI by eye, and the smoke conflicts
-  with his dev server.
+- **A browser smoke gate**: removed for good on 2026-12-10. Min checks the UI by eye,
+  and the smoke conflicted with his dev server.
 - **Paid or metered APIs** (for example a paid quotes provider to replace Yahoo): check
   with Min first, per `CLAUDE.md`.

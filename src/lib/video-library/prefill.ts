@@ -11,15 +11,29 @@
 // schema and the apply rule have no Node imports, so the editor imports this leaf.
 
 import { z } from "zod";
-import { VIDEO_LANGUAGES, VIDEO_LANGUAGE_LABELS, type VideoLanguage } from "./schema";
+import { VIDEO_LANGUAGES, VIDEO_LANGUAGE_LABELS, VIDEO_PERSONAL_NOTE_MAX, type VideoLanguage } from "./schema";
 
-export const VIDEO_PREFILL_FIELDS = ["description", "categories", "tags", "language", "isVr", "hasCaptions"] as const;
+// The personal rating and note joined on 2026-12-10 (Min). Stored in `fields_json` like
+// the rest, so no migration: an older template simply doesn't name them.
+export const VIDEO_PREFILL_FIELDS = [
+  "description",
+  "categories",
+  "tags",
+  "language",
+  "isVr",
+  "hasCaptions",
+  "personalRating",
+  "personalNote",
+] as const;
 export type VideoPrefillField = (typeof VIDEO_PREFILL_FIELDS)[number];
+
+/** The values a template's personal rating may hold: 1–5 stars, as text like every field. */
+export const VIDEO_PREFILL_RATINGS = ["1", "2", "3", "4", "5"] as const;
 
 /** How each field is entered and shown on the Templates screen. */
 export const VIDEO_PREFILL_FIELD_INFO: Record<
   VideoPrefillField,
-  { label: string; kind: "multiline" | "list" | "language" | "yesno"; hint: string }
+  { label: string; kind: "multiline" | "list" | "language" | "yesno" | "rating"; hint: string }
 > = {
   description: { label: "Description", kind: "multiline", hint: "Text that is the same for every video of this kind." },
   categories: { label: "Categories", kind: "list", hint: "What kind of video, comma-separated." },
@@ -27,6 +41,8 @@ export const VIDEO_PREFILL_FIELD_INFO: Record<
   language: { label: "Language", kind: "language", hint: "The language these videos are in." },
   isVr: { label: "VR video", kind: "yesno", hint: "Whether these are VR videos." },
   hasCaptions: { label: "Captions available", kind: "yesno", hint: "Whether these come with captions." },
+  personalRating: { label: "Personal rating", kind: "rating", hint: "Stars to start from, when none are picked yet." },
+  personalNote: { label: "Personal note", kind: "multiline", hint: "A note to start from, when the note is empty." },
 };
 
 export const videoPrefillFieldValueSchema = z.object({
@@ -61,6 +77,16 @@ export const saveVideoPrefillTemplateSchema = z.object({
         }
         if ((entry.field === "isVr" || entry.field === "hasCaptions") && !["yes", "no"].includes(entry.value)) {
           ctx.addIssue({ code: "custom", path: [index, "value"], message: "Use yes or no." });
+        }
+        if (entry.field === "personalRating" && !(VIDEO_PREFILL_RATINGS as readonly string[]).includes(entry.value)) {
+          ctx.addIssue({ code: "custom", path: [index, "value"], message: "Pick 1 to 5 stars." });
+        }
+        if (entry.field === "personalNote" && entry.value.trim().length > VIDEO_PERSONAL_NOTE_MAX) {
+          ctx.addIssue({
+            code: "custom",
+            path: [index, "value"],
+            message: `A personal note is at most ${VIDEO_PERSONAL_NOTE_MAX} characters.`,
+          });
         }
       }
     }),
@@ -120,13 +146,17 @@ export interface VideoPrefillFormState {
   language: VideoLanguage;
   isVr: boolean;
   hasCaptions: boolean;
+  /** 0 = no stars picked. */
+  personalRating: number;
+  personalNote: string;
 }
 
 /**
  * Applies a template to the form.
  *
  * Text and lists fill **only when blank**, the Document Library's rule: nothing a reader
- * has typed is replaced. Language, VR and captions are **set**, because those always
+ * has typed is replaced. The personal rating is treated the same way — it fills only
+ * when no star is picked, since 0 is a real "blank". Language, VR and captions are **set**, because those always
  * hold a value — a "blank" Japanese is indistinguishable from a chosen one — and
  * picking a template is an explicit request for its values. Fields the template
  * does not hold are left alone.
@@ -151,6 +181,14 @@ export function applyVideoPrefillTemplate(
       case "isVr":
       case "hasCaptions":
         if (entry.value === "yes" || entry.value === "no") next[entry.field] = entry.value === "yes";
+        break;
+      case "personalRating":
+        if (next.personalRating === 0 && (VIDEO_PREFILL_RATINGS as readonly string[]).includes(entry.value)) {
+          next.personalRating = Number(entry.value);
+        }
+        break;
+      case "personalNote":
+        if (next.personalNote.trim() === "" && entry.value.trim() !== "") next.personalNote = entry.value;
         break;
     }
   }

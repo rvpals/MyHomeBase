@@ -19,7 +19,11 @@ picked-video panel. The rating shows as read-only stars on Home cards and list r
 - **Saved on their own**, separately from the Details form's Save:
   - a star saves on click, and clicking the current star clears the rating;
   - the note saves when its box loses focus.
-- Not on the File a video form, since the video doesn't exist until it's filed.
+- ~~Not on the File a video form, since the video doesn't exist until it's filed.~~
+  **Reversed 2026-12-10 (Min):** the File a video form takes both, saved in the same
+  `INSERT` as the video when File video is pressed (not on their own), and a prefill
+  template can start them. No schema change: the columns are these, and templates keep
+  their fields in `fields_json`.
 - Changing them doesn't move `updated_at`, which the thumbnail URL uses to bust the cache.
 
 ## Rollback

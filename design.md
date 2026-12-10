@@ -1553,9 +1553,8 @@ chrome, so a control hidden under the Island is simply unreachable.
   iOS. Pair it with a real `active:`/`aria-pressed` state rather than relying on hover to
   communicate anything.
 
-**None of this is caught by `/verify`.** Playwright's WebKit doesn't emulate safe-area
-insets, so a regression here is invisible to CI — checking means a real device or the
-Xcode simulator.
+**None of this is caught by `/verify`**, which opens no page in a browser — checking
+means a real device or the Xcode simulator.
 
 ## Building a new module's UI
 

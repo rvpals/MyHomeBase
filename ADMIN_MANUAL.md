@@ -256,7 +256,8 @@ rather than builds; they have their own section below.
 ### `full_test.bat` — the whole quality gate
 
 Runs the stages from `.claude/commands/verify.md`: clear `.next` → typecheck →
-lint → library boundary → unit tests → migration dry-run → Playwright sweep.
+lint → library boundary → unit tests → migration dry-run. No stage opens a page in a
+browser; check the UI by eye.
 
 Unlike `npm run verify`, **a failing stage does not stop the ones after it**, so
 one run reports every problem instead of just the first. Full transcripts land in
@@ -266,7 +267,6 @@ that ran passed.
 
 ```powershell
 .\full_test.bat                  # everything
-.\full_test.bat -SkipE2e         # skip the browser sweep (the slow stage)
 .\full_test.bat -StopOnFirst     # classic fail-fast, like `npm run verify`
 ```
 

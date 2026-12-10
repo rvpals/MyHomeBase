@@ -1,25 +1,14 @@
 // Shared plumbing for the /verify gates that need a database.
 //
 // Every gate here works on a *copy* of the development database, never the file
-// itself. Two separate incidents motivated that: a migration once ran against the
-// repo's fallback `data/myhomebase.db` instead of the real dev database, and a
-// browser smoke test writes rows (it registers an account) that have no business
-// landing in real data.
+// itself: a migration once ran against the repo's fallback `data/myhomebase.db`
+// instead of the real dev database.
 import { copyFileSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 
 /** Working directory for throwaway database copies. Gitignored. */
 export const VERIFY_DIRECTORY = path.join(process.cwd(), ".verify");
-
-/**
- * Credentials for the account the browser smoke test signs in as. These are
- * deliberately hardcoded and deliberately not secret: the account only ever
- * exists inside a throwaway copy of the database, so there is nothing to leak
- * and nothing for the user to configure.
- */
-export const SMOKE_TEST_USERNAME = "verify-smoke-user";
-export const SMOKE_TEST_PASSWORD = "verify-smoke-password";
 
 /**
  * Resolves the development database that gates copy from, and refuses to guess.
