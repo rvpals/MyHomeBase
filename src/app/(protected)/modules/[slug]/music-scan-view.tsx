@@ -91,7 +91,16 @@ export function MusicScanView() {
   const isRunning = status?.status === "running" && !status.isStale;
   useEffect(() => {
     if (!isRunning) return;
-    const timer = setInterval(() => void refreshStatus(), POLL_INTERVAL_MS);
+    // One request at a time: a tick that finds the last one still out skips, rather
+    // than stacking a second behind a slow NAS.
+    let inFlight = false;
+    const timer = setInterval(() => {
+      if (inFlight) return;
+      inFlight = true;
+      void refreshStatus().finally(() => {
+        inFlight = false;
+      });
+    }, POLL_INTERVAL_MS);
     return () => clearInterval(timer);
   }, [isRunning, refreshStatus]);
 

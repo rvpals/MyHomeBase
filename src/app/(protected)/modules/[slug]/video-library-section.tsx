@@ -16,6 +16,7 @@ import {
   listEnabledVideoPrefillTemplates,
   listIntakeFiles,
   listRecycledVideos,
+  listActors,
   listTags,
   listVideoActors,
   listVideoComboGroups,
@@ -354,7 +355,13 @@ export async function VideoLibrarySection({
             />
           )}
           {view === "metadata" && (
-            <VideoLibraryMetadataView categories={categories} tags={tags} combos={combos} comboGroups={comboGroups} />
+            <VideoLibraryMetadataView
+              categories={categories}
+              tags={tags}
+              actors={listActors(deps.videoLibraryRepo)}
+              combos={combos}
+              comboGroups={comboGroups}
+            />
           )}
           {view === "templates" && (
             <VideoLibraryTemplatesView

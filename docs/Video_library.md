@@ -353,6 +353,7 @@ repository. Lists name their columns, so picture bytes are never read by a list 
 | 0196 | `vid_albums`, `vid_album_videos` (ordered, a video at most once per album), `vid_favorite_videos` (keyed on `video_id`, with a note) |
 | 0198 | `vid_taxonomy_combo_groups` (with icon), `vid_taxonomy_combos` (`categories_json`, `tags_json`, `group_id`) |
 | 0205 | `vid_video_actors`, `vid_recycled_video_actors`: `(video_id, actor_name NOCASE, sort_order)`, a free list with no master table. Backfills from each description's `Actor = …` line. |
+| 0206 | `vid_actors`: an actor's optional profile, `name` (PK, NOCASE), `description`, `headshot_image` BLOB + type. Delete removes only this row; names on videos stay. |
 
 Notable constraints:
 - `idx_vid_videos_code`: one live video per ID, ignoring case, blanks excluded.

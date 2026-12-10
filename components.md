@@ -97,6 +97,7 @@ belongs in `src/components/` as usual.
 | [`ViewModeSwitch`](#viewmodeswitch) | **Same data, re-cut** — segmented control, `<select>` when narrow | [src/components/view-mode-switch.tsx](src/components/view-mode-switch.tsx) | yes |
 | [`MasonryBoard`](#masonryboard) | **A card board** — variable-height cards dealt into balanced columns | [src/components/masonry-board.tsx](src/components/masonry-board.tsx) | yes |
 | [`ModuleCarousel`](#modulecarousel) | The home screen's module picker (grid on desktop, coverflow on phones) | [src/components/module-carousel.tsx](src/components/module-carousel.tsx) | yes |
+| [`CoverFlow`](#coverflow) | **3D covers on a mirror floor** — iPod-style row on desktop, swipeable card stack on compact | [src/components/cover-flow.tsx](src/components/cover-flow.tsx) | yes |
 | [`TwoTierShell`](#twotiershell) | **The navigation shell** — tree on desktop, two-tier bar on compact, plus header | [src/components/two-tier-shell.tsx](src/components/two-tier-shell.tsx) | yes |
 | [`ModuleShell`](#moduleshell) ⚑ | **Every module's chrome**: `TwoTierShell` filled in from the reader, the tree and the module's texture. A module's `*-shell.tsx` is a thin wrapper. **Route-local** | [module-shell.tsx](<src/app/(protected)/module-shell.tsx>) | yes |
 | [`NavTree`](#navtree) | **Desktop navigation** — the 260px tree: Home, every module, every section, filtered | [src/components/nav-tree.tsx](src/components/nav-tree.tsx) | yes |
@@ -123,7 +124,7 @@ belongs in `src/components/` as usual.
 | [`MahjongWall`](#mahjongwall) | A rack, wall or discard pool of tiles, with a title and count | [src/components/mahjong-wall.tsx](src/components/mahjong-wall.tsx) | no |
 | [`JournalPinButton`](#journalpinbutton) | **Pin a journal entry** — the pushpin toggle on both entry forms | [src/components/journal-pin-button.tsx](src/components/journal-pin-button.tsx) | yes |
 | [`Avatar`](#avatar) | A user's picture, or initials fallback | [src/components/avatar.tsx](src/components/avatar.tsx) | no |
-| [`PersonHeadshot`](#personheadshot) | A **journal person's** headshot, or a two-initials circle | [src/components/person-headshot.tsx](src/components/person-headshot.tsx) | no |
+| [`PersonHeadshot`](#personheadshot) | A **person's headshot** (a journal person, or any URL via `src` — Video Library actors), or a two-initials circle | [src/components/person-headshot.tsx](src/components/person-headshot.tsx) | no |
 | [`TickerLogo`](#tickerlogo) | A stock/ETF logo, or a monogram fallback | [src/components/ticker-logo.tsx](src/components/ticker-logo.tsx) | yes |
 | [`FileDropzone`](#filedropzone) | Drag-and-drop file picker — **one** file | [src/components/file-dropzone.tsx](src/components/file-dropzone.tsx) | yes |
 | [`readFileAsText` / `readFileAsBase64`](#readfileastext--readfileasbase64) | **Read a picked `File`** as text or bare base64, for a server action | [src/components/read-file.ts](src/components/read-file.ts) | yes |
@@ -2999,6 +3000,75 @@ under `perspective`, purely decorative — it has no effect on hit-testing or la
 
 ---
 
+## CoverFlow
+
+**A 3D carousel of covers with a mirror reflection.** Generic: it knows nothing about what
+the covers are. Which shape renders is `useIsCompact()`, not a prop.
+
+- **full:** the iPod row. The centre cover faces the reader; the rest turn ~60° to face it
+  and pack tightly behind each other on both sides. Move through them by dragging (a
+  velocity throw lands on the nearest cover), by sideways trackpad scroll or Shift+wheel
+  (a plain vertical wheel still scrolls the page), with ← / → / PageUp / PageDown /
+  Home / End, by clicking a side cover, or with the slider under the stage.
+- **compact:** a stack of cards. The top card follows the finger and tilts; let go a
+  quarter of the way across, or flick, and it flies off to show the next. A short swipe
+  springs back. The next cards peek out behind, smaller and lower. Prev/next buttons and
+  an `n / total` counter sit under it.
+
+- **Source:** [src/components/cover-flow.tsx](src/components/cover-flow.tsx)
+- **Import:** `import { CoverFlow } from "@/components/cover-flow";`
+- **Client component:** yes (selection, pointer/wheel/keyboard handling, `ResizeObserver`)
+
+| Prop | Type | Notes |
+|------|------|-------|
+| `items` | `readonly T[]` | |
+| `getKey` | `(item) => string \| number` | |
+| `renderCover` | `(item) => ReactNode` | Fills the cover box. **Drawn twice** — cover and reflection — so keep it to the picture and badges on it: no buttons, no links. |
+| `renderCaption?` | `(item) => ReactNode` | Under the stage, for the centred item only. May hold buttons. `aria-live="polite"`. Give it a `min-height` so the page doesn't bounce as captions change length. |
+| `getHref` | `(item) => string` | Where a click on the centre cover goes. |
+| `getLabel` | `(item) => string` | For the covers' accessible names ("Open …" / "Show …"). |
+| `aspect?` | `"video" \| "square"` | Cover shape. Default `video` (16:9). |
+| `label` | `string` | The carousel's accessible name. |
+| `initialIndex?` | `number` | Which starts centred. Clamped. Default first. |
+| `className?` | `string` | |
+
+```tsx
+<CoverFlow
+  label="Videos"
+  items={videos}
+  getKey={(video) => video.id}
+  getLabel={(video) => video.title}
+  getHref={(video) => videoLibraryEditHref(video.id)}
+  renderCover={(video) => <VideoCover video={video} />}
+  renderCaption={(video) => <h3>{video.title}</h3>}
+/>
+```
+
+**Used by:** Video Library → Home's CoverFlow view —
+[video-library-cover-flow.tsx](src/app/(protected)/modules/[slug]/video-library-cover-flow.tsx).
+`ModuleCarousel` keeps its own simpler coverflow; it was not migrated.
+
+**Only the centre is a link** (a real `<Link>`, so middle- and ⌘-click work). Side covers
+are `tabIndex={-1}` buttons that only move the selection. A press that travels past 6px
+becomes a drag, and the click that follows it is swallowed so a drag never opens a cover.
+The pointer is captured only once the press becomes a drag: capturing on press would
+retarget the click. A mostly vertical move is dropped and left to the page
+(`touch-action: pan-y`).
+
+**Windowed:** only covers within 7 (full) or 3 (compact) places of the centre are
+rendered, so thousands of items stay smooth. The outermost arrive at opacity 0 and fade in.
+
+**Notes:**
+- The look is the `.coverflow-*` classes in `globals.css` (see `design.md` → elevation
+  classes). Per-cover transforms are inline because they change every frame mid-drag.
+- The reflection is a flipped copy of `renderCover`, masked to fade. It isn't
+  `-webkit-box-reflect`, which Firefox lacks.
+- The geometry is presentation maths and lives in the component, not `src/lib`.
+- A shrinking `items` list clamps the selection on read; it doesn't reset it.
+- Under reduced motion the covers jump instead of gliding; a drag still tracks the hand.
+
+---
+
 ## TwoTierShell
 
 **The navigation shell for all new work.** Composes the three tiers — module rail, section
@@ -4080,11 +4150,12 @@ for the people an entry is about.
 
 | Prop | Type | Notes |
 |------|------|-------|
-| `personId` | `number` | Builds the image URL. |
+| `personId?` | `number` | A journal person: builds `/api/journal/persons/[id]/photo`. |
+| `src?` | `string` | Any other headshot URL, with its own `?v=` (Video Library actors). When set the picture renders and `personId`, `headshotMimeType` and `version` are ignored. |
 | `displayName` | `string` | Initials come from this (`personInitials` in `@/lib/journal`: "MinLiang Huang" → "MH"). |
 | `headshotMimeType?` | `string` | When set, renders the image; otherwise the initials circle. |
 | `version?` | `string` | Cache-buster — pass the person's `updatedAt`. |
-| `size?` | `"xs" \| "sm" \| "md" \| "lg"` | 20 / 28 / 40 / 80px. Default `"sm"`. |
+| `size?` | `"xs" \| "sm" \| "md" \| "lg" \| "xl"` | 20 / 28 / 40 / 80 / 128px. Default `"sm"`. |
 | `className?` | `string` | |
 
 ```tsx
@@ -4097,7 +4168,7 @@ for the people an entry is about.
 />
 ```
 
-**Used by:** `JournalViewer` (Misc Info → People), Meta Data → Person
+**Used by:** `JournalViewer` (Misc Info → People), Meta Data → Person, and the Video Library's Meta Data → Actors card (with `src`, 2026-12-09)
 ([journal-persons-view.tsx](src/app/(protected)/modules/[slug]/journal-persons-view.tsx)),
 and the entry form's People field
 ([journal-entry-persons-field.tsx](src/app/(protected)/modules/[slug]/journal-entry-persons-field.tsx)).

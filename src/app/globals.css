@@ -2213,6 +2213,151 @@ html[data-music-player="minimized"] {
   }
 }
 
+/* CoverFlow (src/components/cover-flow.tsx) — covers standing on a mirror floor.
+
+   `.coverflow-stage` is the floor and the 3D camera. Its glow and floor tint mix from
+   theme tokens, so the stage follows the theme instead of being a fixed black box.
+   `touch-action: pan-y` hands vertical swipes to the page and keeps horizontal ones
+   for the covers.
+
+   `.coverflow-slot` is one cover's place; the component sets its `transform` inline,
+   per frame, while dragging. The transition gives the snap and throw; it is switched
+   off mid-drag so the cover tracks the pointer with no lag.
+
+   `.coverflow-cover` is the face. The cast shadow does the work on a light theme, the
+   `--edge-lit` rim and the glossy sheen on a dark one (the `.card-embossed` argument).
+   While dragging, the centred cover lifts and its cast grows and softens.
+
+   `.coverflow-reflection` is a flipped copy of the cover under it. The mask is in the
+   copy's own coordinates, so "to top" starts at its local bottom — which the flip puts
+   right against the cover's lower edge — and fades away from it. */
+.coverflow-stage {
+  position: relative;
+  overflow: hidden;
+  border-radius: 12px;
+  perspective: 1100px;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+  outline: none;
+  background:
+    radial-gradient(ellipse 55% 45% at 50% 38%, color-mix(in srgb, var(--brass) 10%, transparent), transparent 70%),
+    linear-gradient(to bottom, transparent 55%, color-mix(in srgb, var(--ink) 5%, transparent));
+}
+
+.coverflow-stage:focus-visible {
+  box-shadow: 0 0 0 2px var(--brass);
+}
+
+.coverflow-stage[data-dragging] {
+  cursor: grabbing;
+}
+
+.coverflow-stage img {
+  -webkit-user-drag: none;
+}
+
+.coverflow-slot {
+  position: absolute;
+  left: 50%;
+  transform-style: preserve-3d;
+  will-change: transform;
+  transition:
+    transform 450ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 300ms ease;
+}
+
+.coverflow-stage[data-dragging] .coverflow-slot {
+  transition: none;
+}
+
+.coverflow-cover {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--paper-raised);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--edge-lit) 14%, rgba(0, 0, 0, 0.24)),
+    0 18px 28px -12px rgba(0, 0, 0, 0.55),
+    0 6px 12px -6px rgba(0, 0, 0, 0.4);
+  transition:
+    box-shadow 200ms ease,
+    transform 200ms ease;
+}
+
+/* The lit rim and a diagonal sheen, over the picture: an inset shadow on the face
+   itself would sit under the image and never show. */
+.coverflow-cover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.16), transparent 42%);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--edge-lit) 32%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--edge-lit) 10%, transparent);
+}
+
+.coverflow-cover:focus-visible {
+  outline: 2px solid var(--brass);
+  outline-offset: 3px;
+}
+
+.coverflow-stage[data-dragging] .coverflow-slot[data-active] .coverflow-cover {
+  transform: translateY(-6px);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--edge-lit) 18%, rgba(0, 0, 0, 0.28)),
+    0 34px 48px -16px rgba(0, 0, 0, 0.6),
+    0 12px 20px -8px rgba(0, 0, 0, 0.45);
+}
+
+/* Darkening for covers turned away from the light; opacity set inline per cover. */
+.coverflow-shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: #000;
+  transition: opacity 300ms ease;
+}
+
+.coverflow-stage[data-dragging] .coverflow-shade {
+  transition: none;
+}
+
+.coverflow-reflection {
+  position: absolute;
+  top: calc(100% + 3px);
+  left: 0;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 8px;
+  pointer-events: none;
+  transform: scaleY(-1);
+  -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.38), transparent 45%);
+  mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.38), transparent 45%);
+}
+
+/* Reduced motion: the covers jump to their new places instead of gliding. The jump is
+   still the feedback — a different cover is centred and the caption changes — so
+   nothing is lost; only the travel goes. Dragging still tracks the pointer, because
+   that motion is the reader's own hand. */
+@media (prefers-reduced-motion: reduce) {
+  .coverflow-slot,
+  .coverflow-cover,
+  .coverflow-shade {
+    transition: none;
+  }
+
+  .coverflow-stage[data-dragging] .coverflow-slot[data-active] .coverflow-cover {
+    transform: none;
+  }
+}
+
 /* A rendered Journal report's own markup (migration 0132).
    
    The author writes plain HTML -- <h2>, <table>, <article> -- with no classes,

@@ -1,5 +1,47 @@
 # Change History
 
+## 2026-12-09 — Video Library actor profiles, CoverFlow, and reuse bug fixes B1–B10
+
+One migration: **0206** (new `vid_actors` table). No `DEFAULT_MODULES` change, no new
+dependency, no new icon slot.
+
+**Video Library — Actor profiles**
+
+- Meta Data → Categories & Tags has an **Actors** card. It lists every actor named on a
+  video, plus any added on the card. Each can have a **headshot** (shrunk to 400px and
+  stored in the database) and a **description**.
+- **Add** creates an actor before any video names them. **Edit** sets the description
+  and headshot. **Rename** renames the actor on every video, and renaming onto an
+  existing name merges the two: the target keeps its own profile and takes the old
+  actor's only where its own is blank. **Delete profile** removes only the description
+  and headshot. Videos keep the name.
+- Clicking an actor opens their profile and works. Each work links to its Edit screen,
+  and **Show on Home screen** opens the Home list filtered to them.
+- CLI: `actor --name N`, `actor-save`, `actor-rename --name N --to M`,
+  `actor-headshot --name N --file F | --clear`, `actor-delete`.
+
+**Video Library — CoverFlow view**
+
+- Home has a **CoverFlow** view: thumbnails as 3D covers on a mirror floor, with the
+  centred one's title, video ID, rating, description, actors and Play underneath. On a
+  desktop you drag it, scroll sideways, use the arrow keys or the slider. On a phone it's
+  a stack of cards you swipe. Clicking the centre cover opens the editor. A phone offers
+  List or CoverFlow.
+- The view is built on a new reusable `CoverFlow` component.
+
+**Reuse-list bug fixes**
+
+- The Clips entry-clips overlay is now a proper modal.
+- File uploaders with a file limit stop adding at that limit. A drop that goes over the
+  limit is trimmed, and the uploader says so.
+- Pressing Space on a file drop zone no longer scrolls the page.
+- The CLI's bare switches (a flag followed by another flag, or by nothing) no longer
+  swallow the next argument.
+- Two pollers no longer start a request while one is still running. Three live previews
+  ignore a reply that comes back after a newer request.
+- The CLI's pooled CSV import takes its label column names from the import plan instead
+  of working them out again.
+
 ## 2026-12-08 — Video Library actors, an outside-service timeout, and the rest of the reuse list
 
 Two migrations: **0204** (seeds `http_request_timeout_seconds` = 0) and **0205** (two new

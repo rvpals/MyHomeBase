@@ -1,5 +1,15 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import type { ImageUploadInput } from "@/lib/shared/image-upload";
 import {
   VIDEO_LANGUAGE_LABELS,
+  clearActorHeadshot,
+  deleteActorProfile,
+  getActorWithVideos,
+  listActors,
+  renameActor,
+  saveActor,
+  setActorHeadshot,
   describeVideoPrefillFields,
   getVideoAlbum,
   listFavoriteVideos,
@@ -13,7 +23,6 @@ import {
   getVideo,
   getVideoLibrarySettings,
   listIntakeFiles,
-  listVideoActors,
   listVideos,
   parseDuration,
   prefillFromIntake,
@@ -40,12 +49,26 @@ import { deps } from "@/lib/wiring";
 import { parseFlags } from "./parse-flags";
 import { messageOf } from "./error-message";
 
+/** The picture types `actor-headshot --file` takes, by extension — the upload allowlist. */
+const HEADSHOT_MIME_BY_EXTENSION: Record<string, string> = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".gif": "image/gif",
+};
+
 /**
  * The Video Library from the terminal — the same use-cases the web app's screens call,
  * through the same `index.ts` and the same `deps`.
  *
  *   video-library list [--search beach] [--category Drama] [--tag Sea] [--actor "Aoi Sora"] [--kind vr|flat]
- *   video-library actors   (every actor named on a video, with how many)
+ *   video-library actors   (every actor: names on videos and profiles, with counts)
+ *   video-library actor --name "Aoi Sora"   (the profile and every video naming them)
+ *   video-library actor-save --name "Aoi Sora" [--description "..."]   (add, or set the description)
+ *   video-library actor-rename --name "Aoi  sora" --to "Aoi Sora"   (on every video; merges onto an existing actor)
+ *   video-library actor-headshot --name "Aoi Sora" --file photo.jpg | --clear
+ *   video-library actor-delete --name "Aoi Sora"   (the profile only; videos keep the name)
  *   video-library show --id 17
  *   video-library intake
  *   video-library intake --folder "/volume1/drop/ABP-073 [Prestige] - Some text"   (a metadata folder)
@@ -101,9 +124,60 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
         return;
       }
       case "actors": {
-        const actors = listVideoActors(deps.videoLibraryRepo);
-        for (const actor of actors) console.log(`${actor.name}  (${actor.videoCount} video${actor.videoCount === 1 ? "" : "s"})`);
+        // Names on videos and saved profiles (migration 0206), as Meta Data's Actors card lists them.
+        const actors = listActors(deps.videoLibraryRepo);
+        for (const actor of actors) {
+          const marks = [actor.hasHeadshot ? "photo" : "", actor.hasProfile ? "" : "no profile"].filter(Boolean).join(", ");
+          console.log(
+            `${actor.name}  (${actor.videoCount} video${actor.videoCount === 1 ? "" : "s"}${marks ? `; ${marks}` : ""})${
+              actor.description ? `  ${actor.description}` : ""
+            }`,
+          );
+        }
         console.log(`${actors.length} actor(s).`);
+        return;
+      }
+      case "actor": {
+        const { actor, videos } = getActorWithVideos(deps.videoLibraryRepo, flags.name ?? "");
+        console.log(`${actor.name}${actor.hasHeadshot ? "  (has a headshot)" : ""}`);
+        if (actor.description !== "") console.log(actor.description);
+        for (const video of videos) {
+          console.log(`  #${video.id}  ${video.videoCode ? `[${video.videoCode}] ` : ""}${video.title}`);
+        }
+        console.log(`${videos.length} video(s).`);
+        return;
+      }
+      case "actor-save": {
+        const actor = saveActor(deps.videoLibraryRepo, { name: flags.name ?? "", description: flags.description ?? "" });
+        console.log(`Saved ${actor.name}.`);
+        return;
+      }
+      case "actor-rename": {
+        const actor = renameActor(deps.videoLibraryRepo, { from: flags.name ?? "", to: flags.to ?? "" });
+        console.log(`Renamed to ${actor.name}, now on ${actor.videoCount} video(s).`);
+        return;
+      }
+      case "actor-delete": {
+        deleteActorProfile(deps.videoLibraryRepo, flags.name ?? "");
+        console.log(`Deleted ${flags.name}'s profile. Videos keep the name.`);
+        return;
+      }
+      case "actor-headshot": {
+        const name = flags.name ?? "";
+        if (flags.clear !== undefined) {
+          clearActorHeadshot(deps.videoLibraryRepo, name);
+          console.log(`Removed ${name}'s headshot.`);
+          return;
+        }
+        if (!flags.file) throw new Error("--file PATH (a PNG, JPEG, WebP or GIF) or --clear is required.");
+        const mimeType = HEADSHOT_MIME_BY_EXTENSION[path.extname(flags.file).toLowerCase()];
+        if (!mimeType) throw new Error("The headshot must be a .png, .jpg, .jpeg, .webp or .gif file.");
+        const bytes = await readFile(flags.file);
+        await setActorHeadshot(deps.videoLibraryRepo, deps.videoImageProcessor, name, {
+          mimeType,
+          base64Data: bytes.toString("base64"),
+        } as ImageUploadInput);
+        console.log(`Saved ${name}'s headshot.`);
         return;
       }
       case "show": {
@@ -366,7 +440,7 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
       }
       default:
         console.error(
-          "Usage: video-library list [--actor NAME] | actors | show --id N | intake | file --name FILE [--title ...] | keywords [--word W] | review | templates | favorites | albums [--id N] | positions --user NAME [--clear ID] | resume [on|off] | personal --id N [--rating 0-5] [--note TEXT] | bookmarks [--id N] [--by category|tag [--group NAME]] | bookmark-add --id N --at T [--part P] [--note TEXT] | bookmark-edit --bookmark B [--at T] [--note TEXT] | bookmark-delete --bookmark B | bookmark-note [on|off]",
+          "Usage: video-library list [--actor NAME] | actors | actor --name N | actor-save --name N [--description T] | actor-rename --name N --to M | actor-headshot --name N --file F|--clear | actor-delete --name N | show --id N | intake | file --name FILE [--title ...] | keywords [--word W] | review | templates | favorites | albums [--id N] | positions --user NAME [--clear ID] | resume [on|off] | personal --id N [--rating 0-5] [--note TEXT] | bookmarks [--id N] [--by category|tag [--group NAME]] | bookmark-add --id N --at T [--part P] [--note TEXT] | bookmark-edit --bookmark B [--at T] [--note TEXT] | bookmark-delete --bookmark B | bookmark-note [on|off]",
         );
         process.exitCode = 1;
     }

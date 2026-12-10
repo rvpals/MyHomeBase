@@ -9,6 +9,7 @@ import type {
   IntakeFile,
   RecycledVideo,
   Video,
+  VideoActor,
   VideoAlbum,
   VideoAlbumSummary,
   VideoFile,
@@ -91,6 +92,23 @@ export interface VideoLibraryRepository extends TaxonomyComboRepository {
   listTags(): VideoTaxonomyItem[];
   /** Every distinct actor name on a live video, A–Z, with how many videos list it (0205). */
   listActorNames(): { name: string; videoCount: number }[];
+  /** Every name on a live video merged with every profile, A–Z (migrations 0205, 0206). */
+  listActors(): VideoActor[];
+  /** One actor by name (ignoring case), or undefined when neither a video nor a profile has them. */
+  getActor(name: string): VideoActor | undefined;
+  /** Creates the profile, or sets its description. Keeps a stored spelling. */
+  saveActorProfile(name: string, description: string): void;
+  /** Removes the profile only; videos keep the name. */
+  deleteActorProfile(name: string): void;
+  /**
+   * Renames on every video and the profile, in one transaction. Onto an existing name
+   * the two merge: a video naming both keeps one pairing, and the target's profile keeps
+   * its own description and headshot, taking the old one's only where its own is blank.
+   */
+  renameActor(from: string, to: string): void;
+  getActorHeadshot(name: string): DecodedImage | undefined;
+  /** Creates the profile when there is none. `null` clears the picture. */
+  setActorHeadshot(name: string, image: DecodedImage | null): void;
   /** Creates it, or returns the existing row. An empty description never wipes one. */
   upsertCategory(name: string, description: string): VideoTaxonomyItem;
   upsertTag(name: string, description: string): VideoTaxonomyItem;

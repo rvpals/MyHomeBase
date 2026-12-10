@@ -45,7 +45,14 @@ H1 stage 2 and H2 stages B/C are not being pursued.
 | L7 | `lib/shared/range.ts` | **Written**: moved with its test; `music/range.ts` re-exports, Video imports shared | — |
 | L8 | `lib/shared/html.ts` `escapeHtml` | **Written**: journal reports (re-exported) and the startup-failure page | — |
 | L9 | `graph-canvas-theme.ts` | **Written, smaller than proposed**: `useThemeColors` + 7 constants. The two `GraphList`s differ in markup and wording and are left | — |
-| B1, B3–B15 | | Not started. B2 is fixed by H5 | |
+| B1, B2, B6 | | **Fixed**: B1 by M8, B2 by H5, B6 by M18 | — |
+| B3 | CLI pooled-import label names | **Written**: `create` takes the label column names from `planPooledImport` instead of re-deriving them | — |
+| B5 | Clips entry-clips overlay | **Written**: now a `Modal` | — |
+| B7 | File uploader at `maxFiles` | **Written**: `MultiFileDropzone` gained `maxFiles` — adding stops at the limit, × still works, an overshooting drop is trimmed with a note | — |
+| B8 | `FileDropzone` Space key | **Written**: `preventDefault` on Space/Enter | — |
+| B9 | `parseFlags` bare switches | **Written**: a flag followed by a flag (or nothing) is `""` and consumes nothing; first `src/cli` test | — |
+| B10 | Pollers and debounced previews | **Written**: two pollers skip a tick while a request is out; three previews drop replies that arrive after a newer request | — |
+| B4, B11–B16 | | Not started. Plan written; B11's question (a read-only check for existing Journal case-duplicates) is still open | |
 
 **Gates, last full run 2026-12-08** (working tree = all of the above, plus Min's
 unrelated uncommitted edits):

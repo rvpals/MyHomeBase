@@ -23,6 +23,7 @@ import { PAGE_CONTAINER } from "../../page-container";
 import { deleteVideoAction, setFavoriteAction } from "./video-library-actions";
 import { VideoLibraryAlbumDialog } from "./video-library-album-dialog";
 import { VideoLibraryCard, VideoThumbnail } from "./video-library-card";
+import { VideoLibraryCoverFlow } from "./video-library-cover-flow";
 import { VideoLibraryPlayButtons } from "./video-library-play-buttons";
 import { VideoResumeLabel } from "./video-library-resume";
 import { videoLibraryEditHref, videoLibrarySectionHref } from "./video-library-sections";
@@ -34,11 +35,14 @@ import { videoLibraryEditHref, videoLibrarySectionHref } from "./video-library-s
 // Narrow: the grid's compact list layout — thumbnail leading, title and length on line
 // one, code / VR / taxonomy on line two — with the action bar static under the title.
 //
-// A View switch (List | Cards, per device) redraws the same filtered videos as
-// `VideoLibraryCard`s in a filling grid. Cards carry the row actions but no
-// tick-boxes — bulk actions stay on the List. Desktop only: a phone always gets the
-// compact list (the same `compactLayout="list"` other modules use) and no switch, so
-// a stored "cards" choice never turns a phone into a stack of full-width cards.
+// A View switch (per device) redraws the same filtered videos:
+//   - List: the grid above.
+//   - Cards: `VideoLibraryCard`s in a filling grid, with the row actions but no
+//     tick-boxes — bulk actions stay on the List. Desktop only, so a stored "cards"
+//     choice never turns a phone into a stack of full-width cards; a phone shows List.
+//   - CoverFlow: the shared `CoverFlow` — a 3D row on a desktop, a swipeable card stack
+//     on a phone. Clicking the centre cover opens the editor (2026-12-09).
+// A phone's switch offers List | CoverFlow.
 
 const INPUT_CLASS =
   "rounded-md border border-line bg-paper px-3 py-1.5 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass";
@@ -59,21 +63,40 @@ function iconUrls(items: VideoTaxonomyItem[], segment: "categories" | "tags"): M
 }
 
 // ---------------------------------------------------------------------------
-// List or Cards, remembered per device
+// List, Cards or CoverFlow, remembered per device
 // ---------------------------------------------------------------------------
 //
 // `localStorage`, not the URL: how this screen looks is a per-device preference, and a
 // shared link to a filtered list should open in whichever shape the reader prefers. Read
 // through the shared `useStoredValue` (no render with the wrong value, and safe during SSR).
 
-type VideoLibraryViewMode = "list" | "cards";
+type VideoLibraryViewMode = "list" | "cards" | "coverflow";
 
 const VIEW_MODE_KEY = "video-library:view-mode";
 
+const LIST_OPTION: ViewModeOption<VideoLibraryViewMode> = {
+  key: "list",
+  label: "List",
+  hint: "One video per row, with sortable columns",
+};
+const COVERFLOW_OPTION: ViewModeOption<VideoLibraryViewMode> = {
+  key: "coverflow",
+  label: "CoverFlow",
+  hint: "Flip through the covers in 3D",
+};
+
 const VIEW_MODE_OPTIONS: readonly ViewModeOption<VideoLibraryViewMode>[] = [
-  { key: "list", label: "List", hint: "One video per row, with sortable columns" },
+  LIST_OPTION,
   { key: "cards", label: "Cards", hint: "A thumbnail card per video" },
+  COVERFLOW_OPTION,
 ];
+
+/** A phone has no Cards: a full-width card per video is just a worse list. */
+const COMPACT_VIEW_MODE_OPTIONS: readonly ViewModeOption<VideoLibraryViewMode>[] = [LIST_OPTION, COVERFLOW_OPTION];
+
+function readViewMode(stored: string | null): VideoLibraryViewMode {
+  return stored === "cards" || stored === "coverflow" ? stored : "list";
+}
 
 function chooseViewMode(next: VideoLibraryViewMode) {
   writeStoredValue(VIEW_MODE_KEY, next);
@@ -115,9 +138,8 @@ export function VideoLibraryMainView({
 }) {
   const router = useRouter();
   const isCompact = useIsCompact();
-  const storedViewMode: VideoLibraryViewMode =
-    useStoredValue(VIEW_MODE_KEY) === "cards" ? "cards" : "list";
-  const viewMode: VideoLibraryViewMode = isCompact ? "list" : storedViewMode;
+  const storedViewMode = readViewMode(useStoredValue(VIEW_MODE_KEY));
+  const viewMode: VideoLibraryViewMode = isCompact && storedViewMode === "cards" ? "list" : storedViewMode;
   const [isPending, startTransition] = useTransition();
   const [searchText, setSearchText] = useState(search);
   const [pendingDelete, setPendingDelete] = useState<Video>();
@@ -424,9 +446,12 @@ export function VideoLibraryMainView({
           </div>
 
           <div className="flex flex-wrap items-end gap-3 max-lg:w-full max-lg:justify-between">
-            {!isCompact && (
-              <ViewModeSwitch options={VIEW_MODE_OPTIONS} value={viewMode} onChange={chooseViewMode} label="View" />
-            )}
+            <ViewModeSwitch
+              options={isCompact ? COMPACT_VIEW_MODE_OPTIONS : VIEW_MODE_OPTIONS}
+              value={viewMode}
+              onChange={chooseViewMode}
+              label="View"
+            />
             <Button variant="primary" href={videoLibrarySectionHref("intake")}>
               File from intake
             </Button>
@@ -446,7 +471,20 @@ export function VideoLibraryMainView({
         )}
         {notice && <p className="rounded-md border border-line bg-paper px-3 py-2 text-sm text-muted">{notice}</p>}
 
-        {viewMode === "cards" ? (
+        {viewMode === "coverflow" ? (
+          videos.length === 0 ? (
+            <p className="rounded-md border border-line bg-paper px-3 py-6 text-center text-sm text-muted">
+              {isFiltered ? "No videos match these filters." : "No videos yet. Use “File from intake” to add the first one."}
+            </p>
+          ) : (
+            <VideoLibraryCoverFlow
+              videos={videos}
+              playPaths={playPaths}
+              resume={resume}
+              isLibraryConfigured={isLibraryConfigured}
+            />
+          )
+        ) : viewMode === "cards" ? (
           // No tick-boxes here by decision (Min, 2026-12-06): bulk Favorite / Add to
           // album stay on the List view. Order is the server's, as the list's default.
           videos.length === 0 ? (

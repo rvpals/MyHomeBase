@@ -653,8 +653,13 @@ filing one **moves** it into the **library folder**.
   and tag, and plays it (VR opens in the headset where the browser offers it). A **View**
   switch (remembered per device) shows the same videos as a **List** or as **Cards** — the
   thumbnail with its length, VR and favourite marks, then title, video ID, description,
-  categories and tags, and Play; the row actions sit on each card. Bulk actions (tick
-  several, Favorite / Add to album) are on the List only.
+  categories and tags, and Play; the row actions sit on each card — or as **CoverFlow**:
+  the thumbnails as 3D covers on a mirror floor, the centred one facing you with its
+  title, video ID, rating, description, actors and Play underneath. On a desktop it's a
+  long row you drag, scroll sideways, arrow-key or slide through; on a phone it's a stack
+  of cards you swipe. Clicking the centre cover opens the video's editor. A phone offers
+  List or CoverFlow (no Cards). Bulk actions (tick several, Favorite / Add to album) are
+  on the List only.
 - **Delete** asks whether to also delete the files: unticked sends the entry to
   **Recycled Videos** with its files left in place; ticked removes entry, every part's file
   and screenshots for good. The bin restores, or deletes for good with the same question.
@@ -732,12 +737,22 @@ filing one **moves** it into the **library folder**.
   - **Finding:** the Home list has an **Actor** filter and an Actors column, cards show an
     Actors line, and the search box matches actor names.
   - **Lifecycle:** a binned video keeps its actors through a restore.
-  - **The list is free-form:** there's no actor list to manage. An actor exists while
-    some video names them.
+  - **Actor profiles (Meta Data → Categories & Tags → Actors card):** every actor, whether
+    named on a video or added on the card, with a **headshot** (stored in the database,
+    shrunk to 400px) and a **description**.
+    - **Add** creates an actor before any video names them.
+    - **Edit** sets the description and the headshot (drop or pick an image, or remove it).
+    - **Rename** renames the actor on every video. Onto an existing name the two merge: the
+      target keeps its own profile and fills only its blanks from the old one.
+    - **Delete profile** removes the description and headshot only. Videos keep the name.
+    - **Clicking an actor** opens their profile and **works**, each work linking to its
+      Edit screen, plus **Show on Home screen** for the Home list filtered to them.
   - **Backfill:** migration 0205 filled Actors for videos already filed, from their
     `Actor = …` description line.
   - **CLI:** `video-library file … --actors "A,B"`, `list --actor NAME` and `actors`, and
-    `show` prints the actors.
+    `show` prints the actors. For profiles: `actor --name N` (profile and works),
+    `actor-save`, `actor-rename --name N --to M`, `actor-headshot --name N --file F | --clear`
+    and `actor-delete`.
 - **Personal rating and note.** Each video has a **personal rating** (1–5 stars) and a
   **personal note**, one shared value for the household. They're edited on the Edit
   screen's **Personal** tab (beside **Details**) and on the Video Tree's picked-video

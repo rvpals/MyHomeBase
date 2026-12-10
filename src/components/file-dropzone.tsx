@@ -49,7 +49,11 @@ export function FileDropzone({
       onDrop={handleDrop}
       onClick={() => !disabled && inputRef.current?.click()}
       onKeyDown={(event) => {
-        if (!disabled && (event.key === "Enter" || event.key === " ")) inputRef.current?.click();
+        if (disabled || (event.key !== "Enter" && event.key !== " ")) return;
+        // Without this, Space also scrolls the page under the file picker — the
+        // browser's default for Space on anything that isn't a real button.
+        event.preventDefault();
+        inputRef.current?.click();
       }}
       className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-6 py-10 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass ${
         disabled

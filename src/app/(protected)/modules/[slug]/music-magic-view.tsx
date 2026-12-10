@@ -425,19 +425,26 @@ export function MusicMagicView() {
   // The live "how many tracks match" count, so a criteria set that matches almost nothing
   // is visible BEFORE generating rather than after. Debounced because it fires on every
   // checkbox tick.
+  // `current` drops a reply that arrives after the criteria moved on, so a slow count
+  // for an earlier tick can't overwrite the count for the latest one.
   useEffect(() => {
     if (!optionsLoaded) return;
+    let current = true;
     const timer = setTimeout(() => {
       void (async () => {
         try {
-          setCandidateCount(await countMagicCandidatesAction(criteria));
+          const count = await countMagicCandidatesAction(criteria);
+          if (current) setCandidateCount(count);
         } catch {
           // A count is a nicety -- if it fails, the screen still generates.
-          setCandidateCount(undefined);
+          if (current) setCandidateCount(undefined);
         }
       })();
     }, 250);
-    return () => clearTimeout(timer);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
   }, [criteria, optionsLoaded]);
 
   const toggleGenre = (value: string) =>

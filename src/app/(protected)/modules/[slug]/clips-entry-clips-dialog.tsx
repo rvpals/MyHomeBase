@@ -13,6 +13,7 @@
 
 import { useEffect, useState } from "react";
 import { Button } from "@/components/button";
+import { Modal } from "@/components/modal";
 import { TreeIcon } from "@/components/tree-icons";
 import type { ClipSummary } from "@/lib/clips";
 import { listClipsForEntryAction } from "./clips-actions";
@@ -67,17 +68,20 @@ export function EntryClipsDialog({
     );
   }
 
+  // A real `Modal`, not a hand-rolled overlay: it brings the dialog role, Escape, the
+  // focus trap and the scroll lock the old fixed `div` had none of.
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 max-lg:p-0">
-      <div className="max-h-full w-full max-w-lg overflow-auto rounded-xl border border-line bg-paper-raised p-4 max-lg:max-w-none max-lg:rounded-none">
-        <div className="mb-3 flex items-start justify-between gap-2">
-          <h2 className="font-display text-xl text-ink">Clips on this entry</h2>
-          <Button variant="secondary" onClick={onClose}>
-            Close
-          </Button>
-        </div>
-
-        {error && <p className="text-sm text-danger">{error}</p>}
+    <Modal
+      title="Clips on this entry"
+      onClose={onClose}
+      footer={
+        <Button variant="secondary" onClick={onClose}>
+          Close
+        </Button>
+      }
+    >
+      <div>
+        {error && <p className="text-sm text-red-400">{error}</p>}
         {loading && <p className="text-sm text-muted">Loading…</p>}
 
         {!loading && !error && clips.length === 0 && (
@@ -106,6 +110,6 @@ export function EntryClipsDialog({
           ))}
         </ul>
       </div>
-    </div>
+    </Modal>
   );
 }

@@ -148,6 +148,16 @@ export {
 } from "./watch-positions";
 
 export { setVideoPersonal } from "./personal";
+export {
+  clearActorHeadshot,
+  deleteActorProfile,
+  getActorHeadshot,
+  getActorWithVideos,
+  listActors,
+  renameActor,
+  saveActor,
+  setActorHeadshot,
+} from "./actors";
 
 export {
   BOOKMARK_NOTE_SECONDS,
@@ -300,6 +310,7 @@ export type {
   VideoFile,
   VideoScreenshot,
   VideoTaxonomyItem,
+  VideoActor,
   VideoWithScreenshots,
   ResumePoint,
   WatchPosition,

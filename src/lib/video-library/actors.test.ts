@@ -92,9 +92,72 @@ describe("actors in the repository", () => {
   });
 });
 
+describe("actor profiles (migration 0206)", () => {
+  const png = { data: Buffer.from("headshot"), mimeType: "image/jpeg" };
+
+  it("lists names on videos merged with profiles, the profile's spelling winning", () => {
+    newVideo("One", ["aoi sora", "Ken"]);
+    repo.saveActorProfile("Mia", "No video yet");
+    repo.saveActorProfile("AOI SORA", "Lead");
+    expect(repo.listActors().map(({ name, hasProfile, videoCount, description }) => ({ name, hasProfile, videoCount, description }))).toEqual([
+      // The profile was saved under the spelling the videos already used.
+      { name: "aoi sora", hasProfile: true, videoCount: 1, description: "Lead" },
+      { name: "Ken", hasProfile: false, videoCount: 1, description: "" },
+      { name: "Mia", hasProfile: true, videoCount: 0, description: "No video yet" },
+    ]);
+  });
+
+  it("keeps the headshot out of the list, and deleting the profile leaves the videos' names", () => {
+    newVideo("One", ["Ann"]);
+    repo.setActorHeadshot("ann", png);
+    expect(repo.getActor("ANN")).toMatchObject({ name: "Ann", hasHeadshot: true, hasProfile: true });
+    expect(repo.getActorHeadshot("Ann")?.data.toString()).toBe("headshot");
+
+    repo.deleteActorProfile("Ann");
+    expect(repo.getActorHeadshot("Ann")).toBeUndefined();
+    expect(repo.getActor("Ann")).toMatchObject({ hasProfile: false, videoCount: 1 });
+  });
+
+  it("renames on every video, the bin and the profile", () => {
+    const live = newVideo("Live", ["Ken", "Ann"]);
+    const binned = newVideo("Binned", ["Ann"]);
+    repo.saveActorProfile("Ann", "Kept");
+    const recycledId = repo.recycleVideo(binned.id);
+
+    repo.renameActor("Ann", "Anna");
+    expect(repo.getVideoById(live.id)?.actors).toEqual(["Ken", "Anna"]);
+    expect(repo.getActor("Anna")).toMatchObject({ description: "Kept", videoCount: 1 });
+    expect(repo.getActor("Ann")).toBeUndefined();
+    expect(repo.restoreRecycledVideo(recycledId).actors).toEqual(["Anna"]);
+  });
+
+  it("merges onto an existing actor: one pairing per video, the target's profile kept, blanks filled", () => {
+    const both = newVideo("Both", ["Ann", "Anna"]);
+    const oldOnly = newVideo("Old only", ["Ann"]);
+    repo.saveActorProfile("Ann", "From the old one");
+    repo.setActorHeadshot("Ann", png);
+    repo.saveActorProfile("Anna", "");
+
+    repo.renameActor("Ann", "anna");
+    expect(repo.getVideoById(both.id)?.actors).toEqual(["Anna"]);
+    expect(repo.getVideoById(oldOnly.id)?.actors).toEqual(["Anna"]);
+    expect(repo.listActors()).toHaveLength(1);
+    expect(repo.getActor("Anna")).toMatchObject({ name: "Anna", description: "From the old one", hasHeadshot: true, videoCount: 2 });
+  });
+
+  it("re-spells when only the case changes", () => {
+    const video = newVideo("One", ["aoi sora"]);
+    repo.saveActorProfile("aoi sora", "x");
+    repo.renameActor("aoi sora", "Aoi Sora");
+    expect(repo.getVideoById(video.id)?.actors).toEqual(["Aoi Sora"]);
+    expect(repo.listActors().map((actor) => actor.name)).toEqual(["Aoi Sora"]);
+  });
+});
+
 describe("migration 0205's backfill", () => {
   beforeEach(() => {
-    // Build the schema up to just before 0205, file videos the old way, then run 0205.
+    // Build the schema up to just before 0205, file videos the old way, then run 0205 and
+    // everything after it (the repository now reads 0206's vid_actors too).
     db = new Database(":memory:");
     migrate(
       db,
@@ -111,7 +174,7 @@ describe("migration 0205's backfill", () => {
     const nfo = insertVideo("Title = X\r\nGenre = Drama\r\nActor = Ann, Ken Ito ,  Mia\r\nPlot = later");
     const last = insertVideo("Title = Y\nActor = Solo");
     const none = insertVideo("Nothing about actors here");
-    migrate(db, [ACTORS_MIGRATION]);
+    migrate(db, VIDEO_MIGRATIONS.filter((file) => file >= ACTORS_MIGRATION));
     repo = new SqliteVideoLibraryRepository(db);
 
     expect(repo.getVideoById(nfo)?.actors).toEqual(["Ann", "Ken Ito", "Mia"]);
@@ -122,14 +185,14 @@ describe("migration 0205's backfill", () => {
 
   it("skips a name the description cap cut short, a blank and a repeat", () => {
     const id = insertVideo("Actor = Ann, , ann, Ken, Mi…");
-    migrate(db, [ACTORS_MIGRATION]);
+    migrate(db, VIDEO_MIGRATIONS.filter((file) => file >= ACTORS_MIGRATION));
     repo = new SqliteVideoLibraryRepository(db);
     expect(repo.getVideoById(id)?.actors).toEqual(["Ann", "Ken"]);
   });
 
   it("does not read an Actor that is not at the start of its own line", () => {
     const id = insertVideo("Plot = The Actor = nobody line");
-    migrate(db, [ACTORS_MIGRATION]);
+    migrate(db, VIDEO_MIGRATIONS.filter((file) => file >= ACTORS_MIGRATION));
     repo = new SqliteVideoLibraryRepository(db);
     expect(repo.getVideoById(id)?.actors).toEqual([]);
   });
@@ -139,7 +202,7 @@ describe("migration 0205's backfill", () => {
       `INSERT INTO vid_recycled_videos (video_id, title, description, created_at, updated_at)
        VALUES (41, 'Binned', 'Actor = Ann, Ken', datetime('now'), datetime('now'))`,
     ).run();
-    migrate(db, [ACTORS_MIGRATION]);
+    migrate(db, VIDEO_MIGRATIONS.filter((file) => file >= ACTORS_MIGRATION));
     repo = new SqliteVideoLibraryRepository(db);
     const recycledId = (db.prepare(`SELECT id FROM vid_recycled_videos`).get() as { id: number }).id;
     expect(repo.restoreRecycledVideo(recycledId).actors).toEqual(["Ann", "Ken"]);

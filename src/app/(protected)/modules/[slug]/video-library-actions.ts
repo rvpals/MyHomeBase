@@ -41,7 +41,15 @@ import {
   videoFolderSchema,
   removeVideoPart,
   reorderVideoParts,
+  clearActorHeadshot,
   clearCategoryIcon,
+  deleteActorProfile,
+  getActorWithVideos,
+  renameActor,
+  saveActor,
+  setActorHeadshot,
+  type Video,
+  type VideoActor,
   clearTagIcon,
   clearVideoThumbnail,
   deleteCategory,
@@ -569,6 +577,80 @@ export async function clearTagIconAction(name: string): Promise<ActionResult> {
     return { ok: true };
   } catch (error) {
     return toErrorResult(error, "Could not remove that icon.");
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Actors (migrations 0205, 0206) — Meta Data's Actors card
+// ---------------------------------------------------------------------------
+
+export async function saveActorAction(name: string, description: string): Promise<ActionResult> {
+  try {
+    await requireModuleAccess(ACCESS_MODULE_SLUG);
+    saveActor(deps.videoLibraryRepo, { name, description });
+    refreshModule();
+    return { ok: true };
+  } catch (error) {
+    return toErrorResult(error, "Could not save that actor.");
+  }
+}
+
+export async function deleteActorProfileAction(name: string): Promise<ActionResult> {
+  try {
+    await requireModuleAccess(ACCESS_MODULE_SLUG);
+    deleteActorProfile(deps.videoLibraryRepo, name);
+    refreshModule();
+    return { ok: true };
+  } catch (error) {
+    return toErrorResult(error, "Could not delete that profile.");
+  }
+}
+
+export async function renameActorAction(from: string, to: string): Promise<ActionResult> {
+  try {
+    await requireModuleAccess(ACCESS_MODULE_SLUG);
+    renameActor(deps.videoLibraryRepo, { from, to });
+    refreshModule();
+    return { ok: true };
+  } catch (error) {
+    return toErrorResult(error, "Could not rename that actor.");
+  }
+}
+
+export async function saveActorHeadshotAction(name: string, mimeType: string, base64Data: string): Promise<ActionResult> {
+  try {
+    await requireModuleAccess(ACCESS_MODULE_SLUG);
+    await setActorHeadshot(deps.videoLibraryRepo, deps.videoImageProcessor, name, {
+      mimeType,
+      base64Data,
+    } as ImageUploadInput);
+    refreshModule();
+    return { ok: true };
+  } catch (error) {
+    return toErrorResult(error, "Could not save that headshot.");
+  }
+}
+
+export async function clearActorHeadshotAction(name: string): Promise<ActionResult> {
+  try {
+    await requireModuleAccess(ACCESS_MODULE_SLUG);
+    clearActorHeadshot(deps.videoLibraryRepo, name);
+    refreshModule();
+    return { ok: true };
+  } catch (error) {
+    return toErrorResult(error, "Could not remove that headshot.");
+  }
+}
+
+/** The works dialog: the actor and every live video naming them. A read, so no refresh. */
+export async function actorWorksAction(
+  name: string,
+): Promise<ActionResult & { actor?: VideoActor; videos?: Video[] }> {
+  try {
+    await requireModuleAccess(ACCESS_MODULE_SLUG);
+    return { ok: true, ...getActorWithVideos(deps.videoLibraryRepo, name) };
+  } catch (error) {
+    return toErrorResult(error, "Could not load that actor's videos.");
   }
 }
 

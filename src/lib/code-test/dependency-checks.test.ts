@@ -117,7 +117,9 @@ describe("runDependencyProbe", () => {
     );
 
     expect(result.status).toBe("fail");
-    expect(result.steps).toEqual([{ name: "Unexpected error", status: "fail", detail: "probe bug" }]);
+    expect(result.steps).toEqual([
+      { name: "Unexpected error", status: "fail", detail: "probe bug", trace: expect.stringContaining("Error: probe bug") },
+    ]);
   });
 
   it("fails a probe that recorded nothing", async () => {
@@ -252,7 +254,8 @@ describe("runDependencyChecks", () => {
 
   it("takes the worst status across results", async () => {
     const warning = probe("tesseract", async (record) => record.check("Model", false, "CDN", "warn"));
-    const report = await runDependencyChecks(deps([passing("sqlite"), warning]));
+    // Only the two registered ids: an unregistered one would count as a failure.
+    const report = await runDependencyChecks(deps([passing("sqlite"), warning]), { ids: ["sqlite", "tesseract"] });
     expect(report.status).toBe("warn");
   });
 });
@@ -295,7 +298,8 @@ describe("formatDependencyReport", () => {
     expect(text).toContain("Overall: FAIL (1 pass, 0 warn, 1 fail)");
     expect(text).toContain("[PASS] sqlite label 12.9.0");
     expect(text).toContain("Engine  3.50");
-    expect(text).toMatch(/ok {2}Load .*loaded/);
+    // The step mark is padded to FAIL's width, so "ok" is followed by four spaces.
+    expect(text).toMatch(/ok {4}Load .*loaded/);
     expect(text).toContain("[FAIL] sharp label unknown");
     expect(text).toMatch(/FAIL {2}Load .*missing binary/);
   });

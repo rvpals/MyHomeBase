@@ -10,10 +10,17 @@
 
 import { personInitials } from "@/lib/journal";
 
-type Size = "xs" | "sm" | "md" | "lg";
+type Size = "xs" | "sm" | "md" | "lg" | "xl";
 
 export interface PersonHeadshotProps {
-  personId: number;
+  /** A journal person: builds /api/journal/persons/[id]/photo. Omit when passing `src`. */
+  personId?: number;
+  /**
+   * Any other person's headshot URL, with its own `?v=` cache-buster — the Video
+   * Library's actors (migration 0206). When set, the picture renders from it and
+   * `personId`, `headshotMimeType` and `version` are ignored.
+   */
+  src?: string;
   displayName: string;
   /** Set when a headshot is stored; otherwise the initials circle renders. */
   headshotMimeType?: string;
@@ -28,19 +35,24 @@ const SIZE_CLASSES: Record<Size, string> = {
   sm: "h-7 w-7 text-[11px]",
   md: "h-10 w-10 text-sm",
   lg: "h-20 w-20 text-xl",
+  xl: "h-32 w-32 text-3xl",
 };
 
 export function PersonHeadshot({
   personId,
+  src: givenSrc,
   displayName,
   headshotMimeType,
   version,
   size = "sm",
   className = "",
 }: PersonHeadshotProps) {
-  if (headshotMimeType) {
-    const base = `/api/journal/persons/${personId}/photo`;
-    const src = version ? `${base}?v=${encodeURIComponent(version)}` : base;
+  const journalSrc =
+    headshotMimeType && personId !== undefined
+      ? `/api/journal/persons/${personId}/photo${version ? `?v=${encodeURIComponent(version)}` : ""}`
+      : undefined;
+  const src = givenSrc ?? journalSrc;
+  if (src) {
     return (
       // eslint-disable-next-line @next/next/no-img-element -- bytes come from our own DB-backed route, not a static asset next/image can optimize.
       <img

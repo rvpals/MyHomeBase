@@ -87,6 +87,37 @@ export const actorListSchema = z
       .max(VIDEO_ACTORS_MAX, `A video can list at most ${VIDEO_ACTORS_MAX} actors.`),
   );
 
+/** One actor's name at the boundary: trimmed, inner spaces collapsed, never blank. */
+export const actorNameSchema = z
+  .string()
+  .transform((value) => value.trim().replace(/\s+/g, " "))
+  .pipe(
+    z
+      .string()
+      .min(1, "Give the actor a name.")
+      .max(VIDEO_ACTOR_NAME_MAX, `Keep an actor's name under ${VIDEO_ACTOR_NAME_MAX} characters.`),
+  );
+
+export const VIDEO_ACTOR_DESCRIPTION_MAX = 1_000;
+
+/** Adding an actor, or saving their description (migration 0206). */
+export const saveVideoActorSchema = z.object({
+  name: actorNameSchema,
+  description: z
+    .string()
+    .trim()
+    .max(VIDEO_ACTOR_DESCRIPTION_MAX, "Keep the description under 1,000 characters.")
+    .default(""),
+});
+export type SaveVideoActorInput = z.input<typeof saveVideoActorSchema>;
+
+/** Renaming an actor everywhere; onto an existing name, the two merge. */
+export const renameVideoActorSchema = z.object({ from: actorNameSchema, to: actorNameSchema });
+export type RenameVideoActorInput = z.input<typeof renameVideoActorSchema>;
+
+/** Longest edge of a stored headshot, in pixels. */
+export const VIDEO_ACTOR_HEADSHOT_MAX_EDGE = 400;
+
 /** Creating or renaming a category/tag on the Categories & Tags screen. */
 export const videoTaxonomySchema = z.object({
   name: taxonomyNameSchema,

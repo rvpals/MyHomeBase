@@ -94,12 +94,20 @@ function readFiles(parsed: ParsedArgs, labelNames: string[]): CsvImportFileInput
   });
 }
 
-/** Label column names as the library will slugify them, so --value lands on the right key. */
-function labelColumnNames(labels: string[]): string[] {
-  return labels
-    .map((label) => label.trim())
-    .filter((label) => label !== "")
-    .map((label) => label.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, ""));
+/**
+ * The label column names a pooled import of these files will create, taken from the
+ * library's own plan rather than re-derived here. A copy of the naming rule drifted:
+ * it missed the `c_` prefix for a leading digit ("2nd floor" -> `c_2nd_floor`), the
+ * `_2` suffix for a label clashing with a data column or another label, the empty
+ * fallback and the length cap — and a `--value` keyed to a name that doesn't exist
+ * leaves the real column empty without any error.
+ */
+function labelColumnNames(parsed: ParsedArgs): string[] {
+  const plan = planPooledImport(
+    parsed.files.map((path) => ({ fileName: basename(path), fileText: readFileSync(path, "utf8") })),
+    parsed.labels,
+  );
+  return plan.sourceColumns.filter((column) => column.kind === "label").map((column) => column.name);
 }
 
 export async function importCsvFilesCommand(args: string[]): Promise<void> {
@@ -116,8 +124,6 @@ export async function importCsvFilesCommand(args: string[]): Promise<void> {
     process.exitCode = 1;
     return;
   }
-
-  const labelNames = labelColumnNames(parsed.labels);
 
   switch (subcommand) {
     case "plan": {
@@ -164,7 +170,7 @@ export async function importCsvFilesCommand(args: string[]): Promise<void> {
         name: parsed.name,
         description: parsed.description,
         tableBaseName: parsed.table,
-        files: readFiles(parsed, labelNames),
+        files: readFiles(parsed, labelColumnNames(parsed)),
         labels: parsed.labels,
       });
       console.log(

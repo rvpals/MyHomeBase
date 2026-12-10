@@ -185,11 +185,16 @@ export function JournalReportEditor({
   // The live preview and the match count, debounced together. 500ms is long
   // enough that typing a template doesn't fire a render per keystroke, short
   // enough that the preview feels attached to the box.
+  //
+  // `current` drops replies that arrive after the draft changed again: a slow render of
+  // an older template must not replace the preview of the one now in the box.
   useEffect(() => {
+    let current = true;
     const timer = setTimeout(async () => {
       const body = payload(draft);
 
       const counted = await countReportMatchesAction({ ...body, previewLimit: 25 });
+      if (!current) return;
       if (counted.ok) {
         setMatchCount(counted.count);
         setMatchError(undefined);
@@ -199,6 +204,7 @@ export function JournalReportEditor({
       }
 
       const rendered = await previewReportAction({ ...body, previewLimit: 25 });
+      if (!current) return;
       if (rendered.ok) {
         setPreview(rendered.html);
         setPreviewError(undefined);
@@ -208,7 +214,10 @@ export function JournalReportEditor({
       }
     }, 500);
 
-    return () => clearTimeout(timer);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
   }, [draft]);
 
   async function handleSave() {

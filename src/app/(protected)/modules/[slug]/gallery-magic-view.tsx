@@ -191,13 +191,24 @@ export function MagicListView({
   // Debounced, because it fires on every keystroke in nine fields and each one is a
   // round trip. 400ms is long enough that typing "1920" asks once rather than four
   // times, and short enough to feel immediate when you stop.
+  //
+  // `current` drops a reply that arrives after the criteria moved on: without it a
+  // slow count for "19" could land after the fast one for "1920" and overwrite it.
   useEffect(() => {
+    let current = true;
     const timer = setTimeout(() => {
       void countCandidatesAction(criteria)
-        .then(setCandidateCount)
-        .catch(() => setCandidateCount(undefined));
+        .then((count) => {
+          if (current) setCandidateCount(count);
+        })
+        .catch(() => {
+          if (current) setCandidateCount(undefined);
+        });
     }, 400);
-    return () => clearTimeout(timer);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
   }, [criteria]);
 
   // --- Scan polling ----------------------------------------------------------------
@@ -218,7 +229,16 @@ export function MagicListView({
 
   useEffect(() => {
     if (!isScanning) return;
-    const timer = setInterval(() => void refreshScan(scan?.id), POLL_INTERVAL_MS);
+    // One request at a time: a tick that finds the last one still out skips, rather
+    // than stacking a second behind a slow NAS.
+    let inFlight = false;
+    const timer = setInterval(() => {
+      if (inFlight) return;
+      inFlight = true;
+      void refreshScan(scan?.id).finally(() => {
+        inFlight = false;
+      });
+    }, POLL_INTERVAL_MS);
     return () => clearInterval(timer);
   }, [isScanning, refreshScan, scan?.id]);
 

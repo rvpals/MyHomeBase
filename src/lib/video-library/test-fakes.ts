@@ -28,6 +28,7 @@ import type {
   IntakeFile,
   RecycledVideo,
   Video,
+  VideoActor,
   VideoAlbum,
   VideoAlbumSummary,
   VideoFile,
@@ -259,6 +260,89 @@ export class FakeVideoLibraryRepository implements VideoLibraryRepository {
       }
     }
     return [...byKey.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  /** Actor profiles (migration 0206), keyed by lower-cased name. */
+  actorProfiles = new Map<string, { name: string; description: string; headshot: DecodedImage | null; updatedAt: string }>();
+
+  listActors(): VideoActor[] {
+    const byKey = new Map<string, VideoActor>();
+    for (const profile of this.actorProfiles.values()) {
+      byKey.set(lower(profile.name), {
+        name: profile.name,
+        description: profile.description,
+        hasHeadshot: profile.headshot !== null,
+        hasProfile: true,
+        videoCount: 0,
+        updatedAt: profile.updatedAt,
+      });
+    }
+    for (const video of this.videos.values()) {
+      for (const name of video.actors) {
+        const entry = byKey.get(lower(name));
+        if (entry) entry.videoCount += 1;
+        else byKey.set(lower(name), { name, description: "", hasHeadshot: false, hasProfile: false, videoCount: 1, updatedAt: "" });
+      }
+    }
+    return [...byKey.values()].sort((a, b) => lower(a.name).localeCompare(lower(b.name)));
+  }
+
+  getActor(name: string): VideoActor | undefined {
+    return this.listActors().find((actor) => lower(actor.name) === lower(name));
+  }
+
+  private actorSpelling(name: string): string {
+    return this.getActor(name)?.name ?? name;
+  }
+
+  saveActorProfile(name: string, description: string): void {
+    const existing = this.actorProfiles.get(lower(name));
+    this.actorProfiles.set(lower(name), {
+      name: existing?.name ?? this.actorSpelling(name),
+      description,
+      headshot: existing?.headshot ?? null,
+      updatedAt: NOW,
+    });
+  }
+
+  deleteActorProfile(name: string): void {
+    this.actorProfiles.delete(lower(name));
+  }
+
+  renameActor(from: string, to: string): void {
+    const target = lower(from) === lower(to) ? to : this.actorSpelling(to);
+    for (const [id, video] of this.videos) {
+      if (!video.actors.some((name) => lower(name) === lower(from))) continue;
+      const hasTarget = lower(from) !== lower(to) && video.actors.some((name) => lower(name) === lower(target));
+      const actors = hasTarget
+        ? video.actors.filter((name) => lower(name) !== lower(from))
+        : video.actors.map((name) => (lower(name) === lower(from) ? target : name));
+      this.videos.set(id, { ...video, actors });
+    }
+    const source = this.actorProfiles.get(lower(from));
+    if (!source) return;
+    this.actorProfiles.delete(lower(from));
+    const existing = this.actorProfiles.get(lower(target));
+    this.actorProfiles.set(lower(target), {
+      name: existing?.name ?? target,
+      description: existing && existing.description !== "" ? existing.description : source.description,
+      headshot: existing?.headshot ?? source.headshot,
+      updatedAt: NOW,
+    });
+  }
+
+  getActorHeadshot(name: string): DecodedImage | undefined {
+    return this.actorProfiles.get(lower(name))?.headshot ?? undefined;
+  }
+
+  setActorHeadshot(name: string, image: DecodedImage | null): void {
+    const existing = this.actorProfiles.get(lower(name));
+    this.actorProfiles.set(lower(name), {
+      name: existing?.name ?? this.actorSpelling(name),
+      description: existing?.description ?? "",
+      headshot: image,
+      updatedAt: NOW,
+    });
   }
 
   private upsert(map: FakeVideoLibraryRepository["categories"], name: string, description: string) {

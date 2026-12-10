@@ -144,7 +144,12 @@ export function FileUploaderZone({
         onFilesChange={onPendingChange}
         accept={accept}
         label={isFull ? "No more files can be added" : label}
-        disabled={disabled || isFull}
+        // The room left after what's already attached. Not `disabled` at the limit:
+        // that also switched off each pending file's ×, so a wrong pick couldn't be
+        // removed to make room. The dropzone stops adding on its own, and trims a drop
+        // that would go over.
+        maxFiles={maxFiles === undefined ? undefined : Math.max(0, maxFiles - attached.length)}
+        disabled={disabled}
         size={size}
       />
 

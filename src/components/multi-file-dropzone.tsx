@@ -28,6 +28,13 @@ export interface MultiFileDropzoneProps {
   /** Refuse a file whose name is already in the list. Default `true`. */
   dedupeByName?: boolean;
   /**
+   * The most files `files` may hold. At the limit the zone stops accepting more, but
+   * each listed file's × still works — so a reader who picked the wrong one can make
+   * room. A drop that would go over is trimmed to the room left, with a note saying
+   * so. Absent means no limit.
+   */
+  maxFiles?: number;
+  /**
    * How tall the drop target is. Default `"normal"` (`min-h-24`), which is what the
    * import screens want: there, the zone is one step of a form and the rows below it
    * are the point.
@@ -53,31 +60,49 @@ export function MultiFileDropzone({
   label = "Drag CSV files here, or click to browse",
   disabled = false,
   dedupeByName = true,
+  maxFiles,
   size = "normal",
   className = "",
 }: MultiFileDropzoneProps) {
   const [isDragOver, setIsDragOver] = useState(false);
+  // Set when a drop was trimmed to fit `maxFiles`; cleared by the next add or remove.
+  const [trimNote, setTrimNote] = useState<string>();
   const inputRef = useRef<HTMLInputElement>(null);
 
+  // `disabled` switches off the whole control. A full list only stops *adding* — the
+  // × buttons below stay live, so the reader can remove one to make room.
+  const isFull = maxFiles !== undefined && files.length >= maxFiles;
+  const canAdd = !disabled && !isFull;
+
   function addFiles(incoming: FileList | null) {
-    if (disabled || !incoming || incoming.length === 0) return;
-    const added = Array.from(incoming);
-    if (!dedupeByName) {
-      onFilesChange([...files, ...added]);
-      return;
+    if (!canAdd || !incoming || incoming.length === 0) return;
+    let added = Array.from(incoming);
+    if (dedupeByName) {
+      // Dropping the same file twice would import its rows twice under one source
+      // name, which reads as a device with double the readings — refused by default.
+      const seen = new Set(files.map((file) => file.name));
+      added = added.filter((file) => {
+        if (seen.has(file.name)) return false;
+        seen.add(file.name);
+        return true;
+      });
     }
-    // Dropping the same file twice would import its rows twice under one source name,
-    // which reads as a device with double the readings — worth refusing by default.
-    const seen = new Set(files.map((file) => file.name));
-    const unique = added.filter((file) => {
-      if (seen.has(file.name)) return false;
-      seen.add(file.name);
-      return true;
-    });
-    if (unique.length > 0) onFilesChange([...files, ...unique]);
+    if (added.length === 0) return;
+
+    const room = maxFiles === undefined ? added.length : maxFiles - files.length;
+    if (added.length > room) {
+      setTrimNote(
+        `Only the first ${room} ${room === 1 ? "file was" : "files were"} added — the limit is ${maxFiles}.`,
+      );
+      added = added.slice(0, room);
+    } else {
+      setTrimNote(undefined);
+    }
+    onFilesChange([...files, ...added]);
   }
 
   function removeAt(index: number) {
+    setTrimNote(undefined);
     onFilesChange(files.filter((_, i) => i !== index));
   }
 
@@ -85,11 +110,11 @@ export function MultiFileDropzone({
     <div className={`flex flex-col gap-3 ${className}`}>
       <div
         role="button"
-        tabIndex={disabled ? -1 : 0}
-        aria-disabled={disabled}
+        tabIndex={canAdd ? 0 : -1}
+        aria-disabled={!canAdd}
         onDragOver={(event: DragEvent<HTMLDivElement>) => {
           event.preventDefault();
-          if (!disabled) setIsDragOver(true);
+          if (canAdd) setIsDragOver(true);
         }}
         onDragLeave={() => setIsDragOver(false)}
         onDrop={(event: DragEvent<HTMLDivElement>) => {
@@ -97,9 +122,9 @@ export function MultiFileDropzone({
           setIsDragOver(false);
           addFiles(event.dataTransfer.files);
         }}
-        onClick={() => !disabled && inputRef.current?.click()}
+        onClick={() => canAdd && inputRef.current?.click()}
         onKeyDown={(event) => {
-          if (disabled) return;
+          if (!canAdd) return;
           if (event.key === "Enter" || event.key === " ") {
             event.preventDefault();
             inputRef.current?.click();
@@ -108,7 +133,7 @@ export function MultiFileDropzone({
         className={[
           `flex ${MIN_HEIGHTS[size]} cursor-pointer items-center justify-center rounded-md border-2 border-dashed p-6 text-center text-sm transition-colors`,
           isDragOver ? "border-brass bg-paper-raised text-ink" : "border-line text-muted",
-          disabled ? "cursor-not-allowed opacity-60" : "hover:border-brass hover:text-ink",
+          canAdd ? "hover:border-brass hover:text-ink" : "cursor-not-allowed opacity-60",
         ].join(" ")}
       >
         {label}
@@ -117,7 +142,7 @@ export function MultiFileDropzone({
           type="file"
           multiple
           accept={accept}
-          disabled={disabled}
+          disabled={!canAdd}
           onChange={(event) => {
             addFiles(event.target.files);
             // Reset so re-picking the same file still fires a change event.
@@ -126,6 +151,12 @@ export function MultiFileDropzone({
           className="hidden"
         />
       </div>
+
+      {trimNote && (
+        <p role="status" className="text-xs text-muted">
+          {trimNote}
+        </p>
+      )}
 
       {files.length > 0 && (
         <ul className="flex flex-col gap-1">

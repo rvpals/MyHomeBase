@@ -140,6 +140,23 @@ export interface VideoWithScreenshots {
   screenshots: VideoScreenshot[];
 }
 
+/**
+ * One actor on Meta Data's Actors card (migrations 0205, 0206): a name on some video,
+ * a saved profile, or both. The headshot's bytes are absent — served by their own route.
+ */
+export interface VideoActor {
+  name: string;
+  /** `""` when there is no profile or nothing was written. */
+  description: string;
+  hasHeadshot: boolean;
+  /** Whether a `vid_actors` row exists — Delete removes it; the name may stay on videos. */
+  hasProfile: boolean;
+  /** Live videos naming them. 0 for a profile no video names. */
+  videoCount: number;
+  /** The profile's `updated_at`, for the headshot URL's cache-buster; `""` without one. */
+  updatedAt: string;
+}
+
 /** A category or a tag. Same shape and meaning as the Document Library's. */
 export interface VideoTaxonomyItem {
   name: string;

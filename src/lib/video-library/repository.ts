@@ -26,6 +26,7 @@ import { DEFAULT_VIDEO_LANGUAGE, VIDEO_LANGUAGES, type VideoFilterInput, type Vi
 import type {
   RecycledVideo,
   Video,
+  VideoActor,
   VideoAlbum,
   VideoAlbumSummary,
   VideoFile,
@@ -327,10 +328,13 @@ export class SqliteVideoLibraryRepository implements VideoLibraryRepository {
    */
   private writeActors(videoId: number, actors: string[]): void {
     this.db.prepare(`DELETE FROM vid_video_actors WHERE video_id = ?`).run(videoId);
+    // A profile's spelling first (migration 0206), then one already on a video.
     const insert = this.db.prepare(
       `INSERT OR IGNORE INTO vid_video_actors (video_id, actor_name, sort_order)
        VALUES (@videoId,
-               COALESCE((SELECT actor_name FROM vid_video_actors WHERE actor_name = @name LIMIT 1), @name),
+               COALESCE((SELECT name FROM vid_actors WHERE name = @name),
+                        (SELECT actor_name FROM vid_video_actors WHERE actor_name = @name LIMIT 1),
+                        @name),
                @sortOrder)`,
     );
     actors.forEach((name, sortOrder) => insert.run({ videoId, name, sortOrder }));
@@ -347,6 +351,148 @@ export class SqliteVideoLibraryRepository implements VideoLibraryRepository {
         )
         .all() as { name: string; video_count: number }[]
     ).map((row) => ({ name: row.name, videoCount: row.video_count }));
+  }
+
+  // -------------------------------------------------------------------------
+  // Actor profiles (migration 0206). Every comparison is on NOCASE columns.
+  // -------------------------------------------------------------------------
+
+  listActors(): VideoActor[] {
+    // Profiles first (their spelling wins), then the names only videos carry.
+    const rows = this.db
+      .prepare(
+        `SELECT p.name, p.description, (p.headshot_image IS NOT NULL) AS has_headshot, 1 AS has_profile,
+                p.updated_at,
+                (SELECT COUNT(DISTINCT a.video_id) FROM vid_video_actors a JOIN vid_videos v ON v.id = a.video_id
+                  WHERE a.actor_name = p.name) AS video_count
+           FROM vid_actors p
+         UNION ALL
+         SELECT MIN(a.actor_name), '', 0, 0, '', COUNT(DISTINCT a.video_id)
+           FROM vid_video_actors a JOIN vid_videos v ON v.id = a.video_id
+          WHERE NOT EXISTS (SELECT 1 FROM vid_actors p WHERE p.name = a.actor_name)
+          GROUP BY a.actor_name
+         ORDER BY 1 COLLATE NOCASE`,
+      )
+      .all() as {
+      name: string;
+      description: string;
+      has_headshot: number;
+      has_profile: number;
+      updated_at: string;
+      video_count: number;
+    }[];
+    return rows.map((row) => ({
+      name: row.name,
+      description: row.description,
+      hasHeadshot: row.has_headshot === 1,
+      hasProfile: row.has_profile === 1,
+      videoCount: row.video_count,
+      updatedAt: row.updated_at,
+    }));
+  }
+
+  getActor(name: string): VideoActor | undefined {
+    // The whole list is a household's actors — small — so one rule, not a second query.
+    const key = name.toLowerCase();
+    return this.listActors().find((actor) => actor.name.toLowerCase() === key);
+  }
+
+  /** The spelling an actor already has: the profile's, else a video's, else `name`. */
+  private actorSpelling(name: string): string {
+    const row = this.db
+      .prepare(
+        `SELECT COALESCE((SELECT name FROM vid_actors WHERE name = @name),
+                         (SELECT actor_name FROM vid_video_actors WHERE actor_name = @name LIMIT 1),
+                         @name) AS name`,
+      )
+      .get({ name }) as { name: string };
+    return row.name;
+  }
+
+  saveActorProfile(name: string, description: string): void {
+    this.db
+      .prepare(
+        `INSERT INTO vid_actors (name, description) VALUES (@name, @description)
+         ON CONFLICT (name) DO UPDATE SET description = excluded.description, updated_at = datetime('now')`,
+      )
+      .run({ name: this.actorSpelling(name), description });
+  }
+
+  deleteActorProfile(name: string): void {
+    this.db.prepare(`DELETE FROM vid_actors WHERE name = ?`).run(name);
+  }
+
+  renameActor(from: string, to: string): void {
+    this.db.transaction(() => {
+      if (from.toLowerCase() === to.toLowerCase()) {
+        // A re-spelling: same actor, new capitalisation, everywhere.
+        this.db.prepare(`UPDATE vid_video_actors SET actor_name = @to WHERE actor_name = @from`).run({ from, to });
+        this.db.prepare(`UPDATE vid_recycled_video_actors SET actor_name = @to WHERE actor_name = @from`).run({ from, to });
+        this.db.prepare(`UPDATE vid_actors SET name = @to, updated_at = datetime('now') WHERE name = @from`).run({ from, to });
+        return;
+      }
+      const target = this.actorSpelling(to);
+      // A video already naming the target keeps that pairing and drops the old one.
+      this.db
+        .prepare(
+          `DELETE FROM vid_video_actors WHERE actor_name = @from
+             AND video_id IN (SELECT video_id FROM vid_video_actors WHERE actor_name = @target)`,
+        )
+        .run({ from, target });
+      this.db.prepare(`UPDATE vid_video_actors SET actor_name = @target WHERE actor_name = @from`).run({ from, target });
+      this.db
+        .prepare(
+          `DELETE FROM vid_recycled_video_actors WHERE actor_name = @from
+             AND recycled_video_id IN (SELECT recycled_video_id FROM vid_recycled_video_actors WHERE actor_name = @target)`,
+        )
+        .run({ from, target });
+      this.db
+        .prepare(`UPDATE vid_recycled_video_actors SET actor_name = @target WHERE actor_name = @from`)
+        .run({ from, target });
+
+      const hasTargetProfile = this.db.prepare(`SELECT 1 FROM vid_actors WHERE name = ?`).get(target) !== undefined;
+      if (hasTargetProfile) {
+        // Merge: the target keeps what it has, and takes the old profile's only where blank.
+        this.db
+          .prepare(
+            `UPDATE vid_actors SET
+               description = CASE WHEN description = ''
+                 THEN COALESCE((SELECT description FROM vid_actors WHERE name = @from), '') ELSE description END,
+               headshot_mime_type = CASE WHEN headshot_image IS NULL
+                 THEN (SELECT headshot_mime_type FROM vid_actors WHERE name = @from) ELSE headshot_mime_type END,
+               headshot_image = CASE WHEN headshot_image IS NULL
+                 THEN (SELECT headshot_image FROM vid_actors WHERE name = @from) ELSE headshot_image END,
+               updated_at = datetime('now')
+             WHERE name = @target`,
+          )
+          .run({ from, target });
+        this.db.prepare(`DELETE FROM vid_actors WHERE name = ?`).run(from);
+      } else {
+        this.db
+          .prepare(`UPDATE vid_actors SET name = @target, updated_at = datetime('now') WHERE name = @from`)
+          .run({ from, target });
+      }
+    })();
+  }
+
+  getActorHeadshot(name: string): DecodedImage | undefined {
+    const row = this.db
+      .prepare(`SELECT headshot_image, headshot_mime_type FROM vid_actors WHERE name = ?`)
+      .get(name) as { headshot_image: Buffer | null; headshot_mime_type: string | null } | undefined;
+    if (!row?.headshot_image || !row.headshot_mime_type) return undefined;
+    return { data: row.headshot_image, mimeType: row.headshot_mime_type };
+  }
+
+  setActorHeadshot(name: string, image: DecodedImage | null): void {
+    this.db.transaction(() => {
+      this.db.prepare(`INSERT OR IGNORE INTO vid_actors (name) VALUES (?)`).run(this.actorSpelling(name));
+      this.db
+        .prepare(
+          `UPDATE vid_actors SET headshot_image = @data, headshot_mime_type = @mimeType, updated_at = datetime('now')
+            WHERE name = @name`,
+        )
+        .run({ name, data: image?.data ?? null, mimeType: image?.mimeType ?? null });
+    })();
   }
 
   /** Every part of these videos in one query, keyed by video, in play order. */
