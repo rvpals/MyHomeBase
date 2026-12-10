@@ -128,18 +128,16 @@ export async function VideoLibrarySection({
   const videos = view === "main" ? listVideos(deps.videoLibraryRepo, filter) : [];
   const playPaths = Object.fromEntries(videos.map((video) => [video.id, partPathsOf(video)]));
 
-  // The intake list: its own screen, the File a video form's "other files" list, and
-  // Edit's "Add parts from intake".
+  // The intake list: the File a video form's "other files" list and Edit's "Add parts
+  // from intake". (The Intake screen no longer lists it — 2026-12-09.)
   let intakeFiles: IntakeFile[] = [];
-  let intakeError: string | undefined;
-  if ((view === "intake" || view === "new" || view === "edit") && settings.intakeFolder !== "") {
+  if ((view === "new" || view === "edit") && settings.intakeFolder !== "") {
     try {
       intakeFiles = await listIntakeFiles(files);
-    } catch (error) {
-      intakeError = errorText(error, "The intake folder could not be read.");
+    } catch {
+      // An unreadable intake folder just leaves those lists empty.
     }
   }
-  const previewPaths = Object.fromEntries(intakeFiles.map((file) => [file.fileName, intakePathOf(file.fileName)]));
 
   let prefill: IntakePrefill | undefined;
   let prefillError: string | undefined;
@@ -320,13 +318,7 @@ export async function VideoLibrarySection({
               />
             ))}
           {view === "intake" && (
-            <VideoLibraryIntakeView
-              files={intakeFiles}
-              previewPaths={previewPaths}
-              intakeFolder={settings.intakeFolder}
-              isLibraryConfigured={isLibraryConfigured}
-              listError={intakeError}
-            />
+            <VideoLibraryIntakeView intakeFolder={settings.intakeFolder} isLibraryConfigured={isLibraryConfigured} />
           )}
           {view === "tree" && (
             <VideoLibraryTreeView

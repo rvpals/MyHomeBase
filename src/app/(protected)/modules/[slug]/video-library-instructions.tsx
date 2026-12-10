@@ -25,20 +25,14 @@ export function VideoLibraryInstructions({ section }: { section: VideoLibrarySec
       return (
         <ul className={LIST_CLASS}>
           <li>
-            Drop video files (.mp4, .m4v, .mov, .mkv, .webm or .avi) into the intake folder on the NAS; they appear here. Only
-            the top level is listed. Whether one plays depends on your browser: a file it can&apos;t play is marked.
-          </li>
-          <li>
-            Or switch the Source to <strong>Intake from a folder that contains meta data</strong>: pick a release folder
-            anywhere on the NAS (<code>ABP-073 [Prestige] - title</code>) and its video file(s), <code>ABP-073.nfo</code>{" "}
+            <strong>Intake from a folder</strong>: pick a release folder anywhere on the NAS (
+            <code>ABP-073 [Prestige] - title</code>) and its video file(s), <code>ABP-073.nfo</code>{" "}
             and <code>fanart.jpg</code> fill the form — ID and title from the folder name, the description from the .nfo,
             the thumbnail from fanart.jpg. The video files and the .nfo move (the .nfo renamed to match the video, e.g. ABP-073.nfo beside ABP-073.mp4); fanart.jpg and the rest stay in the folder.
           </li>
-          <li>Preview plays a file where it sits. File it opens the form, already filled with its length and a guessed video ID, title and VR flag.</li>
           <li>
-            A release split into several files: tick them all and press File selected — or use “File with its other
-            parts” on a file whose name shares a video ID with others. They become one video&apos;s parts, in an order
-            you can change on the form.
+            <strong>Upload a file</strong>: send a video (.mp4, .m4v, .mov, .mkv, .webm or .avi) from this device into the
+            intake folder; the form opens for it once the upload finishes.
           </li>
           <li>
             Filing moves the files into the library folder, under the video&apos;s first category:{" "}

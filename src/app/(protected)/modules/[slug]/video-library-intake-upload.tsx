@@ -9,7 +9,7 @@ import { isVideoFileName, VIDEO_EXTENSIONS_TEXT, VIDEO_FILE_ACCEPT } from "@/lib
 import { VIDEO_INTAKE_MAX_UPLOAD_BYTES } from "@/lib/video-library/schema";
 
 // Video Library → Intake → "Upload a file": one video (.mp4, .m4v, .mov, .mkv, .webm, .avi) from this device into the NAS
-// intake folder, where it is then listed and filed like any other drop.
+// intake folder; the Intake view then opens the New Video form for it.
 //
 // XMLHttpRequest, not fetch: fetch still reports no UPLOAD progress, and a 500 MB file
 // over Wi-Fi needs a bar. The raw file is the body (no multipart) so the route can

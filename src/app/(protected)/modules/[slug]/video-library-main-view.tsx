@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import { useStoredValue, writeStoredValue } from "@/components/use-stored-value";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/button";
@@ -228,17 +228,27 @@ export function VideoLibraryMainView({
     ];
   }
 
-  /** The title cell's content without the action bar — shared by the cell and the record view. */
-  function renderTitleBody(row: Video) {
+  /**
+   * The title cell's content — shared by the cell and the record view. `actionBar`, when
+   * given, floats from the video ID pill's right edge (desktop, 2026-12-09); without an
+   * ID it floats from the cell's top-left. `isFullDescription` lifts the 3-line clamp
+   * (the record view shows everything).
+   */
+  function renderTitleBody(row: Video, { actionBar, isFullDescription = false }: { actionBar?: ReactNode; isFullDescription?: boolean } = {}) {
     return (
       <>
         <span className="flex flex-wrap items-center gap-2">
-          <span className="text-ink">{row.title}</span>
-          {row.videoCode !== "" && (
-            <span className="rounded bg-brass-soft px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-brass-dark">
-              {row.videoCode}
+          {(row.videoCode !== "" || actionBar) && (
+            <span className="relative inline-flex">
+              {row.videoCode !== "" && (
+                <span className="rounded bg-brass-soft px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-brass-dark">
+                  {row.videoCode}
+                </span>
+              )}
+              {actionBar}
             </span>
           )}
+          <span className="text-ink">{row.title}</span>
           {row.isVr && (
             <span className="rounded bg-emerald-400/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-300">
               VR
@@ -246,8 +256,13 @@ export function VideoLibraryMainView({
           )}
           {row.personalRating > 0 && <StarRating value={row.personalRating} size="sm" label="Personal rating" />}
         </span>
+        {/* Wrapped at a reading width and clamped to 3 lines, so a long description no
+            longer stretches the column to its full length on one line. */}
         {row.description !== "" && (
-          <span className="truncate text-xs text-muted" title={row.description}>
+          <span
+            className={`max-w-md text-xs text-muted ${isFullDescription ? "whitespace-pre-line" : "line-clamp-3"}`}
+            title={isFullDescription ? undefined : row.description}
+          >
             {row.description}
           </span>
         )}
@@ -268,7 +283,9 @@ export function VideoLibraryMainView({
     {
       key: "thumbnail",
       compact: "leading",
-      header: "",
+      // Named, not "": the column picker labels each entry with its header, and a blank
+      // one left an unlabelled checkbox that hid the thumbnails with no way to tell.
+      header: "Thumbnail",
       value: (row) => (row.hasThumbnail ? 1 : 0),
       render: (row) => <VideoThumbnail video={row} className="h-12 w-20" />,
       renderCompact: (row) => <VideoThumbnail video={row} className="h-10 w-16" />,
@@ -281,17 +298,30 @@ export function VideoLibraryMainView({
       header: "Title",
       value: (row) => row.title,
       searchValue: (row) => `${row.videoCode} ${row.description}`,
-      render: (row) => (
-        <div className="group relative flex flex-col pr-32 max-lg:pr-0">
-          {renderTitleBody(row)}
-          <RowActionBar
-            label={`Actions for “${row.title}”`}
-            className="max-lg:pointer-events-auto max-lg:relative max-lg:mt-2 max-lg:self-start max-lg:opacity-100"
-            actions={videoActions(row)}
-          />
-        </div>
-      ),
-      renderRecord: (row) => <div className="flex flex-col">{renderTitleBody(row)}</div>,
+      render: (row) => {
+        const label = `Actions for “${row.title}”`;
+        // Desktop: floats on hover just right of the ID pill. Compact (the row's
+        // expansion): static under the title, always shown — the phone has no hover.
+        return isCompact ? (
+          <div className="flex flex-col">
+            {renderTitleBody(row)}
+            <RowActionBar
+              label={label}
+              className="pointer-events-auto! relative! mt-2 self-start opacity-100!"
+              actions={videoActions(row)}
+            />
+          </div>
+        ) : (
+          <div className="group flex flex-col">
+            {renderTitleBody(row, {
+              actionBar: (
+                <RowActionBar label={label} className="right-auto! left-full ml-1" actions={videoActions(row)} />
+              ),
+            })}
+          </div>
+        );
+      },
+      renderRecord: (row) => <div className="flex flex-col">{renderTitleBody(row, { isFullDescription: true })}</div>,
     },
     {
       key: "length",

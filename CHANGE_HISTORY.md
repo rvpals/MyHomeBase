@@ -1,5 +1,30 @@
 # Change History
 
+## 2026-12-09 (evening) — Video Library Intake simplified, Home list Title column
+
+No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.
+
+**Video Library — Intake**
+
+- The Source switch now has two options. **Intake from a folder** (renamed from "Intake
+  from a folder that contains meta data") comes first and is the default. **Upload a
+  file** is second.
+- The **NAS intake folder** list is gone. The folder browser starts in the intake folder,
+  so it reaches the same files.
+- After an upload finishes, the New Video form opens for that file. Before, you went back
+  to the list to file it.
+- The Intake instructions card describes the two sources.
+
+**Video Library — Home List view**
+
+- The thumbnail column is now headed **Thumbnail**. Its column-picker entry used to be an
+  unlabelled checkbox, so a hidden thumbnail column was hard to find and turn back on.
+- In the Title cell, the **video ID pill** comes first, before the title.
+- A long description wraps at a reading width and stops at three lines, with the full
+  text on hover, so it no longer stretches the column. The record view shows it in full.
+- The row action bar appears on hover just right of the video ID pill. Before, it was
+  pinned to the cell's right edge. On a phone it stays under the title in the expanded row.
+
 ## 2026-12-09 — Video Library actor profiles, CoverFlow, and reuse bug fixes B1–B10
 
 One migration: **0206** (new `vid_actors` table). No `DEFAULT_MODULES` change, no new

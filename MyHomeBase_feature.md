@@ -610,13 +610,13 @@ A catalogue of the .mp4 videos on the NAS, modelled on Documents. Videos arrive 
 **intake folder** — dropped there on the NAS, or uploaded from the Intake screen — and
 filing one **moves** it into the **library folder**.
 
-- **Intake** has a **Source** switch: **NAS intake folder** (the list below) or **Upload a
-  file**, which sends one video file of at most **500 MB** from this device into the intake
-  folder, with a progress bar and Cancel, then returns to the list to file it. The cap is
-  checked before sending and enforced again by the server as the bytes arrive; a name
-  already in the folder is refused. The upload box warns that a NAS reverse proxy may
-  impose a lower limit of its own.
-- **Intake from a folder that contains meta data** — the third Source: pick a release folder
+- **Intake** has a **Source** switch: **Intake from a folder** (first, the default) or
+  **Upload a file**, which sends one video file of at most **500 MB** from this device into
+  the intake folder, with a progress bar and Cancel, then opens the New Video form for it.
+  The cap is checked before sending and enforced again by the server as the bytes arrive;
+  a name already in the folder is refused. The upload box warns that a NAS reverse proxy
+  may impose a lower limit of its own.
+- **Intake from a folder** — pick a release folder
   anywhere on the NAS with the folder browser (`ABP-073 [Prestige] - some text`), see what
   it holds, and **File it**. The form opens filled: the **video ID** from the folder name
   (the `[company]` is ignored), the **title** from its text after ` - `, the
@@ -632,11 +632,9 @@ filing one **moves** it into the **library folder**.
   - Deleting the video for good with its files deletes its `.nfo` too; recycling leaves it.
   A folder inside the library is refused. No preview or frame
   grab for these files — the player only reads the configured folders.
-- **Intake** lists the video files at the top of the intake folder, with a **Preview** that
-  plays a file where it sits and **File it**, which opens the form already filled with the
-  length (read from the mp4 header) and a guessed video ID, title and VR flag. The form
-  also takes the thumbnail and screenshots — uploaded, or grabbed from the intake file —
-  and saves them as soon as the video is filed.
+- The **New Video form** opens filled with the length (read from the mp4 header) and a
+  guessed video ID, title and VR flag. It also takes the thumbnail and screenshots —
+  uploaded, or grabbed from the intake file — and saves them as soon as the video is filed.
 - **Filing** moves the file(s) to `CATEGORY/PREFIX/CODE.mp4` — under the video's first
   category, then grouped by the video ID's prefix (`Drama/3DVR/3DVR-344.mp4`), or into
   `CATEGORY/MISC/` under their own names when there is no clear prefix. **A category is
@@ -651,7 +649,9 @@ filing one **moves** it into the **library folder**.
   paused part, and shrunk.
 - **Home screen** lists every video with its thumbnail, filters by text, VR/flat, category
   and tag, and plays it (VR opens in the headset where the browser offers it). A **View**
-  switch (remembered per device) shows the same videos as a **List** or as **Cards** — the
+  switch (remembered per device) shows the same videos as a **List** — a Thumbnail column,
+  then a Title cell led by the video ID pill, with the description wrapped to at most three
+  lines and the row actions floating just right of the ID pill on hover — or as **Cards** — the
   thumbnail with its length, VR and favourite marks, then title, video ID, description,
   categories and tags, and Play; the row actions sit on each card — or as **CoverFlow**:
   the thumbnails as 3D covers on a mirror floor, the centred one facing you with its
