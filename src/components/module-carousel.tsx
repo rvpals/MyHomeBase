@@ -14,7 +14,11 @@
 
 import Link from "next/link";
 import { useCallback, useRef, useState } from "react";
+import { getIconSlot } from "@/lib/icons";
+import { arrangeModules, type TreeFolder } from "@/lib/navigation";
 import { ModuleIcon } from "./module-icons";
+import { SlotIcon } from "./slot-icon";
+import { TreeIcon } from "./tree-icons";
 import { useIconSet } from "./icon-set-context";
 import { useIsCompact } from "./viewport-context";
 
@@ -46,6 +50,12 @@ export interface CarouselModule {
 
 export interface ModuleCarouselProps {
   modules: CarouselModule[];
+  /**
+   * Navigation folders (Media Center): each draws as ONE card in the place of its
+   * first member. The card links nowhere — a folder has no page — and shows its
+   * modules as icon-and-name buttons instead.
+   */
+  folders?: TreeFolder[];
   /** Which module starts selected. Clamped; defaults to the first. */
   initialIndex?: number;
   /** Caller-supplied classes, merged last so they win. */
@@ -126,7 +136,58 @@ function ArrowButton({
   );
 }
 
-export function ModuleCarousel({ modules, initialIndex = 0, className = "" }: ModuleCarouselProps) {
+/** One card: a module, or a folder whose `members` are the modules it holds. */
+type CarouselItem = {
+  slug: string;
+  name: string;
+  description?: string;
+  module?: CarouselModule;
+  folder?: TreeFolder;
+  members?: CarouselModule[];
+};
+
+function toCarouselItems(modules: CarouselModule[], folders: TreeFolder[] | undefined): CarouselItem[] {
+  return arrangeModules(modules, folders).map((entry) =>
+    entry.kind === "module"
+      ? { slug: entry.module.slug, name: entry.module.name, description: entry.module.description, module: entry.module }
+      : {
+          slug: `folder:${entry.folder.id}`,
+          name: entry.folder.label,
+          description: entry.folder.hint,
+          folder: entry.folder,
+          members: entry.modules,
+        },
+  );
+}
+
+/** A folder's glyph: its icon slot, or the slot's default if unregistered. */
+function FolderGlyph({ folder, className }: { folder: TreeFolder; className: string }) {
+  const slot = getIconSlot(folder.iconSlot);
+  return slot ? <SlotIcon slot={slot} className={className} /> : <TreeIcon name="album" className={className} />;
+}
+
+/** A folder's modules as icon-and-name buttons, each a real link. */
+function FolderMemberLinks({ members, className = "" }: { members: CarouselModule[]; className?: string }) {
+  return (
+    <div className={`flex flex-wrap justify-center gap-2 ${className}`}>
+      {members.map((member) => (
+        <Link
+          key={member.slug}
+          href={member.href}
+          title={member.description ?? `Open ${member.name}`}
+          className="flex items-center gap-1.5 rounded-full border border-line bg-paper-raised px-3 py-1.5 text-sm text-ink transition-colors hover:border-brass/50 hover:text-brass-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass"
+        >
+          <ModuleIcon slug={member.slug} name={member.icon} className="h-4 w-4 shrink-0" />
+          <span>{member.name}</span>
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+export function ModuleCarousel({ modules: moduleList, folders, initialIndex = 0, className = "" }: ModuleCarouselProps) {
+  // One entry per card: a module on its own, or a folder of them.
+  const modules = toCarouselItems(moduleList, folders);
   const count = modules.length;
   const [selectedIndex, setSelected] = useState(() =>
     count === 0 ? 0 : Math.min(Math.max(initialIndex, 0), count - 1),
@@ -174,10 +235,28 @@ export function ModuleCarousel({ modules, initialIndex = 0, className = "" }: Mo
     return (
       <section aria-label="Modules" className={`${className}`}>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-          {modules.map((appModule) => {
+          {modules.map((item) => {
             const tileClass = colorful
               ? "bg-paper border border-line"
               : "bg-brass text-paper border border-brass-dark/40";
+
+            // A folder: the same tile and caption, not a link, its modules as
+            // buttons under the caption.
+            if (item.folder && item.members) {
+              return (
+                <div key={item.slug} className="flex flex-col items-center gap-3 p-4 rounded-2xl">
+                  <span className={`flex h-32 w-32 items-center justify-center overflow-hidden rounded-2xl ${tileClass} shadow-md`}>
+                    <FolderGlyph folder={item.folder} className="h-16 w-16" />
+                  </span>
+                  <div className="text-center">
+                    <h3 className="font-semibold text-sm text-ink">{item.name}</h3>
+                    {item.description && <p className="text-xs text-muted mt-1">{item.description}</p>}
+                  </div>
+                  <FolderMemberLinks members={item.members} />
+                </div>
+              );
+            }
+            const appModule = item.module!;
 
             return (
               <Link
@@ -274,7 +353,7 @@ export function ModuleCarousel({ modules, initialIndex = 0, className = "" }: Mo
         {/* The stage. Fixed height because its children are absolutely
             positioned — without it the row would collapse. */}
         <div className="relative h-56 flex-1 overflow-hidden sm:h-64 max-lg:h-40">
-          {modules.map((appModule, index) => {
+          {modules.map((item, index) => {
             const distance = ringDistance(index, selected, count);
             const ring = rings[Math.abs(distance)];
             // Beyond the second ring, or round the back, it isn't drawn at all —
@@ -291,17 +370,20 @@ export function ModuleCarousel({ modules, initialIndex = 0, className = "" }: Mo
             // An uploaded graphic gets a neutral tile whatever the icon set is —
             // the accent tile exists to make a monochrome glyph legible, and
             // tinting somebody's artwork would be wrong.
+            const appModule = item.module;
             const graphic = (
               <span
                 className={`flex h-40 w-40 items-center justify-center overflow-hidden rounded-3xl sm:h-48 sm:w-48 max-lg:h-28 max-lg:w-28 ${
-                  appModule.hasImage ? "border border-line bg-paper" : tileClass
+                  appModule?.hasImage ? "border border-line bg-paper" : tileClass
                 } ${
                   isActive
                     ? "shadow-[0_18px_40px_-16px_rgba(0,0,0,0.5)]"
                     : "shadow-[0_8px_20px_-12px_rgba(0,0,0,0.4)]"
                 }`}
               >
-                {appModule.hasImage ? (
+                {item.folder ? (
+                  <FolderGlyph folder={item.folder} className="h-24 w-24 sm:h-28 sm:w-28 max-lg:h-16 max-lg:w-16" />
+                ) : !appModule ? null : appModule.hasImage ? (
                   // eslint-disable-next-line @next/next/no-img-element -- DB-backed route, not a static asset next/image can optimize.
                   <img
                     src={`/api/modules/${encodeURIComponent(appModule.slug)}/carousel-image?v=${encodeURIComponent(appModule.imageVersion ?? "")}`}
@@ -333,14 +415,18 @@ export function ModuleCarousel({ modules, initialIndex = 0, className = "" }: Mo
 
             return (
               <div
-                key={appModule.slug}
+                key={item.slug}
                 style={style}
                 aria-hidden={!isActive}
                 className={`absolute left-1/2 top-1/2 transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none ${
                   ring.blur ? "blur-[1px]" : ""
                 }`}
               >
-                {isActive ? (
+                {isActive && !appModule ? (
+                  // A folder in the centre launches nothing itself: its modules are
+                  // the buttons under the artwork.
+                  <span className="block rounded-3xl">{graphic}</span>
+                ) : isActive && appModule ? (
                   // The centre is the launch target; the sides only select.
                   <Link
                     href={appModule.href}
@@ -357,7 +443,7 @@ export function ModuleCarousel({ modules, initialIndex = 0, className = "" }: Mo
                     // to the launch link is noise.
                     tabIndex={-1}
                     onClick={() => setSelected(index)}
-                    aria-label={`Show ${appModule.name}`}
+                    aria-label={`Show ${item.name}`}
                     className="block cursor-pointer rounded-3xl focus-visible:outline-none"
                   >
                     {graphic}
@@ -373,17 +459,22 @@ export function ModuleCarousel({ modules, initialIndex = 0, className = "" }: Mo
 
       {/* Description below the graphic. Fixed min-height for the same reason as
           the title — the dots shouldn't jump as descriptions change length. */}
-      <p className="mt-4 flex min-h-[3.5rem] max-w-xl items-start justify-center text-center text-sm leading-relaxed text-muted">
-        {active.description}
-      </p>
+      {/* A folder puts its modules here, as buttons, in place of a description. */}
+      {active.members ? (
+        <FolderMemberLinks members={active.members} className="mt-4 min-h-[3.5rem] max-w-xl items-start" />
+      ) : (
+        <p className="mt-4 flex min-h-[3.5rem] max-w-xl items-start justify-center text-center text-sm leading-relaxed text-muted">
+          {active.description}
+        </p>
+      )}
 
       <div className="mt-1 flex items-center gap-2">
-        {modules.map((appModule, index) => (
+        {modules.map((item, index) => (
           <button
-            key={appModule.slug}
+            key={item.slug}
             type="button"
             onClick={() => setSelected(index)}
-            aria-label={`Show ${appModule.name}`}
+            aria-label={`Show ${item.name}`}
             aria-current={index === selected}
             className={`h-2.5 rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass motion-reduce:transition-none ${
               index === selected ? "w-6 bg-brass" : "w-2.5 bg-line hover:bg-brass/50"
@@ -393,7 +484,7 @@ export function ModuleCarousel({ modules, initialIndex = 0, className = "" }: Mo
       </div>
 
       <p className="mt-3 text-xs text-muted">
-        Click the icon to open {active.name}, or use{" "}
+        {active.members ? "Pick one above" : <>Click the icon to open {active.name}</>}, or use{" "}
         <span aria-hidden>&larr;</span> <span aria-hidden>&rarr;</span> to browse.
       </p>
     </section>

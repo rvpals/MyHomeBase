@@ -1,5 +1,38 @@
 # Change History
 
+## 2026-12-09 (night) — Media Center navigation folder, Video Library tweaks
+
+No migration, no `DEFAULT_MODULES` change, no new dependency. One new icon slot:
+`nav_folder_media_center`.
+
+**Platform — Media Center**
+
+- **Media Center** groups **Music Library**, **Picture Gallery** and **Video Library**
+  under one heading. It changes navigation only: each module keeps its own pages, URLs,
+  access and icon.
+  - **Desktop side tree:** a Media Center slab with the three module slabs nested inside.
+    The heading opens and closes it and remembers your choice. It opens by itself when
+    you're inside one of the three, and while filtering when a match is inside.
+    Expand-all and collapse-all include it.
+  - **Desktop top tabs:** one Media Center tab that opens a menu of the three, highlighted
+    while you're in any of them. When the row overflows, it moves into **More ▾** as a
+    label with the three indented under it.
+  - **Phone bottom bar:** a Media Center label in the module list, with the three
+    indented under it.
+  - **Home:** one Media Center card instead of three, with the three modules as buttons on
+    it, on both the desktop grid and the phone carousel.
+- The folder takes the place of its first module in the module order. A reader who can
+  open only some of the three sees the folder with just those inside.
+- New icon slot **Media Center** (`nav_folder_media_center`), so the folder's mark can be
+  replaced under Icons.
+
+**Video Library**
+
+- Manage → **Categories & Tags** is renamed **Meta Data**. The first tab inside it is
+  still called Categories & Tags.
+- On the Home List view, the row action bar is back at the upper right of the Title cell.
+  The video ID pill still comes first and descriptions still stop at three lines.
+
 ## 2026-12-09 (evening) — Video Library Intake simplified, Home list Title column
 
 No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.

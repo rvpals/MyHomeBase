@@ -4,6 +4,7 @@
 // No React, no database, no `src/app/` import. The web shell and a CLI command that
 // prints the tree call exactly this.
 
+import { buildFolders, type ModuleFolderDefinition } from "./folders";
 import type { SectionSource } from "./ports";
 import type { NavigationTree, TreeModule, TreeSection } from "./types";
 
@@ -49,9 +50,15 @@ export interface NavigationModuleInput {
 export function buildNavigationTree(
   modules: NavigationModuleInput[],
   sections: SectionSource,
+  /** Folder declarations (`MODULE_FOLDERS`); each is cut down to the modules passed. */
+  folders: readonly ModuleFolderDefinition[] = [],
 ): NavigationTree {
   return {
     home: HOME_SECTION,
+    folders: buildFolders(
+      folders,
+      modules.map((appModule) => appModule.slug),
+    ),
     modules: modules.map(
       (appModule): TreeModule => ({
         slug: appModule.slug,

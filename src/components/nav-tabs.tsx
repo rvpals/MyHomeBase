@@ -21,11 +21,20 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useDismissable } from "./use-dismissable";
 import { getIconSlot } from "@/lib/icons";
-import { splitTabs, type TreeModule, type TreeSection } from "@/lib/navigation";
+import {
+  arrangeModules,
+  folderExpandKey,
+  folderOfModule,
+  splitTabs,
+  type TreeFolder,
+  type TreeModule,
+  type TreeSection,
+} from "@/lib/navigation";
 import { navTextureVars, type ResolvedNavTexture } from "@/lib/nav-texture";
 import { ModuleIcon } from "./module-icons";
 import { NavLinkRow, NavRowPending } from "./nav-pending";
 import { SlotIcon } from "./slot-icon";
+import { TreeIcon } from "./tree-icons";
 import type { CSSProperties, ReactNode } from "react";
 
 // The same slot the tree's Home row draws, on purpose: the tree and this tab row
@@ -79,9 +88,93 @@ function TabLink({
   );
 }
 
+/** One menu row for a module: the "More" menu and a folder's menu draw the same. */
+function MenuModuleLink({ module, active, indent = false }: { module: TreeModule; active: boolean; indent?: boolean }) {
+  return (
+    <NavLinkRow
+      href={module.href}
+      title={module.hint ?? module.name}
+      active={active}
+      className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm ${indent ? "pl-5" : ""} ${
+        active ? "bg-brass-soft font-medium text-brass-dark" : "text-ink hover:bg-line/60"
+      }`}
+    >
+      <NavRowPending id={module.href} className="h-4 w-4 shrink-0">
+        <ModuleIcon slug={module.slug} name={module.icon} className="h-4 w-4 shrink-0" />
+      </NavRowPending>
+      <span className="truncate">{module.name}</span>
+    </NavLinkRow>
+  );
+}
+
+/** A folder's own icon: its slot, or the slot's default glyph if unregistered. */
+function FolderIcon({ folder, className }: { folder: TreeFolder; className: string }) {
+  const slot = getIconSlot(folder.iconSlot);
+  return slot ? <SlotIcon slot={slot} className={className} /> : <TreeIcon name="album" className={className} />;
+}
+
+/**
+ * A folder (Media Center) as one tab: a button, not a link — a folder has no page —
+ * that opens a menu of its modules. Highlighted while any of them is the current one.
+ */
+function FolderTab({
+  folder,
+  modules,
+  activeModuleSlug,
+  activeHref,
+}: {
+  folder: TreeFolder;
+  modules: TreeModule[];
+  activeModuleSlug?: string;
+  activeHref: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useDismissable(ref, open, () => setOpen(false), { touch: false });
+  // Navigating closes it, as the "More" menu does.
+  const [syncedHref, setSyncedHref] = useState(activeHref);
+  if (syncedHref !== activeHref) {
+    setSyncedHref(activeHref);
+    setOpen(false);
+  }
+  const active = modules.some((module) => module.slug === activeModuleSlug);
+  return (
+    <div ref={ref} className="relative flex shrink-0 items-stretch">
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        title={folder.hint ?? folder.label}
+        className={`flex h-full items-center gap-1.5 border-b-2 px-3 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass ${
+          active ? "border-brass bg-brass-soft font-medium text-brass-dark" : "border-transparent text-muted hover:text-ink"
+        }`}
+      >
+        <FolderIcon folder={folder} className="h-4 w-4 shrink-0" />
+        <span className="truncate">{folder.label}</span>
+        <span aria-hidden className="text-[0.65rem] opacity-70">
+          &#9662;
+        </span>
+      </button>
+      {open && (
+        <div
+          role="menu"
+          className="absolute left-0 top-full z-30 min-w-[13rem] rounded-lg border border-line bg-paper-raised p-1 shadow-lg"
+        >
+          {modules.map((module) => (
+            <MenuModuleLink key={module.slug} module={module} active={module.slug === activeModuleSlug} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export interface NavTabsProps {
   /** Every module the reader can reach, in registry order. */
   modules: TreeModule[];
+  /** Navigation folders (Media Center): each draws as one tab opening a menu. */
+  folders?: TreeFolder[];
   /** The Home leaf, drawn as the leading tab. */
   home: TreeSection;
   /** The current path, for the active tab. */
@@ -98,6 +191,7 @@ export interface NavTabsProps {
 
 export function NavTabs({
   modules,
+  folders,
   home,
   activeHref,
   activeModuleSlug,
@@ -111,7 +205,15 @@ export function NavTabs({
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  const tabbable = adminModule ? [...modules, adminModule] : modules;
+  // One tab per top-level entry: a folder counts as a single tab when the row
+  // decides what fits, keyed `folder:<id>` so `splitTabs` can match it.
+  const tabbable = arrangeModules(adminModule ? [...modules, adminModule] : modules, folders).map((entry) =>
+    entry.kind === "module"
+      ? { slug: entry.module.slug, entry }
+      : { slug: folderExpandKey(entry.folder.id), entry },
+  );
+  const activeFolder = folderOfModule(folders, activeModuleSlug);
+  const activeTabSlug = activeFolder ? folderExpandKey(activeFolder.id) : activeModuleSlug;
 
   const measure = useCallback(() => {
     const row = rowRef.current;
@@ -149,7 +251,7 @@ export function NavTabs({
     setMenuOpen(false);
   }
 
-  const { visible, overflow } = splitTabs(tabbable, capacity, activeModuleSlug);
+  const { visible, overflow } = splitTabs(tabbable, capacity, activeTabSlug);
 
   return (
     <nav
@@ -174,19 +276,28 @@ export function NavTabs({
         <SlotIcon slot={HOME_SLOT} className="h-4 w-4 shrink-0" />
       </TabLink>
 
-      {visible.map((module) => (
+      {visible.map(({ slug, entry }) => (
         // `flex` rather than a bare span: an inline wrapper would not stretch to
         // the row's height and `offsetWidth` would measure the text run rather
         // than the tab, which is the number `measure` divides by.
-        <span key={module.slug} data-nav-tab className="flex shrink-0">
-          <TabLink
-            href={module.href}
-            label={module.name}
-            title={module.hint ?? module.name}
-            slug={module.slug}
-            icon={module.icon}
-            active={module.slug === activeModuleSlug}
-          />
+        <span key={slug} data-nav-tab className="flex shrink-0">
+          {entry.kind === "folder" ? (
+            <FolderTab
+              folder={entry.folder}
+              modules={entry.modules}
+              activeModuleSlug={activeModuleSlug}
+              activeHref={activeHref}
+            />
+          ) : (
+            <TabLink
+              href={entry.module.href}
+              label={entry.module.name}
+              title={entry.module.hint ?? entry.module.name}
+              slug={entry.module.slug}
+              icon={entry.module.icon}
+              active={entry.module.slug === activeModuleSlug}
+            />
+          )}
         </span>
       ))}
 
@@ -211,28 +322,22 @@ export function NavTabs({
               role="menu"
               className="absolute right-0 top-full z-30 min-w-[13rem] rounded-lg border border-line bg-paper-raised p-1 shadow-lg"
             >
-              {overflow.map((module) => (
-                <NavLinkRow
-                  key={module.slug}
-                  href={module.href}
-                  title={module.hint ?? module.name}
-                  active={module.slug === activeModuleSlug}
-                  className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm ${
-                    module.slug === activeModuleSlug
-                      ? "bg-brass-soft font-medium text-brass-dark"
-                      : "text-ink hover:bg-line/60"
-                  }`}
-                >
-                  <NavRowPending id={module.href} className="h-4 w-4 shrink-0">
-                    <ModuleIcon
-                      slug={module.slug}
-                      name={module.icon}
-                      className="h-4 w-4 shrink-0"
-                    />
-                  </NavRowPending>
-                  <span className="truncate">{module.name}</span>
-                </NavLinkRow>
-              ))}
+              {overflow.map(({ slug, entry }) =>
+                entry.kind === "module" ? (
+                  <MenuModuleLink key={slug} module={entry.module} active={entry.module.slug === activeModuleSlug} />
+                ) : (
+                  // A folder in the overflow: its name as a label, its modules indented.
+                  <div key={slug} role="group" aria-label={entry.folder.label}>
+                    <span className="flex items-center gap-2 px-2 pb-0.5 pt-1.5 text-[0.6875rem] font-semibold uppercase tracking-wider text-muted">
+                      <FolderIcon folder={entry.folder} className="h-3.5 w-3.5 shrink-0" />
+                      {entry.folder.label}
+                    </span>
+                    {entry.modules.map((module) => (
+                      <MenuModuleLink key={module.slug} module={module} active={module.slug === activeModuleSlug} indent />
+                    ))}
+                  </div>
+                ),
+              )}
             </div>
           )}
         </div>

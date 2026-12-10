@@ -55,6 +55,22 @@ export interface TreeModule {
 }
 
 /**
+ * A navigation folder: a named heading that holds several modules ("Media Center").
+ *
+ * Navigation only — the modules inside keep their own slugs, routes, access grants
+ * and icons. `moduleSlugs` holds only the members this reader can reach, in the
+ * module order; a folder with none is never in the tree.
+ */
+export interface TreeFolder {
+  id: string;
+  label: string;
+  hint?: string;
+  /** The icon slot the folder wears (registered in `src/lib/icons/slots.ts`). */
+  iconSlot: string;
+  moduleSlugs: string[];
+}
+
+/**
  * The whole tree: Home, then every module the reader can reach.
  *
  * Home is modelled as its own field rather than as a module with one section,
@@ -63,5 +79,11 @@ export interface TreeModule {
  */
 export interface NavigationTree {
   home: TreeSection;
+  /** Every module, flat — folders never hide a module from this list. */
   modules: TreeModule[];
+  /**
+   * The folders grouping some of `modules` for drawing (see `arrangeModules`).
+   * Optional so a tree built for searching or testing needs no folders.
+   */
+  folders?: TreeFolder[];
 }

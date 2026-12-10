@@ -133,8 +133,8 @@ export const VIDEO_LIBRARY_SECTION_INFO: Record<VideoLibrarySection, { label: st
     description: "The words your titles and descriptions use, ranked — pick one to see its videos.",
   },
   metadata: {
-    label: "Categories & Tags",
-    description: "The two lists a video is filed under, and their icons.",
+    label: "Meta Data",
+    description: "Categories, tags and actors a video is filed under, their icons, and the prefill combos.",
   },
   templates: {
     label: "Prefill Templates",

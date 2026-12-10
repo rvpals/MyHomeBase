@@ -54,6 +54,7 @@ import { HomeWidgetGrid, type HomeWidgetItem } from "./home-widget-grid";
 import { MyShortcutsWidget } from "./my-shortcuts-widget";
 import { PhotoAlbumsWidget } from "./photo-albums-widget";
 import { getNavTreeData } from "./nav-tree-data";
+import { buildFolders, MODULE_FOLDERS } from "@/lib/navigation";
 import { classroomSectionHref } from "./modules/[slug]/classroom-sections";
 import { StockDailyGlance } from "./modules/[slug]/stock-daily-glance";
 import { STOCK_SECTION_INFO, stockSectionHref } from "./modules/[slug]/stock-sections";
@@ -530,6 +531,12 @@ export default async function Home({
                           hasImage: appModule.hasCarouselImage,
                           imageVersion: appModule.updatedAt,
                         }))}
+                        // Media Center: one card for its modules, cut to what this
+                        // reader can reach — the same folders the navigation draws.
+                        folders={buildFolders(
+                          MODULE_FOLDERS,
+                          modules.map((appModule) => appModule.slug),
+                        )}
                       />
                     ),
                   },

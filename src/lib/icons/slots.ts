@@ -1644,9 +1644,9 @@ export const ICON_SLOTS: IconSlot[] = [
   },
   {
     id: "video_library_section_metadata",
-    label: "Categories & Tags",
+    label: "Meta Data",
     group: "Video Library sections",
-    where: "Video Library → section panel → Categories & Tags (manage the two lists and their icons).",
+    where: "Video Library → section panel → Meta Data (categories, tags, actors and their icons).",
     defaultConcept: "list",
     wired: true,
     namespace: "tree",
@@ -2939,6 +2939,18 @@ export const ICON_SLOTS: IconSlot[] = [
     // missing. (`home` IS a MODULE icon name, which is the collision that makes this
     // easy to get wrong; the two namespaces are checked separately.)
     defaultConcept: "grid",
+    wired: true,
+    namespace: "tree",
+  },
+  {
+    // The Media Center navigation folder (2026-12-09) — `MODULE_FOLDERS` in
+    // src/lib/navigation/folders.ts names this id. A place, so a slot.
+    id: "nav_folder_media_center",
+    label: "Media Center",
+    group: "Shared chrome",
+    where:
+      "The Media Center folder: its side-tree heading, its top tab, its label in the phone module list, and its Home carousel card.",
+    defaultConcept: "album",
     wired: true,
     namespace: "tree",
   },

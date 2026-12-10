@@ -5,6 +5,12 @@
 // whole, and a row per module would mean a migration's worth of cleanup every time
 // a module is deleted. Same shape as the floating layer's enabled list.
 
+//
+// Folders (2026-12-09) share the set as `folder:<id>` keys, so no second preference.
+
+import { folderExpandKey, folderOfModule } from "./folders";
+import type { TreeFolder } from "./types";
+
 /** The preference value is a slug list; this is the separator. */
 const SEPARATOR = ",";
 
@@ -72,10 +78,14 @@ export function toggleExpandedModule(expanded: Set<string>, slug: string): Set<s
 export function resolveInitialExpanded(
   stored: Set<string>,
   activeModuleSlug: string | undefined,
+  /** The tree's folders: the one holding the active module opens too. */
+  folders?: readonly TreeFolder[],
 ): Set<string> {
   if (!activeModuleSlug) return new Set(stored);
   const next = new Set(stored);
   next.add(activeModuleSlug);
+  const folder = folderOfModule(folders, activeModuleSlug);
+  if (folder) next.add(folderExpandKey(folder.id));
   return next;
 }
 
@@ -102,6 +112,10 @@ export function expandAllModules(slugs: Iterable<string>): Set<string> {
  * as a button that doesn't stick. Collapsing to empty here and re-expanding there
  * are the same state; this way the screen agrees with the store.
  */
-export function collapseAllModules(activeModuleSlug: string | undefined): Set<string> {
-  return activeModuleSlug ? new Set([activeModuleSlug]) : new Set();
+export function collapseAllModules(
+  activeModuleSlug: string | undefined,
+  folders?: readonly TreeFolder[],
+): Set<string> {
+  // The active module's folder survives for the same reason the module does.
+  return resolveInitialExpanded(new Set(), activeModuleSlug, folders);
 }

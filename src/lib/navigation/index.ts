@@ -12,6 +12,15 @@ export {
   toggleExpandedModule,
 } from "./collapse";
 export { filterTree, groupHitsByModule, type FilterHit } from "./filter";
+export {
+  arrangeModules,
+  buildFolders,
+  folderExpandKey,
+  folderOfModule,
+  MODULE_FOLDERS,
+  type ArrangedEntry,
+  type ModuleFolderDefinition,
+} from "./folders";
 export { splitTabs, type TabCandidate, type TabSplit } from "./tab-overflow";
 export type { SectionSource } from "./ports";
 export {
@@ -22,4 +31,4 @@ export {
   HOME_SECTION,
   type NavigationModuleInput,
 } from "./tree";
-export type { NavigationTree, TreeModule, TreeSection } from "./types";
+export type { NavigationTree, TreeFolder, TreeModule, TreeSection } from "./types";

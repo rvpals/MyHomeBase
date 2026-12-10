@@ -2925,6 +2925,11 @@ module centred and full size, its neighbours scaled down and dimmed either side,
 title above the graphic and the description below it and the centred graphic as the launch
 target. Which one renders is `useIsCompact()`, not a prop — callers don't choose.
 
+**Folders** (`folders?: TreeFolder[]`, Media Center): a folder draws as **one** tile in the
+place of its first member. The tile is not a link — a folder has no page — and its modules
+show as icon-and-name buttons beneath it (desktop: under the caption; coverflow: in place of
+the description). Pass `buildFolders(MODULE_FOLDERS, <accessible slugs>)`.
+
 - **Source:** [src/components/module-carousel.tsx](src/components/module-carousel.tsx)
 - **Import:** `import { ModuleCarousel, type CarouselModule } from "@/components/module-carousel";`
 - **Client component:** yes (selection state, keyboard and touch handling, `useIconSet()`)
@@ -3160,6 +3165,11 @@ leaf, then every accessible module as a collapsible heading with its sections un
 Replaces `ModuleRail` *and* `SectionPanel`'s desktop column — it answers both "which
 module" and "which section" at once.
 
+**Folders** come in on `tree.folders` (Media Center): a folder is a slab like a module's
+whose children are module slabs. Its heading only opens and closes; its state is stored in
+the same expanded set as `folder:<id>`, and it opens with the active module. While
+filtering, a folder holding a match is drawn open.
+
 Renders on the `full` layout only. `TwoTierShell` guards that; compact keeps the
 two-tier bottom bar, which is a genuinely different shape rather than a restyle of this
 one — see design.md, *Navigation: the tree (desktop) and the two-tier bar (compact)*.
@@ -3213,6 +3223,11 @@ Renders on the `full` layout only, and only when that preference is `horizontal`
 `TwoTierShell` guards both. Compact never draws it: the bottom bar already owns the
 module list there, and a second switcher at the opposite edge is the split the two-tier
 shell exists to remove.
+
+**Folders** (`folders?: TreeFolder[]`, Media Center): a folder is **one** tab, a button
+that opens a menu of its modules, highlighted while you are in any of them. It counts as a
+single tab when the row decides what fits; in the `More ▾` menu it is a label with its
+modules indented.
 
 - **Source:** [src/components/nav-tabs.tsx](src/components/nav-tabs.tsx)
 - **Import:** `import { NavTabs } from "@/components/nav-tabs";`
@@ -3387,6 +3402,9 @@ the only signal a click landed, so neither switches off.
 Tier 2: the current module's sections. **Two shapes, picked by layout** — a fixed 240px
 column on `full`, and on compact a bottom bar that carries tier 1 as well, in whichever of
 two arrangements the reader has chosen.
+
+`moduleFolders?: TreeFolder[]` (Media Center): in compact's module list a folder is an
+uppercase label with its modules indented under it — a label, not a third drill-in level.
 
 - **Source:** [src/components/section-panel.tsx](src/components/section-panel.tsx)
 - **Import:** `import { SectionPanel, type SectionNode } from "@/components/section-panel";`

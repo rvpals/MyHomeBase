@@ -285,6 +285,7 @@ export function TwoTierShell({
         <div className="shell-topnav">
           <NavTabs
             modules={tree.modules}
+            folders={tree.folders}
             home={tree.home}
             activeHref={pathname}
             // `stripModule`, not `module.slug`: it already resolves Administration
@@ -347,6 +348,7 @@ export function TwoTierShell({
         // Tier 1, for compact's bottom bar to switch between. Passed at every
         // layout; the desktop panel ignores it, because there the rail is tier 1.
         moduleLinks={links}
+        moduleFolders={tree?.folders}
         navStyle={navStyle}
         // The same picture the tree draws. Compact is where this lands in
         // practice -- on desktop a shell with a `tree` renders `NavTree` instead

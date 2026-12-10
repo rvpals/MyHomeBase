@@ -24,18 +24,22 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type ReactNode,
   type UIEvent,
 } from "react";
 import {
+  arrangeModules,
   collapseAllModules,
   expandAllModules,
   filterTree,
+  folderExpandKey,
   findActiveModule,
   findActiveSection,
   groupHitsByModule,
   resolveInitialExpanded,
   toggleExpandedModule,
   type NavigationTree,
+  type TreeFolder,
   type TreeModule,
   type TreeSection,
 } from "@/lib/navigation";
@@ -438,6 +442,52 @@ function ModuleGroup({
   );
 }
 
+/**
+ * A navigation folder (Media Center): a slab like a module's, whose children are
+ * module slabs rather than sections. The heading only opens and closes — a folder
+ * has no page of its own. Its open state lives in the same expanded set as
+ * `folder:<id>` (see `folderExpandKey`).
+ */
+function FolderGroup({
+  folder,
+  expanded,
+  containsActive,
+  onToggle,
+  children,
+}: {
+  folder: TreeFolder;
+  expanded: boolean;
+  containsActive: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  const slot = getIconSlot(folder.iconSlot);
+  return (
+    <li className="chrome-slab card-embossed card-raised-hover overflow-hidden rounded-lg border-line bg-paper-raised">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={expanded}
+        title={folder.hint ?? folder.label}
+        // Faced like a module heading: at this level it is one.
+        className={`flex w-full items-center gap-2 px-2.5 py-2 text-left font-display text-base tracking-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brass ${
+          expanded ? "nav-divider border-line" : ""
+        } ${containsActive ? "font-semibold text-brass-dark" : "text-ink hover:bg-line/40"}`}
+      >
+        {slot ? (
+          <SlotIcon slot={slot} className="h-[1.125rem] w-[1.125rem] shrink-0" />
+        ) : (
+          <TreeIcon name="album" className="h-[1.125rem] w-[1.125rem] shrink-0" />
+        )}
+        <span className="flex-1 truncate">{folder.label}</span>
+      </button>
+      {/* The members are slabs again, one step in: the same `gap-2` the top level
+          uses, so each reads as its own object inside the folder. */}
+      {expanded && <ul className="flex flex-col gap-2 p-2">{children}</ul>}
+    </li>
+  );
+}
+
 export function NavTree({
   tree,
   activeHref,
@@ -456,7 +506,7 @@ export function NavTree({
   // current section is hidden inside a collapsed heading has nothing highlighted
   // and reads as though navigation has lost track of where you are.
   const [expanded, setExpanded] = useState(() =>
-    resolveInitialExpanded(new Set(expandedModules), activeModule?.slug),
+    resolveInitialExpanded(new Set(expandedModules), activeModule?.slug, tree.folders),
   );
   const [query, setQuery] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
@@ -512,7 +562,11 @@ export function NavTree({
   const [syncedSlug, setSyncedSlug] = useState<string | undefined>(undefined);
   if (activeSlug !== undefined && syncedSlug !== activeSlug) {
     setSyncedSlug(activeSlug);
-    setExpanded((current) => (current.has(activeSlug) ? current : new Set(current).add(activeSlug)));
+    // The module, and the folder holding it (if any), open on arrival.
+    setExpanded((current) => {
+      const wanted = resolveInitialExpanded(new Set(), activeSlug, tree.folders);
+      return [...wanted].every((key) => current.has(key)) ? current : new Set([...current, ...wanted]);
+    });
   }
 
   // Administration is appended rather than living in `tree.modules`: it has no
@@ -562,13 +616,16 @@ export function NavTree({
   // `allModules`, not `tree.modules`: the admin group is a heading like any other
   // and "all" has to mean what is actually on screen.
   function handleExpandAll() {
-    const next = expandAllModules(allModules.map((module) => module.slug));
+    const next = expandAllModules([
+      ...allModules.map((module) => module.slug),
+      ...(tree.folders ?? []).map((folder) => folderExpandKey(folder.id)),
+    ]);
     setExpanded(next);
     onExpandedChange?.([...next]);
   }
 
   function handleCollapseAll() {
-    const next = collapseAllModules(activeModule?.slug);
+    const next = collapseAllModules(activeModule?.slug, tree.folders);
     setExpanded(next);
     onExpandedChange?.([...next]);
   }
@@ -577,12 +634,31 @@ export function NavTree({
   // While filtering every shown module is open regardless of `expanded` — a match
   // hidden behind a collapsed heading is a filter that looks broken.
   const rows = filtering
-    ? grouped.map(({ module, sections }) => ({ module, sections, open: true }))
+    ? grouped.map(({ module, sections }) => ({ slug: module.slug, module, sections, open: true }))
     : allModules.map((module) => ({
+        slug: module.slug,
         module,
         sections: module.sections,
         open: expanded.has(module.slug),
       }));
+  // Grouped into folders (Media Center). While filtering a folder holding a match is
+  // open, for the same reason its modules are; a folder with no match is not drawn.
+  const entries = arrangeModules(rows, tree.folders);
+
+  function renderModuleRow({ module, sections, open }: (typeof rows)[number]) {
+    return (
+      <ModuleGroup
+        key={module.slug}
+        module={module}
+        sections={sections}
+        activeHref={activeHref}
+        expanded={open}
+        containsActive={module.slug === activeSection?.module.slug}
+        onToggle={() => handleToggle(module.slug)}
+        matches={filtering ? matches : undefined}
+      />
+    );
+  }
 
   // Home's href carries a query string (`/?home=1` — see `HOME_SECTION`), but
   // `activeHref` is a `usePathname()` value and never has one. Comparing the two
@@ -748,18 +824,21 @@ export function NavTree({
             cast shadow, and slabs stacked flush read as one box with lines across
             it. The gap is what makes them separate objects. */}
         <ul className="flex flex-col gap-2">
-          {rows.map(({ module, sections, open }) => (
-            <ModuleGroup
-              key={module.slug}
-              module={module}
-              sections={sections}
-              activeHref={activeHref}
-              expanded={open}
-              containsActive={module.slug === activeSection?.module.slug}
-              onToggle={() => handleToggle(module.slug)}
-              matches={filtering ? matches : undefined}
-            />
-          ))}
+          {entries.map((entry) => {
+            if (entry.kind === "module") return renderModuleRow(entry.module);
+            const key = folderExpandKey(entry.folder.id);
+            return (
+              <FolderGroup
+                key={key}
+                folder={entry.folder}
+                expanded={filtering || expanded.has(key)}
+                containsActive={entry.folder.moduleSlugs.includes(activeSection?.module.slug ?? "")}
+                onToggle={() => handleToggle(key)}
+              >
+                {entry.modules.map(renderModuleRow)}
+              </FolderGroup>
+            );
+          })}
         </ul>
 
         {filtering && grouped.length === 0 && (

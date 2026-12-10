@@ -869,6 +869,14 @@ on one screen is the thing `TreeNav` was deleted for.
 - **Collapse state persists per reader**, in `sys_user_preferences` under
   `nav_expanded_modules` — no migration, it is a key/value table. Collapsing a module
   you are not in survives a reload.
+- **Folders are the one level above modules, and a closed list.** `MODULE_FOLDERS` in
+  `src/lib/navigation/folders.ts` declares them (today only **Media Center**: Music Library,
+  Picture Gallery, Video Library). A folder is a slab whose children are module slabs; it
+  sits where its first member would, opens with the active module, and has no page of its
+  own, so its heading only toggles. `tree.modules` stays flat — the filter, breadcrumb and
+  active-module lookup never see folders. The same folder is one tab (with a menu) in the
+  top tabs, a label over indented rows in the phone module list, and one card on Home.
+  Don't add a folder for two modules, and never nest a folder in a folder.
 - **Administration is a heading like any other**, appended for admins. It has no
   `sys_modules` row, so `ADMIN_TREE_MODULE` declares it — derived from `adminNav`, never
   re-typed.

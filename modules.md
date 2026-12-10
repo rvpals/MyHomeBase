@@ -3849,6 +3849,12 @@ silently orphan an override.
 and permanent. See `coding-guide.md` → *Propose the labels — don't invent them
 silently* for the table to present.
 
+**Joining a navigation folder.** To put a module under an existing folder (Media
+Center), add its slug to that folder's `moduleSlugs` in `MODULE_FOLDERS`
+(`src/lib/navigation/folders.ts`). Nothing else changes: the tree, the top tabs, the
+phone module list and the Home cards all group from that one list. See design.md →
+*The tree* for when a new folder is warranted.
+
 ### 8. The routes
 
 Both route files dispatch on the slug, and both need editing:

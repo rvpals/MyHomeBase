@@ -25,6 +25,7 @@ import {
   type CSSProperties,
 } from "react";
 import { getIconSlot, sectionSlotId } from "@/lib/icons";
+import { arrangeModules, type TreeFolder } from "@/lib/navigation";
 import { navTextureVars, type ResolvedNavTexture } from "@/lib/nav-texture";
 import type { CompactNavStyle } from "@/lib/user-preferences";
 import { ModuleIcon } from "./module-icons";
@@ -124,6 +125,11 @@ export interface SectionPanelProps {
    * there.
    */
   moduleLinks?: CompactModuleLink[];
+  /**
+   * Navigation folders (Media Center): in compact's module list a folder is a label
+   * with its modules indented under it — a label, not a second drill-in level.
+   */
+  moduleFolders?: TreeFolder[];
   /**
    * Which compact arrangement to draw. Desktop ignores it — both styles render
    * the identical 240px panel, which is why this is called *compact* nav style.
@@ -305,35 +311,54 @@ function CompactSectionList({
  */
 function CompactModuleList({
   links,
+  folders,
   activeSlug,
   onNavigate,
 }: {
   links: CompactModuleLink[];
+  folders?: TreeFolder[];
   activeSlug?: string;
   onNavigate: () => void;
 }) {
+  function renderLink(link: CompactModuleLink, indent: boolean) {
+    const active = link.slug === activeSlug;
+    return (
+      <li key={link.slug}>
+        <NavLinkRow
+          href={link.href}
+          title={link.hint ?? link.name}
+          active={active}
+          onClick={onNavigate}
+          className={`flex w-full items-center gap-2.5 rounded-md px-3 py-2.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass ${
+            indent ? "pl-7" : ""
+          } ${active ? "bg-brass-soft font-medium shell-accent-text" : "text-ink hover:bg-line/60"}`}
+        >
+          <NavRowPending id={link.href} className="h-4 w-4 shrink-0">
+            <ModuleIcon slug={link.slug} name={link.icon} className="h-4 w-4 shrink-0" />
+          </NavRowPending>
+          <span className="truncate">{link.name}</span>
+        </NavLinkRow>
+      </li>
+    );
+  }
+
   return (
     <ul className="p-2">
-      {links.map((link) => {
-        const active = link.slug === activeSlug;
+      {arrangeModules(links, folders).map((entry) => {
+        if (entry.kind === "module") return renderLink(entry.module, false);
+        const slot = getIconSlot(entry.folder.iconSlot);
+        // A folder is a label (not a link — it has no page), its modules indented.
         return (
-          <li key={link.slug}>
-            <NavLinkRow
-              href={link.href}
-              title={link.hint ?? link.name}
-              active={active}
-              onClick={onNavigate}
-              className={`flex w-full items-center gap-2.5 rounded-md px-3 py-2.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass ${
-                active
-                  ? "bg-brass-soft font-medium shell-accent-text"
-                  : "text-ink hover:bg-line/60"
-              }`}
-            >
-              <NavRowPending id={link.href} className="h-4 w-4 shrink-0">
-                <ModuleIcon slug={link.slug} name={link.icon} className="h-4 w-4 shrink-0" />
-              </NavRowPending>
-              <span className="truncate">{link.name}</span>
-            </NavLinkRow>
+          <li key={`folder:${entry.folder.id}`} role="group" aria-label={entry.folder.label}>
+            <span className="flex items-center gap-2 px-3 pb-1 pt-2.5 text-[0.6875rem] font-semibold uppercase tracking-wider text-muted">
+              {slot ? (
+                <SlotIcon slot={slot} className="h-3.5 w-3.5 shrink-0" />
+              ) : (
+                <TreeIcon name="album" className="h-3.5 w-3.5 shrink-0" />
+              )}
+              {entry.folder.label}
+            </span>
+            <ul>{entry.modules.map((link) => renderLink(link, true))}</ul>
           </li>
         );
       })}
@@ -439,6 +464,7 @@ function SectionPanelBody({
   isOpen,
   onOpenChange,
   moduleLinks = [],
+  moduleFolders,
   navStyle = "drill-in",
   texture,
   className = "",
@@ -606,6 +632,7 @@ function SectionPanelBody({
                 <div className="min-h-0 flex-1 overflow-y-auto">
                   <CompactModuleList
                     links={moduleLinks}
+                    folders={moduleFolders}
                     activeSlug={activeModule?.slug}
                     onNavigate={() => setSheetOpen(false)}
                   />
@@ -769,6 +796,7 @@ function SectionPanelBody({
                 {showingModules ? (
                   <CompactModuleList
                     links={moduleLinks}
+                    folders={moduleFolders}
                     activeSlug={activeModule?.slug}
                     onNavigate={() => setSheetOpen(false)}
                   />

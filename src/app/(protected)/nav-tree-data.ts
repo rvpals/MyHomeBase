@@ -11,7 +11,7 @@
 import { ADMIN_TREE_MODULE } from "./admin-tree-module";
 import { adminMenuItemId, createMenuItemSource, moduleMenuItemId } from "./menu-item-source";
 import { moduleSectionSource } from "./module-sections";
-import { buildNavigationTree, type NavigationTree, type TreeModule, type TreeSection } from "@/lib/navigation";
+import { buildNavigationTree, MODULE_FOLDERS, type NavigationTree, type TreeModule, type TreeSection } from "@/lib/navigation";
 import { overriddenTitles } from "@/lib/menu-items";
 import { getUserPreferences } from "@/lib/user-preferences";
 import { getAccessibleModules } from "@/lib/user";
@@ -104,6 +104,8 @@ export function getNavTreeData(currentUser: User): NavTreeData {
             moduleMenuItemId(moduleSlug, sectionId),
           ),
       },
+      // Navigation folders (Media Center), cut down to the modules this reader reaches.
+      MODULE_FOLDERS,
     ),
     expandedModules: getUserPreferences(deps.userPreferencesRepo, currentUser.id).expandedModules,
     adminTreeModule: {

@@ -16,6 +16,10 @@ The shell, the chrome and the services every module sits on.
 - **One 260px tree on the desktop** (`NavTree`) carrying Home, every module and every
   section, above a filter box that searches across all modules at once. Groups expand
   and collapse, with expand-all / collapse-all, and the whole tree can fold to a strip.
+- **Media Center** groups Music Library, Picture Gallery and Video Library under one
+  heading: a folder holding the three modules in the tree, one tab with a menu in the top
+  tabs, a label over the three in the phone's module list, and one Home card showing the
+  three as buttons. Navigation only — each module keeps its own pages and access.
 - **Or top tabs on the desktop** (`NavTabs` and `SectionStrip`), chosen per reader under
   Account → Desktop navigation. Modules become a tab row that fits as many as the window
   allows and folds the rest into **More ▾** — the module you are in is always on the row.
@@ -651,7 +655,7 @@ filing one **moves** it into the **library folder**.
   and tag, and plays it (VR opens in the headset where the browser offers it). A **View**
   switch (remembered per device) shows the same videos as a **List** — a Thumbnail column,
   then a Title cell led by the video ID pill, with the description wrapped to at most three
-  lines and the row actions floating just right of the ID pill on hover — or as **Cards** — the
+  lines and the row actions floating at the cell's upper right on hover — or as **Cards** — the
   thumbnail with its length, VR and favourite marks, then title, video ID, description,
   categories and tags, and Play; the row actions sit on each card — or as **CoverFlow**:
   the thumbnails as 3D covers on a mirror floor, the centred one facing you with its
@@ -671,7 +675,7 @@ filing one **moves** it into the **library folder**.
   way. Deleting an album never deletes a video; a binned video drops out of its albums and
   favourites and returns on restore.
 - The nav is grouped: **Watch** (Home, Favorites, Albums, Bookmarks, Tree, Keywords), **File**
-  (Intake, Templates), **Manage** (Categories & Tags, Review, Recycled, Configuration).
+  (Intake, Templates), **Manage** (Meta Data, Review, Recycled, Configuration).
 - **Video Tree** browses by category, narrows by tag, and shows the picked video below the
   list with its pictures and a Play button.
 - **Keywords** ranks the words titles and descriptions use; pick one to list its videos,
@@ -683,7 +687,7 @@ filing one **moves** it into the **library folder**.
   spans every group, matching names, groups, categories and tags). A combo **replaces**
   both lists rather than filling blanks, so it also fixes a video tagged wrongly; it applies
   at once, without asking. The combos and their optional **groups** (each
-  with an uploadable icon) are managed on Categories & Tags' second tab, *Prefill Tags &
+  with an uploadable icon) are managed on Meta Data's second tab, *Prefill Tags &
   Category Combo*; deleting a group moves its combos to Ungrouped, and deleting a category
   or tag also removes it from every combo. A `video-library-combos` CLI drives the same.
 - **Video Review** lists possible duplicates (same file size and length) and entries
