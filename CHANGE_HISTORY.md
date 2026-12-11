@@ -1,5 +1,16 @@
 # Change History
 
+## 2026-12-10 (night) — Phone: dialogs sit between the top and bottom bars
+
+No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.
+
+**Platform — compact layout**
+
+- On a phone, a dialog no longer slides under the top bar (breadcrumb, bell, avatar) or
+  the bottom section bar. The bars stay on top and the dialog now opens in the space
+  between them, so a ticker's title, price and change row are readable again.
+- A tall dialog is capped to that space and scrolls inside it. Desktop is unchanged.
+
 ## 2026-12-10 (evening) — Video Library intake: Pick files on the NAS
 
 No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.

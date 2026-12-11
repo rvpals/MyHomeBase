@@ -403,7 +403,9 @@ export function Modal({
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex justify-center ${
+      // `modal-layer` is the hook globals.css uses on compact to start the
+      // overlay below the shell's top bar and end it above the bottom bar.
+      className={`modal-layer fixed inset-0 z-50 flex justify-center ${
         // A sheet sits on the bottom edge; everything else is centred.
         isSheet ? "items-end" : "items-center"
       } ${

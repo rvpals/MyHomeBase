@@ -271,6 +271,28 @@ html[data-sectiontrigger="bar"] {
   --section-trigger-height: 3.5rem;
 }
 
+/* Compact: a Modal sits BETWEEN the two bars, not under them.
+   Every module shell wraps its content in a `[data-app-texture]` element, which
+   is `z-index: 0` and therefore a stacking context. A Modal opened from inside
+   it is trapped there, so its `z-50` loses to the sticky `AppHeader` (z-20) and
+   the bottom section bar (z-30) outside it -- both drew over the dialog's title
+   and price row. The bars are meant to stay on top, so the overlay is resized
+   to the space between them instead: top clears the header's `h-12` plus its
+   compact `mt-3` (3.75rem), bottom clears the section bar, music player and a
+   bottom toolbar. The panel is capped to that box so a tall window scrolls
+   inside it rather than running under either bar. */
+html[data-sectiontrigger="bar"] .modal-layer {
+  top: calc(env(safe-area-inset-top) + var(--toolbar-top-height, 0px) + 3.75rem);
+  bottom: calc(
+    var(--section-trigger-height) + var(--music-player-height, 0px) +
+      var(--toolbar-bottom-height, 0px) + env(safe-area-inset-bottom)
+  );
+}
+
+html[data-sectiontrigger="bar"] .modal-layer > [role="dialog"] {
+  max-height: 100%;
+}
+
 html[data-sectiontrigger] .app-main {
   padding-bottom: calc(
     var(--section-trigger-height) + var(--music-player-height, 0px) +

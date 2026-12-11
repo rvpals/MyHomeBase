@@ -1612,6 +1612,13 @@ mean the same thing on every screen in the app.
    "Installed as a PWA".
 4. **Stay under `z-40`.** The shell's surfaces sit at `z-30`–`z-40`; `Modal` owns `z-50` so
    its overlay still covers them. A new element above `z-40` will cover a dialog.
+   **Compact is the exception:** a Modal opened inside a module shell is trapped in the
+   `[data-app-texture]` stacking context (`z-index: 0`), so the top `AppHeader` and the
+   bottom section bar would draw over it. Instead of fighting that, `.modal-layer` in
+   globals.css sizes the overlay to the space *between* the two bars whenever
+   `html[data-sectiontrigger="bar"]` is set — the bars stay on top, the dialog sits under
+   the header and above the bottom bar. A change to either bar's height must update that
+   rule.
 5. **Theme tokens only** — `bg-paper-raised`, `border-line`, `text-brass-dark`. Check it
    against a light theme (Daybreak) before calling it done: `paperRaised` is *lighter* than
    `paper` there, the inverse of the dark themes, and a rail-plus-panel design loses the
