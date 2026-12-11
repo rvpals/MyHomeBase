@@ -1613,6 +1613,26 @@ export const ICON_SLOTS: IconSlot[] = [
     namespace: "tree",
   },
   {
+    id: "video_library_section_entries",
+    label: "Library Entries",
+    group: "Video Library sections",
+    where: "Video Library → section panel → Library Entries (every video through a saved or passed-in filter).",
+    // Not `list` (Meta Data's) or `grid` (Home's).
+    defaultConcept: "newspaper",
+    wired: true,
+    namespace: "tree",
+  },
+  {
+    id: "video_library_card_entry_filters",
+    label: "Filters card",
+    group: "Video Library cards",
+    where: "Video Library → Library Entries → the Filtering card header, above the list.",
+    // The same mark Journal's Filtering card wears.
+    defaultConcept: "sliders",
+    wired: true,
+    namespace: "tree",
+  },
+  {
     id: "video_library_section_intake",
     label: "Intake",
     group: "Video Library sections",

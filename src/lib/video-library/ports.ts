@@ -4,6 +4,7 @@
 import type { DecodedImage } from "@/lib/shared/image-upload";
 import type { TaxonomyComboRepository } from "@/lib/taxonomy-combo-store/ports";
 import type { VideoPrefillTemplate, VideoPrefillTemplateWriteData } from "./prefill";
+import type { SavedVideoFilter, SavedVideoFilterWriteData } from "./saved-filters";
 import type { VideoFilterInput, VideoLanguage } from "./schema";
 import type {
   IntakeFile,
@@ -117,6 +118,13 @@ export interface VideoLibraryRepository extends TaxonomyComboRepository {
   upsertTag(name: string, description: string): VideoTaxonomyItem;
   deleteCategory(name: string): void;
   deleteTag(name: string): void;
+  /**
+   * Merges tags, in one transaction: creates `to` when it is new, swaps every name in
+   * `from` for it on every live and recycled video (a video carrying several keeps one),
+   * swaps them in every combo, then deletes the `from` tags. A `from` name matching
+   * `to` (ignoring case) is kept. Returns how many live videos were retagged.
+   */
+  mergeTags(from: string[], to: string): number;
   getCategoryIcon(name: string): DecodedImage | undefined;
   getTagIcon(name: string): DecodedImage | undefined;
   setCategoryIcon(name: string, image: DecodedImage | null): void;
@@ -204,6 +212,16 @@ export interface VideoLibraryRepository extends TaxonomyComboRepository {
   savePrefillTemplate(input: VideoPrefillTemplateWriteData): VideoPrefillTemplate;
   deletePrefillTemplate(id: number): void;
   setPrefillTemplateEnabled(id: number, isEnabled: boolean): VideoPrefillTemplate;
+
+  // --- Library Entries' saved filters (migration 0207).
+  /** By category, then name, case-insensitively. */
+  listSavedFilters(): SavedVideoFilter[];
+  getSavedFilterById(id: number): SavedVideoFilter | undefined;
+  /** NOCASE, matching the unique index: what the name-clash check reads. */
+  getSavedFilterByName(name: string): SavedVideoFilter | undefined;
+  /** Inserts (no id) or replaces (id) one filter. */
+  saveSavedFilter(input: SavedVideoFilterWriteData): SavedVideoFilter;
+  deleteSavedFilter(id: number): void;
 
   // --- Taxonomy combos and their groups (migration 0198) come from
   // `TaxonomyComboRepository` above. `deleteCategory` and `deleteTag` also strip the

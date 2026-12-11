@@ -14,6 +14,7 @@ import type Database from "better-sqlite3";
 import type { DecodedImage } from "@/lib/shared/image-upload";
 import {
   parseStoredComboNames,
+  withComboNamesReplaced,
   withoutComboName,
   type TaxonomyCombo,
   type TaxonomyComboGroup,
@@ -240,6 +241,25 @@ export class SqliteTaxonomyComboStore implements TaxonomyComboRepository {
       const before = parseStoredComboNames(row.names);
       const after = withoutComboName(before, name);
       if (after.length !== before.length) update.run(JSON.stringify(after), row.id);
+    }
+  }
+
+  /**
+   * Swaps merged categories or tags for their replacement in every combo naming any of
+   * them. Like `stripName`, **not a transaction of its own** — the merge's transaction
+   * covers it.
+   */
+  replaceNames(field: ComboNameField, removed: readonly string[], replacement: string): void {
+    const column = NAME_COLUMNS[field];
+    const rows = this.db.prepare(`SELECT id, ${column} AS names FROM ${this.combosTable}`).all() as {
+      id: number;
+      names: string;
+    }[];
+    const update = this.db.prepare(`UPDATE ${this.combosTable} SET ${column} = ? WHERE id = ?`);
+    for (const row of rows) {
+      const before = parseStoredComboNames(row.names);
+      const after = withComboNamesReplaced(before, removed, replacement);
+      if (JSON.stringify(after) !== JSON.stringify(before)) update.run(JSON.stringify(after), row.id);
     }
   }
 }

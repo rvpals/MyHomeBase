@@ -55,6 +55,8 @@ export {
   videoFolderSchema,
   videoImageUploadSchema,
   videoTaxonomySchema,
+  mergeVideoTagsSchema,
+  type MergeVideoTagsInput,
   type AddVideoPartsInput,
   type AlbumVideosInput,
   type DeleteVideoInput,
@@ -262,6 +264,7 @@ export {
   clearVideoThumbnail,
   deleteCategory,
   deleteTag,
+  mergeTags,
   deleteVideo,
   fileVideoFromIntake,
   getCategoryIcon,
@@ -331,5 +334,57 @@ export type {
   VideoBookmarkEntry,
   VideoBookmarkGroup,
 } from "./types";
+
+// Library Entries (migration 0207): the filter, its query text and the saved filters.
+// The filter and query files are pure leaves, so client components import them directly.
+export {
+  VIDEO_FILTER_FIELDS,
+  VIDEO_FILTER_FIELD_LABELS,
+  VIDEO_FILTER_OPERATORS,
+  VIDEO_FILTER_OPERATORS_BY_FIELD,
+  describeVideoCondition,
+  describeVideoFilter,
+  emptyVideoFilter,
+  filterVideos,
+  isVideoFilterEmpty,
+  matchesVideoFilter,
+  parseStoredVideoFilter,
+  videoEntryFilterSchema,
+  videoFilterFieldKind,
+  videoFilterConditionFromInputs,
+  videoFilterInputsFromCondition,
+  videoFilterOperatorArity,
+  videoFilterOperatorForField,
+  videoFilterOperatorLabel,
+  type VideoEntryFilter,
+  type VideoEntryFilterInput,
+  type VideoFilterCondition,
+  type VideoFilterField,
+  type VideoFilterFieldKind,
+  type VideoFilterGroup,
+  type VideoFilterJoin,
+  type VideoFilterOperator,
+} from "./entry-filter";
+export {
+  VideoFilterQueryError,
+  formatVideoFilterQuery,
+  parseVideoFilterQuery,
+  tryParseVideoFilterQuery,
+  videoFilterQueryForName,
+} from "./entry-filter-query";
+export {
+  SAVED_VIDEO_FILTER_NAME_MAX,
+  deleteSavedVideoFilter,
+  findVideosByFilter,
+  getSavedVideoFilter,
+  listSavedVideoFilters,
+  resolveVideoEntriesFilter,
+  saveSavedVideoFilter,
+  saveVideoFilterSchema,
+  type ResolvedVideoEntriesFilter,
+  type SaveVideoFilterInput,
+  type SavedVideoFilter,
+  type SavedVideoFilterWriteData,
+} from "./saved-filters";
 
 export { SqliteVideoLibraryRepository } from "./repository";

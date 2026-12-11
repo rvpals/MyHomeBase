@@ -92,6 +92,17 @@ describe.each(["doc", "vid"] as const)("SqliteTaxonomyComboStore (%s)", (prefix)
     expect(store.getComboById(tax.id)).toMatchObject({ categories: ["Money"], tags: ["2026"] });
   });
 
+  it("replaces merged names with one replacement in every combo naming them", () => {
+    const { store } = storeFor(prefix);
+    const surf = store.saveCombo({ name: "Surf", description: "", categories: [], tags: ["Funny", "Sea", "lol"] });
+    const tax = store.saveCombo({ name: "Tax", description: "", categories: [], tags: ["2026"] });
+
+    store.replaceNames("tags", ["funny", "LOL"], "Comedy");
+
+    expect(store.getComboById(surf.id)?.tags).toEqual(["Comedy", "Sea"]);
+    expect(store.getComboById(tax.id)?.tags).toEqual(["2026"]);
+  });
+
   it("strips inside a caller's transaction, rolling back with it", () => {
     const { db, store } = storeFor(prefix);
     const surf = store.saveCombo({ name: "Surf", description: "", categories: [], tags: ["Beach"] });

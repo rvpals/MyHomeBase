@@ -7,6 +7,8 @@
 import { slotNamespaceFor } from "@/components/nav-slot-namespaces";
 import type { TreeIconConcept } from "@/lib/icons/tree-icon-names";
 import type { TaxonomyComboGroupRef } from "@/lib/shared/taxonomy-combos";
+// A pure leaf, not the barrel: this file is read by client components too.
+import { videoFilterQueryForName } from "@/lib/video-library/entry-filter-query";
 
 /**
  * The icon-slot namespace (`video_library`), derived once here and passed to
@@ -16,10 +18,11 @@ import type { TaxonomyComboGroupRef } from "@/lib/shared/taxonomy-combos";
 export const VIDEO_LIBRARY_ICON_NAMESPACE = slotNamespaceFor("video-library");
 
 /**
- * Eleven sections in three groups (Min, 2026-12-05 — past the ~6 rows where
- * `modules.md` says nesting earns its keep, once Favorites and Albums arrived):
+ * Thirteen sections in three groups (Min, 2026-12-05 — past the ~6 rows where
+ * `modules.md` says nesting earns its keep, once Favorites and Albums arrived; Library
+ * Entries joined Watch on 2026-12-10):
  *
- *   Watch  — main, favorites, albums, bookmarks, tree, keywords   (the ways of finding a video)
+ *   Watch  — main, entries, favorites, albums, bookmarks, tree, keywords   (the ways of finding a video)
  *   File   — intake, templates                          (getting videos in)
  *   Manage — metadata, review, recycled, configuration  (looking after the library)
  *
@@ -29,6 +32,7 @@ export const VIDEO_LIBRARY_ICON_NAMESPACE = slotNamespaceFor("video-library");
  */
 export const VIDEO_LIBRARY_SECTIONS = [
   "main",
+  "entries",
   "favorites",
   "albums",
   "bookmarks",
@@ -59,7 +63,7 @@ export const VIDEO_LIBRARY_GROUPS = [
     label: "Watch",
     hint: "Find a video and play it.",
     icon: "player",
-    sections: ["main", "favorites", "albums", "bookmarks", "tree", "keywords"],
+    sections: ["main", "entries", "favorites", "albums", "bookmarks", "tree", "keywords"],
   },
   {
     id: "file-group",
@@ -107,6 +111,10 @@ export const VIDEO_LIBRARY_SECTION_INFO: Record<VideoLibrarySection, { label: st
   main: {
     label: "Home screen",
     description: "Every video — filter, play, and open one to edit it.",
+  },
+  entries: {
+    label: "Library Entries",
+    description: "Every video through a filter you build and save — or one another screen hands over.",
   },
   favorites: {
     label: "Favorites",
@@ -161,6 +169,8 @@ export const VIDEO_LIBRARY_SECTION_INFO: Record<VideoLibrarySection, { label: st
  */
 export const VIDEO_LIBRARY_SECTION_ICONS: Record<VideoLibrarySection, TreeIconConcept> = {
   main: "grid",
+  // Not `list` (Meta Data's) or `grid` (Home's): a newspaper reads as "the entries".
+  entries: "newspaper",
   // The same two marks Picture Gallery's Favorites and Albums rows draw.
   favorites: "heart-filled",
   albums: "album",
@@ -204,6 +214,26 @@ export function videoLibraryNewFolderHref(folder: string): string {
 export function videoLibraryNewPickHref(pickFolder: string, fileNames: readonly string[]): string {
   const files = fileNames.map((name) => `&file=${encodeURIComponent(name)}`).join("");
   return `${BASE_PATH}/new?pick=${encodeURIComponent(pickFolder)}${files}`;
+}
+
+/**
+ * Library Entries, opened on a filter (2026-12-10). How every other screen hands one
+ * over: pass `?filter=` text in the grammar `entry-filter-query.ts` reads, e.g.
+ * `videoLibraryEntriesHref("category = Drama")`. With no query, the screen opens unfiltered.
+ */
+export function videoLibraryEntriesHref(filterQuery?: string): string {
+  const query = (filterQuery ?? "").trim();
+  return query === "" ? `${BASE_PATH}/entries` : `${BASE_PATH}/entries?filter=${encodeURIComponent(query)}`;
+}
+
+/** Library Entries on a saved filter. */
+export function videoLibraryEntriesSavedHref(savedFilterId: number): string {
+  return `${BASE_PATH}/entries?saved=${savedFilterId}`;
+}
+
+/** Library Entries filtered to one category, tag or actor: the Meta Data rows' links. */
+export function videoLibraryEntriesForName(field: "category" | "tag" | "actor", name: string): string {
+  return videoLibraryEntriesHref(videoFilterQueryForName(field, name));
 }
 
 /** One album, opened on the Albums screen. */

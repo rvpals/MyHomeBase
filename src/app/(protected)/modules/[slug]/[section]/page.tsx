@@ -103,6 +103,7 @@ function renderSection(
   videoPickFolder: string | undefined,
   videoTreeId: number | undefined,
   videoAlbumId: number | undefined,
+  videoSavedFilterId: number | undefined,
 ) {
   if (slug === CLASSROOM_MODULE_SLUG && isClassroomSection(section)) {
     return (
@@ -275,6 +276,10 @@ function renderSection(
         pickFolder={videoPickFolder}
         treeVideoId={videoTreeId}
         albumId={videoAlbumId}
+        // Library Entries: the same ?filter= Journal's Entries reads (in this module's
+        // own grammar), and ?saved= for a saved filter's id.
+        filterQuery={filterQuery}
+        savedFilterId={videoSavedFilterId}
         // The same raw `?keyword=` Documents' Keywords screen reads.
         keyword={documentsKeyword}
         isAdmin={isAdmin}
@@ -404,6 +409,8 @@ export default async function ModuleSectionPage({
     video?: string | string[];
     // The Video Library Albums screen: which album is open.
     album?: string | string[];
+    // The Video Library's Library Entries: a saved filter's id.
+    saved?: string | string[];
   }>;
 }) {
   const { slug, section } = await params;
@@ -443,6 +450,7 @@ export default async function ModuleSectionPage({
     pick,
     video,
     album,
+    saved,
   } = await searchParams;
   // Same first-element rule for the Video Library's params. `video` is a row id, so
   // anything but a positive integer is simply absent.
@@ -458,6 +466,10 @@ export default async function ModuleSectionPage({
   // The Video Library Albums screen's open album: a row id, same rule.
   const parsedAlbumId = Number(firstParam(album));
   const videoAlbumId = Number.isInteger(parsedAlbumId) && parsedAlbumId > 0 ? parsedAlbumId : undefined;
+  // Library Entries' saved filter: a row id, same rule.
+  const parsedSavedFilterId = Number(firstParam(saved));
+  const videoSavedFilterId =
+    Number.isInteger(parsedSavedFilterId) && parsedSavedFilterId > 0 ? parsedSavedFilterId : undefined;
   // A repeated ?filter= yields an array; take the first rather than joining, so a
   // crafted URL can't smuggle a second expression in.
   const filterQuery = firstParam(filter);
@@ -617,6 +629,7 @@ export default async function ModuleSectionPage({
     videoPickFolder,
     videoTreeId,
     videoAlbumId,
+    videoSavedFilterId,
   );
   if (!body) notFound();
 

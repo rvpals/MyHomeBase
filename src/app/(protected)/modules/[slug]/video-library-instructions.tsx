@@ -21,6 +21,28 @@ export function VideoLibraryInstructions({ section }: { section: VideoLibrarySec
           <li>Point at a row for Edit and Delete. Delete asks whether to delete the file too — unticked, the entry goes to Recycled Videos and the file stays put.</li>
         </ul>
       );
+    case "entries":
+      return (
+        <ul className={LIST_CLASS}>
+          <li>
+            Every video through a filter. <strong>New filter</strong> builds one: rows of field, test and value, in groups
+            that match all or any of their rows. <strong>Apply without saving</strong> shows it now;{" "}
+            <strong>Save</strong> names it so it can be picked from the Saved filter box later.
+          </li>
+          <li>
+            Fields: title, video ID, description, any text, personal note, category, tag, actor, language, VR, captions,
+            favorite, thumbnail, rating, length (in minutes), filed and updated (dates like 2026-01-31). Lists take
+            comma-separated names, e.g. <code>Drama, Comedy</code>.
+          </li>
+          <li>
+            Other screens open this one already filtered. Meta Data&apos;s categories, tags and actors each link here. A link
+            can also be typed: <code>/modules/video-library/entries?filter=category = Drama and vr = yes</code>.{" "}
+            <code>~</code> means contains, <code>!=</code> none of, <code>length = 30..60</code> a range, and{" "}
+            <code>(a or b) and c</code> groups.
+          </li>
+          <li>The list itself works as on the Home screen: Play, Favorite, Add to album, Edit and Delete, and List, Cards or CoverFlow.</li>
+        </ul>
+      );
     case "intake":
       return (
         <ul className={LIST_CLASS}>

@@ -35,7 +35,7 @@ import {
   saveActorAction,
   saveActorHeadshotAction,
 } from "./video-library-actions";
-import { videoLibraryEditHref } from "./video-library-sections";
+import { videoLibraryEditHref, videoLibraryEntriesForName } from "./video-library-sections";
 
 const INPUT_CLASS =
   "w-full rounded-md border border-line bg-paper px-3 py-1.5 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass";
@@ -171,6 +171,16 @@ export function VideoLibraryActorsCard({ actors }: { actors: VideoActor[] }) {
                 </span>
               </button>
               <div className="flex shrink-0 flex-wrap gap-1 max-lg:w-full max-lg:justify-end">
+                {actor.videoCount > 0 && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    href={videoLibraryEntriesForName("actor", actor.name)}
+                    title={`${actor.name}'s videos in Library Entries`}
+                  >
+                    Videos
+                  </Button>
+                )}
                 <Button size="sm" variant="secondary" onClick={() => setEditing(actor)} disabled={isPending}>
                   Edit
                 </Button>
@@ -380,6 +390,11 @@ function ActorWorksDialog({ actor, onClose }: { actor: VideoActor; onClose: () =
           {actor.videoCount > 0 && (
             <Button variant="secondary" href={homeListHref(actor.name)}>
               Show on Home screen
+            </Button>
+          )}
+          {actor.videoCount > 0 && (
+            <Button variant="secondary" href={videoLibraryEntriesForName("actor", actor.name)}>
+              Show in Library Entries
             </Button>
           )}
           <Button onClick={onClose}>Close</Button>

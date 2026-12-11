@@ -125,6 +125,24 @@ export function withoutComboName(names: readonly string[], removed: string): str
   return names.filter((name) => name.toLowerCase() !== key);
 }
 
+/**
+ * `names` with every one of `removed` swapped for `replacement`, matched
+ * case-insensitively — what a taxonomy merge does to a combo. The replacement takes
+ * the place of the first removed name and appears once, even when the list already
+ * held it. A list naming none of `removed` comes back unchanged.
+ */
+export function withComboNamesReplaced(names: readonly string[], removed: readonly string[], replacement: string): string[] {
+  const keys = new Set(removed.map((name) => name.trim().toLowerCase()));
+  if (!names.some((name) => keys.has(name.toLowerCase()))) return [...names];
+  const target = replacement.trim();
+  const out: string[] = [];
+  for (const name of names) {
+    const next = keys.has(name.toLowerCase()) ? target : name;
+    if (!out.some((kept) => kept.toLowerCase() === next.toLowerCase())) out.push(next);
+  }
+  return out;
+}
+
 // --- Rules -------------------------------------------------------------------
 
 /**

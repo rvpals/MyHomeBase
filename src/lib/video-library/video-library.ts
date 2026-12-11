@@ -60,6 +60,8 @@ import {
   videoFilterSchema,
   videoImageUploadSchema,
   videoTaxonomySchema,
+  mergeVideoTagsSchema,
+  type MergeVideoTagsInput,
   type AddVideoPartsInput,
   type DeleteVideoInput,
   type FilePickedVideoInput,
@@ -1127,6 +1129,23 @@ export function deleteCategory(repo: VideoLibraryRepository, name: string): void
 
 export function deleteTag(repo: VideoLibraryRepository, name: string): void {
   repo.deleteTag(name);
+}
+
+/**
+ * Merges two or more tags into one (Min, 2026-12-10): every video carrying any of
+ * `from` carries `to` instead — recycled videos and saved combos included — and the old
+ * tags are deleted, all in one transaction. `to` may be new, an existing tag, or one of
+ * `from` (which is then kept). Returns how many live videos were retagged.
+ */
+export function mergeTags(repo: VideoLibraryRepository, input: MergeVideoTagsInput): { target: string; videosRetagged: number } {
+  const parsed = mergeVideoTagsSchema.parse(input);
+  const tags = repo.listTags();
+  for (const name of parsed.from) {
+    if (!findTaxonomy(tags, name)) throw new Error(`No tag named "${name}".`);
+  }
+  const videosRetagged = repo.mergeTags(parsed.from, parsed.to);
+  const target = findTaxonomy(repo.listTags(), parsed.to)?.name ?? parsed.to;
+  return { target, videosRetagged };
 }
 
 function findTaxonomy(items: VideoTaxonomyItem[], name: string) {

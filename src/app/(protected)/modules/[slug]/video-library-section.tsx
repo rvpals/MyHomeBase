@@ -23,6 +23,9 @@ import {
   listVideoCombos,
   listVideoPrefillTemplates,
   listVideos,
+  findVideosByFilter,
+  listSavedVideoFilters,
+  resolveVideoEntriesFilter,
   prefillFromIntakeFolder,
   prefillFromPickedFiles,
   prefillFromIntake,
@@ -40,6 +43,7 @@ import { VideoLibraryConfigurationView } from "./video-library-configuration-vie
 import { VideoLibraryAlbumsView } from "./video-library-albums-view";
 import { VideoLibraryBookmarksView } from "./video-library-bookmarks-view";
 import { VideoLibraryEditorView } from "./video-library-editor-view";
+import { VideoLibraryEntriesView } from "./video-library-entries-view";
 import { VideoLibraryFavoritesView } from "./video-library-favorites-view";
 import { VideoLibraryFilingGuide, VideoLibraryInstructions } from "./video-library-instructions";
 import { VideoLibraryIntakeView } from "./video-library-intake-view";
@@ -83,6 +87,8 @@ export async function VideoLibrarySection({
   treeVideoId,
   keyword,
   albumId,
+  filterQuery,
+  savedFilterId,
   isAdmin = false,
 }: {
   view: VideoLibraryView;
@@ -108,6 +114,10 @@ export async function VideoLibrarySection({
   keyword?: string;
   /** From `?album=` on the Albums screen — the album opened. */
   albumId?: number;
+  /** From `?filter=` on Library Entries — filter text another screen handed over. */
+  filterQuery?: string;
+  /** From `?saved=` on Library Entries — a saved filter's id. Wins over `filterQuery`. */
+  savedFilterId?: number;
   isAdmin?: boolean;
 }) {
   const info = view === "new" || view === "edit" ? EDITOR_INFO[view] : VIDEO_LIBRARY_SECTION_INFO[view];
@@ -131,6 +141,14 @@ export async function VideoLibrarySection({
   });
   const videos = view === "main" ? listVideos(deps.videoLibraryRepo, filter) : [];
   const playPaths = Object.fromEntries(videos.map((video) => [video.id, partPathsOf(video)]));
+
+  // Library Entries (2026-12-10): `?saved=` or `?filter=` resolved in the lib, the
+  // library narrowed there too. The view only presents what comes back.
+  const entriesFilter =
+    view === "entries" ? resolveVideoEntriesFilter(deps.videoLibraryRepo, { savedId: savedFilterId, query: filterQuery }) : undefined;
+  const entriesVideos = entriesFilter ? findVideosByFilter(deps.videoLibraryRepo, entriesFilter.filter) : [];
+  const entriesPlayPaths = Object.fromEntries(entriesVideos.map((video) => [video.id, partPathsOf(video)]));
+  const savedFilters = view === "entries" ? listSavedVideoFilters(deps.videoLibraryRepo) : [];
 
   // The intake list: the File a video form's "other files" list and Edit's "Add parts
   // from intake". (The Intake screen no longer lists it — 2026-12-09.)
@@ -203,7 +221,8 @@ export async function VideoLibrarySection({
   // Favourites and albums (migration 0196). Home needs the album list for its dialog.
   const favorites = view === "favorites" ? listFavoriteVideos(deps.videoLibraryRepo) : [];
   const favoritePlayPaths = Object.fromEntries(favorites.map((entry) => [entry.video.id, partPathsOf(entry.video)]));
-  const albums = view === "albums" || view === "main" || view === "edit" ? listVideoAlbums(deps.videoLibraryRepo) : [];
+  const albums =
+    view === "albums" || view === "main" || view === "entries" || view === "edit" ? listVideoAlbums(deps.videoLibraryRepo) : [];
   const openAlbum = view === "albums" && albumId !== undefined ? getVideoAlbum(deps.videoLibraryRepo, albumId) : undefined;
   const albumPlayPaths = Object.fromEntries((openAlbum?.videos ?? []).map((video) => [video.id, partPathsOf(video)]));
   const albumPlayMode = openAlbum ? sharedPlayMode(openAlbum.videos) : undefined;
@@ -231,6 +250,7 @@ export async function VideoLibrarySection({
   // while "Resume video when playing again" is off: no prompt and no marks follow.
   const playableVideos = !settings.resumePlayback ? [] : [
     ...videos,
+    ...entriesVideos,
     ...treeRows,
     ...favorites.map((entry) => entry.video),
     ...(openAlbum?.videos ?? []),
@@ -245,7 +265,7 @@ export async function VideoLibrarySection({
       : { duplicateGroups: [], missingFiles: [], isLibraryConfigured };
 
   const needsTaxonomy =
-    view === "main" || view === "tree" || view === "metadata" || view === "templates" || view === "new" || view === "edit";
+    view === "main" || view === "entries" || view === "tree" || view === "metadata" || view === "templates" || view === "new" || view === "edit";
   const categories = needsTaxonomy ? listCategories(deps.videoLibraryRepo) : [];
   const tags = needsTaxonomy ? listTags(deps.videoLibraryRepo) : [];
   // The actor names in use (migration 0205): the list's filter and the editor's suggestions.
@@ -300,6 +320,22 @@ export async function VideoLibrarySection({
               isLibraryConfigured={isLibraryConfigured}
               albums={albums}
               resume={resume}
+            />
+          )}
+          {view === "entries" && entriesFilter && (
+            <VideoLibraryEntriesView
+              videos={entriesVideos}
+              playPaths={entriesPlayPaths}
+              categories={categories}
+              tags={tags}
+              isLibraryConfigured={isLibraryConfigured}
+              albums={albums}
+              resume={resume}
+              savedFilters={savedFilters}
+              filter={entriesFilter.filter}
+              selectedFilterId={entriesFilter.saved?.id}
+              appliedQuery={entriesFilter.saved ? undefined : entriesFilter.query}
+              filterError={entriesFilter.error}
             />
           )}
           {view === "bookmarks" && bookmarkGroups && (

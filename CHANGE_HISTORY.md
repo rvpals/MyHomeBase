@@ -1,5 +1,41 @@
 # Change History
 
+## 2026-12-10 (late night) — Video Library: Library Entries with saved filters, merge tags
+
+Migration **0207** (`vid_saved_filters`). No `DEFAULT_MODULES` change, no new dependency.
+Two new icon slots: `video_library_section_entries`, `video_library_card_entry_filters`.
+
+**Video Library — Library Entries** (Watch group, under Home screen)
+
+- Every video through a filter, modelled on Journal → Entries. A **Filtering** card holds
+  a **Saved filter** box grouped by category, **New filter** / **Edit** / **Delete**, and
+  the filter in plain English.
+- The builder makes groups of rows (field, test, value), each group matching all or any
+  of its rows — title, video ID, description, any text, note, category, tag, actor,
+  language, VR, captions, favorite, thumbnail, rating, length, filed and updated dates.
+- **Apply without saving**, or **Save** with a name, optional category and description.
+  Saved filters are shared by the household.
+- Another screen can open it already filtered with `?filter=<query>` in Journal's grammar,
+  or `?saved=<id>`. An unreadable filter or a deleted saved filter is reported above the
+  list, which then shows every video.
+- Meta Data's categories, tags and actors each get a **Videos** link here; an actor's
+  works dialog gets **Show in Library Entries**.
+- The list reuses the Home screen's views (List / Cards / CoverFlow) and actions, with
+  its own remembered view and columns.
+- CLI: `video-library entries --filter "…" | --saved ID`, `filters`, `filter-save`,
+  `filter-delete`.
+
+**Video Library — Merge tags**
+
+- Meta Data → Tags card: tick two or more tags, **Merge…**, and type the replacement
+  (new, existing or one of the ticked). Every video — binned ones and saved combos
+  included — gets the new tag, and the old ones are deleted, all in one transaction.
+- CLI: `video-library merge-tags --from "A,B" --to "C"`.
+
+**Components**
+
+- `TaxonomyManager` gains `onMerge` (tick-to-merge) and `itemLink` (a per-row link button).
+
 ## 2026-12-10 (night) — Phone: dialogs sit between the top and bottom bars
 
 No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.

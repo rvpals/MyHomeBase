@@ -125,6 +125,16 @@ export const videoTaxonomySchema = z.object({
 });
 export type VideoTaxonomyInput = z.infer<typeof videoTaxonomySchema>;
 
+/** Merging tags on the Meta Data screen: two or more old names into one, new or existing. */
+export const mergeVideoTagsSchema = z.object({
+  from: z
+    .array(taxonomyNameSchema)
+    .transform((names) => names.filter((name, index) => names.findIndex((n) => n.toLowerCase() === name.toLowerCase()) === index))
+    .refine((names) => names.length >= 2, "Pick at least two tags to merge."),
+  to: taxonomyNameSchema,
+});
+export type MergeVideoTagsInput = z.input<typeof mergeVideoTagsSchema>;
+
 /**
  * The commercial id, e.g. `3DVR-344`. Optional — a home video has none.
  *

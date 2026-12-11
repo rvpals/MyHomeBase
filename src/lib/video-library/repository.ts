@@ -22,6 +22,8 @@ import {
   type VideoPrefillTemplate,
   type VideoPrefillTemplateWriteData,
 } from "./prefill";
+import { parseStoredVideoFilter } from "./entry-filter";
+import type { SavedVideoFilter, SavedVideoFilterWriteData } from "./saved-filters";
 import { DEFAULT_VIDEO_LANGUAGE, VIDEO_LANGUAGES, type VideoFilterInput, type VideoLanguage } from "./schema";
 import type {
   RecycledVideo,
@@ -848,6 +850,40 @@ export class SqliteVideoLibraryRepository implements VideoLibraryRepository {
     })();
   }
 
+  mergeTags(from: string[], to: string): number {
+    return this.db.transaction(() => {
+      // The target's stored spelling — created here when it is a new tag.
+      const target = this.upsertTaxonomy("vid_tags", to, "").name;
+      const sources = from.filter((name) => name.toLowerCase() !== target.toLowerCase());
+      const touched = new Set<number>();
+      const videosWith = this.db.prepare(`SELECT video_id FROM vid_video_tags WHERE tag_name = ? COLLATE NOCASE`);
+      const addTarget = this.db.prepare(
+        `INSERT INTO vid_video_tags (video_id, tag_name)
+         SELECT DISTINCT s.video_id, @target FROM vid_video_tags s
+          WHERE s.tag_name = @source COLLATE NOCASE
+            AND NOT EXISTS (SELECT 1 FROM vid_video_tags t
+                             WHERE t.video_id = s.video_id AND t.tag_name = @target COLLATE NOCASE)`,
+      );
+      const addTargetRecycled = this.db.prepare(
+        `INSERT INTO vid_recycled_video_tags (recycled_video_id, tag_name)
+         SELECT DISTINCT s.recycled_video_id, @target FROM vid_recycled_video_tags s
+          WHERE s.tag_name = @source COLLATE NOCASE
+            AND NOT EXISTS (SELECT 1 FROM vid_recycled_video_tags t
+                             WHERE t.recycled_video_id = s.recycled_video_id AND t.tag_name = @target COLLATE NOCASE)`,
+      );
+      for (const source of sources) {
+        for (const row of videosWith.all(source) as { video_id: number }[]) touched.add(row.video_id);
+        addTarget.run({ source, target });
+        addTargetRecycled.run({ source, target });
+        this.db.prepare(`DELETE FROM vid_video_tags WHERE tag_name = ? COLLATE NOCASE`).run(source);
+        this.db.prepare(`DELETE FROM vid_recycled_video_tags WHERE tag_name = ? COLLATE NOCASE`).run(source);
+        this.db.prepare(`DELETE FROM vid_tags WHERE name = ? COLLATE NOCASE`).run(source);
+      }
+      this.combos.replaceNames("tags", sources, target);
+      return touched.size;
+    })();
+  }
+
   /**
    * Removes a deleted category or tag from every combo naming it (migration 0198) —
    * otherwise applying the combo and saving a video would re-create it. Called inside
@@ -1375,6 +1411,60 @@ export class SqliteVideoLibraryRepository implements VideoLibraryRepository {
   }
 
   // -------------------------------------------------------------------------
+  // Library Entries' saved filters (migration 0207)
+  // -------------------------------------------------------------------------
+
+  listSavedFilters(): SavedVideoFilter[] {
+    return (
+      this.db
+        .prepare(`SELECT * FROM vid_saved_filters ORDER BY category_name COLLATE NOCASE, name COLLATE NOCASE`)
+        .all() as SavedFilterRow[]
+    ).map(toSavedFilter);
+  }
+
+  getSavedFilterById(id: number): SavedVideoFilter | undefined {
+    const row = this.db.prepare(`SELECT * FROM vid_saved_filters WHERE id = ?`).get(id) as SavedFilterRow | undefined;
+    return row ? toSavedFilter(row) : undefined;
+  }
+
+  getSavedFilterByName(name: string): SavedVideoFilter | undefined {
+    const row = this.db.prepare(`SELECT * FROM vid_saved_filters WHERE name = ? COLLATE NOCASE`).get(name) as
+      | SavedFilterRow
+      | undefined;
+    return row ? toSavedFilter(row) : undefined;
+  }
+
+  saveSavedFilter(input: SavedVideoFilterWriteData): SavedVideoFilter {
+    const values = {
+      name: input.name,
+      category: input.category,
+      description: input.description,
+      filterJson: JSON.stringify(input.filter),
+    };
+    if (input.id !== undefined) {
+      this.db
+        .prepare(
+          `UPDATE vid_saved_filters
+              SET name = @name, category_name = @category, description = @description, filter_json = @filterJson
+            WHERE id = @id`,
+        )
+        .run({ ...values, id: input.id });
+      return this.getSavedFilterById(input.id)!;
+    }
+    const result = this.db
+      .prepare(
+        `INSERT INTO vid_saved_filters (name, category_name, description, filter_json)
+         VALUES (@name, @category, @description, @filterJson)`,
+      )
+      .run(values);
+    return this.getSavedFilterById(Number(result.lastInsertRowid))!;
+  }
+
+  deleteSavedFilter(id: number): void {
+    this.db.prepare(`DELETE FROM vid_saved_filters WHERE id = ?`).run(id);
+  }
+
+  // -------------------------------------------------------------------------
   // Taxonomy combos and their groups (migration 0198). The SQL is the shared
   // store's (`@/lib/taxonomy-combo-store`), on this connection; these only delegate.
   // -------------------------------------------------------------------------
@@ -1448,6 +1538,29 @@ interface TemplateRow {
   fields_json: string;
   created_at: string;
   updated_at: string;
+}
+
+interface SavedFilterRow {
+  id: number;
+  name: string;
+  category_name: string;
+  description: string;
+  filter_json: string;
+  created_at: string;
+  updated_at: string;
+}
+
+/** `?? ""` because a row hand-edited in the SQL Explorer can hold NULL; the UI groups on it. */
+function toSavedFilter(row: SavedFilterRow): SavedVideoFilter {
+  return {
+    id: row.id,
+    name: row.name,
+    category: row.category_name ?? "",
+    description: row.description ?? "",
+    filter: parseStoredVideoFilter(row.filter_json),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
 }
 
 function toTemplate(row: TemplateRow): VideoPrefillTemplate {

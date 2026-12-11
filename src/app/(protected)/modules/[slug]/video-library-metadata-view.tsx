@@ -17,12 +17,13 @@ import {
   saveVideoComboGroupAction,
   saveVideoComboGroupIconAction,
 } from "./video-library-combo-actions";
-import { videoComboGroupIconUrl } from "./video-library-sections";
+import { videoComboGroupIconUrl, videoLibraryEntriesForName } from "./video-library-sections";
 import {
   clearCategoryIconAction,
   clearTagIconAction,
   deleteCategoryAction,
   deleteTagAction,
+  mergeTagsAction,
   saveCategoryAction,
   saveCategoryIconAction,
   saveTagAction,
@@ -125,6 +126,7 @@ function TaxonomyCards({
           recordNoun={recordNoun}
           onSave={saveCategoryAction}
           onDelete={deleteCategoryAction}
+          itemLink={{ hrefFor: (item) => videoLibraryEntriesForName("category", item.name), label: "Videos" }}
           icons={{
             urlFor: (item) => iconUrl("categories", item),
             onSave: saveCategoryIconAction,
@@ -143,6 +145,8 @@ function TaxonomyCards({
           recordNoun={recordNoun}
           onSave={saveTagAction}
           onDelete={deleteTagAction}
+          onMerge={mergeTagsAction}
+          itemLink={{ hrefFor: (item) => videoLibraryEntriesForName("tag", item.name), label: "Videos" }}
           icons={{
             urlFor: (item) => iconUrl("tags", item),
             onSave: saveTagIconAction,

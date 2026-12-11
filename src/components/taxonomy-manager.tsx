@@ -66,12 +66,24 @@ export interface TaxonomyManagerProps<T extends TaxonomyManagerItem> {
   onDelete: (name: string) => Promise<TaxonomyActionResult>;
   /** Turns on in-place renaming. */
   onRename?: (previousName: string, newName: string) => Promise<TaxonomyActionResult>;
+  /**
+   * Turns on merging: a checkbox per row, and once two or more are ticked a bar that
+   * asks for the one name to replace them with. The callback does the whole merge —
+   * retag every record, then delete the old names. Off when omitted.
+   */
+  onMerge?: (names: string[], target: string) => Promise<TaxonomyActionResult>;
   icons?: TaxonomyManagerIcons<T>;
   /**
    * How big each row's icon is drawn. Default `"sm"` (28px), which every module used
    * before this prop existed; the Video Library passes `"lg"` (40px).
    */
   iconSize?: TaxonomyIconSize;
+  /**
+   * Turns on a link per row, to a screen listing the records filed under that name
+   * (the Video Library's Library Entries, 2026-12-10). Return undefined for a row that
+   * gets no link. Off when omitted.
+   */
+  itemLink?: { hrefFor: (item: T) => string | undefined; label: string };
   /** Shown when the list is empty. */
   emptyText?: string;
   className?: string;
@@ -94,8 +106,10 @@ export function TaxonomyManager<T extends TaxonomyManagerItem>({
   onSave,
   onDelete,
   onRename,
+  onMerge,
   icons,
   iconSize = "sm",
+  itemLink,
   emptyText,
   className = "",
 }: TaxonomyManagerProps<T>) {
@@ -108,7 +122,43 @@ export function TaxonomyManager<T extends TaxonomyManagerItem>({
   const [editingIcon, setEditingIcon] = useState<string>();
   /** Which row is being renamed, and the name being typed. */
   const [renaming, setRenaming] = useState<{ from: string; to: string }>();
+  /** The rows ticked for a merge. Read through `selectedNames`, which drops vanished rows. */
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  /** The merge form's target name; undefined while the form is closed. */
+  const [mergeTarget, setMergeTarget] = useState<string>();
   const capitalised = `${noun[0]?.toUpperCase() ?? ""}${noun.slice(1)}`;
+  const selectedNames = onMerge ? items.filter((item) => selected.has(item.name)).map((item) => item.name) : [];
+  const canMerge = selectedNames.length >= 2;
+
+  function toggleSelected(itemName: string, checked: boolean) {
+    setSelected((previous) => {
+      const next = new Set(previous);
+      if (checked) next.add(itemName);
+      else next.delete(itemName);
+      return next;
+    });
+  }
+
+  function clearSelection() {
+    setSelected(new Set());
+    setMergeTarget(undefined);
+  }
+
+  function handleMerge() {
+    if (!onMerge || mergeTarget === undefined || !canMerge) return;
+    const target = mergeTarget.trim();
+    if (target === "") return;
+    const kept = selectedNames.find((itemName) => itemName.toLowerCase() === target.toLowerCase());
+    const removed = selectedNames.filter((itemName) => itemName !== kept);
+    const ok = window.confirm(
+      [
+        `Merge ${selectedNames.map((itemName) => `“${itemName}”`).join(", ")} into “${target}”?`,
+        `Every ${recordNoun.one} carrying any of them will carry “${target}” instead.`,
+        `Then ${removed.map((itemName) => `“${itemName}”`).join(", ")} will be deleted. No ${recordNoun.many} are deleted.`,
+      ].join("\n\n"),
+    );
+    if (ok) run(() => onMerge(selectedNames, target), `Merged into “${target}”`, clearSelection);
+  }
 
   function run(work: () => Promise<TaxonomyActionResult>, success: string, after?: () => void) {
     setError(undefined);
@@ -185,6 +235,49 @@ export function TaxonomyManager<T extends TaxonomyManagerItem>({
         </p>
       )}
 
+      {canMerge && (
+        <div className="flex flex-col gap-2 rounded-md border border-line bg-paper px-3 py-2 text-sm">
+          {mergeTarget === undefined ? (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-ink">
+                {selectedNames.length} {noun}s selected
+              </span>
+              <span className="flex items-center gap-2">
+                <Button size="sm" variant="primary" disabled={isPending} onClick={() => setMergeTarget("")}>
+                  Merge…
+                </Button>
+                <Button size="sm" variant="secondary" disabled={isPending} onClick={clearSelection}>
+                  Clear
+                </Button>
+              </span>
+            </div>
+          ) : (
+            <div className="flex gap-2 max-lg:flex-col">
+              <input
+                className={`${INPUT_CLASS} min-w-0 flex-1`}
+                value={mergeTarget}
+                autoFocus
+                placeholder={`${capitalised} to replace these ${selectedNames.length}`}
+                aria-label={`${capitalised} to replace the selected ${noun}s`}
+                onChange={(event) => setMergeTarget(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") handleMerge();
+                  if (event.key === "Escape") setMergeTarget(undefined);
+                }}
+              />
+              <span className="flex items-center gap-2">
+                <Button size="sm" variant="primary" disabled={isPending || mergeTarget.trim() === ""} onClick={handleMerge}>
+                  Merge
+                </Button>
+                <Button size="sm" variant="secondary" disabled={isPending} onClick={() => setMergeTarget(undefined)}>
+                  Cancel
+                </Button>
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+
       {items.length === 0 ? (
         <p className="text-sm text-muted">{emptyText ?? `No ${noun} yet.`}</p>
       ) : (
@@ -218,6 +311,16 @@ export function TaxonomyManager<T extends TaxonomyManagerItem>({
                 ) : (
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <span className="flex min-w-0 items-center gap-2">
+                      {onMerge && (
+                        <input
+                          type="checkbox"
+                          checked={selected.has(item.name)}
+                          disabled={isPending}
+                          aria-label={`Select ${item.name} to merge`}
+                          onChange={(event) => toggleSelected(item.name, event.target.checked)}
+                          className="shrink-0 accent-brass max-lg:h-5 max-lg:w-5"
+                        />
+                      )}
                       {icons &&
                         (url ? (
                           <TaxonomyIcon url={url} name={item.name} size={iconSize} />
@@ -238,6 +341,17 @@ export function TaxonomyManager<T extends TaxonomyManagerItem>({
                         <span className="text-xs text-muted">
                           {item.usageCount} {item.usageCount === 1 ? recordNoun.one : recordNoun.many}
                         </span>
+                      )}
+                      {itemLink && itemLink.hrefFor(item) && (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          href={itemLink.hrefFor(item)}
+                          ariaLabel={`${itemLink.label}: ${item.name}`}
+                          title={`${itemLink.label} filed under ${item.name}`}
+                        >
+                          {itemLink.label}
+                        </Button>
                       )}
                       {onRename && (
                         <Button

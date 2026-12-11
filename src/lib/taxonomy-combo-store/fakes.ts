@@ -6,6 +6,7 @@
 
 import type { DecodedImage } from "@/lib/shared/image-upload";
 import {
+  withComboNamesReplaced,
   withoutComboName,
   type TaxonomyCombo,
   type TaxonomyComboGroup,
@@ -142,5 +143,10 @@ export class FakeTaxonomyComboStore implements TaxonomyComboRepository {
   /** What the module fake's `deleteCategory` / `deleteTag` call, as the SQL store's twin. */
   stripName(field: ComboNameField, name: string): void {
     for (const combo of this.combos.values()) combo[field] = withoutComboName(combo[field], name);
+  }
+
+  /** The SQL store's `replaceNames` twin, for a module fake's merge. */
+  replaceNames(field: ComboNameField, removed: readonly string[], replacement: string): void {
+    for (const combo of this.combos.values()) combo[field] = withComboNamesReplaced(combo[field], removed, replacement);
   }
 }

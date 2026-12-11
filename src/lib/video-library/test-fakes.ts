@@ -22,6 +22,7 @@ import type {
   VideoWriteData,
 } from "./ports";
 import type { VideoPrefillTemplate, VideoPrefillTemplateWriteData } from "./prefill";
+import type { SavedVideoFilter, SavedVideoFilterWriteData } from "./saved-filters";
 import { isVideoFileName } from "@/lib/video/formats";
 import { VideoUploadTooLargeError, type VideoFilterInput } from "./schema";
 import type {
@@ -376,6 +377,26 @@ export class FakeVideoLibraryRepository implements VideoLibraryRepository {
     this.comboStore.stripName("tags", name);
   }
 
+  mergeTags(from: string[], to: string): number {
+    const target = this.upsertTag(to, "").name;
+    const keys = new Set(from.map(lower).filter((key) => key !== lower(target)));
+    const retag = (tags: string[]) => {
+      if (!tags.some((tag) => keys.has(lower(tag)))) return tags;
+      const kept = tags.filter((tag) => !keys.has(lower(tag)));
+      return kept.some((tag) => lower(tag) === lower(target)) ? kept : [...kept, target];
+    };
+    let touched = 0;
+    for (const video of this.videos.values()) {
+      const next = retag(video.tags);
+      if (next !== video.tags) touched++;
+      video.tags = next;
+    }
+    for (const entry of this.bin.values()) entry.video.tags = retag(entry.video.tags);
+    for (const key of keys) this.tags.delete(key);
+    this.comboStore.replaceNames("tags", [...keys], target);
+    return touched;
+  }
+
   getCategoryIcon(name: string) {
     return this.categories.get(lower(name))?.icon ?? undefined;
   }
@@ -645,6 +666,44 @@ export class FakeVideoLibraryRepository implements VideoLibraryRepository {
     const template = { ...this.templates.get(id)!, isEnabled };
     this.templates.set(id, template);
     return template;
+  }
+
+  // --- Library Entries' saved filters (migration 0207).
+  savedFilters = new Map<number, SavedVideoFilter>();
+  private nextSavedFilterId = 1;
+
+  listSavedFilters(): SavedVideoFilter[] {
+    return [...this.savedFilters.values()].sort(
+      (a, b) => lower(a.category).localeCompare(lower(b.category)) || lower(a.name).localeCompare(lower(b.name)),
+    );
+  }
+
+  getSavedFilterById(id: number): SavedVideoFilter | undefined {
+    return this.savedFilters.get(id);
+  }
+
+  getSavedFilterByName(name: string): SavedVideoFilter | undefined {
+    return [...this.savedFilters.values()].find((filter) => lower(filter.name) === lower(name));
+  }
+
+  saveSavedFilter(input: SavedVideoFilterWriteData): SavedVideoFilter {
+    const id = input.id ?? this.nextSavedFilterId++;
+    const saved: SavedVideoFilter = {
+      id,
+      name: input.name,
+      category: input.category,
+      description: input.description,
+      // A round trip through JSON, as the real column does, so a test can't lean on shared references.
+      filter: JSON.parse(JSON.stringify(input.filter)),
+      createdAt: this.savedFilters.get(id)?.createdAt ?? NOW,
+      updatedAt: NOW,
+    };
+    this.savedFilters.set(id, saved);
+    return saved;
+  }
+
+  deleteSavedFilter(id: number): void {
+    this.savedFilters.delete(id);
   }
 
   // --- Taxonomy combos (migration 0198): the shared fake, delegated to — the

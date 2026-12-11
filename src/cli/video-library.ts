@@ -7,6 +7,7 @@ import {
   deleteActorProfile,
   getActorWithVideos,
   listActors,
+  mergeTags,
   renameActor,
   saveActor,
   setActorHeadshot,
@@ -44,6 +45,14 @@ import {
   listAllBookmarks,
   listVideoBookmarks,
   updateVideoBookmark,
+  deleteSavedVideoFilter,
+  describeVideoFilter,
+  findVideosByFilter,
+  formatVideoFilterQuery,
+  listSavedVideoFilters,
+  parseVideoFilterQuery,
+  resolveVideoEntriesFilter,
+  saveSavedVideoFilter,
   type VideoLanguage,
 } from "@/lib/video-library";
 import { formatBytes } from "@/lib/system-info/format-bytes";
@@ -66,12 +75,17 @@ const HEADSHOT_MIME_BY_EXTENSION: Record<string, string> = {
  * through the same `index.ts` and the same `deps`.
  *
  *   video-library list [--search beach] [--category Drama] [--tag Sea] [--actor "Aoi Sora"] [--kind vr|flat]
+ *   video-library entries [--filter "category = Drama and vr = yes" | --saved 3]   (Library Entries)
+ *   video-library filters   (the saved filters, each as its query text)
+ *   video-library filter-save --name "VR dramas" --filter "category = Drama and vr = yes" [--category Kind] [--description "..."] [--id 3]
+ *   video-library filter-delete --id 3   (the filter only; no video changes)
  *   video-library actors   (every actor: names on videos and profiles, with counts)
  *   video-library actor --name "Aoi Sora"   (the profile and every video naming them)
  *   video-library actor-save --name "Aoi Sora" [--description "..."]   (add, or set the description)
  *   video-library actor-rename --name "Aoi  sora" --to "Aoi Sora"   (on every video; merges onto an existing actor)
  *   video-library actor-headshot --name "Aoi Sora" --file photo.jpg | --clear
  *   video-library actor-delete --name "Aoi Sora"   (the profile only; videos keep the name)
+ *   video-library merge-tags --from "Funny,LOL" --to "Comedy"   (retag every video, then delete the old tags)
  *   video-library show --id 17
  *   video-library intake
  *   video-library intake --folder "/volume1/drop/ABP-073 [Prestige] - Some text"   (a metadata folder)
@@ -162,6 +176,14 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
       case "actor-rename": {
         const actor = renameActor(deps.videoLibraryRepo, { from: flags.name ?? "", to: flags.to ?? "" });
         console.log(`Renamed to ${actor.name}, now on ${actor.videoCount} video(s).`);
+        return;
+      }
+      case "merge-tags": {
+        const { target, videosRetagged } = mergeTags(deps.videoLibraryRepo, {
+          from: (flags.from ?? "").split(",").map((name) => name.trim()).filter((name) => name !== ""),
+          to: flags.to ?? "",
+        });
+        console.log(`Merged into ${target}; ${videosRetagged} video(s) retagged. The old tags are deleted.`);
         return;
       }
       case "actor-delete": {
@@ -476,6 +498,44 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
         }
         return;
       }
+      case "entries": {
+        // Library Entries: the same resolve the screen runs on ?saved= / ?filter=.
+        const savedId = flags.saved ? Number(flags.saved) : undefined;
+        const resolved = resolveVideoEntriesFilter(deps.videoLibraryRepo, { savedId, query: flags.filter });
+        if (resolved.error) throw new Error(resolved.error);
+        const videos = findVideosByFilter(deps.videoLibraryRepo, resolved.filter);
+        console.log(`Filter: ${describeVideoFilter(resolved.filter)}`);
+        for (const video of videos) {
+          const code = video.videoCode === "" ? "" : `[${video.videoCode}] `;
+          console.log(`#${video.id}  ${code}${video.title}  ${formatDuration(video.durationSeconds)}  ${video.isVr ? "VR" : "flat"}`);
+        }
+        console.log(`${videos.length} video(s).`);
+        return;
+      }
+      case "filters": {
+        for (const saved of listSavedVideoFilters(deps.videoLibraryRepo)) {
+          const category = saved.category === "" ? "" : `  [${saved.category}]`;
+          console.log(`#${saved.id}  ${saved.name}${category}  ${formatVideoFilterQuery(saved.filter) || "(no conditions)"}`);
+        }
+        return;
+      }
+      case "filter-save": {
+        if (!flags.name || !flags.filter) throw new Error("filter-save needs --name and --filter.");
+        const saved = saveSavedVideoFilter(deps.videoLibraryRepo, {
+          id: flags.id ? Number(flags.id) : undefined,
+          name: flags.name,
+          category: flags.category ?? "",
+          description: flags.description ?? "",
+          filter: parseVideoFilterQuery(flags.filter),
+        });
+        console.log(`Saved filter #${saved.id} "${saved.name}": ${describeVideoFilter(saved.filter)}`);
+        return;
+      }
+      case "filter-delete": {
+        deleteSavedVideoFilter(deps.videoLibraryRepo, Number(flags.id));
+        console.log(`Deleted filter #${flags.id}. No videos were changed.`);
+        return;
+      }
       case "templates": {
         for (const template of listVideoPrefillTemplates(deps.videoLibraryRepo)) {
           console.log(`#${template.id}  ${template.name}${template.isEnabled ? "" : "  (disabled)"}  ${describeVideoPrefillFields(template.fields)}`);
@@ -484,7 +544,7 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
       }
       default:
         console.error(
-          "Usage: video-library list [--actor NAME] | actors | actor --name N | actor-save --name N [--description T] | actor-rename --name N --to M | actor-headshot --name N --file F|--clear | actor-delete --name N | show --id N | intake | file --name FILE [--title ...] | keywords [--word W] | review | templates | favorites | albums [--id N] | positions --user NAME [--clear ID] | resume [on|off] | personal --id N [--rating 0-5] [--note TEXT] | bookmarks [--id N] [--by category|tag [--group NAME]] | bookmark-add --id N --at T [--part P] [--note TEXT] | bookmark-edit --bookmark B [--at T] [--note TEXT] | bookmark-delete --bookmark B | bookmark-note [on|off]",
+          "Usage: video-library list [--actor NAME] | entries [--filter Q | --saved ID] | filters | filter-save --name N --filter Q [--category C] [--description D] [--id ID] | filter-delete --id ID | actors | actor --name N | actor-save --name N [--description T] | actor-rename --name N --to M | actor-headshot --name N --file F|--clear | actor-delete --name N | show --id N | intake | file --name FILE [--title ...] | keywords [--word W] | review | templates | favorites | albums [--id N] | positions --user NAME [--clear ID] | resume [on|off] | personal --id N [--rating 0-5] [--note TEXT] | bookmarks [--id N] [--by category|tag [--group NAME]] | bookmark-add --id N --at T [--part P] [--note TEXT] | bookmark-edit --bookmark B [--at T] [--note TEXT] | bookmark-delete --bookmark B | bookmark-note [on|off]",
         );
         process.exitCode = 1;
     }

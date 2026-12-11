@@ -55,7 +55,7 @@ import { VideoLibraryAlbumDialog } from "./video-library-album-dialog";
 import { NewPartsPanel, VideoPartsPanel } from "./video-library-parts-panel";
 import { VideoBookmarkList } from "./video-library-bookmark-list";
 import { VideoPersonalPanel } from "./video-library-personal-panel";
-import { videoComboGroupIconUrl, videoLibraryEditHref, videoLibrarySectionHref } from "./video-library-sections";
+import { videoComboGroupIconUrl, videoLibrarySectionHref } from "./video-library-sections";
 import { readFileAsBase64 } from "@/components/read-file";
 
 // The Video Library's form, in two modes:
@@ -337,7 +337,7 @@ export function VideoLibraryEditorView({
       }
       const newId = result.id;
       // The pictures go after the entry exists, one action each. A refused picture does
-      // not undo the filing: the video is in, and Edit (where this lands) can take it again.
+      // not undo the filing: the video is in, and its Edit screen can take it again.
       const failed: string[] = [];
       if (pendingThumbnail) {
         setBusyMessage("Saving the thumbnail…");
@@ -350,11 +350,13 @@ export function VideoLibraryEditorView({
         if (!saved.ok) failed.push(`screenshot ${index + 1} (${saved.error ?? "refused"})`);
       }
       setBusyMessage(undefined);
-      if (failed.length === 0) notifySuccess("Video filed");
-      else notifyWarning(`Video filed, but these pictures were not saved — add them again here: ${failed.join("; ")}`);
+      // "<Video ID> - <Title> is saved." then back to the module's home screen (Min, 2026-12-10).
+      const savedName = [fields.videoCode.trim(), fields.title.trim()].filter((part) => part !== "").join(" - ");
+      if (failed.length === 0) notifySuccess(`${savedName || "Video"} is saved.`);
+      else notifyWarning(`${savedName || "Video"} is saved, but these pictures were not — add them again in Edit: ${failed.join("; ")}`);
       // A related .jpg that could not be deleted: the filing stands, the file is named.
       for (const warning of result.warnings ?? []) notifyWarning(warning);
-      router.push(videoLibraryEditHref(newId));
+      router.push(videoLibrarySectionHref("main"));
     });
   }
 

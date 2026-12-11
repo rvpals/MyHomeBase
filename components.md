@@ -5262,8 +5262,10 @@ this once per list.
 | `onSave` | `(name, description) => Promise<{ ok; error? }>` | The module's create action. |
 | `onDelete` | `(name) => Promise<{ ok; error? }>` | The module's delete action. |
 | `onRename?` | `(previousName, newName) => Promise<…>` | Turns on Rename, edited in place (Code Library). |
+| `onMerge?` | `(names, target) => Promise<…>` | Turns on merging (Video Library tags): a checkbox per row. Once two or more rows are ticked, a bar offers **Merge…**, which asks for the replacement name and confirms. The callback does the whole merge (retag, then delete the old names). With no `onMerge`, there are no checkboxes. |
 | `icons?` | `{ urlFor; onSave; onClear; accept; hint }` | Turns on the per-row Icon button and drop zone (Documents, Video Library). `urlFor` should add a `?v=` cache-buster. |
 | `iconSize?` | `"sm" \| "md" \| "lg"` | How big each row's icon is drawn (28 / 32 / 40px). Default `"sm"`; the Video Library passes `"lg"`. The dashed "no icon yet" box follows it (`sm` keeps its 20px box). |
+| `itemLink?` | `{ hrefFor(item); label }` | Turns on a link button per row, to a screen listing the records under that name. The Video Library passes `label: "Videos"`, linking to Library Entries filtered to the category or tag. A row whose `hrefFor` returns undefined gets no button. |
 | `emptyText?` | `string` | Shown when the list is empty. |
 | `className?` | `string` | Merged onto the wrapper. |
 

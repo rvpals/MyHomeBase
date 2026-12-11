@@ -8,6 +8,7 @@ import {
   searchTaxonomyCombos,
   comboPickerNeedsGroupStep,
   withoutComboName,
+  withComboNamesReplaced,
   type TaxonomyComboGroupRef,
   type TaxonomyCombo,
 } from "./taxonomy-combos";
@@ -112,5 +113,23 @@ describe("parseStoredComboNames / withoutComboName", () => {
   it("drops a name ignoring case", () => {
     expect(withoutComboName(["Drama", "Beach"], "drama")).toEqual(["Beach"]);
     expect(withoutComboName(["Beach"], "Sea")).toEqual(["Beach"]);
+  });
+});
+
+describe("withComboNamesReplaced", () => {
+  it("swaps the merged names for one replacement, in the first one's place", () => {
+    expect(withComboNamesReplaced(["Sea", "funny", "Beach", "LOL"], ["Funny", "lol"], "Comedy")).toEqual([
+      "Sea",
+      "Comedy",
+      "Beach",
+    ]);
+  });
+
+  it("keeps the replacement once when the list already holds it", () => {
+    expect(withComboNamesReplaced(["comedy", "Funny"], ["Funny"], "Comedy")).toEqual(["comedy"]);
+  });
+
+  it("leaves a list naming none of them alone", () => {
+    expect(withComboNamesReplaced(["Sea"], ["Funny"], "Comedy")).toEqual(["Sea"]);
   });
 });

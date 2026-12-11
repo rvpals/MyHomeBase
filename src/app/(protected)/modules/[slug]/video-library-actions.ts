@@ -58,6 +58,7 @@ import {
   clearVideoThumbnail,
   deleteCategory,
   deleteTag,
+  mergeTags,
   deleteVideo,
   describeVideoFolderCheck,
   fileVideoFromIntake,
@@ -77,6 +78,9 @@ import {
   updateVideo,
   type FileVideoInput,
   type SaveVideoPrefillTemplateInput,
+  deleteSavedVideoFilter,
+  saveSavedVideoFilter,
+  type SaveVideoFilterInput,
   type FolderListing,
   type IntakeFolderSummary,
   type IntakePartPrefill,
@@ -558,6 +562,18 @@ export async function deleteTagAction(name: string): Promise<ActionResult> {
   }
 }
 
+/** Merges the ticked tags into one: retags every video, then deletes the old tags. */
+export async function mergeTagsAction(from: string[], to: string): Promise<ActionResult> {
+  try {
+    await requireModuleAccess(ACCESS_MODULE_SLUG);
+    mergeTags(deps.videoLibraryRepo, { from, to });
+    refreshModule();
+    return { ok: true };
+  } catch (error) {
+    return toErrorResult(error, "Could not merge those tags.");
+  }
+}
+
 export async function saveCategoryIconAction(name: string, mimeType: string, base64Data: string): Promise<ActionResult> {
   try {
     await requireModuleAccess(ACCESS_MODULE_SLUG);
@@ -714,6 +730,33 @@ export async function deleteTemplateAction(id: number): Promise<ActionResult> {
     return { ok: true };
   } catch (error) {
     return toErrorResult(error, "Could not delete that template.");
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Library Entries' saved filters (migration 0207)
+// ---------------------------------------------------------------------------
+
+/** Creates (no id) or edits (id) a saved filter. Returns its id so the screen can select it. */
+export async function saveVideoFilterAction(input: SaveVideoFilterInput): Promise<ActionResult & { id?: number }> {
+  try {
+    await requireModuleAccess(ACCESS_MODULE_SLUG);
+    const saved = saveSavedVideoFilter(deps.videoLibraryRepo, input);
+    refreshModule();
+    return { ok: true, id: saved.id };
+  } catch (error) {
+    return toErrorResult(error, "Could not save that filter.");
+  }
+}
+
+export async function deleteVideoFilterAction(id: number): Promise<ActionResult> {
+  try {
+    await requireModuleAccess(ACCESS_MODULE_SLUG);
+    deleteSavedVideoFilter(deps.videoLibraryRepo, id);
+    refreshModule();
+    return { ok: true };
+  } catch (error) {
+    return toErrorResult(error, "Could not delete that filter.");
   }
 }
 

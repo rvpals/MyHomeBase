@@ -689,6 +689,29 @@ filing one **moves** it into the **library folder**.
   of cards you swipe. Clicking the centre cover opens the video's editor. A phone offers
   List or CoverFlow (no Cards). Bulk actions (tick several, Favorite / Add to album) are
   on the List only.
+- **Library Entries** (Watch group, under Home screen) is every video through a filter,
+  modelled on Journal → Entries. A **Filtering** card holds a **Saved filter** box
+  (grouped by each filter's category), **New filter** / **Edit** / **Delete**, and the
+  filter in plain English.
+  - The builder makes groups of rows (field, test, value), each group matching all or any
+    of its rows. The fields are title, video ID, description, any text, personal note,
+    category, tag, actor, language, VR, captions, favorite, thumbnail, rating, length in
+    minutes, filed and updated dates.
+  - **Apply without saving** shows the filter at once. **Save** names it, with an optional
+    category and description. Saved filters are shared by the household.
+  - **Another screen opens it already filtered** with
+    `/modules/video-library/entries?filter=<query>`, in Journal's grammar:
+    `category = Drama, Comedy and vr = yes`, `title ~ beach`, `tag != Spam`,
+    `rating >= 4`, `length = 30..60`, `tag is empty`, `(a or b) and c`. Quote a value with
+    a comma or "and" in it: `actor = "Aoi, Sora"`. A saved filter opens as `?saved=<id>`.
+  - An unreadable filter or a deleted saved filter is reported above the list, which then
+    shows every video.
+  - Meta Data's **categories, tags and actors** each have a **Videos** link here, and an
+    actor's works dialog has **Show in Library Entries**.
+  - The list is a copy of the Home screen's (List / Cards / CoverFlow, the same row and
+    bulk actions), with its own remembered view and columns.
+  - CLI: `video-library entries --filter "…" | --saved ID`, `filters`, `filter-save`,
+    `filter-delete`.
 - **Delete** asks whether to also delete the files: unticked sends the entry to
   **Recycled Videos** with its files left in place; ticked removes entry, every part's file
   and screenshots for good. The bin restores, or deletes for good with the same question.
@@ -715,6 +738,13 @@ filing one **moves** it into the **library folder**.
   with an uploadable icon) are managed on Meta Data's second tab, *Prefill Tags &
   Category Combo*; deleting a group moves its combos to Ungrouped, and deleting a category
   or tag also removes it from every combo. A `video-library-combos` CLI drives the same.
+- **Merge tags** (Meta Data → Categories & Tags → Tags card): tick two or more tags,
+  press **Merge…** and type the tag to replace them with. It can be a new tag, an existing
+  one, or one of the ticked ones, which is then kept. After a confirmation, every video
+  carrying any ticked tag carries the new one instead, binned videos and saved combos
+  included, and the old tags are deleted. It all happens in one transaction: if any step
+  fails, nothing changes. The new tag starts with no icon or description.
+  `video-library merge-tags --from "A,B" --to "C"` does the same from the terminal.
 - **Video Review** lists possible duplicates (same file size and length) and entries
   whose file is missing from the library folder.
 - **Configuration** sets the two folders (admin only), each with Browse and Check access,
