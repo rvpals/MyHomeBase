@@ -48,6 +48,7 @@ import {
   addVideoPartsSchema,
   deleteVideoSchema,
   filePickedVideoSchema,
+  fileShortVideosSchema,
   fileVideoSchema,
   VideoUploadTooLargeError,
   intakeFileNamesSchema,
@@ -65,6 +66,7 @@ import {
   type AddVideoPartsInput,
   type DeleteVideoInput,
   type FilePickedVideoInput,
+  type FileShortVideosInput,
   type FileVideoInput,
   type PurgeRecycledVideosInput,
   type ReorderVideoPartsInput,
@@ -84,6 +86,7 @@ import {
   parseVideoNfo,
   type VideoNfo,
 } from "./folder-intake";
+import { SHORT_VIDEO_CATEGORY, shortVideoTitle } from "./short-videos";
 import type {
   IntakeBrowseListing,
   IntakeFile,
@@ -537,6 +540,59 @@ export async function fileVideoFromPickedFiles(
     }
   }
   return { video, warnings };
+}
+
+/** What a short-video batch did: the files filed, and the ones that were not, with why. */
+export interface ShortVideoBatchResult {
+  filed: { fileName: string; videoId: number; relativePath: string }[];
+  failed: { fileName: string; error: string }[];
+}
+
+/**
+ * Files short videos in a batch (Min, 2026-12-11): each picked file becomes its own
+ * one-part video — no video ID, its file name (less the extension) as the title, its
+ * length and VR flag from its header, the batch's categories (Short Video when none) and
+ * tags. No thumbnail, no `.nfo`, no duplicate check (Min: same size and length is no
+ * proof of a duplicate).
+ *
+ * Each file is filed on its own through the usual filing, so a failure leaves that file
+ * in the intake folder and the batch goes on; the result says which files failed and
+ * why. Only a bad request as a whole (an empty list, a folder outside the intake folder,
+ * no library folder) throws.
+ */
+export async function fileShortVideos(
+  repo: VideoLibraryRepository,
+  files: VideoLibraryFiles,
+  input: FileShortVideosInput,
+  createdBy: number | null,
+): Promise<ShortVideoBatchResult> {
+  const parsed = fileShortVideosSchema.parse(input);
+  requireLibraryRoot(files);
+  const { root } = pickedFolderRoot(files, parsed.pickFolder);
+  const categories = parsed.categories.length > 0 ? parsed.categories : [SHORT_VIDEO_CATEGORY];
+
+  const result: ShortVideoBatchResult = { filed: [], failed: [] };
+  for (const fileName of parsed.intakeFileNames) {
+    try {
+      const part = await inspectIntakeFile(files, root, fileName);
+      const fields = fileVideoSchema.omit({ sourceFolder: true }).parse({
+        intakeFileNames: [fileName],
+        videoCode: "",
+        title: shortVideoTitle(fileName),
+        durationSeconds: part.durationSeconds,
+        // The header only: a file name's "180"/"360" guess is for releases, and one wrong
+        // VR flag would stop "Play selected" from playing the rest as one run.
+        isVr: part.headerSaysVr,
+        categories,
+        tags: parsed.tags,
+      });
+      const video = await fileParts(repo, files, fields, root, createdBy, undefined);
+      result.filed.push({ fileName, videoId: video.id, relativePath: video.files[0]?.relativePath ?? "" });
+    } catch (error) {
+      result.failed.push({ fileName, error: error instanceof Error ? error.message : String(error) });
+    }
+  }
+  return result;
 }
 
 /**

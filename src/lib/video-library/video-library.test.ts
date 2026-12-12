@@ -4,6 +4,7 @@ import {
   addVideoScreenshot,
   browseIntakeFiles,
   fileVideoFromPickedFiles,
+  fileShortVideos,
   prefillFromPickedFiles,
   deleteVideo,
   removeVideoPart,
@@ -809,5 +810,82 @@ describe("pick files on the NAS (2026-12-10)", () => {
     expect(repo.getVideoById(video.id)).toBeDefined();
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toContain("abp-4444.jpg");
+  });
+});
+
+describe("fileShortVideos", () => {
+  const SHORTS = `${INTAKE}/Shorts`;
+
+  function shortSetup() {
+    const { repo, files, store } = setup();
+    store.folders.add(INTAKE);
+    store.put(SHORTS, "IMG_0001.mp4", "clip-1");
+    store.put(SHORTS, "beach day.mp4", "clip-2");
+    store.put(SHORTS, "notes.txt", "not a video");
+    return { repo, files, store };
+  }
+
+  it("files each picked file as its own video under Short Video, titled by its file name, sharing the tags", async () => {
+    const { repo, files, store } = shortSetup();
+    const result = await fileShortVideos(
+      repo,
+      files,
+      { pickFolder: "Shorts", intakeFileNames: ["IMG_0001.mp4", "beach day.mp4"], categories: [], tags: ["Funny", "Cat"] },
+      7,
+    );
+    expect(result.failed).toEqual([]);
+    expect(result.filed.map((entry) => entry.fileName)).toEqual(["IMG_0001.mp4", "beach day.mp4"]);
+    const videos = result.filed.map((entry) => repo.getVideoById(entry.videoId)!);
+    expect(videos.map((video) => video.title)).toEqual(["IMG_0001", "beach day"]);
+    for (const video of videos) {
+      expect(video.videoCode).toBe("");
+      expect(video.categories).toEqual(["Short Video"]);
+      expect(video.tags).toEqual(["Funny", "Cat"]);
+      expect(video.files).toHaveLength(1);
+    }
+    expect(result.filed[0].relativePath).toBe("Short Video/MISC/IMG_0001.mp4");
+    expect(store.has(SHORTS, "IMG_0001.mp4")).toBe(false);
+    expect(store.has(LIBRARY, "Short Video/MISC/IMG_0001.mp4")).toBe(true);
+    expect(store.has(SHORTS, "notes.txt")).toBe(true);
+  });
+
+  it("keeps the batch's own category when one is given", async () => {
+    const { repo, files } = shortSetup();
+    const result = await fileShortVideos(
+      repo,
+      files,
+      { pickFolder: "Shorts", intakeFileNames: ["IMG_0001.mp4"], categories: ["Pets"], tags: [] },
+      null,
+    );
+    expect(repo.getVideoById(result.filed[0].videoId)!.categories).toEqual(["Pets"]);
+    expect(result.filed[0].relativePath).toBe("Pets/MISC/IMG_0001.mp4");
+  });
+
+  it("goes on past a file that fails, leaving it in intake and saying why", async () => {
+    const { repo, files, store } = shortSetup();
+    repo.failNextCreate = new Error("disk full");
+    const result = await fileShortVideos(
+      repo,
+      files,
+      { pickFolder: "Shorts", intakeFileNames: ["IMG_0001.mp4", "gone.mp4", "beach day.mp4"], categories: [], tags: [] },
+      null,
+    );
+    expect(result.failed.map((entry) => entry.fileName)).toEqual(["IMG_0001.mp4", "gone.mp4"]);
+    expect(result.failed[0].error).toContain("disk full");
+    expect(result.failed[1].error).toContain("no longer in the intake folder");
+    expect(result.filed.map((entry) => entry.fileName)).toEqual(["beach day.mp4"]);
+    // The failed file went back to where it was.
+    expect(store.has(SHORTS, "IMG_0001.mp4")).toBe(true);
+  });
+
+  it("refuses a batch outside the intake folder, an empty batch and a missing library folder", async () => {
+    const { repo, files } = shortSetup();
+    await expect(
+      fileShortVideos(repo, files, { pickFolder: "../elsewhere", intakeFileNames: ["IMG_0001.mp4"] }, null),
+    ).rejects.toThrow();
+    await expect(fileShortVideos(repo, files, { pickFolder: "Shorts", intakeFileNames: [] }, null)).rejects.toThrow();
+    await expect(
+      fileShortVideos(repo, { ...files, libraryRoot: "" }, { pickFolder: "Shorts", intakeFileNames: ["IMG_0001.mp4"] }, null),
+    ).rejects.toThrow("No library folder");
   });
 });

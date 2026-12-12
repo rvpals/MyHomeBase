@@ -297,6 +297,30 @@ export const filePickedVideoSchema = fileVideoSchema.omit({ sourceFolder: true }
 });
 export type FilePickedVideoInput = z.input<typeof filePickedVideoSchema>;
 
+/** The most files one short-video batch call files (Min, 2026-12-11). The screen sends bigger selections in chunks. */
+export const SHORT_VIDEO_BATCH_MAX = 500;
+
+/**
+ * Filing short videos in a batch (Min, 2026-12-11): each file becomes its own one-part
+ * video with no video ID, titled by its file name, all sharing the batch's categories and
+ * tags. The files are top-level files of `pickFolder`, inside the intake folder. An empty
+ * category list files under Short Video (`fileShortVideos`).
+ */
+export const fileShortVideosSchema = z.object({
+  pickFolder: intakePickFolderSchema,
+  intakeFileNames: z
+    .array(intakeFileNameSchema)
+    .min(1, "Tick at least one video file.")
+    .max(SHORT_VIDEO_BATCH_MAX, `File at most ${SHORT_VIDEO_BATCH_MAX} videos at a time.`)
+    .refine(
+      (names) => new Set(names.map((name) => name.toLowerCase())).size === names.length,
+      "The same file is ticked twice.",
+    ),
+  categories: taxonomyListSchema,
+  tags: taxonomyListSchema,
+});
+export type FileShortVideosInput = z.input<typeof fileShortVideosSchema>;
+
 /** Adding intake files to a filed video, as its next parts. */
 export const addVideoPartsSchema = z.object({
   videoId: z.number().int().positive(),

@@ -2019,6 +2019,9 @@ navigation** — a selection always belongs to one folder.
 | `multiple?` | `boolean` | Default `true`. `false` renders radio buttons — one file at a time. |
 | `renderDetail?` | `(file: F) => ReactNode` | A muted line under each name — its size, what the caller found for it. The component imports no lib, so a size is formatted here by the caller. |
 | `emptyText?` | `string` | Shown for a folder with no files and no sub-folders. |
+| `selectAll?` | `boolean` | Default `false`. Shows **Tick all shown (N)** and **Untick all** above the list (with `multiple`). "Shown" is what the filter lets through, added in list order after any ticks already made. |
+| `numberTicks?` | `boolean` | Default `true`. `false` drops the 1., 2., … marks, for a caller to whom tick order means nothing. |
+| `reloadKey?` | `number` | Change it to re-read the folder shown (ticks cleared) — after the caller moved some of its files away. |
 | `className?` | `string` | Merged last. |
 
 `F` is the caller's file type; it only needs `fileName`.
@@ -2037,7 +2040,10 @@ navigation** — a selection always belongs to one folder.
 scrolls inside `60vh`; the breadcrumb wraps.
 
 **Call sites:** Video Library → Intake → Pick files on the NAS
-([video-library-intake-pick.tsx](src/app/(protected)/modules/[slug]/video-library-intake-pick.tsx)).
+([video-library-intake-pick.tsx](src/app/(protected)/modules/[slug]/video-library-intake-pick.tsx)),
+and → Short videos (several at once), with `selectAll`, `numberTicks={false}` and
+`reloadKey`
+([video-library-intake-shorts.tsx](src/app/(protected)/modules/[slug]/video-library-intake-shorts.tsx)).
 
 ## VideoPlayer
 

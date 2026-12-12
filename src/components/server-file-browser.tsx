@@ -60,6 +60,18 @@ export interface ServerFileBrowserProps<F extends ServerFileBrowserFile> {
   renderDetail?: (file: F) => ReactNode;
   /** Shown when a folder has no files at all. */
   emptyText?: string;
+  /**
+   * Offer "Tick all shown" and "Untick all" above the list (needs `multiple`). "All shown"
+   * means the files the filter lets through, in list order. Default `false`.
+   */
+  selectAll?: boolean;
+  /** Number the ticks 1., 2., … when there are several. Default `true`; off when order means nothing. */
+  numberTicks?: boolean;
+  /**
+   * Change it to re-read the folder shown (ticks cleared), e.g. after the caller moved
+   * some of its files away. Unset or unchanged: nothing happens.
+   */
+  reloadKey?: number;
   className?: string;
 }
 
@@ -81,6 +93,9 @@ export function ServerFileBrowser<F extends ServerFileBrowserFile>({
   multiple = true,
   renderDetail,
   emptyText = "No files here.",
+  selectAll = false,
+  numberTicks = true,
+  reloadKey,
   className = "",
 }: ServerFileBrowserProps<F>) {
   const [listing, setListing] = useState<ServerFileBrowserListing<F>>();
@@ -111,18 +126,36 @@ export function ServerFileBrowser<F extends ServerFileBrowserFile>({
     void open(startPath);
   }
 
-  function toggle(fileName: string) {
+  // A changed `reloadKey` re-reads the folder shown — adjusted during render, the same
+  // pattern as the first load above.
+  const [seenReloadKey, setSeenReloadKey] = useState(reloadKey);
+  if (reloadKey !== seenReloadKey) {
+    setSeenReloadKey(reloadKey);
+    if (listing) void open(listing.path);
+  }
+
+  function setTicks(next: string[]) {
     if (!listing) return;
-    const next = ticked.includes(fileName)
-      ? ticked.filter((name) => name !== fileName)
-      : multiple
-        ? [...ticked, fileName]
-        : [fileName];
     setTicked(next);
     onSelectionChange(
       listing.path,
       next.map((name) => listing.files.find((file) => file.fileName === name)).filter((file): file is F => !!file),
     );
+  }
+
+  function toggle(fileName: string) {
+    setTicks(
+      ticked.includes(fileName)
+        ? ticked.filter((name) => name !== fileName)
+        : multiple
+          ? [...ticked, fileName]
+          : [fileName],
+    );
+  }
+
+  /** Adds every file the filter shows, after the ticks already made. */
+  function tickAllShown() {
+    setTicks([...ticked, ...files.map((file) => file.fileName).filter((name) => !ticked.includes(name))]);
   }
 
   const childPath = (name: string) => (listing && listing.path !== "" ? `${listing.path}/${name}` : name);
@@ -193,6 +226,16 @@ export function ServerFileBrowser<F extends ServerFileBrowserFile>({
                 : `${folders.length} of ${listing.folders.length} folder(s), ${files.length} of ${listing.files.length} file(s) match`}
               {ticked.length > 0 && ` · ${ticked.length} ticked`}
             </p>
+            {selectAll && multiple && listing.files.length > 0 && (
+              <div className="flex flex-wrap gap-2 max-lg:[&>*]:flex-1">
+                <Button size="sm" variant="secondary" disabled={files.length === 0} onClick={tickAllShown}>
+                  Tick all shown ({files.length})
+                </Button>
+                <Button size="sm" variant="secondary" disabled={ticked.length === 0} onClick={() => setTicks([])}>
+                  Untick all
+                </Button>
+              </div>
+            )}
             <ul className="panel-inset flex max-h-[28rem] flex-col overflow-auto rounded-md bg-paper max-lg:max-h-[60vh]">
               {folders.map((name) => (
                 <li key={`folder:${name}`}>
@@ -221,7 +264,7 @@ export function ServerFileBrowser<F extends ServerFileBrowserFile>({
                       />
                       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                         <span className="break-all text-ink">
-                          {multiple && ticked.length > 1 && order >= 0 && (
+                          {multiple && numberTicks && ticked.length > 1 && order >= 0 && (
                             <span className="mr-1 font-medium text-brass">{order + 1}.</span>
                           )}
                           {file.fileName}

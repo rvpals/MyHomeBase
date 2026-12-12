@@ -16,7 +16,7 @@ import { VIDEO_EXTENSIONS_TEXT } from "@/lib/video/formats";
 // Narrow: the card is full width; the example trees scroll sideways inside their box
 // rather than widening the page.
 
-export type IntakeInstructionSource = "folder" | "upload" | "pick";
+export type IntakeInstructionSource = "folder" | "upload" | "pick" | "shorts";
 
 function Heading({ children }: { children: ReactNode }) {
   return <h3 className="mt-2 text-sm font-medium text-ink first:mt-0">{children}</h3>;
@@ -243,10 +243,68 @@ function PickInstructions() {
   );
 }
 
+function ShortsInstructions() {
+  return (
+    <>
+      <p>
+        For <strong>many short clips</strong> at once. Every ticked file becomes its own video, all sharing one category
+        and one set of tags. There is no form, no video ID and no thumbnail. Only folders inside the intake folder can be
+        opened.
+      </p>
+
+      <Heading>Steps</Heading>
+      <ol className={STEPS_CLASS}>
+        <li>Open the folder holding the clips (Up and the path above it go back). Only video files are listed.</li>
+        <li>
+          Narrow the list with the filter if you like, then tick files — <strong>Tick all shown</strong> ticks every file
+          the filter lets through.
+        </li>
+        <li>
+          Check the category (<strong>Short Video</strong> is already chosen) and add the tags these files share — or use{" "}
+          <strong>Prefill Category/Tags Combo</strong>.
+        </li>
+        <li>
+          <strong>File them.</strong> The filed files leave the list; tick the next group and give it its own tags.
+        </li>
+      </ol>
+
+      <Heading>What each video gets</Heading>
+      <ul className={LIST_CLASS}>
+        <li>Title: the file name without its extension. No video ID, no description.</li>
+        <li>Length: read from the file. VR: only when the file says so itself.</li>
+        <li>Categories and tags: the ones chosen here. A new tag or category is created.</li>
+        <li>No thumbnail and no screenshots — add one later on Edit if you want.</li>
+      </ul>
+
+      <Heading>What happens to the files</Heading>
+      <ul className={LIST_CLASS}>
+        <li>
+          Each file moves into the library under its own name: <code>Short Video/MISC/&lt;file name&gt;</code>. A name
+          already taken there gets <code>-2</code>.
+        </li>
+        <li>Files are filed one by one: one that fails stays in the intake folder and is listed with the reason.</li>
+        <li>Nothing is checked for duplicates.</li>
+      </ul>
+
+      <Heading>Example</Heading>
+      <Example>{`Intake folder / Shorts /
+    IMG_0001.mp4
+    IMG_0002.mp4
+    beach day.mp4`}</Example>
+      <p>
+        Tick all three, add the tag <em>Holiday</em>, File 3 videos: three videos titled <em>IMG_0001</em>,{" "}
+        <em>IMG_0002</em> and <em>beach day</em>, in <code>Short Video/MISC/</code>, each tagged Holiday. Watch them from
+        Watch → Short Videos.
+      </p>
+    </>
+  );
+}
+
 const TITLES: Record<IntakeInstructionSource, string> = {
   folder: "Instruction: Intake from a folder",
   upload: "Instruction: Upload a file",
   pick: "Instruction: Pick files on the NAS",
+  shorts: "Instruction: Short videos (several at once)",
 };
 
 /**
@@ -261,6 +319,7 @@ export function VideoLibraryIntakeInstructions({ source }: { source: IntakeInstr
         {source === "folder" && <FolderInstructions />}
         {source === "upload" && <UploadInstructions />}
         {source === "pick" && <PickInstructions />}
+        {source === "shorts" && <ShortsInstructions />}
       </div>
     </CollapsibleCard>
   );

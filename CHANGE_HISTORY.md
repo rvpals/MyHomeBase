@@ -1,5 +1,40 @@
 # Change History
 
+## 2026-12-11 (evening) — Video Library: Short videos (batch intake and a play-through screen)
+
+No migration, no `DEFAULT_MODULES` change, no new dependency. One new icon slot:
+`video_library_section_shorts` (default concept `flash`).
+
+**Video Library — Intake → Short videos (several at once)**
+
+- A new intake source for many small clips. Browse inside the intake folder, filter,
+  tick files (**Tick all shown** ticks everything the filter shows), choose the batch's
+  categories (**Short Video** preselected) and tags or a Prefill Category/Tags Combo,
+  then **File N videos**.
+- Each file becomes its own one-part video: title = file name without extension, no
+  video ID, length and VR from the header, no thumbnail, no `.nfo`, no duplicate check.
+  Files land under their own names in `Short Video/MISC/` (a taken name gets `-2`).
+- Filed one by one, sent in chunks of 25 with a progress bar (at most 500 per call). A
+  file that fails stays in intake and is listed with its reason; the rest carry on, and
+  filed files drop out of the list ready for the next batch.
+- CLI: `video-library file-shorts --pick DIR --names "a.mp4,b.mp4" | --all [--tags …] [--categories …]`.
+
+**Video Library — Short Videos screen** (Watch group, under Home screen)
+
+- Every video in the Short Video category as a plain list (title, tags, length). Narrow
+  by text, by tags (each narrows) or **Filter by combo**.
+- **Select**, tick some or all rows, and **▶ Play selected** plays them back to back, in
+  list order or **Shuffle**d (redrawn each run). ✕ or Escape stops. Mixed flat/VR runs
+  are refused and VR runs don't play on a phone, as with Play album.
+- The **Home screen** now hides short videos unless **Show short videos** is ticked
+  (`?shorts=1`) or the category filter is Short Video. Other screens list them as usual.
+- CLI: `video-library shorts [--tags "Cat,Funny"] [--search …]`.
+
+**Shared component — ServerFileBrowser**
+
+- New props `selectAll` (Tick all shown / Untick all), `numberTicks` (turn off the
+  1., 2., … order marks) and `reloadKey` (re-read the folder after the caller moved files).
+
 ## 2026-12-10 (late night) — Video Library: Library Entries with saved filters, merge tags
 
 Migration **0207** (`vid_saved_filters`). No `DEFAULT_MODULES` change, no new dependency.

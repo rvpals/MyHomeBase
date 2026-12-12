@@ -50,6 +50,7 @@ function ModuleBody({
   codeLanguage,
   videoKind,
   videoActor,
+  videoShowShorts = false,
 }: {
   slug: string;
   isCurrentUserAdmin: boolean;
@@ -73,6 +74,8 @@ function ModuleBody({
   videoKind?: string;
   /** The Video Library's actor filter (`?actor=`, migration 0205), raw. */
   videoActor?: string;
+  /** The Video Library's "Show short videos" (`?shorts=1`, 2026-12-11). */
+  videoShowShorts?: boolean;
 }) {
   // Investments, My Journal, and Expense all use a tree nav: the module root
   // is their home/dashboard, and every other section is its own route under
@@ -174,6 +177,7 @@ function ModuleBody({
         tag={clipsTag}
         kind={videoKind}
         actor={videoActor}
+        showShortVideos={videoShowShorts}
         isAdmin={isCurrentUserAdmin}
       />
     );
@@ -208,13 +212,16 @@ export default async function ModulePage({
     language?: string | string[];
     kind?: string | string[];
     actor?: string | string[];
+    shorts?: string | string[];
   }>;
 }) {
   const { slug } = await params;
-  const { classId, search, category, tag, tab, contents, language, kind, actor } = await searchParams;
+  const { classId, search, category, tag, tab, contents, language, kind, actor, shorts } = await searchParams;
   // The Video Library's VR/flat and actor filters. First element, raw, like the others.
   const videoKind = firstParam(kind);
   const videoActor = firstParam(actor);
+  // Its "Show short videos" toggle (2026-12-11). Present only when on.
+  const videoShowShorts = firstParam(shorts) === "1";
   // A repeated ?classId= yields an array; take the first rather than joining.
   const rawClassId = firstParam(classId);
   const requestedClassId = Number(rawClassId) || undefined;
@@ -256,6 +263,7 @@ export default async function ModulePage({
         codeLanguage={codeLanguage}
         videoKind={videoKind}
         videoActor={videoActor}
+        videoShowShorts={videoShowShorts}
       />
     </div>
   );

@@ -1623,6 +1623,16 @@ export const ICON_SLOTS: IconSlot[] = [
     namespace: "tree",
   },
   {
+    id: "video_library_section_shorts",
+    label: "Short Videos",
+    group: "Video Library sections",
+    where: "Video Library → section panel → Short Videos (the Short Video category, filtered by tags and played back to back).",
+    // A flash reads as "quick" — the clips are short.
+    defaultConcept: "flash",
+    wired: true,
+    namespace: "tree",
+  },
+  {
     id: "video_library_card_entry_filters",
     label: "Filters card",
     group: "Video Library cards",

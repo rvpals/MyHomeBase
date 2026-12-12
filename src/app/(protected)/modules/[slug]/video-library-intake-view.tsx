@@ -6,7 +6,10 @@ import { ViewModeSwitch, type ViewModeOption } from "@/components/view-mode-swit
 import { PAGE_CONTAINER } from "../../page-container";
 import { VideoLibraryIntakeFolder } from "./video-library-intake-folder";
 import { VideoLibraryIntakeInstructions } from "./video-library-intake-instructions";
+import type { VideoTaxonomyCombo } from "@/lib/video-library/combos";
+import type { VideoTaxonomyItem } from "@/lib/video-library/types";
 import { VideoLibraryIntakePick } from "./video-library-intake-pick";
+import { VideoLibraryIntakeShorts } from "./video-library-intake-shorts";
 import { VideoLibraryIntakeUpload } from "./video-library-intake-upload";
 import { videoLibraryNewHref } from "./video-library-sections";
 
@@ -26,8 +29,11 @@ import { videoLibraryNewHref } from "./video-library-sections";
 //
 // Narrow: the Source switch becomes a dropdown; each panel is full width.
 
-/** A `ViewModeSwitch`, not tabs: each is just a way to the same form. */
-type IntakeSource = "folder" | "pick" | "upload";
+/**
+ * A `ViewModeSwitch`, not tabs: each is just a way to the same form — except "shorts"
+ * (2026-12-11), which files many clips with no form at all.
+ */
+type IntakeSource = "folder" | "pick" | "shorts" | "upload";
 
 const SOURCE_OPTIONS: readonly ViewModeOption<IntakeSource>[] = [
   {
@@ -40,15 +46,27 @@ const SOURCE_OPTIONS: readonly ViewModeOption<IntakeSource>[] = [
     label: "Pick files on the NAS",
     hint: "Tick video file(s) inside the intake folder: their <ID>.nfo and <ID>.jpg are found by the video ID",
   },
+  {
+    key: "shorts",
+    label: "Short videos (several at once)",
+    hint: "Tick many clips inside the intake folder: each becomes its own video, titled by its file name, with the tags you set",
+  },
   { key: "upload", label: "Upload a file", hint: "Send a video from this device into the intake folder" },
 ];
 
 export function VideoLibraryIntakeView({
   intakeFolder,
   isLibraryConfigured,
+  categories,
+  tags,
+  combos,
 }: {
   intakeFolder: string;
   isLibraryConfigured: boolean;
+  /** For the short-video batch's pickers. */
+  categories: VideoTaxonomyItem[];
+  tags: VideoTaxonomyItem[];
+  combos: VideoTaxonomyCombo[];
 }) {
   const router = useRouter();
   const [source, setSource] = useState<IntakeSource>("folder");
@@ -83,6 +101,14 @@ export function VideoLibraryIntakeView({
           </div>
         )}
         {source === "pick" && <VideoLibraryIntakePick isLibraryConfigured={isLibraryConfigured} />}
+        {source === "shorts" && (
+          <VideoLibraryIntakeShorts
+            isLibraryConfigured={isLibraryConfigured}
+            categories={categories}
+            tags={tags}
+            combos={combos}
+          />
+        )}
         {source === "upload" && (
           <div className="flex flex-col gap-3">
             <VideoLibraryIntakeInstructions source="upload" />

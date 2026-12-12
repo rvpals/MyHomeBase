@@ -18,11 +18,11 @@ import { videoFilterQueryForName } from "@/lib/video-library/entry-filter-query"
 export const VIDEO_LIBRARY_ICON_NAMESPACE = slotNamespaceFor("video-library");
 
 /**
- * Thirteen sections in three groups (Min, 2026-12-05 — past the ~6 rows where
+ * Fourteen sections in three groups (Min, 2026-12-05 — past the ~6 rows where
  * `modules.md` says nesting earns its keep, once Favorites and Albums arrived; Library
- * Entries joined Watch on 2026-12-10):
+ * Entries joined Watch on 2026-12-10, Short Videos on 2026-12-11):
  *
- *   Watch  — main, entries, favorites, albums, bookmarks, tree, keywords   (the ways of finding a video)
+ *   Watch  — main, shorts, entries, favorites, albums, bookmarks, tree, keywords   (the ways of finding a video)
  *   File   — intake, templates                          (getting videos in)
  *   Manage — metadata, review, recycled, configuration  (looking after the library)
  *
@@ -32,6 +32,7 @@ export const VIDEO_LIBRARY_ICON_NAMESPACE = slotNamespaceFor("video-library");
  */
 export const VIDEO_LIBRARY_SECTIONS = [
   "main",
+  "shorts",
   "entries",
   "favorites",
   "albums",
@@ -63,7 +64,7 @@ export const VIDEO_LIBRARY_GROUPS = [
     label: "Watch",
     hint: "Find a video and play it.",
     icon: "player",
-    sections: ["main", "entries", "favorites", "albums", "bookmarks", "tree", "keywords"],
+    sections: ["main", "shorts", "entries", "favorites", "albums", "bookmarks", "tree", "keywords"],
   },
   {
     id: "file-group",
@@ -111,6 +112,10 @@ export const VIDEO_LIBRARY_SECTION_INFO: Record<VideoLibrarySection, { label: st
   main: {
     label: "Home screen",
     description: "Every video — filter, play, and open one to edit it.",
+  },
+  shorts: {
+    label: "Short Videos",
+    description: "The short videos — filter by tags or a combo, tick some or all, and play them back to back.",
   },
   entries: {
     label: "Library Entries",
@@ -169,6 +174,8 @@ export const VIDEO_LIBRARY_SECTION_INFO: Record<VideoLibrarySection, { label: st
  */
 export const VIDEO_LIBRARY_SECTION_ICONS: Record<VideoLibrarySection, TreeIconConcept> = {
   main: "grid",
+  // A flash reads as "quick" — the clips are short.
+  shorts: "flash",
   // Not `list` (Meta Data's) or `grid` (Home's): a newspaper reads as "the entries".
   entries: "newspaper",
   // The same two marks Picture Gallery's Favorites and Albums rows draw.

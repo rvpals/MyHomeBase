@@ -32,6 +32,8 @@ import {
   browseIntakeFiles,
   prefillFromPickedFiles,
   fileVideoFromPickedFiles,
+  fileShortVideos,
+  filterShortVideos,
   setVideoThumbnail,
   clearWatchPosition,
   listWatchPositions,
@@ -98,6 +100,9 @@ const HEADSHOT_MIME_BY_EXTENSION: Record<string, string> = {
  *        [--vr yes|no] [--language japanese|chinese|english] [--captions yes|no]
  *        [--length 1:30:05] [--description "..."] [--categories "A,B"] [--tags "C,D"] [--actors "E,F"]
  *        [--rating 1-5] [--note "..."]   (the personal rating and note)
+ *   video-library file-shorts --pick "Shorts" --names "a.mp4,b.mp4" | --all [--tags "Cat,Funny"] [--categories "Short Video"]
+ *        (short videos: each file its own video, titled by its file name, no ID; categories default to Short Video)
+ *   video-library shorts [--tags "Cat,Funny"] [--search beach]   (the Short Videos list)
  *   video-library positions --user min [--clear 17]   (where a reader stopped; Start over)
  *   video-library resume [on|off]   ("Resume video when playing again"; no value prints it)
  *   video-library personal --id 17 [--rating 0-5] [--note "..."]   (the Personal tab)
@@ -417,6 +422,42 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
         console.log(`Filed #${video.id} “${video.title}” as ${video.files.map((file) => file.relativePath).join(", ")}`);
         return;
       }
+      case "file-shorts": {
+        // Short videos in a batch (2026-12-11): every listed file in `--pick` (relative to
+        // the intake folder; "" is its top) becomes its own video, all sharing the tags.
+        // `--all` takes every video file in that folder instead of `--names`.
+        const pickFolder = flags.pick ?? "";
+        const names =
+          flags.all !== undefined
+            ? (await browseIntakeFiles(files, pickFolder)).files.map((file) => file.fileName)
+            : (flags.names ?? flags.name ?? "")
+                .split(",")
+                .map((name) => name.trim())
+                .filter((name) => name !== "");
+        const list = (value: string | undefined) => (value ?? "").split(",");
+        const result = await fileShortVideos(
+          deps.videoLibraryRepo,
+          files,
+          { pickFolder, intakeFileNames: names, categories: list(flags.categories), tags: list(flags.tags) },
+          null,
+        );
+        for (const entry of result.filed) console.log(`Filed #${entry.videoId}  ${entry.fileName} -> ${entry.relativePath}`);
+        for (const entry of result.failed) console.log(`FAILED  ${entry.fileName}: ${entry.error}`);
+        console.log(`${result.filed.length} filed, ${result.failed.length} failed.`);
+        if (result.failed.length > 0) process.exitCode = 1;
+        return;
+      }
+      case "shorts": {
+        // The Short Videos screen's list (2026-12-11): every short video, narrowed by tags
+        // (each one narrows) and the search.
+        const tags = (flags.tags ?? flags.tag ?? "").split(",").filter((tag) => tag.trim() !== "");
+        const videos = filterShortVideos(listVideos(deps.videoLibraryRepo), { search: flags.search, tags });
+        for (const video of videos) {
+          console.log(`#${video.id}  ${video.title}  ${formatDuration(video.durationSeconds)}  [${video.tags.join(", ")}]`);
+        }
+        console.log(`${videos.length} short video(s).`);
+        return;
+      }
       case "keywords": {
         const videos = listVideos(deps.videoLibraryRepo);
         if (flags.word) {
@@ -544,7 +585,7 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
       }
       default:
         console.error(
-          "Usage: video-library list [--actor NAME] | entries [--filter Q | --saved ID] | filters | filter-save --name N --filter Q [--category C] [--description D] [--id ID] | filter-delete --id ID | actors | actor --name N | actor-save --name N [--description T] | actor-rename --name N --to M | actor-headshot --name N --file F|--clear | actor-delete --name N | show --id N | intake | file --name FILE [--title ...] | keywords [--word W] | review | templates | favorites | albums [--id N] | positions --user NAME [--clear ID] | resume [on|off] | personal --id N [--rating 0-5] [--note TEXT] | bookmarks [--id N] [--by category|tag [--group NAME]] | bookmark-add --id N --at T [--part P] [--note TEXT] | bookmark-edit --bookmark B [--at T] [--note TEXT] | bookmark-delete --bookmark B | bookmark-note [on|off]",
+          "Usage: video-library list [--actor NAME] | entries [--filter Q | --saved ID] | filters | filter-save --name N --filter Q [--category C] [--description D] [--id ID] | filter-delete --id ID | actors | actor --name N | actor-save --name N [--description T] | actor-rename --name N --to M | actor-headshot --name N --file F|--clear | actor-delete --name N | show --id N | intake | file --name FILE [--title ...] | file-shorts --pick DIR --names A,B|--all [--tags T] [--categories C] | shorts [--tags T] [--search S] | keywords [--word W] | review | templates | favorites | albums [--id N] | positions --user NAME [--clear ID] | resume [on|off] | personal --id N [--rating 0-5] [--note TEXT] | bookmarks [--id N] [--by category|tag [--group NAME]] | bookmark-add --id N --at T [--part P] [--note TEXT] | bookmark-edit --bookmark B [--at T] [--note TEXT] | bookmark-delete --bookmark B | bookmark-note [on|off]",
         );
         process.exitCode = 1;
     }

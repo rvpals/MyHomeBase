@@ -113,6 +113,7 @@ export function VideoLibraryMainView({
   actors,
   actor,
   kind,
+  showShortVideos,
   isLibraryConfigured,
   albums,
   resume,
@@ -132,6 +133,8 @@ export function VideoLibraryMainView({
   /** The `?actor=` filter; `""` is everyone. */
   actor: string;
   kind: VideoKindFilter;
+  /** `?shorts=1` (2026-12-11): short videos are left off Home unless this is on. */
+  showShortVideos: boolean;
   isLibraryConfigured: boolean;
   /** Every album, for the Add to album dialog. */
   albums: VideoAlbumSummary[];
@@ -152,14 +155,22 @@ export function VideoLibraryMainView({
   const categoryIcons = iconUrls(categories, "categories");
   const tagIcons = iconUrls(tags, "tags");
 
-  function applyFilters(next: { search?: string; category?: string; tag?: string; actor?: string; kind?: VideoKindFilter }) {
-    const value = { search: searchText, category, tag, actor, kind, ...next };
+  function applyFilters(next: {
+    search?: string;
+    category?: string;
+    tag?: string;
+    actor?: string;
+    kind?: VideoKindFilter;
+    showShortVideos?: boolean;
+  }) {
+    const value = { search: searchText, category, tag, actor, kind, showShortVideos, ...next };
     const params = new URLSearchParams();
     if (value.search.trim() !== "") params.set("search", value.search.trim());
     if (value.category !== "") params.set("category", value.category);
     if (value.tag !== "") params.set("tag", value.tag);
     if (value.actor !== "") params.set("actor", value.actor);
     if (value.kind !== "all") params.set("kind", value.kind);
+    if (value.showShortVideos) params.set("shorts", "1");
     const query = params.toString();
     router.push(query === "" ? BASE_PATH : `${BASE_PATH}?${query}`);
   }
@@ -440,6 +451,17 @@ export function VideoLibraryMainView({
                   </option>
                 ))}
               </select>
+            </label>
+
+            {/* Short videos stay off Home unless asked for (2026-12-11); they have their own screen. */}
+            <label className="flex items-center gap-2 self-center text-sm text-ink max-lg:w-full">
+              <input
+                type="checkbox"
+                className="h-4 w-4 accent-brass max-lg:h-5 max-lg:w-5"
+                checked={showShortVideos}
+                onChange={(event) => applyFilters({ showShortVideos: event.target.checked })}
+              />
+              Show short videos
             </label>
 
             <Button variant="secondary" onClick={() => applyFilters({})}>

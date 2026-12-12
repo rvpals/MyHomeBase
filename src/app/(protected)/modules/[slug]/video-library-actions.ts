@@ -40,7 +40,10 @@ import {
   inspectIntakeFolder,
   browseIntakeFiles,
   fileVideoFromPickedFiles,
+  fileShortVideos,
   type FilePickedVideoInput,
+  type FileShortVideosInput,
+  type ShortVideoBatchResult,
   type IntakeBrowseListing,
   videoFolderSchema,
   removeVideoPart,
@@ -142,6 +145,24 @@ export async function filePickedVideoAction(
     return { ok: true, id: video.id, warnings };
   } catch (error) {
     return toErrorResult(error, "Could not file that video.");
+  }
+}
+
+/**
+ * Files short videos in a batch (2026-12-11): each file its own video. The screen sends
+ * a big selection in chunks, one call each, so its progress bar moves and no request
+ * runs long. A file that fails is reported in `result`, not as a failed action.
+ */
+export async function fileShortVideosAction(
+  input: FileShortVideosInput,
+): Promise<ActionResult & { result?: ShortVideoBatchResult }> {
+  try {
+    const reader = await requireModuleAccess(ACCESS_MODULE_SLUG);
+    const result = await fileShortVideos(deps.videoLibraryRepo, videoLibraryFiles(), input, reader.id);
+    if (result.filed.length > 0) refreshModule();
+    return { ok: true, result };
+  } catch (error) {
+    return toErrorResult(error, "Could not file those videos.");
   }
 }
 

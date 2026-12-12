@@ -33,6 +33,9 @@ import {
   reviewVideoLibrary,
   videoFilterSchema,
   videosForKeyword,
+  SHORT_VIDEO_CATEGORY,
+  filterShortVideos,
+  withoutShortVideos,
   type IntakeFile,
   type IntakePrefill,
   type Video,
@@ -54,6 +57,7 @@ import { VideoLibraryTreeView } from "./video-library-tree-view";
 import { VideoLibraryMainView } from "./video-library-main-view";
 import { VideoLibraryMetadataView } from "./video-library-metadata-view";
 import { VideoLibraryRecycleView } from "./video-library-recycle-view";
+import { VideoLibraryShortsView } from "./video-library-shorts-view";
 import { videoLibraryFiles, videoLibrarySettings } from "./video-library-root";
 import { VIDEO_LIBRARY_SECTION_INFO, type VideoLibrarySection as VideoLibrarySectionName } from "./video-library-sections";
 import { VideoLibraryShell } from "./video-library-shell";
@@ -89,6 +93,7 @@ export async function VideoLibrarySection({
   albumId,
   filterQuery,
   savedFilterId,
+  showShortVideos = false,
   isAdmin = false,
 }: {
   view: VideoLibraryView;
@@ -118,6 +123,8 @@ export async function VideoLibrarySection({
   filterQuery?: string;
   /** From `?saved=` on Library Entries — a saved filter's id. Wins over `filterQuery`. */
   savedFilterId?: number;
+  /** From `?shorts=1` on the Home screen (2026-12-11): short videos are left off it otherwise. */
+  showShortVideos?: boolean;
   isAdmin?: boolean;
 }) {
   const info = view === "new" || view === "edit" ? EDITOR_INFO[view] : VIDEO_LIBRARY_SECTION_INFO[view];
@@ -139,8 +146,19 @@ export async function VideoLibrarySection({
     actors: actor ? [actor] : [],
     kind: kind ?? "all",
   });
-  const videos = view === "main" ? listVideos(deps.videoLibraryRepo, filter) : [];
+  // Short videos stay off Home unless asked for, or unless the filter names their category.
+  const videos =
+    view === "main"
+      ? withoutShortVideos(listVideos(deps.videoLibraryRepo, filter), { showShortVideos, category })
+      : [];
   const playPaths = Object.fromEntries(videos.map((video) => [video.id, partPathsOf(video)]));
+
+  // Short Videos (2026-12-11): every video in the Short Video category; the screen narrows them.
+  const shortVideos =
+    view === "shorts"
+      ? filterShortVideos(listVideos(deps.videoLibraryRepo, videoFilterSchema.parse({ categories: [SHORT_VIDEO_CATEGORY] })))
+      : [];
+  const shortPlayPaths = Object.fromEntries(shortVideos.map((video) => [video.id, partPathsOf(video)]));
 
   // Library Entries (2026-12-10): `?saved=` or `?filter=` resolved in the lib, the
   // library narrowed there too. The view only presents what comes back.
@@ -265,7 +283,14 @@ export async function VideoLibrarySection({
       : { duplicateGroups: [], missingFiles: [], isLibraryConfigured };
 
   const needsTaxonomy =
-    view === "main" || view === "entries" || view === "tree" || view === "metadata" || view === "templates" || view === "new" || view === "edit";
+    view === "main" ||
+    view === "entries" ||
+    view === "tree" ||
+    view === "metadata" ||
+    view === "templates" ||
+    view === "intake" ||
+    view === "new" ||
+    view === "edit";
   const categories = needsTaxonomy ? listCategories(deps.videoLibraryRepo) : [];
   const tags = needsTaxonomy ? listTags(deps.videoLibraryRepo) : [];
   // The actor names in use (migration 0205): the list's filter and the editor's suggestions.
@@ -274,7 +299,7 @@ export async function VideoLibrarySection({
   const recycled = view === "recycled" ? listRecycledVideos(deps.videoLibraryRepo) : [];
 
   // Taxonomy combos (migration 0198): managed on Meta Data, picked in either editor.
-  const needsCombos = view === "metadata" || view === "new" || view === "edit";
+  const needsCombos = view === "metadata" || view === "new" || view === "edit" || view === "intake" || view === "shorts";
   const combos = needsCombos ? listVideoCombos(deps.videoLibraryRepo) : [];
   const comboGroups = view === "metadata" ? listVideoComboGroups(deps.videoLibraryRepo) : [];
 
@@ -317,9 +342,18 @@ export async function VideoLibrarySection({
               actors={actorNames}
               actor={actor ?? ""}
               kind={filter.kind}
+              showShortVideos={showShortVideos}
               isLibraryConfigured={isLibraryConfigured}
               albums={albums}
               resume={resume}
+            />
+          )}
+          {view === "shorts" && (
+            <VideoLibraryShortsView
+              videos={shortVideos}
+              playPaths={shortPlayPaths}
+              combos={combos}
+              isLibraryConfigured={isLibraryConfigured}
             />
           )}
           {view === "entries" && entriesFilter && (
@@ -365,7 +399,13 @@ export async function VideoLibrarySection({
               />
             ))}
           {view === "intake" && (
-            <VideoLibraryIntakeView intakeFolder={settings.intakeFolder} isLibraryConfigured={isLibraryConfigured} />
+            <VideoLibraryIntakeView
+              intakeFolder={settings.intakeFolder}
+              isLibraryConfigured={isLibraryConfigured}
+              categories={categories}
+              tags={tags}
+              combos={combos}
+            />
           )}
           {view === "tree" && (
             <VideoLibraryTreeView

@@ -21,7 +21,8 @@ derives an icon slot `video_library_section_<slug>`.
 
 | Group | Section (slug) | What it is |
 |---|---|---|
-| **Watch** | Home screen (`main`) | Every video, with filters, a List/Cards view, and Play |
+| **Watch** | Home screen (`main`) | Every video, with filters, a List/Cards view, and Play (short videos hidden unless asked for) |
+| | Short Videos (`shorts`) | The Short Video category as a plain list, filtered by tags or a combo, played back to back |
 | | Favorites (`favorites`) | The household's favourite videos, each with a note |
 | | Albums (`albums`) | Named, ordered sets of videos |
 | | Video Tree (`tree`) | Browse by category, narrow by tag |
@@ -60,6 +61,10 @@ relative path is resolved inside its root and refused if it would land outside i
 - **Source switch** (three segments on desktop; a dropdown on a phone):
   - **NAS intake folder:** the list of `.mp4` files at the top of the folder.
   - **Intake from a folder that contains meta data:** see §3a.
+  - **Short videos (several at once):** tick many clips in a folder inside intake; each
+    becomes its own one-part video titled by its file name, no ID, no thumbnail, no
+    duplicate check, filed into `Short Video/MISC/` with the batch's categories and tags.
+    Sent in chunks of 25; a failed file stays in intake and the rest go on.
   - **Upload a file:** sends one `.mp4` of at most **500 MB** from the device into the
     intake folder, with a progress bar and Cancel. The cap is checked before sending and
     enforced again by the server as the bytes arrive (`/api/video-library/intake/upload`).
@@ -231,6 +236,10 @@ each in `vid_video_files`, with play order `part_number` 1..n.
 - **Favorites.** One list for the **household** (no per-user rows). ♡ a video on Home,
   the Tree or Edit, or on a ticked selection; each favourite can carry a short note.
   Newest first.
+- **Short Videos.** Every video in the Short Video category, title/tags/length only.
+  Narrow by text, tags or a combo; tick some or all and **Play selected** back to back,
+  in order or shuffled. The Home screen leaves them off unless **Show short videos**
+  (`?shorts=1`) or its category filter is Short Video. Rules: `short-videos.ts`.
 - **Albums.** Named, ordered sets, shared by the household. Add with **Add to album…**
   (one video or a selection, or create an album on the spot). Open an album to reorder,
   take videos out, or **Play album** back to back, when every video in it plays the same
@@ -384,7 +393,7 @@ cache-buster.
 
 **CLI:**
 - `npm run cli -- video-library …`: `list` (with the Home filters), `show --id`,
-  `intake`, `file` (moves files exactly as the browser does, with the same category-folder
+  `intake`, `file-shorts`, `shorts`, `file` (moves files exactly as the browser does, with the same category-folder
   and MISC rules), `favorites`, `albums [--id]`, `keywords [--word]`, `review`,
   `templates`.
 - `npm run cli -- video-library-combos …`: combos and groups.
@@ -419,3 +428,6 @@ cache-buster.
 - **2026-12-07:** *Intake from a folder that contains meta data*: any NAS folder, picked
   by any module user; the folder name gives the ID and title, the `.nfo` the description
   (genres stay text), `fanart.jpg` the thumbnail; only the `.mp4`s move, the rest is left.
+- **2026-12-11:** short videos: batch-filed under a **Short Video** category (no ID,
+  title from the file name, no thumbnail, no duplicate check), watched from their own
+  screen, and hidden from the Home screen by default.

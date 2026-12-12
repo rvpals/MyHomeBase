@@ -21,6 +21,26 @@ export function VideoLibraryInstructions({ section }: { section: VideoLibrarySec
           <li>Point at a row for Edit and Delete. Delete asks whether to delete the file too — unticked, the entry goes to Recycled Videos and the file stays put.</li>
         </ul>
       );
+    case "shorts":
+      return (
+        <ul className={LIST_CLASS}>
+          <li>
+            Every video in the <strong>Short Video</strong> category, as a plain list. File them from Intake → Short videos
+            (several at once). They are left off the Home screen unless its <em>Show short videos</em> box is ticked.
+          </li>
+          <li>
+            Narrow the list by text, or by tags — each tag picked narrows it (two tags mean both).{" "}
+            <strong>Filter by combo</strong> uses a saved combo&apos;s tags as the filter.
+          </li>
+          <li>
+            Press <strong>Select</strong> in the list&apos;s toolbar, then tick rows — or the box in the header for every row
+            shown. <strong>▶ Play selected</strong> plays them one after another, in list order, until the last one ends.
+            Tick <strong>Shuffle</strong> for a random order, drawn afresh each time.
+          </li>
+          <li>While playing, ✕ or Escape stops. ⏮ / ⏭ on the player&apos;s toolbar skip back and forward.</li>
+          <li>Click a title to edit that video.</li>
+        </ul>
+      );
     case "entries":
       return (
         <ul className={LIST_CLASS}>

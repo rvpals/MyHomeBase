@@ -657,6 +657,18 @@ filing one **moves** it into the **library folder**.
     The related files are found again on the server from the file's name, never taken
     from the browser. A frame can be grabbed from these files — they are inside the
     intake folder, which the player reads.
+- **Short videos (several at once)** — for many small clips. Browse inside the intake
+  folder, filter, tick files (**Tick all shown** ticks every file the filter shows), set
+  the batch's **categories** (**Short Video** already chosen) and **tags** (or a
+  **Prefill Category/Tags Combo**), and **File N videos**.
+  - Each file becomes its own one-part video: the **title** is its file name without the
+    extension, **no video ID**, the **length** from its header, **VR** only when the header
+    says so, **no thumbnail**, no `.nfo`, and **no duplicate check**.
+  - Files land under their own names in `Short Video/MISC/` (a taken name gets `-2`).
+  - Files are filed one by one, sent in chunks of 25 with a progress bar: one that fails
+    stays in the intake folder and is listed with the reason, and the rest go on. The
+    filed files leave the list, ready for the next group with its own tags.
+  - CLI: `video-library file-shorts --pick DIR --names "a.mp4,b.mp4" | --all [--tags …] [--categories …]`.
 - Each intake source has its own **Instruction** card (closed by default) with the
   steps, the naming it expects, what fills the form, what happens to the files, and
   examples.
@@ -689,6 +701,17 @@ filing one **moves** it into the **library folder**.
   of cards you swipe. Clicking the centre cover opens the video's editor. A phone offers
   List or CoverFlow (no Cards). Bulk actions (tick several, Favorite / Add to album) are
   on the List only.
+- **Short Videos** (Watch group, under Home screen) lists every video in the **Short Video**
+  category as a plain list — title, tags, length, no thumbnails. Narrow it by text, by
+  tags (each one narrows) or with **Filter by combo** (a saved combo's tags). Press
+  **Select**, tick some or every row shown, and **▶ Play selected** plays them one after
+  another, in list order or **Shuffle**d (redrawn after each run), until the last ends;
+  ✕ or Escape stops. Clicking a title opens its editor. A mix of flat and VR (or an AVI)
+  can't play as one run, and a VR run doesn't play on a phone, as with Play album.
+  - The **Home screen** leaves short videos off unless **Show short videos** is ticked
+    (`?shorts=1`), or its category filter is Short Video. The Video Tree, Library Entries
+    and the other screens list them as usual.
+  - CLI: `video-library shorts [--tags "Cat,Funny"] [--search …]`.
 - **Library Entries** (Watch group, under Home screen) is every video through a filter,
   modelled on Journal → Entries. A **Filtering** card holds a **Saved filter** box
   (grouped by each filter's category), **New filter** / **Edit** / **Delete**, and the

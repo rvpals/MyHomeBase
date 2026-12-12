@@ -43,6 +43,8 @@ export {
   intakeSourceFolderSchema,
   intakePickFolderSchema,
   filePickedVideoSchema,
+  fileShortVideosSchema,
+  SHORT_VIDEO_BATCH_MAX,
   intakeUploadFileNameSchema,
   isVideoUploadTooLargeError,
   VideoUploadTooLargeError,
@@ -70,6 +72,7 @@ export {
   type UpdateBookmarkInput,
   type FileVideoInput,
   type FilePickedVideoInput,
+  type FileShortVideosInput,
   type ReorderVideoPartsInput,
   type PurgeRecycledVideosInput,
   type UpdateVideoInput,
@@ -283,6 +286,7 @@ export {
   browseIntakeFiles,
   prefillFromPickedFiles,
   fileVideoFromPickedFiles,
+  fileShortVideos,
   purgeRecycledVideos,
   readVideoScreenshot,
   removeVideoScreenshot,
@@ -295,7 +299,21 @@ export {
   updateVideo,
   uploadToIntake,
   type DeleteVideoResult,
+  type ShortVideoBatchResult,
 } from "./video-library";
+
+export {
+  SHORT_VIDEO_BATCH_CHUNK,
+  SHORT_VIDEO_CATEGORY,
+  filterShortVideos,
+  isShortVideo,
+  shortVideoPlayQueue,
+  shortVideoTitle,
+  shuffled,
+  withoutShortVideos,
+  type ShortVideoFilter,
+  type ShortVideoPlayQueue,
+} from "./short-videos";
 
 export type {
   FolderListing,
