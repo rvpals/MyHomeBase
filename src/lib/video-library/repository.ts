@@ -141,7 +141,7 @@ interface FileRow {
 const VIDEO_COLUMNS = `v.id, v.video_code, v.title, v.description, v.duration_seconds, v.is_vr,
   (SELECT COALESCE(SUM(f.file_size_bytes), 0) FROM vid_video_files f WHERE f.video_id = v.id) AS file_size_bytes,
   v.language, v.has_captions,
-  (v.thumbnail_image IS NOT NULL) AS has_thumbnail,
+  (v.thumbnail_relative_path IS NOT NULL OR v.thumbnail_image IS NOT NULL) AS has_thumbnail,
   EXISTS (SELECT 1 FROM vid_favorite_videos fv WHERE fv.video_id = v.id) AS is_favorite,
   v.personal_rating, v.personal_note,
   v.created_by, v.created_at, v.updated_at`;
@@ -151,7 +151,7 @@ const TAXONOMY_COLUMNS = "name, description, icon_image_mime_type, created_at, u
 
 /** The columns copied between the live table and the bin, in one order for both. */
 const MOVED_COLUMNS = `video_code, title, description, duration_seconds, is_vr, language, has_captions,
-  thumbnail_image, thumbnail_mime_type, personal_rating, personal_note, created_by, created_at, updated_at`;
+  thumbnail_image, thumbnail_mime_type, thumbnail_relative_path, personal_rating, personal_note, created_by, created_at, updated_at`;
 
 /** What the bin's list shows: the row, its parts' total size and its screenshot count. */
 const RECYCLED_COLUMNS = `r.id, r.video_id, r.video_code, r.title, r.is_vr, r.deleted_at,
@@ -752,6 +752,38 @@ export class SqliteVideoLibraryRepository implements VideoLibraryRepository {
       .run({ id: videoId, data: image?.data ?? null, mimeType: image?.mimeType ?? null });
   }
 
+  getThumbnailPath(videoId: number): string | undefined {
+    const row = this.db.prepare(`SELECT thumbnail_relative_path FROM vid_videos WHERE id = ?`).get(videoId) as
+      | { thumbnail_relative_path: string | null }
+      | undefined;
+    return row?.thumbnail_relative_path ?? undefined;
+  }
+
+  setThumbnailPath(videoId: number, relativePath: string | null): void {
+    this.db
+      .prepare(
+        `UPDATE vid_videos
+            SET thumbnail_relative_path = ?, thumbnail_image = NULL, thumbnail_mime_type = NULL
+          WHERE id = ?`,
+      )
+      .run(relativePath, videoId);
+  }
+
+  listVideoIdsWithLegacyThumbnail(): number[] {
+    return (
+      this.db.prepare(`SELECT id FROM vid_videos WHERE thumbnail_image IS NOT NULL ORDER BY id`).all() as {
+        id: number;
+      }[]
+    ).map((row) => row.id);
+  }
+
+  getRecycledThumbnailPath(recycledId: number): string | undefined {
+    const row = this.db
+      .prepare(`SELECT thumbnail_relative_path FROM vid_recycled_videos WHERE id = ?`)
+      .get(recycledId) as { thumbnail_relative_path: string | null } | undefined;
+    return row?.thumbnail_relative_path ?? undefined;
+  }
+
   listScreenshots(videoId: number): VideoScreenshot[] {
     return (
       this.db
@@ -1121,10 +1153,10 @@ export class SqliteVideoLibraryRepository implements VideoLibraryRepository {
                 (SELECT COUNT(*) FROM vid_album_videos av JOIN vid_videos v ON v.id = av.video_id
                   WHERE av.album_id = a.id) AS video_count,
                 (SELECT v.id FROM vid_album_videos av JOIN vid_videos v ON v.id = av.video_id
-                  WHERE av.album_id = a.id AND v.thumbnail_image IS NOT NULL
+                  WHERE av.album_id = a.id AND (v.thumbnail_relative_path IS NOT NULL OR v.thumbnail_image IS NOT NULL)
                   ORDER BY av.sort_order, av.id LIMIT 1) AS cover_video_id,
                 (SELECT v.updated_at FROM vid_album_videos av JOIN vid_videos v ON v.id = av.video_id
-                  WHERE av.album_id = a.id AND v.thumbnail_image IS NOT NULL
+                  WHERE av.album_id = a.id AND (v.thumbnail_relative_path IS NOT NULL OR v.thumbnail_image IS NOT NULL)
                   ORDER BY av.sort_order, av.id LIMIT 1) AS cover_updated_at
            FROM vid_albums a
           ORDER BY a.name COLLATE NOCASE`,

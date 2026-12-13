@@ -1,5 +1,32 @@
 # Change History
 
+## 2026-12-13 — Video Library: Thumbnail saved beside the video
+
+Migration **0208** (`thumbnail_relative_path` on `vid_videos` and `vid_recycled_videos`).
+No `DEFAULT_MODULES` change, no new dependency, no new icon slot.
+
+**Video Library — where the thumbnail is kept**
+
+- A video's thumbnail is now a file in the same folder as its first part, named after
+  its Video ID: `Drama/ABP/ABP-073.jpg`, next to the video and its `-01`…`-03`
+  screenshots. A video with no ID uses its entry number: `Short Video/MISC/17.jpg`.
+  Still the same 640 px JPEG; the database keeps only its path.
+- Replacing a thumbnail overwrites its own file; removing it deletes the file; deleting
+  a video for good deletes its thumbnail file too. Like the video and screenshots, the
+  file isn't renamed when the Video ID changes later.
+- Older thumbnails stored in the database keep showing. The new CLI command
+  `video-library relocate-thumbnails [--dry-run]` writes each live video's stored
+  thumbnail out as its `.jpg` and clears it from the database. Videos in the bin keep
+  theirs. The old columns will be dropped in a later migration.
+- `docs/Video_Library_Intake.md` and `docs/Video_library.md` describe the new layout.
+
+**Admin — SQL Explorer**
+
+- The table reference now groups the Household, Clips, Documents, Code Library and
+  Video Library tables under their modules, and describes the tables it was missing
+  (scheduled-run history, dashboard textures, card frames, IP lists, toolbars, saved
+  places, journal people and reports, photo magic lists, and more).
+
 ## 2026-12-12 (night) — Video Library: Screenshots saved beside the video
 
 No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.

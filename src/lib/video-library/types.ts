@@ -35,8 +35,9 @@ export interface VideoFile {
  * Videos are **shared**, like documents: everyone granted the module sees every one.
  * `createdBy` is attribution, never a permission check.
  *
- * The thumbnail's bytes are deliberately absent — `hasThumbnail` is derived in SQL as
- * `thumbnail_image IS NOT NULL`, and the picture is served by its own route. A list of
+ * The thumbnail's bytes are deliberately absent — `hasThumbnail` is derived in SQL from
+ * its file path (migration 0208: `<ID>.jpg` beside the video) or the old BLOB, and the
+ * picture is served by its own route. A list of
  * 500 videos must not carry 500 JPEGs in its JSON.
  */
 export interface Video {

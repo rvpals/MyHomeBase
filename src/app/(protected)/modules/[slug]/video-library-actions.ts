@@ -458,7 +458,7 @@ export async function reorderPartsAction(videoId: number, fileIds: number[]): Pr
 export async function setThumbnailAction(videoId: number, image: ImageUploadInput): Promise<ActionResult> {
   try {
     await requireModuleAccess(ACCESS_MODULE_SLUG);
-    await setVideoThumbnail(deps.videoLibraryRepo, deps.videoImageProcessor, { videoId, image });
+    await setVideoThumbnail(deps.videoLibraryRepo, videoLibraryFiles(), deps.videoImageProcessor, { videoId, image });
     refreshModule();
     return { ok: true };
   } catch (error) {
@@ -469,7 +469,7 @@ export async function setThumbnailAction(videoId: number, image: ImageUploadInpu
 export async function clearThumbnailAction(videoId: number): Promise<ActionResult> {
   try {
     await requireModuleAccess(ACCESS_MODULE_SLUG);
-    clearVideoThumbnail(deps.videoLibraryRepo, videoId);
+    await clearVideoThumbnail(deps.videoLibraryRepo, videoLibraryFiles(), videoId);
     refreshModule();
     return { ok: true };
   } catch (error) {

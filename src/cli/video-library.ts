@@ -19,6 +19,7 @@ import {
   rankVideoKeywords,
   reviewVideoLibrary,
   relocateLegacyScreenshots,
+  relocateLegacyThumbnails,
   videosForKeyword,
   fileVideoFromIntake,
   formatDuration,
@@ -106,6 +107,8 @@ const HEADSHOT_MIME_BY_EXTENSION: Record<string, string> = {
  *   video-library shorts [--tags "Cat,Funny"] [--search beach]   (the Short Videos list)
  *   video-library relocate-screenshots [--dry-run]   (move old images/vid_<id>/screenshot-N.jpg
  *        files beside their video as <ID>-0N.jpg; --dry-run only lists what would move)
+ *   video-library relocate-thumbnails [--dry-run]   (write each old BLOB thumbnail out as
+ *        <ID>.jpg beside its video, then clear the BLOB; --dry-run only lists them)
  *   video-library positions --user min [--clear 17]   (where a reader stopped; Start over)
  *   video-library resume [on|off]   ("Resume video when playing again"; no value prints it)
  *   video-library personal --id 17 [--rating 0-5] [--note "..."]   (the Personal tab)
@@ -417,7 +420,7 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
           );
         }
         if (prefill.thumbnail) {
-          await setVideoThumbnail(deps.videoLibraryRepo, deps.videoImageProcessor, {
+          await setVideoThumbnail(deps.videoLibraryRepo, files, deps.videoImageProcessor, {
             videoId: video.id,
             image: prefill.thumbnail as { mimeType: "image/jpeg"; base64Data: string },
           });
@@ -496,6 +499,16 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
         for (const entry of result.moved) console.log(`${verb} #${entry.videoId}  ${entry.from}  ->  ${entry.to}`);
         for (const entry of result.failed) console.log(`NOT moved #${entry.videoId}  ${entry.path}: ${entry.reason}`);
         console.log(`${verb} ${result.moved.length} screenshot(s); ${result.failed.length} not moved.`);
+        if (result.failed.length > 0) process.exitCode = 1;
+        return;
+      }
+      case "relocate-thumbnails": {
+        const dryRun = flags["dry-run"] !== undefined;
+        const result = await relocateLegacyThumbnails(deps.videoLibraryRepo, files, { dryRun });
+        const verb = dryRun ? "Would write" : "Wrote";
+        for (const entry of result.moved) console.log(`${verb} #${entry.videoId}  ->  ${entry.to}`);
+        for (const entry of result.failed) console.log(`NOT written #${entry.videoId}: ${entry.reason}`);
+        console.log(`${verb} ${result.moved.length} thumbnail(s); ${result.failed.length} not written.`);
         if (result.failed.length > 0) process.exitCode = 1;
         return;
       }
@@ -598,7 +611,7 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
       }
       default:
         console.error(
-          "Usage: video-library list [--actor NAME] | entries [--filter Q | --saved ID] | filters | filter-save --name N --filter Q [--category C] [--description D] [--id ID] | filter-delete --id ID | actors | actor --name N | actor-save --name N [--description T] | actor-rename --name N --to M | actor-headshot --name N --file F|--clear | actor-delete --name N | show --id N | intake | file --name FILE [--title ...] | file-shorts --pick DIR --names A,B|--all [--tags T] [--categories C] | shorts [--tags T] [--search S] | keywords [--word W] | review | relocate-screenshots [--dry-run] | templates | favorites | albums [--id N] | positions --user NAME [--clear ID] | resume [on|off] | personal --id N [--rating 0-5] [--note TEXT] | bookmarks [--id N] [--by category|tag [--group NAME]] | bookmark-add --id N --at T [--part P] [--note TEXT] | bookmark-edit --bookmark B [--at T] [--note TEXT] | bookmark-delete --bookmark B | bookmark-note [on|off]",
+          "Usage: video-library list [--actor NAME] | entries [--filter Q | --saved ID] | filters | filter-save --name N --filter Q [--category C] [--description D] [--id ID] | filter-delete --id ID | actors | actor --name N | actor-save --name N [--description T] | actor-rename --name N --to M | actor-headshot --name N --file F|--clear | actor-delete --name N | show --id N | intake | file --name FILE [--title ...] | file-shorts --pick DIR --names A,B|--all [--tags T] [--categories C] | shorts [--tags T] [--search S] | keywords [--word W] | review | relocate-screenshots [--dry-run] | relocate-thumbnails [--dry-run] | templates | favorites | albums [--id N] | positions --user NAME [--clear ID] | resume [on|off] | personal --id N [--rating 0-5] [--note TEXT] | bookmarks [--id N] [--by category|tag [--group NAME]] | bookmark-add --id N --at T [--part P] [--note TEXT] | bookmark-edit --bookmark B [--at T] [--note TEXT] | bookmark-delete --bookmark B | bookmark-note [on|off]",
         );
         process.exitCode = 1;
     }

@@ -84,8 +84,18 @@ export interface VideoLibraryRepository extends TaxonomyComboRepository {
   /** Renumbers a video's parts to follow `fileIds` (every part id, once each). */
   setPartOrder(videoId: number, fileIds: number[]): void;
 
+  /** The OLD thumbnail BLOB (before migration 0208), for a video not yet written out. */
   getThumbnail(videoId: number): DecodedImage | undefined;
+  /** Sets or clears the old thumbnail BLOB. */
   setThumbnail(videoId: number, image: DecodedImage | null): void;
+  /** The thumbnail file's path (migration 0208), or `undefined` when it has none. */
+  getThumbnailPath(videoId: number): string | undefined;
+  /** Sets or clears the thumbnail file's path — and always clears the old BLOB with it. */
+  setThumbnailPath(videoId: number, relativePath: string | null): void;
+  /** Live videos whose thumbnail is still the old BLOB — what a relocation walks. */
+  listVideoIdsWithLegacyThumbnail(): number[];
+  /** A binned video's thumbnail file path, for a purge that deletes files. */
+  getRecycledThumbnailPath(recycledId: number): string | undefined;
 
   listScreenshots(videoId: number): VideoScreenshot[];
   getScreenshotById(id: number): VideoScreenshot | undefined;

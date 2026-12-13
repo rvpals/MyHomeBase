@@ -1,7 +1,7 @@
 # Video Library — Intake
 
 How a video file on the NAS becomes a catalogued, filed video. This is distilled from the
-code as of 2026-12-12; where this and `docs/Video_library.md` §3 disagree, **this follows
+code as of 2026-12-13; where this and `docs/Video_library.md` §3 disagree, **this follows
 the code** (that section predates the 12-09/12-10 changes).
 
 Code: `src/lib/video-library/folder-intake.ts` (pure name/`.nfo` rules),
@@ -12,7 +12,9 @@ Code: `src/lib/video-library/folder-intake.ts` (pure name/`.nfo` rules),
 
 ## 1. The big idea
 
-- **The database never holds video bytes.** An entry is an index to files on the share.
+- **The database never holds video or picture bytes.** An entry is an index to files on
+  the share: the parts, the thumbnail (`<ID>.jpg`) and the screenshots (`<ID>-0N.jpg`),
+  all in one folder.
   Intake therefore means *moving a file* from where it was dropped into a managed
   library folder, then writing a row that points at it.
 - **Two folders, both admin-set** module settings: `intake_folder` (the drop zone) and
@@ -150,7 +152,8 @@ Ties go A–Z. The match ignores case and the separator (`ABP-073` = `abp073` = 
 
 - Parts and the `.nfo` move exactly as in §3, and go back together on failure.
 - **After** the entry is written, the `<ID>.jpg` is **deleted for good** (no recycle
-  bin). Its picture is already the thumbnail (Min, 2026-12-10). A failed delete does
+  bin). Its picture is already the thumbnail, saved as the library's own 640 px
+  `<ID>.jpg` beside the video (Min, 2026-12-10; a file since 2026-12-13). A failed delete does
   **not** undo the filing; it comes back as a warning naming the file.
 - Every other file in the folder (the other releases) is untouched.
 - **The server re-finds the `.nfo` and `.jpg` itself** from the first part's name; it
@@ -285,7 +288,9 @@ the original name would otherwise survive only as the part's stored original fil
 <library>/Family/MISC/holiday.mp4         no ID → MISC prefix, original name
 <library>/MISC/ABP/ABP-073.mp4            no category chosen → MISC category
 <library>/Short Video/MISC/IMG_0001.mp4   a short video
+<library>/Drama/ABP/ABP-073.jpg           its thumbnail (640 px), beside the video
 <library>/Drama/ABP/ABP-073-01.jpg        screenshots, beside the video, -01 to -03
+<library>/Short Video/MISC/17.jpg         no ID → the entry's internal id
 <library>/Short Video/MISC/17-01.jpg      no ID → the entry's internal id
 ```
 
@@ -295,6 +300,7 @@ the original name would otherwise survive only as the part's stored original fil
 | **PREFIX** | ID text before the first `-`, upper-cased, 2–10 alphanumerics with ≥ 1 letter. Otherwise (no ID, no dash, letterless, or `IMAGES`) → `MISC`. | Commercial IDs already group by prefix, and a folder of thousands of files is slow to browse. |
 | **NAME** | `<ID><ext>`, ID upper-cased, the extension **lower-cased and kept** (`.mkv` stays Matroska: renaming a container never converts it). No ID → the original file name. | Predictable names, and the ID is unique among live videos. |
 | **Parts** | One part: `<ID>.ext`. Several: `<ID>-part1.ext`, `-part2`… No ID → each part keeps its own name. | `-partN`, never a bare `-2`, so a part can't be mistaken for a clash suffix. |
+| **Thumbnail** | In the **first part's** folder, named `<ID>.jpg`; no ID → `<entry id>.jpg`. A 640 px JPEG. Replacing it overwrites its own file; removing it deletes the file. A name already on disk (shouldn't happen, the folder is the video's own) gets `-2`, `-3`… so nothing is overwritten. The database keeps only the path (`vid_videos.thumbnail_relative_path`, migration 0208). | Same as the screenshots: one video, one folder. |
 | **Screenshots** | In the **first part's** folder, named `<ID>-01.jpg`, `-02`, `-03` (the slot number); no ID → `<entry id>-01.jpg`. A name already on disk, or held by another of the video's screenshots, quietly takes the next number (up to `-99`); nothing is overwritten. Like the video, a screenshot never moves when the ID changes later. | Everything about one video sits in one folder in File Station. The ID, not the filed file name, so a several-part video's screenshots don't carry `-part1`. |
 | **Clash** | A taken name gets `-2`, `-3`… (up to 100). Taken = held by a **live or binned** part row, exists on disk, or chosen by an earlier part of the same filing. The `.nfo` clash checks the disk only (up to 99). | Nothing is ever overwritten, and a binned video can be restored to its own path. |
 
@@ -312,7 +318,8 @@ the original name would otherwise survive only as the part's stored original fil
   4. Move parts (and the `.nfo`). If one move fails, the already-moved files go back.
   5. Write the row. If that fails, **every** moved file goes back to where it came from.
   6. (Source B only) delete the `<ID>.jpg`. A failure here is a warning, not a rollback.
-  7. The browser then saves the thumbnail and screenshots one by one. A refused picture
+  7. The browser then saves the thumbnail (`<ID>.jpg`) and screenshots (`<ID>-0N.jpg`)
+     one by one, as files beside the video. A refused picture
      doesn't undo the filing; the form lands on Edit.
 
   If a move-back itself fails, the error **names each stranded file's library path**
@@ -330,7 +337,8 @@ the original name would otherwise survive only as the part's stored original fil
 | Video file | `…/ABP-073 [Prestige] - Summer story/ABP-073.mp4` | `<library>/Drama/ABP/ABP-073.mp4` |
 | Multi-part | `ABP-073-1.mp4`, `ABP-073-2.mp4` | `ABP-073-part1.mp4`, `ABP-073-part2.mp4` |
 | `.nfo` | `ABP-073.nfo` (A, B) | `<library>/Drama/ABP/ABP-073.nfo`, moved and renamed |
-| `<ID>.jpg` | A: stays · B: **deleted** after save | thumbnail BLOB in `vid_videos.thumbnail_image` (640 px JPEG) |
+| `<ID>.jpg` | A: stays · B: **deleted** after save | thumbnail file `<library>/Drama/ABP/ABP-073.jpg` (640 px JPEG); its path in `vid_videos.thumbnail_relative_path` |
+| Screenshots | chosen on the form | `<library>/Drama/ABP/ABP-073-01.jpg` … `-03` (1280 px JPEG) |
 | `fanart.jpg` | A: used if no `<ID>.jpg`, stays · B: ignored | as above |
 | Other files | untouched | — |
 | Metadata | folder name, `.nfo`, file name, headers | `vid_videos` row + categories, tags, actors, and `vid_video_files` rows (`relative_path`, `original_file_name`, size, length per part) |
@@ -358,3 +366,8 @@ the original name would otherwise survive only as the part's stored original fil
   number. Existing ones are moved by `video-library relocate-screenshots`, which also
   removes the emptied `images/vid_<id>` folders. Binned videos' screenshots stay where
   they are (their stored paths still work after a restore).
+- **2026-12-13:** the thumbnail moves out of the database (`thumbnail_image` BLOB) to a
+  file beside the video, `<ID>.jpg` (no ID → `<entry id>.jpg`), still 640 px; migration
+  0208 stores its path. Old BLOB thumbnails still show until
+  `video-library relocate-thumbnails` writes them out (and clears the BLOB). Binned
+  videos keep their BLOB. Deleting a video for good deletes its thumbnail file too.

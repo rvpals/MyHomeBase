@@ -8,6 +8,7 @@
 //   <library>/Drama/3DVR/3DVR-344-part2.mp4  one part of a several-part video
 //   <library>/Drama/MISC/holiday.mp4         no code, or no clear prefix: MISC, original name
 //   <library>/MISC/3DVR/3DVR-344.mp4         no category chosen: the MISC category
+//   <library>/Drama/3DVR/3DVR-344.jpg        the thumbnail, beside the video (2026-12-13)
 //   <library>/Drama/3DVR/3DVR-344-01.jpg     a screenshot, beside the video (2026-12-12):
 //                                            the Video ID (or the entry's id) + -01..-03
 //
@@ -220,6 +221,17 @@ export function isLegacyScreenshotPath(relativePath: string): boolean {
  */
 export function screenshotStemFor(videoId: number, videoCode: string): string {
   return videoCode === "" ? String(videoId) : videoCode.toUpperCase();
+}
+
+/**
+ * Where a video's thumbnail file is written (Min, 2026-12-13): beside the video's first
+ * part as `<stem>.jpg`, with the screenshots. `n` > 1 is a clash suffix, `<stem>-2.jpg`,
+ * never two digits, so it can't be read as a screenshot (`-02`).
+ * `Drama/ABP` + `ABP-073` -> `Drama/ABP/ABP-073.jpg`.
+ */
+export function thumbnailRelativePath(folder: string, stem: string, n = 1): string {
+  const name = n <= 1 ? `${stem}.jpg` : `${stem}-${n}.jpg`;
+  return folder === "" ? name : `${folder}/${name}`;
 }
 
 /** The most numbers a screenshot name tries before giving up. */

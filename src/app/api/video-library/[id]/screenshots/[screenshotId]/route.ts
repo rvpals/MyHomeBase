@@ -8,7 +8,7 @@ import {
 import { deps } from "@/lib/wiring";
 import { videoLibraryImageResponse } from "../../../image-response";
 
-// One screenshot's JPEG, read from the library folder's `images/`. The use-case checks
+// One screenshot's JPEG, read from the library folder (beside its video since 2026-12-12). The use-case checks
 // the screenshot belongs to this video, so an id from another video is a 404.
 export async function GET(
   _request: Request,

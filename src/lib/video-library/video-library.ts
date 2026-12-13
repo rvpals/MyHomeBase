@@ -32,6 +32,7 @@ import {
   screenshotFolderFor,
   screenshotRelativePath,
   screenshotStemFor,
+  thumbnailRelativePath,
   videoFolderFor,
   withCollisionSuffix,
   withDefaultCategory,
@@ -943,7 +944,12 @@ export async function deleteVideo(
   }
 
   const libraryRoot = requireLibraryRoot(files);
-  const screenshotPaths = repo.listScreenshots(parsed.id).map((shot) => shot.relativePath);
+  // The thumbnail file rides with the screenshots: both are this video's pictures.
+  const thumbnailPath = repo.getThumbnailPath(parsed.id);
+  const screenshotPaths = [
+    ...repo.listScreenshots(parsed.id).map((shot) => shot.relativePath),
+    ...(thumbnailPath === undefined ? [] : [thumbnailPath]),
+  ];
   repo.deleteVideo(parsed.id);
   // For good, so out of every album and off the favourites list too. Recycling (above)
   // keeps both, which is what lets a restore bring them back.
@@ -960,7 +966,8 @@ export async function deleteVideo(
 
 /**
  * Deletes a video's parts, its `.nfo` (when one was moved in beside it, 2026-12-07) and its
- * screenshots, then its (now empty) screenshot folder. Every file is attempted; the ones
+ * pictures (`screenshotPaths`: the screenshots and the thumbnail file), then its old
+ * (now empty) `images/vid_<id>` folder. Every file is attempted; the ones
  * that fail are returned rather than stopping the rest.
  */
 async function removeVideoFiles(
@@ -1045,7 +1052,11 @@ export async function purgeRecycledVideos(
   for (const recycledId of parsed.recycledIds) {
     const binned = repo.getRecycledVideo(recycledId);
     if (!binned) continue;
-    const screenshotPaths = repo.listRecycledScreenshotPaths(recycledId);
+    const thumbnailPath = repo.getRecycledThumbnailPath(recycledId);
+    const screenshotPaths = [
+      ...repo.listRecycledScreenshotPaths(recycledId),
+      ...(thumbnailPath === undefined ? [] : [thumbnailPath]),
+    ];
     repo.deleteRecycledVideo(recycledId);
     repo.forgetVideoInCollections(binned.videoId);
     purgedCount += 1;
@@ -1062,27 +1073,143 @@ export async function purgeRecycledVideos(
 // Thumbnail and screenshots
 // ---------------------------------------------------------------------------
 
-/** Shrinks a picture to 640px and stores it as the video's thumbnail, replacing any. */
+/** The most clash suffixes a thumbnail name tries (`<ID>-2.jpg` …) before giving up. */
+const THUMBNAIL_NAME_ATTEMPTS = 99;
+
+/**
+ * The first free name for a NEW thumbnail file of `video`: `<stem>.jpg` beside its first
+ * part, else `<stem>-2.jpg`, `-3`… A video's target folder is its own, so a clash should
+ * not happen; this only guarantees nothing is ever overwritten if it does.
+ */
+async function freeThumbnailPath(files: VideoLibraryFiles, libraryRoot: string, video: Video): Promise<string> {
+  const folder = folderOfPath(video.files[0]?.relativePath ?? "");
+  const stem = screenshotStemFor(video.id, video.videoCode);
+  for (let n = 1; n <= THUMBNAIL_NAME_ATTEMPTS; n += 1) {
+    const candidate = thumbnailRelativePath(folder, stem, n);
+    if (!(await files.store.exists(libraryRoot, candidate))) return candidate;
+  }
+  throw new Error(`Every thumbnail name for ${stem} is taken in ${folder || "the library folder"}.`);
+}
+
+/**
+ * Shrinks a picture to 640px and saves it as the video's thumbnail file, `<ID>.jpg` beside
+ * the video (Min, 2026-12-13) — or `<entry id>.jpg` with no ID. Replacing a thumbnail
+ * overwrites its own file; a video whose thumbnail was still the old BLOB gets a file now,
+ * and the BLOB is cleared.
+ */
 export async function setVideoThumbnail(
   repo: VideoLibraryRepository,
+  files: VideoLibraryFiles,
   processor: VideoImageProcessor,
   input: VideoImageUploadInput,
 ): Promise<void> {
   const parsed = videoImageUploadSchema.parse(input);
-  if (!repo.getVideoById(parsed.videoId)) throw new Error("That video no longer exists.");
+  const libraryRoot = requireLibraryRoot(files);
+  const video = repo.getVideoById(parsed.videoId);
+  if (!video) throw new Error("That video no longer exists.");
   const decoded = decodeImageUpload(parsed.image, VIDEO_IMAGE_MAX_UPLOAD_BYTES);
   const shrunk = await processor.shrinkToJpeg(decoded, VIDEO_THUMBNAIL_MAX_EDGE);
-  repo.setThumbnail(parsed.videoId, { data: shrunk.data, mimeType: "image/jpeg" });
+  const relativePath = repo.getThumbnailPath(video.id) ?? (await freeThumbnailPath(files, libraryRoot, video));
+  await files.store.writeFile(libraryRoot, relativePath, shrunk.data);
+  repo.setThumbnailPath(video.id, relativePath);
 }
 
-export function clearVideoThumbnail(repo: VideoLibraryRepository, videoId: number): void {
+/** Removes the thumbnail: the row's path (and any old BLOB) first, then its file. */
+export async function clearVideoThumbnail(
+  repo: VideoLibraryRepository,
+  files: VideoLibraryFiles,
+  videoId: number,
+): Promise<void> {
   if (!repo.getVideoById(videoId)) throw new Error("That video no longer exists.");
-  repo.setThumbnail(videoId, null);
+  const relativePath = repo.getThumbnailPath(videoId);
+  repo.setThumbnailPath(videoId, null);
+  if (relativePath !== undefined) await files.store.deleteFile(requireLibraryRoot(files), relativePath);
 }
 
-/** Only for the thumbnail route. */
-export function getVideoThumbnail(repo: VideoLibraryRepository, videoId: number) {
+/**
+ * Only for the thumbnail route: the file's bytes, else the old BLOB, else `undefined`.
+ * A thumbnail file that has gone missing on the share is simply no picture.
+ */
+export async function getVideoThumbnail(
+  repo: VideoLibraryRepository,
+  files: VideoLibraryFiles,
+  videoId: number,
+): Promise<{ data: Buffer; mimeType: string } | undefined> {
+  const relativePath = repo.getThumbnailPath(videoId);
+  if (relativePath !== undefined) {
+    if (files.libraryRoot.trim() === "") return undefined;
+    const data = await files.store.readFile(files.libraryRoot, relativePath);
+    return data ? { data, mimeType: "image/jpeg" } : undefined;
+  }
   return repo.getThumbnail(videoId);
+}
+
+/** What `relocateLegacyThumbnails` did, one line per video. */
+export interface RelocateThumbnailsResult {
+  moved: { videoId: number; to: string }[];
+  failed: { videoId: number; reason: string }[];
+}
+
+/**
+ * Writes every live video's old BLOB thumbnail out as its `<ID>.jpg` beside the video
+ * (Min, 2026-12-13), storing the path and clearing the BLOB. One video at a time: a
+ * failure is reported and the rest go on. With `dryRun` nothing is written; the result
+ * says what would be. Binned videos keep their BLOB, which still shows after a restore.
+ */
+export async function relocateLegacyThumbnails(
+  repo: VideoLibraryRepository,
+  files: VideoLibraryFiles,
+  input: RelocateScreenshotsInput = {},
+): Promise<RelocateThumbnailsResult> {
+  const parsed = relocateScreenshotsSchema.parse(input);
+  const libraryRoot = requireLibraryRoot(files);
+  const result: RelocateThumbnailsResult = { moved: [], failed: [] };
+  const chosen = new Set<string>();
+
+  for (const videoId of repo.listVideoIdsWithLegacyThumbnail()) {
+    const fail = (reason: string) => result.failed.push({ videoId, reason });
+    const video = repo.getVideoById(videoId);
+    const image = repo.getThumbnail(videoId);
+    if (!video || !image) continue;
+    if (video.files.length === 0) {
+      fail("It has no part to put the thumbnail beside.");
+      continue;
+    }
+    if (repo.getThumbnailPath(videoId) !== undefined) {
+      // A file already exists for it; the BLOB is a leftover.
+      if (!parsed.dryRun) repo.setThumbnailPath(videoId, repo.getThumbnailPath(videoId)!);
+      continue;
+    }
+    let target: string;
+    try {
+      target = await freeThumbnailPath(files, libraryRoot, video);
+      if (chosen.has(target.toLowerCase())) throw new Error(`${target} is already chosen for another video.`);
+    } catch (error) {
+      fail(error instanceof Error ? error.message : String(error));
+      continue;
+    }
+    chosen.add(target.toLowerCase());
+    if (parsed.dryRun) {
+      result.moved.push({ videoId, to: target });
+      continue;
+    }
+    try {
+      await files.store.writeFile(libraryRoot, target, image.data);
+    } catch (error) {
+      fail(error instanceof Error ? error.message : String(error));
+      continue;
+    }
+    try {
+      repo.setThumbnailPath(videoId, target);
+    } catch (error) {
+      // The BLOB is still there, so the written file is the one to undo.
+      await files.store.deleteFile(libraryRoot, target).catch(() => undefined);
+      fail(error instanceof Error ? error.message : String(error));
+      continue;
+    }
+    result.moved.push({ videoId, to: target });
+  }
+  return result;
 }
 
 /**

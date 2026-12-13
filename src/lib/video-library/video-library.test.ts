@@ -17,7 +17,10 @@ import {
   prefillFromIntake,
   prefillFromIntakeFolder,
   purgeRecycledVideos,
+  clearVideoThumbnail,
+  getVideoThumbnail,
   relocateLegacyScreenshots,
+  relocateLegacyThumbnails,
   removeVideoScreenshot,
   restoreRecycledVideos,
   setVideoThumbnail,
@@ -399,10 +402,12 @@ describe("deleteVideo", () => {
     const processor = new FakeVideoImageProcessor();
     const video = await fileOne(repo, files, "a.mp4", "ABC-1");
     await addVideoScreenshot(repo, files, processor, { videoId: video.id, image: png });
+    await setVideoThumbnail(repo, files, processor, { videoId: video.id, image: png });
     const result = await deleteVideo(repo, files, { id: video.id, deleteFile: true });
     expect(result).toEqual({ outcome: "purged", leftBehind: [] });
     expect(store.has(LIBRARY, "MISC/ABC/ABC-1.mp4")).toBe(false);
     expect(store.has(LIBRARY, "MISC/ABC/ABC-1-01.jpg")).toBe(false);
+    expect(store.has(LIBRARY, "MISC/ABC/ABC-1.jpg")).toBe(false);
     expect(store.removedFolders).toEqual([`images/vid_${video.id}`]);
     expect(repo.listRecycledVideos()).toHaveLength(0);
   });
@@ -470,14 +475,73 @@ describe("the recycle bin", () => {
 });
 
 describe("thumbnail and screenshots", () => {
-  it("shrinks the thumbnail to 640px and stores it as JPEG", async () => {
+  it("shrinks the thumbnail to 640px and saves it as <ID>.jpg beside the video", async () => {
+    const { repo, files, store } = setup();
+    const processor = new FakeVideoImageProcessor();
+    const video = await fileOne(repo, files, "a.mp4", "ABC-1");
+    await setVideoThumbnail(repo, files, processor, { videoId: video.id, image: png });
+    expect(processor.calls).toEqual([640]);
+    expect(repo.getThumbnailPath(video.id)).toBe("MISC/ABC/ABC-1.jpg");
+    expect(store.has(LIBRARY, "MISC/ABC/ABC-1.jpg")).toBe(true);
+    expect(repo.getThumbnail(video.id)).toBeUndefined();
+    expect(repo.getVideoById(video.id)?.hasThumbnail).toBe(true);
+    const served = await getVideoThumbnail(repo, files, video.id);
+    expect(served?.mimeType).toBe("image/jpeg");
+    expect(served?.data).toEqual(await store.readFile(LIBRARY, "MISC/ABC/ABC-1.jpg"));
+  });
+
+  it("names a no-ID video's thumbnail after its entry id", async () => {
     const { repo, files } = setup();
     const processor = new FakeVideoImageProcessor();
     const video = await fileOne(repo, files, "a.mp4");
-    await setVideoThumbnail(repo, processor, { videoId: video.id, image: png });
-    expect(processor.calls).toEqual([640]);
-    expect(repo.getThumbnail(video.id)?.mimeType).toBe("image/jpeg");
-    expect(repo.getVideoById(video.id)?.hasThumbnail).toBe(true);
+    await setVideoThumbnail(repo, files, processor, { videoId: video.id, image: png });
+    expect(repo.getThumbnailPath(video.id)).toBe(`MISC/MISC/${video.id}.jpg`);
+  });
+
+  it("replaces a thumbnail in its own file, and clears the old BLOB", async () => {
+    const { repo, files, store } = setup();
+    const processor = new FakeVideoImageProcessor();
+    const video = await fileOne(repo, files, "a.mp4", "ABC-1");
+    repo.setThumbnail(video.id, { data: Buffer.from("old"), mimeType: "image/jpeg" });
+    await setVideoThumbnail(repo, files, processor, { videoId: video.id, image: png });
+    await setVideoThumbnail(repo, files, processor, { videoId: video.id, image: png });
+    expect(repo.getThumbnailPath(video.id)).toBe("MISC/ABC/ABC-1.jpg");
+    expect(store.has(LIBRARY, "MISC/ABC/ABC-1-2.jpg")).toBe(false);
+    expect(repo.getThumbnail(video.id)).toBeUndefined();
+  });
+
+  it("never overwrites a file it does not own: a clash gets -2", async () => {
+    const { repo, files, store } = setup();
+    const processor = new FakeVideoImageProcessor();
+    const video = await fileOne(repo, files, "a.mp4", "ABC-1");
+    store.put(LIBRARY, "MISC/ABC/ABC-1.jpg", "someone else's");
+    await setVideoThumbnail(repo, files, processor, { videoId: video.id, image: png });
+    expect(repo.getThumbnailPath(video.id)).toBe("MISC/ABC/ABC-1-2.jpg");
+    expect((await store.readFile(LIBRARY, "MISC/ABC/ABC-1.jpg"))?.toString()).toBe("someone else's");
+  });
+
+  it("removes the thumbnail's file and path", async () => {
+    const { repo, files, store } = setup();
+    const processor = new FakeVideoImageProcessor();
+    const video = await fileOne(repo, files, "a.mp4", "ABC-1");
+    await setVideoThumbnail(repo, files, processor, { videoId: video.id, image: png });
+    await clearVideoThumbnail(repo, files, video.id);
+    expect(store.has(LIBRARY, "MISC/ABC/ABC-1.jpg")).toBe(false);
+    expect(repo.getVideoById(video.id)?.hasThumbnail).toBe(false);
+    expect(await getVideoThumbnail(repo, files, video.id)).toBeUndefined();
+  });
+
+  it("still serves an old BLOB thumbnail, and nothing for a missing file", async () => {
+    const { repo, files, store } = setup();
+    const processor = new FakeVideoImageProcessor();
+    const legacy = await fileOne(repo, files, "a.mp4", "ABC-1");
+    repo.setThumbnail(legacy.id, { data: Buffer.from("old"), mimeType: "image/jpeg" });
+    expect((await getVideoThumbnail(repo, files, legacy.id))?.data.toString()).toBe("old");
+
+    const gone = await fileOne(repo, files, "b.mp4", "ABC-2");
+    await setVideoThumbnail(repo, files, processor, { videoId: gone.id, image: png });
+    await store.deleteFile(LIBRARY, "MISC/ABC/ABC-2.jpg");
+    expect(await getVideoThumbnail(repo, files, gone.id)).toBeUndefined();
   });
 
   it("files up to three screenshots in the lowest free slot, then refuses", async () => {
@@ -542,10 +606,13 @@ describe("thumbnail and screenshots", () => {
   it("refuses a picture for a video that does not exist, or one too large", async () => {
     const { repo, files } = setup();
     const processor = new FakeVideoImageProcessor();
-    await expect(setVideoThumbnail(repo, processor, { videoId: 5, image: png })).rejects.toThrow("no longer exists");
+    await expect(setVideoThumbnail(repo, files, processor, { videoId: 5, image: png })).rejects.toThrow("no longer exists");
     const video = await fileOne(repo, files, "a.mp4");
     const huge = { mimeType: "image/png" as const, base64Data: Buffer.alloc(11 * 1024 * 1024).toString("base64") };
-    await expect(setVideoThumbnail(repo, processor, { videoId: video.id, image: huge })).rejects.toThrow("too large");
+    await expect(setVideoThumbnail(repo, files, processor, { videoId: video.id, image: huge })).rejects.toThrow("too large");
+    await expect(
+      setVideoThumbnail(repo, { ...files, libraryRoot: "" }, processor, { videoId: video.id, image: png }),
+    ).rejects.toThrow("No library folder");
   });
 });
 
@@ -1010,5 +1077,61 @@ describe("relocateLegacyScreenshots", () => {
   it("refuses with no library folder", async () => {
     const { repo, files } = setup();
     await expect(relocateLegacyScreenshots(repo, { ...files, libraryRoot: "" })).rejects.toThrow("No library folder");
+  });
+});
+
+describe("thumbnail files and the bin", () => {
+  it("keeps the thumbnail file through the bin, and deletes it when purged with files", async () => {
+    const { repo, files, store } = setup();
+    const processor = new FakeVideoImageProcessor();
+    const video = await fileOne(repo, files, "a.mp4", "ABC-1");
+    await setVideoThumbnail(repo, files, processor, { videoId: video.id, image: png });
+    await deleteVideo(repo, files, { id: video.id });
+    expect(store.has(LIBRARY, "MISC/ABC/ABC-1.jpg")).toBe(true);
+    const [binned] = repo.listRecycledVideos();
+    const purged = await purgeRecycledVideos(repo, files, { recycledIds: [binned.id], deleteFiles: true });
+    expect(purged.leftBehind).toEqual([]);
+    expect(store.has(LIBRARY, "MISC/ABC/ABC-1.jpg")).toBe(false);
+  });
+});
+
+describe("relocateLegacyThumbnails", () => {
+  it("writes each old BLOB out as <ID>.jpg beside its video and clears the BLOB", async () => {
+    const { repo, files, store } = setup();
+    const coded = await fileOne(repo, files, "a.mp4", "ABC-1");
+    const uncoded = await fileOne(repo, files, "b.mp4");
+    const plain = await fileOne(repo, files, "c.mp4", "ABC-3");
+    repo.setThumbnail(coded.id, { data: Buffer.from("one"), mimeType: "image/jpeg" });
+    repo.setThumbnail(uncoded.id, { data: Buffer.from("two"), mimeType: "image/jpeg" });
+
+    const result = await relocateLegacyThumbnails(repo, files);
+
+    expect(result.failed).toEqual([]);
+    expect(result.moved).toEqual([
+      { videoId: coded.id, to: "MISC/ABC/ABC-1.jpg" },
+      { videoId: uncoded.id, to: `MISC/MISC/${uncoded.id}.jpg` },
+    ]);
+    expect((await store.readFile(LIBRARY, "MISC/ABC/ABC-1.jpg"))?.toString()).toBe("one");
+    expect(repo.getThumbnail(coded.id)).toBeUndefined();
+    expect(repo.getThumbnailPath(coded.id)).toBe("MISC/ABC/ABC-1.jpg");
+    expect(repo.getVideoById(coded.id)?.hasThumbnail).toBe(true);
+    expect(repo.getThumbnailPath(plain.id)).toBeUndefined();
+    // Run again: nothing left to do.
+    expect(await relocateLegacyThumbnails(repo, files)).toEqual({ moved: [], failed: [] });
+  });
+
+  it("with dryRun lists what would be written and changes nothing", async () => {
+    const { repo, files, store } = setup();
+    const video = await fileOne(repo, files, "a.mp4", "ABC-1");
+    repo.setThumbnail(video.id, { data: Buffer.from("one"), mimeType: "image/jpeg" });
+    const result = await relocateLegacyThumbnails(repo, files, { dryRun: true });
+    expect(result.moved).toEqual([{ videoId: video.id, to: "MISC/ABC/ABC-1.jpg" }]);
+    expect(store.has(LIBRARY, "MISC/ABC/ABC-1.jpg")).toBe(false);
+    expect(repo.getThumbnail(video.id)?.data.toString()).toBe("one");
+  });
+
+  it("refuses with no library folder", async () => {
+    const { repo, files } = setup();
+    await expect(relocateLegacyThumbnails(repo, { ...files, libraryRoot: "" })).rejects.toThrow("No library folder");
   });
 });

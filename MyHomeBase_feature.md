@@ -692,7 +692,8 @@ filing one **moves** it into the **library folder**.
   **VR** flag, **language** (Japanese, Chinese, English), **captions** flag, its **parts**
   (each with its original name, size and length), **categories and tags** (managed, with
   icons drawn at 40px in the managers and tree, 32px as chips), a **thumbnail** and up to **three screenshots** — uploaded, or grabbed from a
-  paused part, and shrunk.
+  paused part, and shrunk. Both are saved as files beside the video, named after its
+  video ID (`ABP-073.jpg`, `ABP-073-01.jpg`…).
 - **Home screen** lists every video with its thumbnail, filters by text, VR/flat, category
   and tag, and plays it (VR opens in the headset where the browser offers it). A **View**
   switch (remembered per device) shows the same videos as a **List** — a Thumbnail column,

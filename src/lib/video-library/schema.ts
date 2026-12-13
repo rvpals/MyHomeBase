@@ -362,7 +362,10 @@ export const purgeRecycledVideosSchema = z.object({
 });
 export type PurgeRecycledVideosInput = z.input<typeof purgeRecycledVideosSchema>;
 
-/** `relocateLegacyScreenshots`: with `dryRun`, report what would move and change nothing. */
+/**
+ * `relocateLegacyScreenshots` and `relocateLegacyThumbnails`: with `dryRun`, report what
+ * would move and change nothing.
+ */
 export const relocateScreenshotsSchema = z.object({
   dryRun: z.boolean().default(false),
 });

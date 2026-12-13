@@ -20,6 +20,7 @@ import {
   isLegacyScreenshotPath,
   screenshotRelativePath,
   screenshotStemFor,
+  thumbnailRelativePath,
   videoCodePrefix,
   withCollisionSuffix,
 } from "./library-layout";
@@ -127,6 +128,12 @@ describe("screenshots", () => {
     expect(screenshotRelativePath("Drama/ABP", "ABP-073", 2)).toBe("Drama/ABP/ABP-073-02.jpg");
     expect(screenshotRelativePath("Short Video/MISC", "17", 1)).toBe("Short Video/MISC/17-01.jpg");
     expect(screenshotRelativePath("", "ABP-073", 12)).toBe("ABP-073-12.jpg");
+  });
+
+  it("names the thumbnail <stem>.jpg beside the video, -2 on a clash", () => {
+    expect(thumbnailRelativePath("Drama/ABP", "ABP-073")).toBe("Drama/ABP/ABP-073.jpg");
+    expect(thumbnailRelativePath("Drama/ABP", "ABP-073", 2)).toBe("Drama/ABP/ABP-073-2.jpg");
+    expect(thumbnailRelativePath("", "17")).toBe("17.jpg");
   });
 
   it("stems on the Video ID, or the entry's id when there is none", () => {

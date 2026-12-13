@@ -104,6 +104,7 @@ export {
   siblingPartNames,
   screenshotRelativePath,
   screenshotStemFor,
+  thumbnailRelativePath,
   videoCodePrefix,
 } from "./library-layout";
 
@@ -301,8 +302,10 @@ export {
   updateVideo,
   uploadToIntake,
   relocateLegacyScreenshots,
+  relocateLegacyThumbnails,
   type DeleteVideoResult,
   type RelocateScreenshotsResult,
+  type RelocateThumbnailsResult,
   type ShortVideoBatchResult,
 } from "./video-library";
 

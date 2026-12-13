@@ -42,7 +42,10 @@ import type {
 const NOW = "2026-12-04 10:00:00";
 
 interface StoredVideo extends Omit<Video, "hasThumbnail" | "files" | "fileSizeBytes" | "isFavorite"> {
+  /** The old BLOB thumbnail (before migration 0208). */
   thumbnail: DecodedImage | null;
+  /** The thumbnail file's path (migration 0208). */
+  thumbnailPath: string | null;
 }
 
 interface BinnedVideo {
@@ -75,13 +78,13 @@ export class FakeVideoLibraryRepository implements VideoLibraryRepository {
   }
 
   private toVideo(stored: StoredVideo): Video {
-    const { thumbnail, ...rest } = stored;
+    const { thumbnail, thumbnailPath, ...rest } = stored;
     const files = this.filesOf(stored.id).map((file) => ({ ...file }));
     return {
       ...rest,
       files,
       fileSizeBytes: files.reduce((total, file) => total + file.fileSizeBytes, 0),
-      hasThumbnail: thumbnail !== null,
+      hasThumbnail: thumbnail !== null || thumbnailPath !== null,
       isFavorite: this.favorites.has(stored.id),
       categories: [...rest.categories],
       tags: [...rest.tags],
@@ -185,6 +188,7 @@ export class FakeVideoLibraryRepository implements VideoLibraryRepository {
       createdAt: NOW,
       updatedAt: NOW,
       thumbnail: null,
+      thumbnailPath: null,
     });
     this.insertFiles(id, input.files, 1);
     return this.getVideoById(id)!;
@@ -221,6 +225,25 @@ export class FakeVideoLibraryRepository implements VideoLibraryRepository {
   setThumbnail(videoId: number, image: DecodedImage | null): void {
     const stored = this.videos.get(videoId);
     if (stored) stored.thumbnail = image;
+  }
+
+  getThumbnailPath(videoId: number): string | undefined {
+    return this.videos.get(videoId)?.thumbnailPath ?? undefined;
+  }
+
+  setThumbnailPath(videoId: number, relativePath: string | null): void {
+    const stored = this.videos.get(videoId);
+    if (!stored) return;
+    stored.thumbnailPath = relativePath;
+    stored.thumbnail = null;
+  }
+
+  listVideoIdsWithLegacyThumbnail(): number[] {
+    return [...this.videos.values()].filter((video) => video.thumbnail !== null).map((video) => video.id);
+  }
+
+  getRecycledThumbnailPath(recycledId: number): string | undefined {
+    return this.bin.get(recycledId)?.video.thumbnailPath ?? undefined;
   }
 
   listScreenshots(videoId: number): VideoScreenshot[] {
@@ -498,7 +521,7 @@ export class FakeVideoLibraryRepository implements VideoLibraryRepository {
       .sort((a, b) => a.name.localeCompare(b.name))
       .map((album) => {
         const ids = this.listAlbumVideoIds(album.id);
-        const cover = ids.map((id) => this.videos.get(id)).find((video) => video?.thumbnail);
+        const cover = ids.map((id) => this.videos.get(id)).find((video) => video?.thumbnail || video?.thumbnailPath);
         return { ...album, videoCount: ids.length, coverVideoId: cover?.id, coverUpdatedAt: cover?.updatedAt };
       });
   }

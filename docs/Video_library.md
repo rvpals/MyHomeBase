@@ -144,6 +144,7 @@ overlay says so.
 <library>/Drama/3DVR/3DVR-344-part2.mp4   part 2 of a several-part video
 <library>/Family/MISC/holiday.mp4         no ID: MISC prefix, original file name
 <library>/MISC/3DVR/3DVR-344.mp4          no category chosen: the MISC category
+<library>/Drama/3DVR/3DVR-344.jpg         its thumbnail, beside the video
 <library>/Drama/3DVR/3DVR-344-01.jpg      screenshots, beside the video (-01 to -03)
 <library>/Family/MISC/17-01.jpg           no ID: the entry's id
 ```
@@ -192,7 +193,7 @@ disk). The moves are done in `fileVideoFromIntake` and `addVideoPartsFromIntake`
 | **Categories** | What kind of video. **Required** (left empty: MISC). The first one is the filing folder. |
 | **Tags** | What it's about. |
 | **Parts** | 1 to 20 files, in play order (§6). |
-| **Thumbnail** | One JPEG, shrunk to 640 px, kept in the row (`thumbnail_image`). |
+| **Thumbnail** | One JPEG, shrunk to 640 px, saved beside the first part as `<ID>.jpg` (no ID → `<entry id>.jpg`); the row keeps its path (`thumbnail_relative_path`, migration 0208). Before 2026-12-13 it was a BLOB in the row (`thumbnail_image`); such a thumbnail still shows, and `video-library relocate-thumbnails` writes it out as a file. |
 | **Screenshots** | Up to three, each shrunk to 1280 px, saved beside the first part as `<ID>-<slot, 2 digits>.jpg` (no ID → the entry's id; a taken name takes the next number). Before 2026-12-12 they went under `images/vid_<id>/screenshot-<slot>.jpg`; `video-library relocate-screenshots` moves those. |
 
 Categories and tags are created as you type them (the `TokenPicker` combobox). Saving a
@@ -304,7 +305,8 @@ The combo UI is shared with My Journal and Documents (`TaxonomyComboPicker`,
   - **Unticked:** the entry goes to **Recycled Videos**, row, taxonomy, part rows,
     screenshot rows and thumbnail together; the **files stay where they are**, so a
     restore needs nothing moved.
-  - **Ticked:** the entry, every part's file and the screenshots are removed for good.
+  - **Ticked:** the entry, every part's file, the screenshots and the thumbnail file are
+    removed for good.
 - **Recycled Videos** restores a video at its original id (refused if that video ID has
   since been taken), or deletes for good with the same files question. A newly filed
   video never takes a binned video's path.
@@ -365,6 +367,7 @@ repository. Lists name their columns, so picture bytes are never read by a list 
 | 0205 | `vid_video_actors`, `vid_recycled_video_actors`: `(video_id, actor_name NOCASE, sort_order)`, a free list with no master table. Backfills from each description's `Actor = …` line. |
 | 0206 | `vid_actors`: an actor's optional profile, `name` (PK, NOCASE), `description`, `headshot_image` BLOB + type. Delete removes only this row; names on videos stay. |
 | 0207 | `vid_saved_filters`: Library Entries' saved filters, `name` (unique NOCASE), `category_name`, `description`, `filter_json` (the condition tree, matched in memory by `entry-filter.ts`, never by SQL). |
+| 0208 | `thumbnail_relative_path` on `vid_videos` and `vid_recycled_videos`: the thumbnail as a `<ID>.jpg` file beside the video. The old `thumbnail_image` BLOB stays for thumbnails not yet written out (`video-library relocate-thumbnails`). |
 
 Notable constraints:
 - `idx_vid_videos_code`: one live video per ID, ignoring case, blanks excluded.

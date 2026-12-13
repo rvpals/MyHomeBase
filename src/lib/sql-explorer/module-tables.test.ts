@@ -111,6 +111,27 @@ describe("groupTablesByModule", () => {
     expect(tablesOf(groups, "non-modules")).toEqual(["exp_transactions"]);
   });
 
+  it("groups the newer modules' tables under their own headings", () => {
+    const newer = [
+      moduleRow("household", "Household", 10),
+      moduleRow("clips", "Clips", 11),
+      moduleRow("documents", "Documents", 12),
+      moduleRow("code-library", "Code Library", 13),
+      moduleRow("video-library", "Video Library", 14),
+    ];
+    const groups = groupTablesByModule(
+      ["hsh_recipes", "clp_clips", "doc_documents", "cod_snippets", "vid_videos"],
+      newer,
+    );
+
+    expect(tablesOf(groups, "household")).toEqual(["hsh_recipes"]);
+    expect(tablesOf(groups, "clips")).toEqual(["clp_clips"]);
+    expect(tablesOf(groups, "documents")).toEqual(["doc_documents"]);
+    expect(tablesOf(groups, "code-library")).toEqual(["cod_snippets"]);
+    expect(tablesOf(groups, "video-library")).toEqual(["vid_videos"]);
+    expect(tablesOf(groups, "non-modules")).toEqual([]);
+  });
+
   it("reports the prefix a module's tables carry", () => {
     const groups = groupTablesByModule([], MODULES);
 

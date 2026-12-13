@@ -27,6 +27,11 @@ const MODULE_SLUG_BY_PREFIX: Record<string, string> = {
   gam_: "games",
   pho_: "picture-gallery",
   tol_: "tools",
+  hsh_: "household",
+  clp_: "clips",
+  doc_: "documents",
+  cod_: "code-library",
+  vid_: "video-library",
 };
 
 /** The heading for everything no module owns. */
