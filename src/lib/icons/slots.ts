@@ -348,6 +348,15 @@ export const ICON_SLOTS: IconSlot[] = [
     namespace: "tree",
   },
   {
+    id: "stock_section_heat_map",
+    label: "Heat Map",
+    group: "Investments sections",
+    where: "Investments → section panel → Heat Map.",
+    defaultConcept: "grid",
+    wired: true,
+    namespace: "tree",
+  },
+  {
     id: "stock_section_import",
     label: "CSV Import",
     group: "Investments sections",

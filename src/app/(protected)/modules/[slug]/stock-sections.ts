@@ -13,6 +13,7 @@ export const STOCK_SECTIONS = [
   "accounts",
   "watch-test",
   "charts",
+  "heat-map",
   "tax-lots",
   "t-bill",
   "ai-export",
@@ -52,6 +53,11 @@ export const STOCK_SECTION_INFO: Record<StockSection, { label: string; descripti
     label: "Chart & Analysis",
     description: "Volatility, correlation and Sharpe ratio across the portfolio.",
   },
+  "heat-map": {
+    label: "Heat Map",
+    description:
+      "Every held, watched and favorite ticker by hour, month or year — who's moving, and on how much volume.",
+  },
   "tax-lots": {
     label: "Tax Lots",
     description:
@@ -85,6 +91,7 @@ export const STOCK_SECTION_ICONS: Record<StockSection, string> = {
   accounts: "database",
   "watch-test": "stock-quote",
   charts: "chart",
+  "heat-map": "grid",
   "tax-lots": "history",
   "t-bill": "money",
   "ai-export": "quote",

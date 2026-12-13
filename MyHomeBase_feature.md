@@ -113,7 +113,7 @@ their own spot and can reset it from the Account screen.
 
 ## Investments
 
-Formerly *Stocks & ETFs*. Ten sections covering holdings, trading history and analysis.
+Formerly *Stocks & ETFs*. Twelve sections covering holdings, trading history and analysis.
 
 ### Dashboard
 
@@ -143,6 +143,11 @@ that opens into a detail panel, **Biggest Changes** and **Volatility**.
   yield, average gain) and a total-gain-over-time line plotted by payout date. Loads
   from a broker CSV through the module's CSV Import screen.
 - **Sector allocation**, and cached risk that only *Recalculate* refreshes.
+- **Heat Map** — every held, watch-listed and favorite ticker **by hour** (last five
+  trading days), **by month** (last twelve) or **by year** (last five), shaded by price
+  move, by volume against that ticker's usual, or by **interest** (the two multiplied).
+  Beside it: **top gainers**, **top losers** and **most interest either way**. Heavy-volume
+  cells are outlined; mutual funds sit out the hourly view. Fetched on open, never stored.
 
 ### Watch & Test
 

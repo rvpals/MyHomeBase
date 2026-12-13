@@ -70,7 +70,9 @@ with news and risk, and CSV import from broker statements. Backed by several
 library modules (`stock-positions`, `stock-analytics`, `stock-watchlist`,
 `stock-daily-snapshot`, `tax-lots`, `investment-accounts`, `market-data`,
 `market-indexes`, `ticker-*`) that all share the one `inv_` table prefix — though
-several of the newest (`stock-simulation`, `market-indexes`) own no table at all.
+several of the newest (`stock-simulation`, `market-indexes`, `ticker-heatmap`) own no
+table at all. The **Heat Map** section (`ticker-heatmap`) fetches on open and stores
+nothing; its ticker list is held positions plus every watch-list row plus favorites.
 
 The **Tax Lots** section scores each *purchase* rather than the blended position,
 because tax is assessed per lot: two buys of one stock can sit on opposite sides of

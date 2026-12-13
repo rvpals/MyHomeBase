@@ -153,6 +153,7 @@ belongs in `src/components/` as usual.
 | [`UsageMeter`](#usagemeter) | A stat tile whose value is part of a known total | [src/components/usage-meter.tsx](src/components/usage-meter.tsx) | no |
 | [`Progress3D`](#progress3d) | **Any progress bar** — work underway, 0..max | [src/components/progress-3d.tsx](src/components/progress-3d.tsx) | no |
 | [`RankBar`](#rankbar) | **One row of a ranked list** — magnitude relative to the biggest | [src/components/rank-bar.tsx](src/components/rank-bar.tsx) | no |
+| [`HeatGrid`](#heatgrid) | **A rows × columns heat map** — pinned labels, grouped headers, shaded cells, tap to read | [src/components/heat-grid.tsx](src/components/heat-grid.tsx) | yes |
 | [`InsightCard`](#insightcard) | **One ranked plain-English finding** — info / warning / alert, with a drill-down link | [src/components/insight-card.tsx](src/components/insight-card.tsx) | yes |
 | [`TaxonomyIcon`](#taxonomyicon) | **A tag/category/vendor's uploaded icon** — plus `TaxonomyChip` and `TaxonomyChipRow` for the labelled forms | [src/components/taxonomy-icon.tsx](src/components/taxonomy-icon.tsx) | no |
 | [`TaxonomyManager`](#taxonomymanager) | **A module's managed category or tag list** — add, delete, and optionally rename, per-row icons and usage counts | [src/components/taxonomy-manager.tsx](src/components/taxonomy-manager.tsx) | yes |
@@ -497,6 +498,11 @@ enough that a changed button label isn't enough — a bulk edit, a merge, a batc
   count it. The picker chips and the Related links are real `<Link>`s whose
   `onNavigate` routes the plain click through the same transition — so they keep
   their hrefs for middle-click and "copy link", and still show the overlay.
+- Investments → Heat Map
+  ([stock-heatmap-view.tsx](<src/app/(protected)/modules/[slug]/stock-heatmap-view.tsx>)) —
+  a second **read**: one provider call per ticker, which takes seconds. Shown on first
+  open of each granularity and on Refresh; `progress="indeterminate"` because the action
+  returns once.
 - Music → Scan Music
   ([music-scan-view.tsx](<src/app/(protected)/modules/[slug]/music-scan-view.tsx>)) —
   the **start handoff only**, and the clearest example of where this component stops.
@@ -5206,6 +5212,42 @@ xl:grid-cols-3`); the card fills its cell and falls to one column on a phone.
 ([expense-analysis-view.tsx](src/app/(protected)/modules/[slug]/expense-analysis-view.tsx)).
 
 ---
+
+## HeatGrid
+
+**A heat map: rows × columns of shaded cells.** A pinned label column, an optional
+grouped header (days over hours, years over months), and one button per cell. Pure
+presentation — every cell arrives with its shade already decided as a `tone`, so the
+scale (what counts as "full red") is the caller's library's job, not the grid's.
+
+- **Source:** [src/components/heat-grid.tsx](src/components/heat-grid.tsx)
+- **Import:** `import { HeatGrid, heatGridToneColor } from "@/components/heat-grid";`
+- **Client component:** yes
+
+| Prop | Type | Notes |
+|------|------|-------|
+| `columns` | `{ key, label, group? }[]` | Consecutive columns sharing `group` get one header cell above them. |
+| `rows` | `{ key, label, sublabel?, cells }[]` | `cells` aligned with `columns`. A cell is `{ tone, text?, title?, emphasis? }`. |
+| `palette?` | `"diverging" \| "sequential"` | Default `diverging`: tone −1…1, red through neutral to green. `sequential`: 0…1 in brass. |
+| `cellSize?` | `"narrow" \| "wide"` | `wide` (default) fits a printed value; `narrow` fits ~35 columns. |
+| `labelHeader?` | `string` | Heading over the label column. |
+| `selected?` / `onCellSelect?` | `{ rowKey, columnIndex }` | Tap-to-read. Phones have no hover, so the caller shows the selected cell's detail. |
+| `ariaLabel` | `string` | The table's accessible name. |
+| `className?` | `string` | Merged last. |
+
+`heatGridToneColor(tone, palette)` returns the fill for a tone, so a legend draws the
+same scale. Fills mix a hue into `--paper-raised` and cap at ~70%, so the grid follows the
+theme and printed ink stays legible.
+
+**Colour is not the only encoding.** Red/green is the app's gain/loss convention but fails
+for red-green colour blindness — print the value as `text` where cells are `wide`, and
+keep `title` filled so every cell can be read.
+
+**Phone:** scrolls sideways inside its own box with the label column pinned; nothing else
+changes.
+
+**Used by:** Investments → Heat Map
+([stock-heatmap-view.tsx](src/app/(protected)/modules/[slug]/stock-heatmap-view.tsx)).
 
 ## RankBar
 

@@ -1,5 +1,27 @@
 # Change History
 
+## 2026-12-12 — Investments: Heat Map
+
+No migration, no `DEFAULT_MODULES` change, no new dependency. One new icon slot:
+`stock_section_heat_map` (default concept `grid`).
+
+**Investments — Heat Map section** (after Chart & Analysis)
+
+- Every held, watch-listed and favorite ticker as one row of a heat map, viewed **by
+  hour** (last five trading days, New York session hours), **by month** (last twelve)
+  or **by year** (last five).
+- Colour by **move** (close against the previous period's close), by **volume** against
+  that ticker's usual (hourly cells against the same hour on other days, so the open
+  doesn't always look hot), or by **interest** — the two multiplied.
+- Beside the map: **top gainers**, **top losers** and **most interest either way**.
+  Cells that traded at least twice their usual volume are outlined; tap a cell to read
+  its detail (works on a phone, where there's no hover).
+- Mutual funds are left off the hourly view. Prices are fetched on open and on Refresh,
+  behind a busy overlay, and never stored; tickers that fail to load are listed.
+- New reusable component `HeatGrid` (rows × columns of shaded cells, pinned labels,
+  grouped headers), registered in `components.md`. Library logic in
+  `src/lib/ticker-heatmap/`, owning no table.
+
 ## 2026-12-11 (evening) — Video Library: Short videos (batch intake and a play-through screen)
 
 No migration, no `DEFAULT_MODULES` change, no new dependency. One new icon slot:

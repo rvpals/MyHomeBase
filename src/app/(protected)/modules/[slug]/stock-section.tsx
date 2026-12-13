@@ -52,6 +52,7 @@ import { StockAiExportView } from "./stock-ai-export-view";
 import { StockAnalyticsView } from "./stock-analytics-view";
 import { StockConfigurationView } from "./stock-configuration-view";
 import { StockDashboardView } from "./stock-dashboard-view";
+import { StockHeatMapView } from "./stock-heatmap-view";
 import { StockImportView } from "./stock-import-view";
 import { StockInstructions } from "./stock-instructions";
 import { StockPositionsView } from "./stock-positions-view";
@@ -506,6 +507,11 @@ function SectionBody({
           sharpeResult={getSharpeCache(deps.stockAnalyticsRepo)}
         />
       );
+
+    case "heat-map":
+      // Loads its own data: the map is a batch of provider calls, so it is fetched
+      // client-side behind a busy overlay rather than holding up the page render.
+      return <StockHeatMapView />;
 
     case "tax-lots": {
       // Multi-ticker wins when present: an explicit selection is what the reader

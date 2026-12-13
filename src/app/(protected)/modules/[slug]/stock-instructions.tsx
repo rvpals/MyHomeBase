@@ -488,6 +488,26 @@ function ChartsInstructions() {
   );
 }
 
+function HeatMapInstructions() {
+  return (
+    <Section title="Reading the map">
+      <p>
+        One row per ticker you hold, watch or have starred; one column per trading hour (last five
+        trading days), month (last twelve) or year (last five). A cell&apos;s{" "}
+        <strong className="text-ink">move</strong> is its close against the previous period&apos;s
+        close. <strong className="text-ink">Volume</strong> is shown against that ticker&apos;s usual —
+        hourly cells against the same hour on other days, so the always-busy open doesn&apos;t look hot
+        every morning. <strong className="text-ink">Interest</strong> multiplies the two: a big move on
+        heavy volume scores highest, up or down.
+      </p>
+      <p>
+        An outlined cell traded at least twice its usual volume. Mutual funds price once a day, so
+        they&apos;re left off the hourly view. Prices are fetched when you open a view, not stored.
+      </p>
+    </Section>
+  );
+}
+
 function ImportInstructions() {
   return (
     <>
@@ -838,6 +858,8 @@ export function StockInstructions({ section }: { section: StockSection }) {
       return <WatchTestInstructions />;
     case "charts":
       return <ChartsInstructions />;
+    case "heat-map":
+      return <HeatMapInstructions />;
     case "tax-lots":
       return <TaxLotsInstructions />;
     case "t-bill":
