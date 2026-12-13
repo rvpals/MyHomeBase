@@ -362,6 +362,12 @@ export const purgeRecycledVideosSchema = z.object({
 });
 export type PurgeRecycledVideosInput = z.input<typeof purgeRecycledVideosSchema>;
 
+/** `relocateLegacyScreenshots`: with `dryRun`, report what would move and change nothing. */
+export const relocateScreenshotsSchema = z.object({
+  dryRun: z.boolean().default(false),
+});
+export type RelocateScreenshotsInput = z.input<typeof relocateScreenshotsSchema>;
+
 /** `all`, only VR, or only flat. */
 export const VIDEO_KIND_FILTERS = ["all", "vr", "flat"] as const;
 export type VideoKindFilter = (typeof VIDEO_KIND_FILTERS)[number];

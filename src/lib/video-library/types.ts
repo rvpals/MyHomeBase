@@ -119,12 +119,15 @@ export interface FavoriteVideo {
 
 /**
  * One screenshot, as the database indexes it. The bytes are a shrunk JPEG under the
- * library folder's `images/` (see `screenshotRelativePath`), not in the database.
+ * library folder, beside the video (see `screenshotRelativePath`), not in the database.
  */
 export interface VideoScreenshot {
   id: number;
   videoId: number;
-  /** Relative to the library folder: `images/vid_17/screenshot-2.jpg`. */
+  /**
+   * Relative to the library folder: `Drama/ABP/ABP-073-02.jpg` (2026-12-12). Older rows may
+   * still say `images/vid_17/screenshot-2.jpg` until `relocate-screenshots` moves them.
+   */
   relativePath: string;
   width: number;
   height: number;

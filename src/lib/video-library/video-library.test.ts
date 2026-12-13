@@ -17,6 +17,7 @@ import {
   prefillFromIntake,
   prefillFromIntakeFolder,
   purgeRecycledVideos,
+  relocateLegacyScreenshots,
   removeVideoScreenshot,
   restoreRecycledVideos,
   setVideoThumbnail,
@@ -401,7 +402,7 @@ describe("deleteVideo", () => {
     const result = await deleteVideo(repo, files, { id: video.id, deleteFile: true });
     expect(result).toEqual({ outcome: "purged", leftBehind: [] });
     expect(store.has(LIBRARY, "MISC/ABC/ABC-1.mp4")).toBe(false);
-    expect(store.has(LIBRARY, `images/vid_${video.id}/screenshot-1.jpg`)).toBe(false);
+    expect(store.has(LIBRARY, "MISC/ABC/ABC-1-01.jpg")).toBe(false);
     expect(store.removedFolders).toEqual([`images/vid_${video.id}`]);
     expect(repo.listRecycledVideos()).toHaveLength(0);
   });
@@ -490,10 +491,52 @@ describe("thumbnail and screenshots", () => {
     await expect(addVideoScreenshot(repo, files, processor, upload)).rejects.toThrow("at most 3 screenshots");
     expect(processor.calls).toEqual([1280, 1280, 1280]);
 
+    expect(first.relativePath).toBe(`MISC/MISC/${video.id}-01.jpg`);
     await removeVideoScreenshot(repo, files, first.id);
-    expect(store.has(LIBRARY, `images/vid_${video.id}/screenshot-1.jpg`)).toBe(false);
+    expect(store.has(LIBRARY, `MISC/MISC/${video.id}-01.jpg`)).toBe(false);
     const refilled = await addVideoScreenshot(repo, files, processor, upload);
     expect(refilled.sortOrder).toBe(1);
+    expect(refilled.relativePath).toBe(`MISC/MISC/${video.id}-01.jpg`);
+  });
+
+  it("names screenshots after the Video ID, beside the video", async () => {
+    const { repo, files, store } = setup();
+    const processor = new FakeVideoImageProcessor();
+    const video = await fileOne(repo, files, "a.mp4", "ABC-1");
+    const upload = { videoId: video.id, image: png };
+    const first = await addVideoScreenshot(repo, files, processor, upload);
+    const second = await addVideoScreenshot(repo, files, processor, upload);
+    expect([first.relativePath, second.relativePath]).toEqual(["MISC/ABC/ABC-1-01.jpg", "MISC/ABC/ABC-1-02.jpg"]);
+    expect(store.has(LIBRARY, "MISC/ABC/ABC-1-02.jpg")).toBe(true);
+  });
+
+  it("puts a several-part video's screenshots beside part 1, without -part1", async () => {
+    const { repo, files } = setup();
+    const processor = new FakeVideoImageProcessor();
+    files.store.put(INTAKE, "x1.mp4", "v1");
+    files.store.put(INTAKE, "x2.mp4", "v2");
+    const video = await fileVideoFromIntake(
+      repo,
+      files,
+      { intakeFileNames: ["x1.mp4", "x2.mp4"], videoCode: "ABC-9", title: "X" },
+      7,
+    );
+    const shot = await addVideoScreenshot(repo, files, processor, { videoId: video.id, image: png });
+    expect(shot.relativePath).toBe("MISC/ABC/ABC-9-01.jpg");
+  });
+
+  it("quietly takes the next number when a name is already on disk, never overwriting", async () => {
+    const { repo, files, store } = setup();
+    const processor = new FakeVideoImageProcessor();
+    const video = await fileOne(repo, files, "a.mp4", "ABC-1");
+    store.put(LIBRARY, "MISC/ABC/ABC-1-01.jpg", "someone else's");
+    const shot = await addVideoScreenshot(repo, files, processor, { videoId: video.id, image: png });
+    expect(shot.sortOrder).toBe(1);
+    expect(shot.relativePath).toBe("MISC/ABC/ABC-1-02.jpg");
+    expect((await store.readFile(LIBRARY, "MISC/ABC/ABC-1-01.jpg"))?.toString()).toBe("someone else's");
+    // The next screenshot skips the -02 its neighbour now holds.
+    const next = await addVideoScreenshot(repo, files, processor, { videoId: video.id, image: png });
+    expect(next.relativePath).toBe("MISC/ABC/ABC-1-03.jpg");
   });
 
   it("refuses a picture for a video that does not exist, or one too large", async () => {
@@ -887,5 +930,85 @@ describe("fileShortVideos", () => {
     await expect(
       fileShortVideos(repo, { ...files, libraryRoot: "" }, { pickFolder: "Shorts", intakeFileNames: ["IMG_0001.mp4"] }, null),
     ).rejects.toThrow("No library folder");
+  });
+});
+
+describe("relocateLegacyScreenshots", () => {
+  /** A screenshot where the old layout put it: images/vid_<id>/screenshot-<slot>.jpg. */
+  function legacyShot(repo: FakeVideoLibraryRepository, store: ReturnType<typeof fakeFiles>["store"], videoId: number, slot: number) {
+    const relativePath = `images/vid_${videoId}/screenshot-${slot}.jpg`;
+    store.put(LIBRARY, relativePath, `shot-${slot}`);
+    return repo.addScreenshot({ videoId, relativePath, width: 1, height: 1, byteSize: 6, sortOrder: slot });
+  }
+
+  it("moves old screenshots beside their video, repoints the rows and removes the old folder", async () => {
+    const { repo, files, store } = setup();
+    const coded = await fileOne(repo, files, "a.mp4", "ABC-1");
+    const uncoded = await fileOne(repo, files, "b.mp4");
+    legacyShot(repo, store, coded.id, 1);
+    legacyShot(repo, store, coded.id, 3);
+    legacyShot(repo, store, uncoded.id, 1);
+
+    const result = await relocateLegacyScreenshots(repo, files);
+
+    expect(result.failed).toEqual([]);
+    expect(result.moved.map((entry) => entry.to)).toEqual([
+      "MISC/ABC/ABC-1-01.jpg",
+      "MISC/ABC/ABC-1-03.jpg",
+      `MISC/MISC/${uncoded.id}-01.jpg`,
+    ]);
+    expect(repo.listScreenshots(coded.id).map((shot) => shot.relativePath)).toEqual([
+      "MISC/ABC/ABC-1-01.jpg",
+      "MISC/ABC/ABC-1-03.jpg",
+    ]);
+    expect((await store.readFile(LIBRARY, "MISC/ABC/ABC-1-03.jpg"))?.toString()).toBe("shot-3");
+    expect(store.has(LIBRARY, `images/vid_${coded.id}/screenshot-1.jpg`)).toBe(false);
+    expect(store.removedFolders).toEqual([`images/vid_${coded.id}`, `images/vid_${uncoded.id}`]);
+  });
+
+  it("with dryRun lists the moves and changes nothing", async () => {
+    const { repo, files, store } = setup();
+    const video = await fileOne(repo, files, "a.mp4", "ABC-1");
+    legacyShot(repo, store, video.id, 1);
+    legacyShot(repo, store, video.id, 2);
+    const result = await relocateLegacyScreenshots(repo, files, { dryRun: true });
+    expect(result.moved.map((entry) => entry.to)).toEqual(["MISC/ABC/ABC-1-01.jpg", "MISC/ABC/ABC-1-02.jpg"]);
+    expect(store.has(LIBRARY, `images/vid_${video.id}/screenshot-1.jpg`)).toBe(true);
+    expect(store.has(LIBRARY, "MISC/ABC/ABC-1-01.jpg")).toBe(false);
+    expect(repo.listScreenshots(video.id)[0].relativePath).toBe(`images/vid_${video.id}/screenshot-1.jpg`);
+    expect(store.removedFolders).toEqual([]);
+  });
+
+  it("takes the next number past a name already on disk, and leaves new-style rows alone", async () => {
+    const { repo, files, store } = setup();
+    const processor = new FakeVideoImageProcessor();
+    const video = await fileOne(repo, files, "a.mp4", "ABC-1");
+    store.put(LIBRARY, "MISC/ABC/ABC-1-01.jpg", "someone else's");
+    legacyShot(repo, store, video.id, 1);
+    const fresh = await addVideoScreenshot(repo, files, processor, { videoId: video.id, image: png });
+    expect(fresh.relativePath).toBe("MISC/ABC/ABC-1-02.jpg");
+
+    const result = await relocateLegacyScreenshots(repo, files);
+    expect(result.moved).toEqual([
+      { videoId: video.id, from: `images/vid_${video.id}/screenshot-1.jpg`, to: "MISC/ABC/ABC-1-03.jpg" },
+    ]);
+    expect((await store.readFile(LIBRARY, "MISC/ABC/ABC-1-01.jpg"))?.toString()).toBe("someone else's");
+  });
+
+  it("reports a screenshot whose file is missing and goes on with the rest", async () => {
+    const { repo, files, store } = setup();
+    const video = await fileOne(repo, files, "a.mp4", "ABC-1");
+    const gone = legacyShot(repo, store, video.id, 1);
+    await store.deleteFile(LIBRARY, gone.relativePath);
+    legacyShot(repo, store, video.id, 2);
+    const result = await relocateLegacyScreenshots(repo, files);
+    expect(result.failed).toEqual([{ videoId: video.id, path: gone.relativePath, reason: "The file is not there." }]);
+    expect(result.moved.map((entry) => entry.to)).toEqual(["MISC/ABC/ABC-1-02.jpg"]);
+    expect(repo.getScreenshotById(gone.id)?.relativePath).toBe(gone.relativePath);
+  });
+
+  it("refuses with no library folder", async () => {
+    const { repo, files } = setup();
+    await expect(relocateLegacyScreenshots(repo, { ...files, libraryRoot: "" })).rejects.toThrow("No library folder");
   });
 });

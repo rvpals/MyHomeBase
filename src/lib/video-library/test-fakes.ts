@@ -243,6 +243,15 @@ export class FakeVideoLibraryRepository implements VideoLibraryRepository {
     this.screenshots.delete(id);
   }
 
+  listAllScreenshots(): VideoScreenshot[] {
+    return [...this.screenshots.values()].sort((a, b) => a.videoId - b.videoId || a.sortOrder - b.sortOrder);
+  }
+
+  setScreenshotPath(id: number, relativePath: string): void {
+    const shot = this.screenshots.get(id);
+    if (shot) this.screenshots.set(id, { ...shot, relativePath });
+  }
+
   listCategories(): VideoTaxonomyItem[] {
     return [...this.categories.values()].map(({ icon, ...item }) => ({ ...item, hasIcon: icon !== null }));
   }

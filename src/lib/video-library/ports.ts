@@ -91,6 +91,10 @@ export interface VideoLibraryRepository extends TaxonomyComboRepository {
   getScreenshotById(id: number): VideoScreenshot | undefined;
   addScreenshot(input: ScreenshotWriteData): VideoScreenshot;
   deleteScreenshot(id: number): void;
+  /** Every live video's screenshots, by video then slot — what a relocation walks. */
+  listAllScreenshots(): VideoScreenshot[];
+  /** Points one screenshot row at a new file. Does not touch the video's `updated_at`. */
+  setScreenshotPath(id: number, relativePath: string): void;
 
   listCategories(): VideoTaxonomyItem[];
   listTags(): VideoTaxonomyItem[];

@@ -792,6 +792,18 @@ export class SqliteVideoLibraryRepository implements VideoLibraryRepository {
     })();
   }
 
+  listAllScreenshots(): VideoScreenshot[] {
+    return (
+      this.db
+        .prepare(`SELECT * FROM vid_video_screenshots ORDER BY video_id, sort_order, id`)
+        .all() as ScreenshotRow[]
+    ).map(toScreenshot);
+  }
+
+  setScreenshotPath(id: number, relativePath: string): void {
+    this.db.prepare(`UPDATE vid_video_screenshots SET relative_path = ? WHERE id = ?`).run(relativePath, id);
+  }
+
   // -------------------------------------------------------------------------
   // Taxonomy
   // -------------------------------------------------------------------------

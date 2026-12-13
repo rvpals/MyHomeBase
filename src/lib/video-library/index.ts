@@ -75,6 +75,7 @@ export {
   type FileShortVideosInput,
   type ReorderVideoPartsInput,
   type PurgeRecycledVideosInput,
+  type RelocateScreenshotsInput,
   type UpdateVideoInput,
   type VideoFilterInput,
   type VideoImageUploadInput,
@@ -102,6 +103,7 @@ export {
   libraryPathFor,
   siblingPartNames,
   screenshotRelativePath,
+  screenshotStemFor,
   videoCodePrefix,
 } from "./library-layout";
 
@@ -298,7 +300,9 @@ export {
   setVideoThumbnail,
   updateVideo,
   uploadToIntake,
+  relocateLegacyScreenshots,
   type DeleteVideoResult,
+  type RelocateScreenshotsResult,
   type ShortVideoBatchResult,
 } from "./video-library";
 

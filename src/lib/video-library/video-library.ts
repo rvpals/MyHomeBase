@@ -26,9 +26,12 @@ import {
   libraryPartPathFor,
   nfoPathCandidates,
   nfoPathFor,
+  isLegacyScreenshotPath,
   nextScreenshotSlot,
+  SCREENSHOT_NAME_MAX_NUMBER,
   screenshotFolderFor,
   screenshotRelativePath,
+  screenshotStemFor,
   videoFolderFor,
   withCollisionSuffix,
   withDefaultCategory,
@@ -56,6 +59,8 @@ import {
   intakeSourceFolderSchema,
   intakeUploadFileNameSchema,
   purgeRecycledVideosSchema,
+  relocateScreenshotsSchema,
+  type RelocateScreenshotsInput,
   reorderVideoPartsSchema,
   updateVideoSchema,
   videoFilterSchema,
@@ -1082,7 +1087,7 @@ export function getVideoThumbnail(repo: VideoLibraryRepository, videoId: number)
 
 /**
  * Shrinks a picture to 1280px and files it as the video's next screenshot, in the
- * lowest free slot of three. Refused when all three are taken.
+ * lowest free slot of three, beside the video's first part. Refused when all three are taken.
  */
 export async function addVideoScreenshot(
   repo: VideoLibraryRepository,
@@ -1092,10 +1097,12 @@ export async function addVideoScreenshot(
 ): Promise<VideoScreenshot> {
   const parsed = videoImageUploadSchema.parse(input);
   const libraryRoot = requireLibraryRoot(files);
-  if (!repo.getVideoById(parsed.videoId)) throw new Error("That video no longer exists.");
+  const video = repo.getVideoById(parsed.videoId);
+  if (!video) throw new Error("That video no longer exists.");
 
+  const existing = repo.listScreenshots(parsed.videoId);
   const slot = nextScreenshotSlot(
-    repo.listScreenshots(parsed.videoId).map((shot) => shot.sortOrder),
+    existing.map((shot) => shot.sortOrder),
     VIDEO_MAX_SCREENSHOTS,
   );
   if (slot === undefined) {
@@ -1104,7 +1111,14 @@ export async function addVideoScreenshot(
 
   const decoded = decodeImageUpload(parsed.image, VIDEO_IMAGE_MAX_UPLOAD_BYTES);
   const shrunk = await processor.shrinkToJpeg(decoded, VIDEO_SCREENSHOT_MAX_EDGE);
-  const relativePath = screenshotRelativePath(parsed.videoId, slot);
+  // Beside the video, `<ID>-0N.jpg` (Min, 2026-12-12); a taken name takes the next number.
+  const relativePath = await freeScreenshotPath(
+    files,
+    libraryRoot,
+    video,
+    slot,
+    existing.map((shot) => shot.relativePath),
+  );
   await files.store.writeFile(libraryRoot, relativePath, shrunk.data);
   return repo.addScreenshot({
     videoId: parsed.videoId,
@@ -1114,6 +1128,109 @@ export async function addVideoScreenshot(
     byteSize: shrunk.data.length,
     sortOrder: slot,
   });
+}
+
+/**
+ * The first free name for a screenshot of `video`, beside its first part, trying
+ * `<stem>-NN.jpg` from `startAt` upward (Min, 2026-12-12: a taken name quietly gets the
+ * next number). Taken = on disk, or in `taken` — the paths of the video's other
+ * screenshot rows (a row's file may be missing) and any chosen earlier in the same run.
+ * Compared lower-cased: SMB ignores case.
+ */
+async function freeScreenshotPath(
+  files: VideoLibraryFiles,
+  libraryRoot: string,
+  video: Video,
+  startAt: number,
+  taken: Iterable<string>,
+): Promise<string> {
+  const folder = folderOfPath(video.files[0]?.relativePath ?? "");
+  const stem = screenshotStemFor(video.id, video.videoCode);
+  const held = new Set([...taken].map((path) => path.toLowerCase()));
+  for (let n = Math.max(1, startAt); n <= SCREENSHOT_NAME_MAX_NUMBER; n += 1) {
+    const candidate = screenshotRelativePath(folder, stem, n);
+    if (held.has(candidate.toLowerCase())) continue;
+    if (!(await files.store.exists(libraryRoot, candidate))) return candidate;
+  }
+  throw new Error(`Every screenshot name for ${stem} up to -${SCREENSHOT_NAME_MAX_NUMBER} is taken in ${folder || "the library folder"}.`);
+}
+
+/** What `relocateLegacyScreenshots` did, one line per screenshot. */
+export interface RelocateScreenshotsResult {
+  moved: { videoId: number; from: string; to: string }[];
+  failed: { videoId: number; path: string; reason: string }[];
+}
+
+/**
+ * Moves every live video's screenshots out of the old `images/vid_<id>/` folders to their
+ * place beside the video (Min, 2026-12-12), updating each stored path, then removes the
+ * emptied old folders. One screenshot at a time: a failure is reported and the rest go on.
+ * With `dryRun` nothing moves or changes; the result says what would.
+ *
+ * Binned videos are not touched: their screenshots keep the old paths, which still work
+ * after a restore.
+ */
+export async function relocateLegacyScreenshots(
+  repo: VideoLibraryRepository,
+  files: VideoLibraryFiles,
+  input: RelocateScreenshotsInput = {},
+): Promise<RelocateScreenshotsResult> {
+  const parsed = relocateScreenshotsSchema.parse(input);
+  const libraryRoot = requireLibraryRoot(files);
+  const result: RelocateScreenshotsResult = { moved: [], failed: [] };
+  const legacy = repo.listAllScreenshots().filter((shot) => isLegacyScreenshotPath(shot.relativePath));
+  const chosen = new Set<string>();
+  const touchedVideos = new Set<number>();
+
+  for (const shot of legacy) {
+    const fail = (reason: string) => result.failed.push({ videoId: shot.videoId, path: shot.relativePath, reason });
+    const video = repo.getVideoById(shot.videoId);
+    if (!video || video.files.length === 0) {
+      fail("Its video has no part to put it beside.");
+      continue;
+    }
+    if ((await files.store.statFile(libraryRoot, shot.relativePath)) === undefined) {
+      fail("The file is not there.");
+      continue;
+    }
+    let target: string;
+    try {
+      const others = repo
+        .listScreenshots(video.id)
+        .filter((other) => other.id !== shot.id)
+        .map((other) => other.relativePath);
+      target = await freeScreenshotPath(files, libraryRoot, video, shot.sortOrder, [...others, ...chosen]);
+    } catch (error) {
+      fail(error instanceof Error ? error.message : String(error));
+      continue;
+    }
+    chosen.add(target.toLowerCase());
+    if (parsed.dryRun) {
+      result.moved.push({ videoId: video.id, from: shot.relativePath, to: target });
+      continue;
+    }
+    try {
+      await files.store.moveFile(libraryRoot, shot.relativePath, libraryRoot, target);
+    } catch (error) {
+      fail(error instanceof Error ? error.message : String(error));
+      continue;
+    }
+    try {
+      repo.setScreenshotPath(shot.id, target);
+    } catch (error) {
+      // The row still points at the old path, so the file goes back there.
+      await files.store.moveFile(libraryRoot, target, libraryRoot, shot.relativePath).catch(() => undefined);
+      fail(error instanceof Error ? error.message : String(error));
+      continue;
+    }
+    touchedVideos.add(video.id);
+    result.moved.push({ videoId: video.id, from: shot.relativePath, to: target });
+  }
+
+  for (const videoId of touchedVideos) {
+    await files.store.removeEmptyFolder(libraryRoot, screenshotFolderFor(videoId)).catch(() => undefined);
+  }
+  return result;
 }
 
 /** Removes one screenshot: the row first, then its file. */

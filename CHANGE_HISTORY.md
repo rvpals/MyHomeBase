@@ -1,5 +1,24 @@
 # Change History
 
+## 2026-12-12 (night) — Video Library: Screenshots saved beside the video
+
+No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.
+
+**Video Library — where screenshots are kept**
+
+- A new screenshot is saved in the same folder as the video's first part, named after
+  its Video ID: `Drama/ABP/ABP-073-01.jpg`, `-02`, `-03`. A video with no ID (a short
+  video, say) uses its entry number instead: `Family/MISC/17-01.jpg`. If the name is
+  already taken, the next number is used.
+- Screenshots used to go under `images/vid_<id>/screenshot-N.jpg`. The new CLI command
+  `video-library relocate-screenshots [--dry-run]` moves those files beside their videos,
+  updates each stored path and removes the emptied old folders. It moves one file at a
+  time, so a failure is listed and the rest carry on. Videos in the bin are left as
+  they are.
+- New doc `docs/Video_Library_Intake.md` explains how a file on the NAS becomes a filed
+  video, source by source, written from the code. `docs/Video_library.md` now
+  describes the new screenshot naming.
+
 ## 2026-12-12 — Investments: Heat Map
 
 No migration, no `DEFAULT_MODULES` change, no new dependency. One new icon slot:

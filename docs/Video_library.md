@@ -144,7 +144,8 @@ overlay says so.
 <library>/Drama/3DVR/3DVR-344-part2.mp4   part 2 of a several-part video
 <library>/Family/MISC/holiday.mp4         no ID: MISC prefix, original file name
 <library>/MISC/3DVR/3DVR-344.mp4          no category chosen: the MISC category
-<library>/images/vid_17/screenshot-1.jpg  screenshots, kept apart
+<library>/Drama/3DVR/3DVR-344-01.jpg      screenshots, beside the video (-01 to -03)
+<library>/Family/MISC/17-01.jpg           no ID: the entry's id
 ```
 
 | Piece | Rule |
@@ -192,7 +193,7 @@ disk). The moves are done in `fileVideoFromIntake` and `addVideoPartsFromIntake`
 | **Tags** | What it's about. |
 | **Parts** | 1 to 20 files, in play order (§6). |
 | **Thumbnail** | One JPEG, shrunk to 640 px, kept in the row (`thumbnail_image`). |
-| **Screenshots** | Up to three, each shrunk to 1280 px, saved under `images/vid_<id>/screenshot-<slot>.jpg`. |
+| **Screenshots** | Up to three, each shrunk to 1280 px, saved beside the first part as `<ID>-<slot, 2 digits>.jpg` (no ID → the entry's id; a taken name takes the next number). Before 2026-12-12 they went under `images/vid_<id>/screenshot-<slot>.jpg`; `video-library relocate-screenshots` moves those. |
 
 Categories and tags are created as you type them (the `TokenPicker` combobox). Saving a
 video registers any new name.

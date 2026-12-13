@@ -17,7 +17,9 @@ import {
   libraryPathFor,
   nextScreenshotSlot,
   siblingPartNames,
+  isLegacyScreenshotPath,
   screenshotRelativePath,
+  screenshotStemFor,
   videoCodePrefix,
   withCollisionSuffix,
 } from "./library-layout";
@@ -121,8 +123,22 @@ describe("withCollisionSuffix", () => {
 });
 
 describe("screenshots", () => {
-  it("puts screenshots under images/vid_<id>", () => {
-    expect(screenshotRelativePath(17, 2)).toBe("images/vid_17/screenshot-2.jpg");
+  it("names a screenshot <stem>-NN.jpg in the video's folder", () => {
+    expect(screenshotRelativePath("Drama/ABP", "ABP-073", 2)).toBe("Drama/ABP/ABP-073-02.jpg");
+    expect(screenshotRelativePath("Short Video/MISC", "17", 1)).toBe("Short Video/MISC/17-01.jpg");
+    expect(screenshotRelativePath("", "ABP-073", 12)).toBe("ABP-073-12.jpg");
+  });
+
+  it("stems on the Video ID, or the entry's id when there is none", () => {
+    expect(screenshotStemFor(17, "abp-073")).toBe("ABP-073");
+    expect(screenshotStemFor(17, "")).toBe("17");
+  });
+
+  it("knows an old images/ path from a new one", () => {
+    expect(isLegacyScreenshotPath("images/vid_17/screenshot-1.jpg")).toBe(true);
+    expect(isLegacyScreenshotPath("IMAGES/vid_17/screenshot-1.jpg")).toBe(true);
+    expect(isLegacyScreenshotPath("Drama/ABP/ABP-073-01.jpg")).toBe(false);
+    expect(isLegacyScreenshotPath("images_/ABP/ABP-073-01.jpg")).toBe(false);
   });
 
   it("takes the lowest free slot, and none when all are taken", () => {

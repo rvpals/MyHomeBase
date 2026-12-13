@@ -18,6 +18,7 @@ import {
   listVideoPrefillTemplates,
   rankVideoKeywords,
   reviewVideoLibrary,
+  relocateLegacyScreenshots,
   videosForKeyword,
   fileVideoFromIntake,
   formatDuration,
@@ -103,6 +104,8 @@ const HEADSHOT_MIME_BY_EXTENSION: Record<string, string> = {
  *   video-library file-shorts --pick "Shorts" --names "a.mp4,b.mp4" | --all [--tags "Cat,Funny"] [--categories "Short Video"]
  *        (short videos: each file its own video, titled by its file name, no ID; categories default to Short Video)
  *   video-library shorts [--tags "Cat,Funny"] [--search beach]   (the Short Videos list)
+ *   video-library relocate-screenshots [--dry-run]   (move old images/vid_<id>/screenshot-N.jpg
+ *        files beside their video as <ID>-0N.jpg; --dry-run only lists what would move)
  *   video-library positions --user min [--clear 17]   (where a reader stopped; Start over)
  *   video-library resume [on|off]   ("Resume video when playing again"; no value prints it)
  *   video-library personal --id 17 [--rating 0-5] [--note "..."]   (the Personal tab)
@@ -486,6 +489,16 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
         }
         return;
       }
+      case "relocate-screenshots": {
+        const dryRun = flags["dry-run"] !== undefined;
+        const result = await relocateLegacyScreenshots(deps.videoLibraryRepo, files, { dryRun });
+        const verb = dryRun ? "Would move" : "Moved";
+        for (const entry of result.moved) console.log(`${verb} #${entry.videoId}  ${entry.from}  ->  ${entry.to}`);
+        for (const entry of result.failed) console.log(`NOT moved #${entry.videoId}  ${entry.path}: ${entry.reason}`);
+        console.log(`${verb} ${result.moved.length} screenshot(s); ${result.failed.length} not moved.`);
+        if (result.failed.length > 0) process.exitCode = 1;
+        return;
+      }
       case "favorites": {
         for (const entry of listFavoriteVideos(deps.videoLibraryRepo)) {
           console.log(`#${entry.video.id}  ${entry.video.title}  (${entry.favoritedAt.slice(0, 10)})${entry.note ? `  — ${entry.note}` : ""}`);
@@ -585,7 +598,7 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
       }
       default:
         console.error(
-          "Usage: video-library list [--actor NAME] | entries [--filter Q | --saved ID] | filters | filter-save --name N --filter Q [--category C] [--description D] [--id ID] | filter-delete --id ID | actors | actor --name N | actor-save --name N [--description T] | actor-rename --name N --to M | actor-headshot --name N --file F|--clear | actor-delete --name N | show --id N | intake | file --name FILE [--title ...] | file-shorts --pick DIR --names A,B|--all [--tags T] [--categories C] | shorts [--tags T] [--search S] | keywords [--word W] | review | templates | favorites | albums [--id N] | positions --user NAME [--clear ID] | resume [on|off] | personal --id N [--rating 0-5] [--note TEXT] | bookmarks [--id N] [--by category|tag [--group NAME]] | bookmark-add --id N --at T [--part P] [--note TEXT] | bookmark-edit --bookmark B [--at T] [--note TEXT] | bookmark-delete --bookmark B | bookmark-note [on|off]",
+          "Usage: video-library list [--actor NAME] | entries [--filter Q | --saved ID] | filters | filter-save --name N --filter Q [--category C] [--description D] [--id ID] | filter-delete --id ID | actors | actor --name N | actor-save --name N [--description T] | actor-rename --name N --to M | actor-headshot --name N --file F|--clear | actor-delete --name N | show --id N | intake | file --name FILE [--title ...] | file-shorts --pick DIR --names A,B|--all [--tags T] [--categories C] | shorts [--tags T] [--search S] | keywords [--word W] | review | relocate-screenshots [--dry-run] | templates | favorites | albums [--id N] | positions --user NAME [--clear ID] | resume [on|off] | personal --id N [--rating 0-5] [--note TEXT] | bookmarks [--id N] [--by category|tag [--group NAME]] | bookmark-add --id N --at T [--part P] [--note TEXT] | bookmark-edit --bookmark B [--at T] [--note TEXT] | bookmark-delete --bookmark B | bookmark-note [on|off]",
         );
         process.exitCode = 1;
     }

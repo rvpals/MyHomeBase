@@ -8,7 +8,11 @@
 //   <library>/Drama/3DVR/3DVR-344-part2.mp4  one part of a several-part video
 //   <library>/Drama/MISC/holiday.mp4         no code, or no clear prefix: MISC, original name
 //   <library>/MISC/3DVR/3DVR-344.mp4         no category chosen: the MISC category
-//   <library>/images/vid_17/screenshot-1.jpg
+//   <library>/Drama/3DVR/3DVR-344-01.jpg     a screenshot, beside the video (2026-12-12):
+//                                            the Video ID (or the entry's id) + -01..-03
+//
+// Screenshots used to go in <library>/images/vid_17/screenshot-1.jpg; the
+// `relocate-screenshots` CLI command moves those.
 //
 // A video always has a category — filing or saving one with none gives it MISC
 // (DEFAULT_VIDEO_CATEGORY) — so every filed path starts with a category folder. With
@@ -195,14 +199,40 @@ export function siblingPartNames(fileName: string, intakeFileNames: readonly str
   return intakeFileNames.filter((name) => name !== fileName && guessVideoCodeFromFileName(name) === code);
 }
 
-/** The folder holding one video's screenshots. Removed whole when the video is purged. */
+/**
+ * The OLD folder for one video's screenshots (before 2026-12-12). Nothing is written here
+ * any more; it is still emptied and removed when the video is purged, and
+ * `relocateLegacyScreenshots` moves what is left in it.
+ */
 export function screenshotFolderFor(videoId: number): string {
   return `${IMAGES_FOLDER}/vid_${videoId}`;
 }
 
-/** Where screenshot `slot` (1–3) of a video is written. */
-export function screenshotRelativePath(videoId: number, slot: number): string {
-  return `${screenshotFolderFor(videoId)}/screenshot-${slot}.jpg`;
+/** Whether a stored screenshot path is in the old `images/vid_<id>/` place. */
+export function isLegacyScreenshotPath(relativePath: string): boolean {
+  return relativePath.toLowerCase().startsWith(`${IMAGES_FOLDER}/`);
+}
+
+/**
+ * What a video's screenshot names start with (Min, 2026-12-12): its Video ID, or — for a
+ * video with none, like a short video — its internal id. `ABP-073` -> `ABP-073`; no ID,
+ * entry #17 -> `17`.
+ */
+export function screenshotStemFor(videoId: number, videoCode: string): string {
+  return videoCode === "" ? String(videoId) : videoCode.toUpperCase();
+}
+
+/** The most numbers a screenshot name tries before giving up. */
+export const SCREENSHOT_NAME_MAX_NUMBER = 99;
+
+/**
+ * Where screenshot number `n` of a video is written (Min, 2026-12-12): beside the video's
+ * first part, named `<stem>-01.jpg`, `-02`, `-03`. `folder` is `folderOfPath(part 1)`.
+ * `Drama/ABP` + `ABP-073` + 2 -> `Drama/ABP/ABP-073-02.jpg`.
+ */
+export function screenshotRelativePath(folder: string, stem: string, n: number): string {
+  const name = `${stem}-${String(n).padStart(2, "0")}.jpg`;
+  return folder === "" ? name : `${folder}/${name}`;
 }
 
 /** The lowest free screenshot slot, or `undefined` when all of `1..max` are taken. */
