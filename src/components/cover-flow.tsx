@@ -40,8 +40,19 @@ export interface CoverFlowProps<T> {
   renderCover: (item: T) => ReactNode;
   /** Shown under the stage for the centred item only. May hold buttons. */
   renderCaption?: (item: T) => ReactNode;
-  /** Where clicking the centre cover goes. */
-  getHref: (item: T) => string;
+  /** Where clicking the centre cover goes. Give this or `onActivate`. */
+  getHref?: (item: T) => string;
+  /**
+   * Instead of a link: what clicking the centre cover does (Video Library → Performers
+   * plays the video). Runs inside the click, so it may start playback. Wins over `getHref`.
+   */
+  onActivate?: (item: T) => void;
+  /**
+   * The caption shows the cover the mouse last rested on, not only the centred one
+   * (Performers, 2026-12-14). It sticks once the mouse leaves, so the reader can move down
+   * into the caption; moving the selection resets it to the centre. Touch never hovers.
+   */
+  captionFollowsHover?: boolean;
   /** The item's name, for the cover's accessible label. */
   getLabel: (item: T) => string;
   /** Cover shape: 16:9 or square. Default `video`. */
@@ -156,6 +167,8 @@ export function CoverFlow<T>({
   renderCover,
   renderCaption,
   getHref,
+  onActivate,
+  captionFollowsHover = false,
   getLabel,
   aspect = "video",
   label,
@@ -174,12 +187,15 @@ export function CoverFlow<T>({
   const offsetRef = useRef(0);
   /** Set when a press turned into a drag, so the click that follows doesn't open the cover. */
   const suppressClickRef = useRef(false);
+  /** `captionFollowsHover`: the cover the mouse last rested on, until the selection moves. */
+  const [hoveredIndex, setHoveredIndex] = useState<number>();
 
   // A narrower filter can leave the stored index past the end; clamp on read, not in an effect.
   const current = clampIndex(storedIndex, count);
 
   function select(next: number) {
     setStoredIndex(clampIndex(next, count));
+    setHoveredIndex(undefined);
   }
 
   const coverWidth = isCompact
@@ -219,7 +235,10 @@ export function CoverFlow<T>({
         steps += direction;
         accumulated -= direction * WHEEL_STEP;
       }
-      if (steps !== 0) setStoredIndex((previous) => clampIndex(clampIndex(previous, count) + steps, count));
+      if (steps !== 0) {
+        setStoredIndex((previous) => clampIndex(clampIndex(previous, count) + steps, count));
+        setHoveredIndex(undefined);
+      }
     }
     stage.addEventListener("wheel", onWheel, { passive: false });
     return () => {
@@ -324,6 +343,8 @@ export function CoverFlow<T>({
     ? top + coverHeight + COMPACT_WINDOW * STACK_STEP_PX + reflectionHeight * 0.7
     : top + coverHeight + reflectionHeight + 12;
   const centred = items[current];
+  const shown =
+    captionFollowsHover && hoveredIndex !== undefined && hoveredIndex < count ? items[hoveredIndex] : centred;
 
   const slots: ReactNode[] = [];
   for (let index = first; index <= last; index++) {
@@ -352,11 +373,29 @@ export function CoverFlow<T>({
           opacity: slot.opacity,
           pointerEvents: slot.isInteractive ? undefined : "none",
         }}
+        onPointerEnter={
+          captionFollowsHover
+            ? (event) => {
+                if (event.pointerType === "mouse" && !dragRef.current?.isActive) setHoveredIndex(index);
+              }
+            : undefined
+        }
       >
-        {index === current ? (
+        {index === current && onActivate ? (
+          <button
+            type="button"
+            className="coverflow-cover"
+            aria-label={`Play ${name}`}
+            onClick={() => onActivate(item)}
+          >
+            {face}
+          </button>
+        ) : index === current && getHref ? (
           <Link href={getHref(item)} className="coverflow-cover" aria-label={`Open ${name}`} draggable={false}>
             {face}
           </Link>
+        ) : index === current ? (
+          <div className="coverflow-cover">{face}</div>
         ) : (
           <button
             type="button"
@@ -446,9 +485,9 @@ export function CoverFlow<T>({
         </Button>
       </div>
 
-      {renderCaption && centred !== undefined && (
+      {renderCaption && shown !== undefined && (
         <div aria-live="polite" className="mx-auto w-full max-w-2xl">
-          {renderCaption(centred)}
+          {renderCaption(shown)}
         </div>
       )}
     </div>

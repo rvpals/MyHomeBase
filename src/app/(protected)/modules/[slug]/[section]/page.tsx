@@ -104,6 +104,7 @@ function renderSection(
   videoTreeId: number | undefined,
   videoAlbumId: number | undefined,
   videoSavedFilterId: number | undefined,
+  videoPerformer: string | undefined,
 ) {
   if (slug === CLASSROOM_MODULE_SLUG && isClassroomSection(section)) {
     return (
@@ -280,6 +281,7 @@ function renderSection(
         // own grammar), and ?saved= for a saved filter's id.
         filterQuery={filterQuery}
         savedFilterId={videoSavedFilterId}
+        performer={videoPerformer}
         // The same raw `?keyword=` Documents' Keywords screen reads.
         keyword={documentsKeyword}
         isAdmin={isAdmin}
@@ -411,6 +413,8 @@ export default async function ModuleSectionPage({
     album?: string | string[];
     // The Video Library's Library Entries: a saved filter's id.
     saved?: string | string[];
+    // The Video Library Performers screen: the performer picked (the Home list's name).
+    actor?: string | string[];
   }>;
 }) {
   const { slug, section } = await params;
@@ -451,6 +455,7 @@ export default async function ModuleSectionPage({
     video,
     album,
     saved,
+    actor,
   } = await searchParams;
   // Same first-element rule for the Video Library's params. `video` is a row id, so
   // anything but a positive integer is simply absent.
@@ -470,6 +475,8 @@ export default async function ModuleSectionPage({
   const parsedSavedFilterId = Number(firstParam(saved));
   const videoSavedFilterId =
     Number.isInteger(parsedSavedFilterId) && parsedSavedFilterId > 0 ? parsedSavedFilterId : undefined;
+  // The Performers screen's pick: raw, first element; the lib parses the name.
+  const videoPerformer = firstParam(actor) || undefined;
   // A repeated ?filter= yields an array; take the first rather than joining, so a
   // crafted URL can't smuggle a second expression in.
   const filterQuery = firstParam(filter);
@@ -630,6 +637,7 @@ export default async function ModuleSectionPage({
     videoTreeId,
     videoAlbumId,
     videoSavedFilterId,
+    videoPerformer,
   );
   if (!body) notFound();
 

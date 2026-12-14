@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { Button } from "@/components/button";
 import { Modal } from "@/components/modal";
 import { useVideoPlayback, type VideoPlaybackPosition } from "@/components/video-player";
@@ -84,6 +84,12 @@ export function useVideoLibraryPlayback({
   return { playback, lastSaveRef };
 }
 
+/** What `VideoLibraryPlayButtons` hands a `playRef`: which video, and its Play press. */
+export interface VideoPlayHandle {
+  videoId: number;
+  play: () => void;
+}
+
 /**
  * In place of Play for a file no browser plays (an AVI): the same pill as the phone's
  * "VR — play in Full mode", so a reader sees a reason, not a missing button.
@@ -105,6 +111,7 @@ export function VideoLibraryPlayButtons({
   playPaths,
   resume,
   className = "",
+  playRef,
 }: {
   video: Pick<Video, "id" | "isVr" | "files">;
   /** Each part's full server path, in play order. Empty when no library folder is set. */
@@ -112,6 +119,12 @@ export function VideoLibraryPlayButtons({
   /** This reader's saved spot in the video, as the page loaded it; absent when none. */
   resume?: ResumePoint;
   className?: string;
+  /**
+   * Lets something outside press Play (Performers: clicking the cover). Filled with this
+   * video's "press Play on the first part" — resume prompt included — while that would
+   * play; `null` when it can't (no library, an AVI, VR on a phone).
+   */
+  playRef?: MutableRefObject<VideoPlayHandle | null>;
 }) {
   const isCompact = useIsCompact();
   // What the server said since the page loaded: a fresher spot, or `null` once cleared.
@@ -126,10 +139,26 @@ export function VideoLibraryPlayButtons({
     onResumeChanged: (next) => setLatest({ resume: next }),
   });
 
+  /** A Play button: straight in, or ask first when there's a spot to go back to. */
+  function press(path: string) {
+    if (current) setAskingFor(path);
+    else playback.play(path);
+  }
+
+  const unplayable = playPaths.find((path) => !isPlayableVideoFileName(path));
+  const canPlay = playPaths.length > 0 && unplayable === undefined && !(video.isVr && isCompact);
+  // No deps: re-pointed every render so the handle always calls this render's `press`.
+  useEffect(() => {
+    if (!playRef) return;
+    playRef.current = canPlay && !playback.isPlaying ? { videoId: video.id, play: () => press(playPaths[0]) } : null;
+    return () => {
+      if (playRef.current?.videoId === video.id) playRef.current = null;
+    };
+  });
+
   if (playPaths.length === 0) return null;
 
   // An AVI (2026-12-07): catalogued, but no browser plays it, so no Play at all.
-  const unplayable = playPaths.find((path) => !isPlayableVideoFileName(path));
   if (unplayable !== undefined) return <UnplayableNote fileName={unplayable} className={className} />;
 
   if (video.isVr && isCompact) {
@@ -141,12 +170,6 @@ export function VideoLibraryPlayButtons({
         VR — play in Full mode
       </span>
     );
-  }
-
-  /** A Play button: straight in, or ask first when there's a spot to go back to. */
-  function press(path: string) {
-    if (current) setAskingFor(path);
-    else playback.play(path);
   }
 
   /** Synchronous, from the dialog's click: see RESUME above. */

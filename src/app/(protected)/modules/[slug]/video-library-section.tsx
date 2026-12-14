@@ -18,6 +18,8 @@ import {
   listIntakeFiles,
   listRecycledVideos,
   listActors,
+  getPerformerGallery,
+  type PerformerGallery,
   listTags,
   listVideoActors,
   listVideoComboGroups,
@@ -52,6 +54,7 @@ import { VideoLibraryFavoritesView } from "./video-library-favorites-view";
 import { VideoLibraryFilingGuide, VideoLibraryInstructions } from "./video-library-instructions";
 import { VideoLibraryIntakeView } from "./video-library-intake-view";
 import { VideoLibraryKeywordsView } from "./video-library-keywords-view";
+import { VideoLibraryPerformersView } from "./video-library-performers-view";
 import { VideoLibraryReviewView } from "./video-library-review-view";
 import { VideoLibraryTemplatesView } from "./video-library-templates-view";
 import { VideoLibraryTreeView } from "./video-library-tree-view";
@@ -94,6 +97,7 @@ export async function VideoLibrarySection({
   albumId,
   filterQuery,
   savedFilterId,
+  performer,
   showShortVideos = false,
   isAdmin = false,
 }: {
@@ -124,6 +128,8 @@ export async function VideoLibrarySection({
   filterQuery?: string;
   /** From `?saved=` on Library Entries — a saved filter's id. Wins over `filterQuery`. */
   savedFilterId?: number;
+  /** From `?actor=` on the Performers screen — the performer whose videos are shown. */
+  performer?: string;
   /** From `?shorts=1` on the Home screen (2026-12-11): short videos are left off it otherwise. */
   showShortVideos?: boolean;
   isAdmin?: boolean;
@@ -264,6 +270,22 @@ export async function VideoLibrarySection({
   const treeBookmarks =
     view === "tree" && treeVideoId !== undefined ? listVideoBookmarks(deps.videoLibraryRepo, treeVideoId) : [];
 
+  // Performers (2026-12-14): every actor for the headshot row; the picked one's videos
+  // and their screenshots, read whole so hovering a cover needs no round trip.
+  const performers = view === "performers" ? listActors(deps.videoLibraryRepo) : [];
+  let performerGallery: PerformerGallery | undefined;
+  let performerError: string | undefined;
+  if (view === "performers" && performer !== undefined) {
+    try {
+      performerGallery = getPerformerGallery(deps.videoLibraryRepo, performer);
+    } catch (error) {
+      performerError = errorText(error, "That performer could not be loaded.");
+    }
+  }
+  const performerPlayPaths = Object.fromEntries(
+    (performerGallery?.videos ?? []).map((video) => [video.id, partPathsOf(video)]),
+  );
+
   // This reader's saved spots (migration 0201), for the screens with Play. Loaded with
   // the page because the Play click can't wait for a fetch — see the play buttons. None
   // while "Resume video when playing again" is off: no prompt and no marks follow.
@@ -273,6 +295,7 @@ export async function VideoLibrarySection({
     ...treeRows,
     ...favorites.map((entry) => entry.video),
     ...(openAlbum?.videos ?? []),
+    ...(performerGallery?.videos ?? []),
   ];
   const resume =
     playableVideos.length > 0 ? getResumePoints(deps.videoLibraryRepo, (await requireUser()).id, playableVideos) : {};
@@ -384,6 +407,16 @@ export async function VideoLibrarySection({
           )}
           {view === "favorites" && (
             <VideoLibraryFavoritesView favorites={favorites} playPaths={favoritePlayPaths} resume={resume} />
+          )}
+          {view === "performers" && (
+            <VideoLibraryPerformersView
+              performers={performers}
+              gallery={performerGallery}
+              error={performerError}
+              playPaths={performerPlayPaths}
+              resume={resume}
+              isLibraryConfigured={isLibraryConfigured}
+            />
           )}
           {view === "albums" &&
             (albumId !== undefined && !openAlbum ? (

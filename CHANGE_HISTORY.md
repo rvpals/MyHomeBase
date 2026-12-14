@@ -1,5 +1,25 @@
 # Change History
 
+## 2026-12-14 (afternoon) — Video Library: Performers
+
+No migration, no `DEFAULT_MODULES` change, no new dependency. One new icon slot
+(`video_library_section_performers`) and one new section (`performers`, in the Watch group).
+
+**Video Library — Performers**
+
+- A new Watch section: a scrolling row of headshots, every actor A–Z, with a name filter.
+  Headshots are never drawn larger than they are stored, so they stay sharp.
+- Picking a performer shows their videos as a cover flow. Hovering a cover — side ones
+  too — shows its title, details and screenshots below; clicking the centre cover plays it,
+  with the usual resume prompt. `?actor=` opens the screen on one performer.
+
+**Components — CoverFlow**
+
+- `getHref` is now optional: `onActivate` turns the centre cover into a button that runs
+  inside the click (so it can start playback).
+- `captionFollowsHover` makes the caption follow the cover the mouse last rested on, and
+  hold while the mouse moves down into it.
+
 ## 2026-12-14 — Video Library: changing the category moves the video; JAV by default
 
 No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.

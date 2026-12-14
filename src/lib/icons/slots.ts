@@ -1612,6 +1612,16 @@ export const ICON_SLOTS: IconSlot[] = [
     namespace: "tree",
   },
   {
+    id: "video_library_section_performers",
+    label: "Performers",
+    group: "Video Library sections",
+    where: "Video Library → section panel → Performers (headshot row, then a performer's videos as a cover flow).",
+    // A star: the people the videos are about.
+    defaultConcept: "star",
+    wired: true,
+    namespace: "tree",
+  },
+  {
     id: "video_library_section_main",
     label: "Home screen",
     group: "Video Library sections",

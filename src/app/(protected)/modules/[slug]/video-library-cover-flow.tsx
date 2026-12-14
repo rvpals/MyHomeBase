@@ -19,7 +19,7 @@ import { videoLibraryEditHref } from "./video-library-sections";
 /** Badges on the picture: a scrim behind light text, as the card's are. */
 const BADGE_CLASS = "rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-white";
 
-function VideoCover({ video, resume }: { video: Video; resume?: ResumePoint }) {
+export function VideoCover({ video, resume }: { video: Video; resume?: ResumePoint }) {
   return (
     <div className="relative h-full w-full">
       <VideoThumbnail video={video} className="h-full w-full rounded-none border-0" />

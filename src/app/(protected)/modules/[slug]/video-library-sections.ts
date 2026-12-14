@@ -18,11 +18,11 @@ import { videoFilterQueryForName } from "@/lib/video-library/entry-filter-query"
 export const VIDEO_LIBRARY_ICON_NAMESPACE = slotNamespaceFor("video-library");
 
 /**
- * Fourteen sections in three groups (Min, 2026-12-05 — past the ~6 rows where
+ * Fifteen sections in three groups (Min, 2026-12-05 — past the ~6 rows where
  * `modules.md` says nesting earns its keep, once Favorites and Albums arrived; Library
- * Entries joined Watch on 2026-12-10, Short Videos on 2026-12-11):
+ * Entries joined Watch on 2026-12-10, Short Videos on 2026-12-11, Performers on 2026-12-14):
  *
- *   Watch  — main, shorts, entries, favorites, albums, bookmarks, tree, keywords   (the ways of finding a video)
+ *   Watch  — main, shorts, entries, favorites, albums, performers, bookmarks, tree, keywords   (the ways of finding a video)
  *   File   — intake, templates                          (getting videos in)
  *   Manage — metadata, review, recycled, configuration  (looking after the library)
  *
@@ -36,6 +36,7 @@ export const VIDEO_LIBRARY_SECTIONS = [
   "entries",
   "favorites",
   "albums",
+  "performers",
   "bookmarks",
   "tree",
   "keywords",
@@ -64,7 +65,7 @@ export const VIDEO_LIBRARY_GROUPS = [
     label: "Watch",
     hint: "Find a video and play it.",
     icon: "player",
-    sections: ["main", "shorts", "entries", "favorites", "albums", "bookmarks", "tree", "keywords"],
+    sections: ["main", "shorts", "entries", "favorites", "albums", "performers", "bookmarks", "tree", "keywords"],
   },
   {
     id: "file-group",
@@ -129,6 +130,10 @@ export const VIDEO_LIBRARY_SECTION_INFO: Record<VideoLibrarySection, { label: st
     label: "Albums",
     description: "Named, ordered sets of videos — open one to watch or rearrange it.",
   },
+  performers: {
+    label: "Performers",
+    description: "Every performer by headshot — pick one to flip through their videos, hover for screenshots, click to play.",
+  },
   bookmarks: {
     label: "Bookmarks",
     description: "Every bookmarked moment — all of them, or grouped by category or tag. Open one to play from there.",
@@ -181,6 +186,8 @@ export const VIDEO_LIBRARY_SECTION_ICONS: Record<VideoLibrarySection, TreeIconCo
   // The same two marks Picture Gallery's Favorites and Albums rows draw.
   favorites: "heart-filled",
   albums: "album",
+  // A star: the people the videos are about.
+  performers: "star",
   // No bookmark glyph exists; a pin marks a place, which is what a bookmark is.
   bookmarks: "pin",
   // `upload` — files arriving to be taken in, which is what the intake folder holds.
@@ -246,6 +253,11 @@ export function videoLibraryEntriesForName(field: "category" | "tag" | "actor", 
 /** One album, opened on the Albums screen. */
 export function videoLibraryAlbumHref(albumId: number): string {
   return `${BASE_PATH}/albums?album=${albumId}`;
+}
+
+/** The Performers screen, opened on one performer (`?actor=`, the param the Home list uses). */
+export function videoLibraryPerformerHref(name: string): string {
+  return `${BASE_PATH}/performers?actor=${encodeURIComponent(name)}`;
 }
 
 /** The editor for a filed video. `?edit=` is the param every editor route here shares. */

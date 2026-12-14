@@ -41,7 +41,7 @@ const INPUT_CLASS =
   "w-full rounded-md border border-line bg-paper px-3 py-1.5 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass";
 
 /** The headshot route, with the profile's `updatedAt` as the cache-buster; none without a picture. */
-function headshotUrl(actor: VideoActor): string | undefined {
+export function headshotUrl(actor: VideoActor): string | undefined {
   if (!actor.hasHeadshot) return undefined;
   return `/api/video-library/actors/${encodeURIComponent(actor.name)}/headshot?v=${encodeURIComponent(actor.updatedAt)}`;
 }

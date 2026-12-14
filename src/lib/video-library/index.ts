@@ -176,6 +176,7 @@ export {
   saveActor,
   setActorHeadshot,
 } from "./actors";
+export { getPerformerGallery, type PerformerGallery } from "./performer-gallery";
 
 export {
   BOOKMARK_NOTE_SECONDS,

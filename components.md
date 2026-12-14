@@ -3088,8 +3088,10 @@ the covers are. Which shape renders is `useIsCompact()`, not a prop.
 | `items` | `readonly T[]` | |
 | `getKey` | `(item) => string \| number` | |
 | `renderCover` | `(item) => ReactNode` | Fills the cover box. **Drawn twice** — cover and reflection — so keep it to the picture and badges on it: no buttons, no links. |
-| `renderCaption?` | `(item) => ReactNode` | Under the stage, for the centred item only. May hold buttons. `aria-live="polite"`. Give it a `min-height` so the page doesn't bounce as captions change length. |
-| `getHref` | `(item) => string` | Where a click on the centre cover goes. |
+| `renderCaption?` | `(item) => ReactNode` | Under the stage, for the centred item (or the hovered one, see `captionFollowsHover`). May hold buttons. `aria-live="polite"`. Give it a `min-height` so the page doesn't bounce as captions change length. |
+| `getHref?` | `(item) => string` | Where a click on the centre cover goes (a real `<Link>`). Give this or `onActivate`. |
+| `onActivate?` | `(item) => void` | Instead of a link: the centre cover becomes a button that calls this inside the click, so it may start playback. Wins over `getHref`. Video Library → Performers plays the video with it. |
+| `captionFollowsHover?` | `boolean` | The caption shows the cover the **mouse** last rested on (side covers too), and keeps it when the mouse moves down into the caption; moving the selection resets it to the centre. Touch never hovers. Default `false`. |
 | `getLabel` | `(item) => string` | For the covers' accessible names ("Open …" / "Show …"). |
 | `aspect?` | `"video" \| "square"` | Cover shape. Default `video` (16:9). |
 | `label` | `string` | The carousel's accessible name. |
