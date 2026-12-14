@@ -385,7 +385,7 @@ export function VideoLibraryEntriesView({
       header: "Categories",
       value: (row) => row.categories.join(", "),
       render: (row) => (
-        <TaxonomyChipRow size="md" items={row.categories.map((name) => ({ name, url: categoryIcons.get(name.toLowerCase()) }))} />
+        <TaxonomyChipRow kind="category" size="md" items={row.categories.map((name) => ({ name, url: categoryIcons.get(name.toLowerCase()) }))} />
       ),
     },
     {
@@ -393,7 +393,7 @@ export function VideoLibraryEntriesView({
       compact: "meta",
       header: "Tags",
       value: (row) => row.tags.join(", "),
-      render: (row) => <TaxonomyChipRow size="md" items={row.tags.map((name) => ({ name, url: tagIcons.get(name.toLowerCase()) }))} />,
+      render: (row) => <TaxonomyChipRow kind="tag" size="md" items={row.tags.map((name) => ({ name, url: tagIcons.get(name.toLowerCase()) }))} />,
     },
     {
       key: "actors",

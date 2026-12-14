@@ -57,12 +57,14 @@ function toggle(list: string[], value: string): string[] {
  */
 function TileSection({
   heading,
+  kind,
   options,
   active,
   icons,
   onChange,
 }: {
   heading: string;
+  kind: "category" | "tag";
   options: string[];
   active: string[];
   icons?: Record<string, string>;
@@ -76,6 +78,7 @@ function TileSection({
           <FilterTile
             key={option}
             label={option}
+            kind={kind}
             iconUrl={icons?.[option]}
             isActive={active.includes(option)}
             onToggle={() => onChange(toggle(active, option))}
@@ -109,6 +112,7 @@ export function LocationFilterChips({
       {categoryOptions.length > 0 && (
         <TileSection
           heading="Categories"
+          kind="category"
           options={categoryOptions}
           active={activeCategories}
           icons={categoryIcons}
@@ -119,6 +123,7 @@ export function LocationFilterChips({
       {tagOptions.length > 0 && (
         <TileSection
           heading="Tags"
+          kind="tag"
           options={tagOptions}
           active={activeTags}
           icons={tagIcons}

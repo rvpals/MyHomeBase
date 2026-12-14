@@ -1119,6 +1119,7 @@ export function JournalCalendarImportView({
                 comma in a category name can no longer split it in two. */}
             <TokenPicker
               label="Categories"
+              kind="category"
               value={presets.categories}
               onChange={(names) => setPresets({ ...presets, categories: names })}
               options={categories.map((category) => category.name)}
@@ -1127,6 +1128,7 @@ export function JournalCalendarImportView({
             />
             <TokenPicker
               label="Tags"
+              kind="tag"
               value={presets.tags}
               onChange={(names) => setPresets({ ...presets, tags: names })}
               options={tags.map((tag) => tag.name)}

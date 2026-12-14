@@ -135,6 +135,7 @@ export function VideoLibraryShortsView({
           <div className="min-w-64 flex-1">
             <TokenPicker
               label="Tags"
+              kind="tag"
               hint="Each tag picked narrows the list: two tags mean both."
               value={chosenTags}
               onChange={setChosenTags}

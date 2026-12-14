@@ -114,7 +114,7 @@ export function VideoLibraryTreeView({
       compact: "meta",
       header: "Tags",
       value: (row) => row.tags.join(", "),
-      render: (row) => <TaxonomyChipRow size="md" items={row.tags.map((name) => ({ name, url: tagIcons.get(name.toLowerCase()) }))} />,
+      render: (row) => <TaxonomyChipRow kind="tag" size="md" items={row.tags.map((name) => ({ name, url: tagIcons.get(name.toLowerCase()) }))} />,
     },
     {
       key: "length",
@@ -365,8 +365,8 @@ function VideoDetail({
               .join(" · ")}
           </p>
           {video.description !== "" && <p className="whitespace-pre-wrap text-sm text-ink">{video.description}</p>}
-          <TaxonomyChipRow size="md" items={video.categories.map((name) => ({ name, url: categoryIcons.get(name.toLowerCase()) }))} />
-          <TaxonomyChipRow size="md" items={video.tags.map((name) => ({ name, url: tagIcons.get(name.toLowerCase()) }))} />
+          <TaxonomyChipRow kind="category" size="md" items={video.categories.map((name) => ({ name, url: categoryIcons.get(name.toLowerCase()) }))} />
+          <TaxonomyChipRow kind="tag" size="md" items={video.tags.map((name) => ({ name, url: tagIcons.get(name.toLowerCase()) }))} />
           {/* Personal rating and note (migration 0202), editable in place. Keyed by the
               video so picking another one starts from its own values. */}
           <div className="mt-1 rounded-md border border-line bg-paper p-2">

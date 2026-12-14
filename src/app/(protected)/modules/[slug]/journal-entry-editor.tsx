@@ -197,6 +197,7 @@ function JournalEntryEditorFull(props: JournalEntryEditorProps) {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <TokenPicker
               label="Categories"
+              kind="category"
               value={form.categories}
               onChange={(names) => setTaxonomy("categories", names)}
               options={categoryOptions}
@@ -206,6 +207,7 @@ function JournalEntryEditorFull(props: JournalEntryEditorProps) {
             />
             <TokenPicker
               label="Tags"
+              kind="tag"
               value={form.tags}
               onChange={(names) => setTaxonomy("tags", names)}
               options={tagOptions}

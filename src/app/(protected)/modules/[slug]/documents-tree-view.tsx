@@ -160,7 +160,7 @@ export function DocumentsTreeView({
       header: "Tags",
       value: (row) => row.tags.join(", "),
       render: (row) => (
-        <TaxonomyChipRow
+        <TaxonomyChipRow kind="tag"
           items={row.tags.map((name) => ({ name, url: tagIcons.get(name.toLowerCase()) }))}
         />
       ),
@@ -488,7 +488,7 @@ function DocumentDetail({
             {document.categories.length === 0 ? (
               <span className="text-muted">—</span>
             ) : (
-              <TaxonomyChipRow
+              <TaxonomyChipRow kind="category"
                 limit={6}
                 items={document.categories.map((name) => ({
                   name,
@@ -505,7 +505,7 @@ function DocumentDetail({
             {document.tags.length === 0 ? (
               <span className="text-muted">—</span>
             ) : (
-              <TaxonomyChipRow
+              <TaxonomyChipRow kind="tag"
                 limit={6}
                 items={document.tags.map((name) => ({
                   name,

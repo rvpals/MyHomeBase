@@ -4798,6 +4798,7 @@ value lives in the chips.
 | `createPlaceholder?` | `string` | The combobox's placeholder. Word it for both jobs, e.g. `"Filter or add a tag…"`. |
 | `hint?` | `string` | Small muted line under the control. |
 | `visibleRows?` | `number` | How many rows the open list shows before it scrolls. Omit for the default cap (`max-h-60`, about seven rows). The journal entry editor uses `4`. |
+| `kind` | `"category" \| "tag"` | **Required.** The chosen names render as [`TaxonomyChip`](#taxonomychip)s of this kind, so the module's Tags & Categories style reaches forms. `"tag"` for any other free list (Actors). Classic keeps this picker's brass mono pill. |
 | `className?` | `string` | Merged last, e.g. `"sm:col-span-2"` to span a two-column form grid. |
 
 ```tsx
@@ -5481,7 +5482,23 @@ else, where the reader has to already know what the glyph means.
 | `size?` | `"sm" \| "md" \| "lg"` | Default `sm`. |
 | `href?` | `string` | Renders a real `next/link` so middle-click and ⌘-click work. **Omit inside a `<button>`** — a link nested in a button is invalid HTML. |
 | `title?` | `string` | Hover hint. Defaults to `name`. |
+| `kind` | `"category" \| "tag"` | **Required.** Which of the module's two chip styles applies. |
+| `tint?` | `TintColor \| ""` | A category's tint key (the six shared tints). Colours the chip under the tinted styles; Classic ignores it. |
+| `onRemove?` | `() => void` | Adds a ×. For form fields — [`TokenPicker`](#tokenpicker) uses it. Never with `href`. |
+| `origin?` | `"chip" \| "token"` | Which look **Classic** keeps: `chip` (default, this bordered pill) or `token` (TokenPicker's brass mono pill). |
 | `className?` | `string` | Merged last. |
+
+**The look is the module's choice, not the call site's.** Admin → Display Settings →
+**Tags & Categories** stores a category style and a tag style per module (Classic,
+Tinted / hollow, Ledger stamp, Quiet, Icon-first — ids in
+[`lib/taxonomy-chip-style`](src/lib/taxonomy-chip-style/styles.ts)).
+[`modules/[slug]/layout.tsx`](src/app/(protected)/modules/[slug]/layout.tsx) marks every
+module page with `data-chip-category` / `data-chip-tag`, and the `.tx-chip` rules at the
+end of `globals.css` draw the chip from its `data-kind` / `data-origin` / `data-size`.
+Classic, or no marker (admin screens, home), matches no rule, so the Tailwind classes in
+the component are the whole look. **Don't restyle a chip at a call site** — add a style
+or change one in `globals.css`. Design reference:
+[docs/mockups/taxonomy-chip-mockup.html](docs/mockups/taxonomy-chip-mockup.html).
 
 ### TaxonomyChipRow
 
@@ -5491,7 +5508,8 @@ where it is tested; this only draws.
 
 | Prop | Type | Notes |
 |------|------|-------|
-| `items` | `{ name, url?, href? }[]` | Every chip the row *could* show, in display order. |
+| `items` | `{ name, url?, href?, kind?, tint? }[]` | Every chip the row *could* show, in display order. An item's `kind` overrides the row's — for a row that mixes categories and tags. |
+| `kind` | `"category" \| "tag"` | **Required.** The kind of every item that doesn't say otherwise. |
 | `limit?` | `number` | Default `3`. Floored at 1 — a row entirely behind a `+N` explains nothing. |
 | `size?` | `"sm" \| "md" \| "lg"` | Default `sm`. |
 | `className?` | `string` | Merged last. |
@@ -6854,6 +6872,7 @@ uploaded taxonomy icon, with the full name beneath it.
 | `iconUrl?` | `string` | The uploaded taxonomy icon, when this name has one. Omitted → monogram, see below. |
 | `isActive` | `boolean` | Whether this name is currently part of the filter. Emitted as `aria-pressed`. |
 | `onToggle` | `() => void` | Raised on click; the caller owns the selection. |
+| `kind` | `"category" \| "tag"` | **Required.** The tile is the large (`lg`) size of [`TaxonomyChip`](#taxonomychip): under a module's non-Classic Tags & Categories style it is restyled (a full-width chip, or Icon-first's icon-over-label tile). Classic keeps this tile. Admin → Locations has no module marker, so it always draws Classic. |
 | `className?` | `string` | Merged last, so it wins. |
 
 **A name with no uploaded icon draws its monogram** — the first character, upper-cased, in

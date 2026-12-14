@@ -308,6 +308,7 @@ function FieldEditor({
       {included && info.kind === "list" && (
         <TokenPicker
           label={info.label}
+          kind={field === "categories" ? "category" : "tag"}
           value={splitPrefillList(value)}
           onChange={(names) => onValueChange(names.join(", "))}
           options={suggestions}

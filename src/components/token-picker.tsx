@@ -10,6 +10,7 @@
 // `value` until whatever saves the record decides what to do with it.
 
 import { useEffect, useId, useRef, useState } from "react";
+import { TaxonomyChip, type TaxonomyKind } from "./taxonomy-icon";
 import { useDismissable } from "./use-dismissable";
 
 export interface TokenPickerProps {
@@ -34,6 +35,11 @@ export interface TokenPickerProps {
    * cap (`max-h-60`, about seven rows).
    */
   visibleRows?: number;
+  /**
+   * Whether the chosen names are categories or tags — picks which of the module's
+   * two chip styles they draw in. Use `"tag"` for any other free list (actors).
+   */
+  kind: TaxonomyKind;
   /** Caller-supplied classes, merged last so they win. */
   className?: string;
 }
@@ -68,6 +74,7 @@ export function TokenPicker({
   createPlaceholder = "Add a new one…",
   hint,
   visibleRows,
+  kind,
   className = "",
 }: TokenPickerProps) {
   const listboxId = useId();
@@ -146,21 +153,17 @@ export function TokenPicker({
       {value.length > 0 && (
         <div className="mb-2 flex flex-wrap gap-1.5">
           {value.map((name) => (
-            <span
+            // The shared chip, so the module's Tags & Categories style reaches
+            // forms too. `origin="token"` keeps this picker's own brass pill as
+            // the Classic look.
+            <TaxonomyChip
               key={name}
-              className="inline-flex items-center gap-1 rounded-full bg-brass-soft px-2 py-0.5 font-mono text-xs font-semibold text-brass-dark"
-            >
-              {name}
-              <button
-                type="button"
-                onClick={() => onChange(value.filter((candidate) => candidate !== name))}
-                aria-label={`Remove ${name}`}
-                title={`Remove ${name}`}
-                className="text-brass-dark/60 transition-colors hover:text-red-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass"
-              >
-                &times;
-              </button>
-            </span>
+              name={name}
+              kind={kind}
+              origin="token"
+              size="md"
+              onRemove={() => onChange(value.filter((candidate) => candidate !== name))}
+            />
           ))}
         </div>
       )}

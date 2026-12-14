@@ -29,6 +29,13 @@ export const MODULE_FOLDERS: readonly ModuleFolderDefinition[] = [
     iconSlot: "nav_folder_media_center",
     moduleSlugs: ["music-library", "picture-gallery", "video-library"],
   },
+  {
+    id: "knowledge-center",
+    label: "Knowledge Center",
+    hint: "Notes, documents and code snippets.",
+    iconSlot: "nav_folder_knowledge_center",
+    moduleSlugs: ["clips", "documents", "code-library"],
+  },
 ];
 
 /** The key a folder's open/closed state is stored under, beside module slugs. */

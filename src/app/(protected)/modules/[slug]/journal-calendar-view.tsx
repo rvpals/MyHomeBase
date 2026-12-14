@@ -40,6 +40,7 @@ import {
   parseJumpDate,
   shiftCalendarAnchor,
   startOfMonth,
+  type CalendarCategoryColors,
   type CalendarDay,
   type CalendarWeek,
   type JournalCalendarScope,
@@ -245,6 +246,7 @@ export function JournalCalendarView({
           entries={selectedEntries}
           categoryIcons={categoryIcons}
           tagIcons={tagIcons}
+          categoryColors={categoryColors}
           onOpenEntry={openEntry}
           onClose={() => {
             // The dialog belongs to the open day, so closing the day closes it
@@ -1141,6 +1143,7 @@ function DayEntriesPanel({
   entries,
   categoryIcons,
   tagIcons,
+  categoryColors,
   onOpenEntry,
   onClose,
   onOpenExpenses,
@@ -1152,6 +1155,8 @@ function DayEntriesPanel({
   entries: JournalEntry[];
   categoryIcons: Record<string, string>;
   tagIcons: Record<string, string>;
+  /** Category -> tint key, for the chips' colour under the tinted styles. */
+  categoryColors?: CalendarCategoryColors;
   onOpenEntry: (id: number) => void;
   onClose: () => void;
   /** Omit to hide the $ button — a reader without the Expense module. */
@@ -1398,9 +1403,15 @@ function DayEntriesPanel({
                     a button is invalid HTML; the entry it opens carries the
                     full set anyway. */}
                 <TaxonomyChipRow
+                  kind="tag"
                   className="shrink-0"
                   items={[
-                    ...entry.categories.map((name) => ({ name, url: categoryIcons[name] })),
+                    ...entry.categories.map((name) => ({
+                      name,
+                      url: categoryIcons[name],
+                      kind: "category" as const,
+                      tint: categoryColors?.[name],
+                    })),
                     ...entry.tags.map((name) => ({ name, url: tagIcons[name] })),
                   ]}
                 />

@@ -115,6 +115,27 @@ Spell the class names out in a lookup rather than interpolating `clip-tint-${key
 Tailwind and the CSS bundle are both scanned as source text, so a built class name is
 never emitted, and an unknown key then draws an unstyled card instead of the default.
 
+### Tags and categories — one chip, styled per module
+
+A category or tag is always a [`TaxonomyChip`](components.md#taxonomychip) (or
+`TaxonomyChipRow`, TokenPicker's chips, `FilterTile` — all the same `.tx-chip` contract).
+**Its look is a per-module setting**, Admin → Display Settings → Tags & Categories:
+a category style and a tag style, each one of Classic, Tinted / hollow, Ledger stamp,
+Quiet or Icon-first. The rules:
+
+- **Categories and tags must look different.** A category is a *kind* (filled, tinted);
+  a tag is a *label* (neutral). Every non-Classic style keeps that split.
+- **The brass-soft pill is for counts only** (`12`, `3 selected`). A tag never borrows it.
+- **Never restyle a chip at its call site.** Change or add a style in the `.tx-chip`
+  block at the end of `globals.css`; it is the only place a chip's look lives.
+- A category's colour is its **tint key** (the six above), passed as `tint`; with none it
+  is `--muted`, never a literal.
+- **Phones:** chips wrap; `sm` is for table rows, `md` for cards and forms, `lg` is the
+  filter tile. Size is the call site's choice; style is the module's.
+
+The design reference, with every style in every shipped theme, is
+[docs/mockups/taxonomy-chip-mockup.html](docs/mockups/taxonomy-chip-mockup.html).
+
 ## Chrome Style and Border Weight — the frame, tuned separately from color
 
 Two more admin-configurable styling rules sit beside Color Themes, both scoped to the
@@ -870,8 +891,8 @@ on one screen is the thing `TreeNav` was deleted for.
   `nav_expanded_modules` — no migration, it is a key/value table. Collapsing a module
   you are not in survives a reload.
 - **Folders are the one level above modules, and a closed list.** `MODULE_FOLDERS` in
-  `src/lib/navigation/folders.ts` declares them (today only **Media Center**: Music Library,
-  Picture Gallery, Video Library). A folder is a slab whose children are module slabs; it
+  `src/lib/navigation/folders.ts` declares them (today **Media Center**: Music Library,
+  Picture Gallery, Video Library; and **Knowledge Center**: Clips, Documents, Code Library). A folder is a slab whose children are module slabs; it
   sits where its first member would, opens with the active module, and has no page of its
   own, so its heading only toggles. `tree.modules` stays flat — the filter, breadcrumb and
   active-module lookup never see folders. The same folder is one tab (with a menu) in the

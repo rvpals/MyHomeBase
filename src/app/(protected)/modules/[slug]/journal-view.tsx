@@ -140,6 +140,7 @@ function TaxonomyList({
   hrefFor,
   titleFor,
   iconUrls,
+  kind,
 }: {
   counts: JournalTaxonomyCount[];
   emptyMessage: string;
@@ -147,6 +148,8 @@ function TaxonomyList({
   titleFor: (name: string) => string;
   /** Name -> uploaded icon URL. Names without an icon are simply absent. */
   iconUrls: Record<string, string>;
+  /** Which of the module's two chip styles the compact chips draw in. */
+  kind: "category" | "tag";
 }) {
   const isCompact = useIsCompact();
 
@@ -165,6 +168,7 @@ function TaxonomyList({
               name={count.name}
               href={hrefFor(count.name)}
               title={titleFor(count.name)}
+              kind={kind}
             />
           ))}
         </div>
@@ -634,6 +638,7 @@ function InterestingStatsCard() {
                             hrefFor={(name) => journalEntriesFilterHref("tag", name)}
                             titleFor={(name) => `Show entries tagged "${name}"`}
                             iconUrls={taxonomy.tagIcons}
+                            kind="tag"
                           />
                         ),
                       },
@@ -652,6 +657,7 @@ function InterestingStatsCard() {
                             hrefFor={(name) => journalEntriesFilterHref("category", name)}
                             titleFor={(name) => `Show entries in "${name}"`}
                             iconUrls={taxonomy.categoryIcons}
+                            kind="category"
                           />
                         ),
                       },

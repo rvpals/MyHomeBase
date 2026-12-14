@@ -517,6 +517,7 @@ export function VideoLibraryEditorView({
 
           <TokenPicker
             label="Categories"
+            kind="category"
             hint={
               isEditing
                 ? "What kind of video this is. Required — left empty, it is saved as MISC. Changing it does not move the file."
@@ -530,6 +531,7 @@ export function VideoLibraryEditorView({
           />
           <TokenPicker
             label="Tags"
+            kind="tag"
             hint="What it is about."
             value={chosenTags}
             onChange={setChosenTags}
@@ -539,6 +541,7 @@ export function VideoLibraryEditorView({
           />
           <TokenPicker
             label="Actors"
+            kind="tag"
             hint="Who is in it, lead first. Pick a name already used or type a new one."
             value={chosenActors}
             onChange={setChosenActors}

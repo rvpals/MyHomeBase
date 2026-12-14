@@ -5752,3 +5752,472 @@ html[data-color-theme="glass"] {
 .code-block .tok-punctuation {
   color: var(--code-punctuation, var(--muted));
 }
+
+/* ==========================================================================
+   Taxonomy chips — the module's Tags & Categories style
+   (Admin → Display Settings → Tags & Categories; lib/taxonomy-chip-style).
+
+   `modules/[slug]/layout.tsx` marks each module's pages with
+   `data-chip-category` / `data-chip-tag`. A chip (`.tx-chip`, drawn by
+   TaxonomyChip, TokenPicker's chips and FilterTile) carries `data-kind`,
+   `data-origin` (chip | token | tile) and `data-size` (sm | md | lg).
+
+   "classic" — and no marker at all (admin screens, home) — matches nothing
+   here: the chip's own Tailwind classes are its whole look, unchanged.
+
+   These rules are unlayered, so they beat Tailwind's utilities whatever the
+   specificity. That is what lets a style replace the Classic classes without
+   touching them — and why the reset below has to set every property those
+   classes set. The reset's ancestor is wrapped in `:where()` so each style's
+   own rules (one attribute more specific) always win over it.
+
+   Hue: `--clip-tint-hue` from the chip's `clip-tint-<key>` class (a category's
+   tint), else `--muted`. Theme tokens everywhere else, so every theme works.
+   The design reference is docs/mockups/taxonomy-chip-mockup.html (A–D).
+   ========================================================================== */
+
+/* ---- Reset: any non-classic style, per kind ---- */
+:where([data-chip-category]:not([data-chip-category="classic"])) .tx-chip[data-kind="category"],
+:where([data-chip-tag]:not([data-chip-tag="classic"])) .tx-chip[data-kind="tag"] {
+  --h: var(--clip-tint-hue, var(--muted));
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 5px;
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
+  flex-shrink: 0;
+  margin: 0;
+  padding: 3px 9px 3px 7px;
+  border: 1px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: normal;
+  text-transform: none;
+  text-align: left;
+  white-space: nowrap;
+  transition: background-color 150ms, border-color 150ms, color 150ms;
+}
+:where([data-chip-category]:not([data-chip-category="classic"])) .tx-chip[data-kind="category"] .tx-chip-icon,
+:where([data-chip-tag]:not([data-chip-tag="classic"])) .tx-chip[data-kind="tag"] .tx-chip-icon {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border-radius: 3px;
+  background: none;
+  box-shadow: none;
+  object-fit: contain;
+  flex-shrink: 0;
+  transition: transform 150ms;
+}
+:where([data-chip-category]:not([data-chip-category="classic"])) .tx-chip[data-kind="category"] .tx-chip-mono,
+:where([data-chip-tag]:not([data-chip-tag="classic"])) .tx-chip[data-kind="tag"] .tx-chip-mono {
+  display: none;
+}
+:where([data-chip-category]:not([data-chip-category="classic"])) .tx-chip[data-kind="category"] .tx-chip-label,
+:where([data-chip-tag]:not([data-chip-tag="classic"])) .tx-chip[data-kind="tag"] .tx-chip-label {
+  display: block;
+  -webkit-line-clamp: unset;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: inherit;
+  line-height: inherit;
+}
+:where([data-chip-category]:not([data-chip-category="classic"])) .tx-chip[data-kind="category"] .tx-chip-remove,
+:where([data-chip-tag]:not([data-chip-tag="classic"])) .tx-chip[data-kind="tag"] .tx-chip-remove {
+  color: inherit;
+  opacity: 0.55;
+  margin-left: 1px;
+}
+:where([data-chip-category]:not([data-chip-category="classic"])) .tx-chip[data-kind="category"] .tx-chip-remove:hover,
+:where([data-chip-tag]:not([data-chip-tag="classic"])) .tx-chip[data-kind="tag"] .tx-chip-remove:hover {
+  opacity: 1;
+}
+/* Sizes, shared by A–C (D sets its own). sm = table rows; lg = filter tile. */
+:where([data-chip-category]:not([data-chip-category="classic"])) .tx-chip[data-kind="category"][data-size="sm"],
+:where([data-chip-tag]:not([data-chip-tag="classic"])) .tx-chip[data-kind="tag"][data-size="sm"] {
+  font-size: 0.6875rem;
+  gap: 4px;
+  padding: 2px 7px 2px 6px;
+}
+:where([data-chip-category]:not([data-chip-category="classic"])) .tx-chip[data-kind="category"][data-size="sm"] .tx-chip-icon,
+:where([data-chip-tag]:not([data-chip-tag="classic"])) .tx-chip[data-kind="tag"][data-size="sm"] .tx-chip-icon {
+  width: 14px;
+  height: 14px;
+}
+:where([data-chip-category]:not([data-chip-category="classic"])) .tx-chip[data-kind="category"][data-size="lg"],
+:where([data-chip-tag]:not([data-chip-tag="classic"])) .tx-chip[data-kind="tag"][data-size="lg"] {
+  /* The filter tile sits in a grid cell: fill it, left-aligned. */
+  width: 100%;
+  font-size: 0.8125rem;
+  gap: 6px;
+  padding: 5px 10px 5px 8px;
+}
+:where([data-chip-category]:not([data-chip-category="classic"])) .tx-chip[data-kind="category"][data-size="lg"] .tx-chip-icon,
+:where([data-chip-tag]:not([data-chip-tag="classic"])) .tx-chip[data-kind="tag"][data-size="lg"] .tx-chip-icon {
+  width: 20px;
+  height: 20px;
+}
+
+/* ==== A — Tinted category ("tinted") ==== */
+[data-chip-category="tinted"] .tx-chip[data-kind="category"] {
+  border-radius: 6px;
+  padding-left: 6px;
+  padding-right: 8px;
+  background: color-mix(in srgb, var(--h) 16%, var(--paper-raised));
+  border-color: color-mix(in srgb, var(--h) 34%, var(--line));
+}
+[data-chip-category="tinted"] .tx-chip[data-kind="category"]:not(:has(.tx-chip-icon))::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: var(--h);
+  flex-shrink: 0;
+}
+[data-chip-category="tinted"] :is(a, button).tx-chip[data-kind="category"]:hover {
+  border-color: var(--h);
+  background: color-mix(in srgb, var(--h) 24%, var(--paper-raised));
+}
+[data-chip-category="tinted"] .tx-chip[data-kind="category"][data-selected="true"] {
+  box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--h);
+}
+[data-chip-category="tinted"] .tx-chip[data-kind="category"][data-unused="true"] {
+  background: transparent;
+  border-style: dashed;
+  color: var(--muted);
+}
+
+/* ==== A — Hollow tag ("tinted") ==== */
+[data-chip-tag="tinted"] .tx-chip[data-kind="tag"] {
+  border-radius: 999px;
+  border-color: var(--line);
+}
+[data-chip-tag="tinted"] .tx-chip[data-kind="tag"]:not(:has(.tx-chip-icon)) .tx-chip-label::before {
+  content: "#";
+  color: var(--muted);
+  margin-right: 1px;
+}
+[data-chip-tag="tinted"] :is(a, button).tx-chip[data-kind="tag"]:hover {
+  border-color: var(--brass);
+  color: var(--brass);
+}
+[data-chip-tag="tinted"] .tx-chip[data-kind="tag"][data-selected="true"] {
+  background: var(--brass-soft);
+  border-color: var(--brass);
+  color: var(--ink);
+}
+[data-chip-tag="tinted"] .tx-chip[data-kind="tag"][data-selected="true"] .tx-chip-label::before {
+  color: var(--brass);
+}
+[data-chip-tag="tinted"] .tx-chip[data-kind="tag"][data-unused="true"] {
+  border-style: dashed;
+  color: var(--muted);
+}
+
+/* ==== B — Ledger stamp category ("stamp") ==== */
+[data-chip-category="stamp"] .tx-chip[data-kind="category"] {
+  font-family: var(--font-mono-code), ui-monospace, monospace;
+  font-size: 0.65625rem;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  border-radius: 3px;
+  padding-left: 7px;
+  padding-right: 8px;
+  background: var(--paper-raised);
+  border-color: var(--line);
+  border-left: 3px solid var(--h);
+}
+[data-chip-category="stamp"] .tx-chip[data-kind="category"][data-size="sm"] {
+  font-size: 0.59375rem;
+}
+[data-chip-category="stamp"] .tx-chip[data-kind="category"][data-size="lg"] {
+  font-size: 0.71875rem;
+}
+[data-chip-category="stamp"] :is(a, button).tx-chip[data-kind="category"]:hover {
+  background: color-mix(in srgb, var(--h) 14%, var(--paper-raised));
+}
+[data-chip-category="stamp"] .tx-chip[data-kind="category"][data-selected="true"] {
+  background: color-mix(in srgb, var(--h) 22%, var(--paper-raised));
+  border-color: var(--h);
+}
+[data-chip-category="stamp"] .tx-chip[data-kind="category"][data-unused="true"] {
+  color: var(--muted);
+  border-left-style: dashed;
+}
+
+/* ==== B — Soft filled tag ("stamp") ==== */
+[data-chip-tag="stamp"] .tx-chip[data-kind="tag"] {
+  border-radius: 999px;
+  padding-left: 9px;
+  background: color-mix(in srgb, var(--ink) 8%, var(--paper-raised));
+}
+[data-chip-tag="stamp"] :is(a, button).tx-chip[data-kind="tag"]:hover {
+  background: color-mix(in srgb, var(--ink) 14%, var(--paper-raised));
+}
+[data-chip-tag="stamp"] .tx-chip[data-kind="tag"][data-selected="true"] {
+  background: var(--brass);
+  color: var(--paper);
+}
+[data-chip-tag="stamp"] .tx-chip[data-kind="tag"][data-unused="true"] {
+  background: transparent;
+  border: 1px dashed var(--line);
+  color: var(--muted);
+}
+
+/* ==== C — Quiet category ("quiet"): icon or dot in a tinted disc, no box ==== */
+[data-chip-category="quiet"] .tx-chip[data-kind="category"] {
+  gap: 6px;
+  font-weight: 600;
+  padding: 2px 6px 2px 2px;
+  border-radius: 999px;
+}
+[data-chip-category="quiet"] .tx-chip[data-kind="category"] .tx-chip-icon,
+[data-chip-category="quiet"] .tx-chip[data-kind="category"]:not(:has(.tx-chip-icon))::before {
+  width: 20px;
+  height: 20px;
+  padding: 2px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--h) 22%, var(--paper-raised));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--h) 45%, transparent);
+}
+[data-chip-category="quiet"] .tx-chip[data-kind="category"]:not(:has(.tx-chip-icon))::before {
+  content: "";
+  flex-shrink: 0;
+  box-sizing: border-box;
+  background: radial-gradient(circle, var(--h) 0 3.5px, color-mix(in srgb, var(--h) 22%, var(--paper-raised)) 4px);
+}
+[data-chip-category="quiet"] .tx-chip[data-kind="category"][data-size="sm"] .tx-chip-icon,
+[data-chip-category="quiet"] .tx-chip[data-kind="category"][data-size="sm"]:not(:has(.tx-chip-icon))::before {
+  width: 16px;
+  height: 16px;
+}
+[data-chip-category="quiet"] .tx-chip[data-kind="category"][data-size="lg"] .tx-chip-icon,
+[data-chip-category="quiet"] .tx-chip[data-kind="category"][data-size="lg"]:not(:has(.tx-chip-icon))::before {
+  width: 26px;
+  height: 26px;
+}
+[data-chip-category="quiet"] :is(a, button).tx-chip[data-kind="category"]:hover {
+  background: color-mix(in srgb, var(--h) 12%, transparent);
+}
+[data-chip-category="quiet"] .tx-chip[data-kind="category"][data-selected="true"] {
+  background: color-mix(in srgb, var(--h) 20%, transparent);
+  box-shadow: inset 0 0 0 1px var(--h);
+}
+[data-chip-category="quiet"] .tx-chip[data-kind="category"][data-unused="true"] {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+/* ==== C — Quiet tag ("quiet"): plain #text ==== */
+[data-chip-tag="quiet"] .tx-chip[data-kind="tag"] {
+  color: var(--muted);
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+[data-chip-tag="quiet"] .tx-chip[data-kind="tag"]:not(:has(.tx-chip-icon)) .tx-chip-label::before {
+  content: "#";
+  opacity: 0.6;
+  margin-right: 1px;
+}
+[data-chip-tag="quiet"] :is(a, button).tx-chip[data-kind="tag"]:hover {
+  color: var(--brass);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+[data-chip-tag="quiet"] .tx-chip[data-kind="tag"][data-selected="true"] {
+  color: var(--ink);
+  background: var(--brass-soft);
+}
+[data-chip-tag="quiet"] .tx-chip[data-kind="tag"][data-unused="true"] {
+  opacity: 0.55;
+}
+
+/* ==== D — Icon-first ("icon"), both kinds ====
+   The icon is the chip: 22 / 30 / 46px from the uploaded bytes (never resized
+   on upload, so usually far larger than the box). The name is a small label
+   beside it, or under it on the filter tile. Category = tinted rounded square;
+   tag = neutral circle. No icon -> the monogram in the same box. */
+[data-chip-category="icon"] .tx-chip[data-kind="category"],
+[data-chip-tag="icon"] .tx-chip[data-kind="tag"] {
+  gap: 7px;
+  padding: 3px 9px 3px 3px;
+  border-radius: 10px;
+  border-color: var(--line);
+  background: var(--paper-raised);
+  font-size: 0.6875rem;
+}
+[data-chip-tag="icon"] .tx-chip[data-kind="tag"] {
+  border-radius: 999px;
+  padding-right: 11px;
+  color: var(--muted);
+}
+[data-chip-category="icon"] .tx-chip[data-kind="category"] :is(.tx-chip-icon, .tx-chip-mono),
+[data-chip-tag="icon"] .tx-chip[data-kind="tag"] :is(.tx-chip-icon, .tx-chip-mono) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 3px;
+  flex-shrink: 0;
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1;
+}
+[data-chip-category="icon"] .tx-chip[data-kind="category"] :is(.tx-chip-icon, .tx-chip-mono) {
+  border-radius: 8px;
+  color: color-mix(in srgb, var(--h) 55%, var(--ink));
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--h) 30%, var(--paper-raised)),
+    color-mix(in srgb, var(--h) 14%, var(--paper-raised))
+  );
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--ink) 14%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--h) 40%, transparent);
+}
+[data-chip-tag="icon"] .tx-chip[data-kind="tag"] :is(.tx-chip-icon, .tx-chip-mono) {
+  border-radius: 999px;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--ink) 7%, var(--paper-raised));
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--ink) 12%, transparent),
+    inset 0 0 0 1px var(--line);
+}
+/* sm — table rows: still a readable icon, at 22px */
+[data-chip-category="icon"] .tx-chip[data-kind="category"][data-size="sm"],
+[data-chip-tag="icon"] .tx-chip[data-kind="tag"][data-size="sm"] {
+  gap: 5px;
+  padding: 2px 7px 2px 2px;
+  font-size: 0.625rem;
+}
+[data-chip-category="icon"] .tx-chip[data-kind="category"][data-size="sm"] :is(.tx-chip-icon, .tx-chip-mono),
+[data-chip-tag="icon"] .tx-chip[data-kind="tag"][data-size="sm"] :is(.tx-chip-icon, .tx-chip-mono) {
+  width: 22px;
+  height: 22px;
+  padding: 2px;
+  font-size: 0.625rem;
+}
+[data-chip-category="icon"] .tx-chip[data-kind="category"][data-size="sm"] :is(.tx-chip-icon, .tx-chip-mono) {
+  border-radius: 6px;
+}
+/* lg — the filter tile: icon on top, label under */
+[data-chip-category="icon"] .tx-chip[data-kind="category"][data-size="lg"],
+[data-chip-tag="icon"] .tx-chip[data-kind="tag"][data-size="lg"] {
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 5px;
+  width: 100%;
+  padding: 8px 6px 7px;
+  border-radius: 12px;
+  white-space: normal;
+  text-align: center;
+  font-size: 0.65625rem;
+}
+[data-chip-category="icon"] .tx-chip[data-kind="category"][data-size="lg"] .tx-chip-label,
+[data-chip-tag="icon"] .tx-chip[data-kind="tag"][data-size="lg"] .tx-chip-label {
+  max-width: 100%;
+}
+[data-chip-category="icon"] .tx-chip[data-kind="category"][data-size="lg"] :is(.tx-chip-icon, .tx-chip-mono),
+[data-chip-tag="icon"] .tx-chip[data-kind="tag"][data-size="lg"] :is(.tx-chip-icon, .tx-chip-mono) {
+  width: 46px;
+  height: 46px;
+  padding: 4px;
+  font-size: 1.125rem;
+}
+[data-chip-category="icon"] .tx-chip[data-kind="category"][data-size="lg"] :is(.tx-chip-icon, .tx-chip-mono) {
+  border-radius: 12px;
+}
+/* states */
+[data-chip-category="icon"] :is(a, button).tx-chip[data-kind="category"]:hover {
+  border-color: var(--h);
+}
+[data-chip-tag="icon"] :is(a, button).tx-chip[data-kind="tag"]:hover {
+  border-color: var(--brass);
+}
+[data-chip-category="icon"] :is(a, button).tx-chip[data-kind="category"]:hover .tx-chip-icon,
+[data-chip-tag="icon"] :is(a, button).tx-chip[data-kind="tag"]:hover .tx-chip-icon {
+  transform: scale(1.06);
+}
+[data-chip-category="icon"] .tx-chip[data-kind="category"][data-selected="true"] {
+  border-color: var(--h);
+  background: color-mix(in srgb, var(--h) 12%, var(--paper-raised));
+  box-shadow: 0 0 0 1px var(--h);
+}
+[data-chip-tag="icon"] .tx-chip[data-kind="tag"][data-selected="true"] {
+  border-color: var(--brass);
+  background: var(--brass-soft);
+  box-shadow: 0 0 0 1px var(--brass);
+  color: var(--ink);
+}
+[data-chip-category="icon"] .tx-chip[data-kind="category"][data-unused="true"],
+[data-chip-tag="icon"] .tx-chip[data-kind="tag"][data-unused="true"] {
+  border-style: dashed;
+  background: transparent;
+  color: var(--muted);
+}
+[data-chip-category="icon"] .tx-chip[data-kind="category"][data-unused="true"] :is(.tx-chip-icon, .tx-chip-mono),
+[data-chip-tag="icon"] .tx-chip[data-kind="tag"][data-unused="true"] :is(.tx-chip-icon, .tx-chip-mono) {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+
+/* ---- "+N" overflow marker: follows the module's TAG style ---- */
+:where([data-chip-tag]:not([data-chip-tag="classic"])) .tx-chip-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 7px;
+  border: 1px dashed var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+[data-chip-tag="stamp"] .tx-chip-more {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--ink) 5%, var(--paper-raised));
+}
+[data-chip-tag="quiet"] .tx-chip-more {
+  border-color: transparent;
+  padding: 2px 4px;
+}
+[data-chip-tag="icon"] .tx-chip-more {
+  min-width: 30px;
+  height: 30px;
+  padding: 0 6px;
+}
+[data-chip-tag="icon"] .tx-chip-more[data-size="sm"] {
+  min-width: 22px;
+  height: 22px;
+  font-size: 0.625rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tx-chip,
+  .tx-chip .tx-chip-icon {
+    transition: none !important;
+  }
+  .tx-chip:hover .tx-chip-icon {
+    transform: none !important;
+  }
+}

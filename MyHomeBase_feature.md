@@ -20,6 +20,7 @@ The shell, the chrome and the services every module sits on.
   heading: a folder holding the three modules in the tree, one tab with a menu in the top
   tabs, a label over the three in the phone's module list, and one Home card showing the
   three as buttons. Navigation only — each module keeps its own pages and access.
+- **Knowledge Center** groups Clips, Documents and Code Library the same way.
 - **Or top tabs on the desktop** (`NavTabs` and `SectionStrip`), chosen per reader under
   Account → Desktop navigation. Modules become a tab row that fits as many as the window
   allows and folds the rest into **More ▾** — the module you are in is always on the row.
@@ -878,7 +879,10 @@ filing one **moves** it into the **library folder**.
   **Public sign-up** switch, the Camera Roll Sorter's root folder and the Code Tester's **VR
   video folder**, whose Save checks the server can open it, and an **outside-service
   request timeout**, 0 = no timeout, for the services with none of their own), **Backup Data** (database, attachment and Document Library folders, all required).
-- **Display Settings** — Color Themes, Icons (tabbed), Script Fonts, App Texture,
+- **Display Settings** — Color Themes, Icons (tabbed), Script Fonts, **Tags & Categories**
+  (per module, a category chip style and a tag chip style — Classic, Tinted / hollow,
+  Ledger stamp, Quiet or Icon-first — with a live preview; Journal, Documents, Video
+  Library, and Clips' editor), App Texture,
   Dashboard Widgets, Floating Components, Personal Toolbars (a shortcut can **open in a
   new tab**), Menu Items, Card Frames, Border Weight, Chrome Style, Scratchpad Categories.
 - **User Management** — admin-only, including setting another user's avatar and editing

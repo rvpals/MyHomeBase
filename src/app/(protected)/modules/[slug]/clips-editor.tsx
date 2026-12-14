@@ -408,6 +408,7 @@ export function ClipsEditor({
       <div className="grid gap-3 lg:grid-cols-2">
         <TokenPicker
           label="Categories"
+          kind="category"
           value={categories}
           onChange={setCategories}
           options={categoryOptions}
@@ -417,6 +418,7 @@ export function ClipsEditor({
         />
         <TokenPicker
           label="Tags"
+          kind="tag"
           value={tags}
           onChange={setTags}
           options={tagOptions}

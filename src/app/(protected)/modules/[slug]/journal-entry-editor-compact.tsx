@@ -426,6 +426,7 @@ export function JournalEntryEditorCompact(props: JournalEntryEditorProps) {
             )}
             <TokenPicker
               label="Categories"
+              kind="category"
               value={form.categories}
               onChange={(names) => setTaxonomy("categories", names)}
               options={categoryOptions}
@@ -435,6 +436,7 @@ export function JournalEntryEditorCompact(props: JournalEntryEditorProps) {
             />
             <TokenPicker
               label="Tags"
+              kind="tag"
               value={form.tags}
               onChange={(names) => setTaxonomy("tags", names)}
               options={tagOptions}

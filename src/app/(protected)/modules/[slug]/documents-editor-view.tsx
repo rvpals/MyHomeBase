@@ -373,6 +373,7 @@ export function DocumentsEditorView({
 
           <TokenPicker
             label="Categories"
+            kind="category"
             hint="What kind of document this is."
             value={chosenCategories}
             onChange={setChosenCategories}
@@ -383,6 +384,7 @@ export function DocumentsEditorView({
 
           <TokenPicker
             label="Tags"
+            kind="tag"
             hint="What it is about."
             value={chosenTags}
             onChange={setChosenTags}

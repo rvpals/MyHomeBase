@@ -73,6 +73,16 @@ export const adminNav: SectionNode[] = [
         icon: "palette",
       },
       {
+        // Fresh and permanent — `SectionPanel` derives the icon slot from the id.
+        // Confirmed with the plan (2026-12-13). After Script Fonts: another "what
+        // is the app drawn with" choice.
+        id: "display-settings-taxonomy-chips",
+        label: "Tags & Categories",
+        href: "/admin/display-settings/taxonomy-chips",
+        hint: "Choose how each module draws its category and tag chips",
+        icon: "palette",
+      },
+      {
         id: "configuration-texture",
         label: "App Texture",
         href: "/admin/configuration/texture",

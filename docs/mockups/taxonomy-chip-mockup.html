@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup — Category &amp; Tag chips</title>
+<style>
+  /* ---- Theme tokens: real values from src/lib/settings/themes.ts ---- */
+  :root, [data-theme="signal"] {
+    --paper:#12161A; --paper-raised:#1A1F26; --ink:#EEF2F3; --line:#2B323B; --muted:#8B96A1;
+    --brass:#33E2B8; --brass-dark:#1C8A71; --brass-soft:#15332D; --accent-text: color-mix(in srgb, var(--brass) 78%, var(--ink));
+  }
+  [data-theme="ember"] {
+    --paper:#11131B; --paper-raised:#171A25; --ink:#F4EEE3; --line:#2A2D3D; --muted:#9992A3;
+    --brass:#E79355; --brass-dark:#A35C2B; --brass-soft:#3A2A1C;
+  }
+  [data-theme="bms"] {
+    --paper:#1A1818; --paper-raised:#221F1F; --ink:#F2F0F0; --line:#3A3636; --muted:#9B9494;
+    --brass:#BE2BBB; --brass-dark:#7D1B7A; --brass-soft:#2A172A;
+  }
+  [data-theme="daybreak"] {
+    --paper:#F4F1F2; --paper-raised:#FFFFFF; --ink:#232830; --line:#E7E2E4; --muted:#6B7280;
+    --brass:#F43F5E; --brass-dark:#C21E48; --brass-soft:#FCE4EA;
+  }
+  [data-theme="seaglass"] {
+    --paper:#F5F7F6; --paper-raised:#FFFFFF; --ink:#17262B; --line:#D6DEDC; --muted:#5F7377;
+    --brass:#0F766E; --brass-dark:#0B534E; --brass-soft:#D3E9E5;
+  }
+  /* The six shared tint hues (globals.css .clip-tint-*) — a category stores a KEY, never a colour */
+  .tint-rose{--hue:#e11d48} .tint-amber{--hue:#d97706} .tint-sage{--hue:#15803d}
+  .tint-ocean{--hue:#0284c7} .tint-indigo{--hue:#4f46e5} .tint-slate{--hue:#475569}
+
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink);
+    font: 14px/1.45 ui-sans-serif, "Segoe UI", system-ui, sans-serif; transition: background .2s, color .2s; }
+  .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
+  header { position:sticky; top:0; z-index:5; display:flex; flex-wrap:wrap; gap:12px; align-items:center;
+    justify-content:space-between; padding:14px 28px; background:var(--paper-raised); border-bottom:1px solid var(--line); }
+  header h1 { margin:0; font-size:18px; font-weight:600; letter-spacing:.01em; }
+  header p { margin:2px 0 0; color:var(--muted); font-size:12.5px; }
+  .seg { display:inline-flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .seg button { background:transparent; color:var(--muted); border:0; padding:6px 11px; font:inherit; font-size:12.5px; cursor:pointer; }
+  .seg button + button { border-left:1px solid var(--line); }
+  .seg button.on { background:var(--brass-soft); color:var(--accent-text, var(--brass-dark)); font-weight:600; }
+  main { max-width:1180px; margin:0 auto; padding:24px 28px 80px; }
+  section.dir { background:var(--paper-raised); border:1px solid var(--line); border-radius:12px; padding:20px 22px 22px; margin-bottom:22px; }
+  .dir-head { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; margin-bottom:4px; }
+  .dir-head h2 { margin:0; font-size:16px; font-weight:600; }
+  .pill-note { font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.06em; padding:2px 8px;
+    border-radius:999px; background:var(--brass-soft); color:var(--brass-dark); }
+  [data-theme="signal"] .pill-note, [data-theme="ember"] .pill-note, [data-theme="bms"] .pill-note { color: color-mix(in srgb, var(--brass) 78%, var(--ink)); }
+  .lede { margin:0 0 16px; color:var(--muted); max-width:820px; }
+  .grid { display:grid; grid-template-columns: 1fr 1fr; gap:14px; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  .cell { background:var(--paper); border:1px solid var(--line); border-radius:10px; padding:12px 14px; min-width:0; }
+  .cell h3 { margin:0 0 10px; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.07em; color:var(--muted); }
+  .row { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .row + .row { margin-top:8px; }
+  .lab { font-size:11.5px; color:var(--muted); width:86px; flex-shrink:0; }
+  .full { grid-column: 1 / -1; }
+
+  /* ---- Context pieces: entry card, table, filter bar, editor, phone ---- */
+  .entry { background:var(--paper-raised); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
+  .entry .t { font-weight:600; }
+  .entry .m { color:var(--muted); font-size:12px; margin:2px 0 8px; }
+  .entry .b { font-size:13px; color:var(--muted); margin-top:8px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th { text-align:left; font-size:11px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; padding:6px 8px; border-bottom:1px solid var(--line); }
+  td { padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:middle; white-space:nowrap; }
+  td.num { text-align:right; font-variant-numeric: tabular-nums; }
+  td .row { flex-wrap:nowrap; overflow:hidden; }
+  .field { border:1px solid var(--line); border-radius:8px; background:var(--paper-raised); padding:6px; display:flex; flex-wrap:wrap; gap:5px; align-items:center; }
+  .field input { flex:1; min-width:90px; border:0; outline:0; background:transparent; color:var(--ink); font:inherit; font-size:13px; padding:3px 4px; }
+  .phone { width:360px; max-width:100%; margin:0 auto; border:1px solid var(--line); border-radius:22px; padding:14px 12px; background:var(--paper); }
+  .phone .bar { height:4px; width:90px; border-radius:4px; background:var(--line); margin:0 auto 12px; }
+  .count { display:inline-flex; align-items:center; border-radius:999px; background:var(--brass-soft); color:var(--brass-dark);
+    font-size:12px; font-weight:600; padding:1px 8px; font-variant-numeric:tabular-nums; }
+  [data-theme="signal"] .count, [data-theme="ember"] .count, [data-theme="bms"] .count { color: color-mix(in srgb, var(--brass) 78%, var(--ink)); }
+  .callout { font-size:12px; color:var(--muted); margin-top:8px; }
+  .callout b { color:var(--ink); font-weight:600; }
+  .bad { color:#e5484d; }
+
+  /* =====================================================================
+     Shared chip skeleton
+     ===================================================================== */
+  .chip { display:inline-flex; align-items:center; gap:5px; max-width:100%; min-width:0; flex-shrink:0;
+    font-size:12px; line-height:1; white-space:nowrap; cursor:default; transition: background .15s, border-color .15s, color .15s; }
+  .chip .lbl { overflow:hidden; text-overflow:ellipsis; }
+  .chip .ico { width:16px; height:16px; display:inline-flex; align-items:center; justify-content:center; font-size:12px; flex-shrink:0; }
+  .chip .x { border:0; background:transparent; color:inherit; opacity:.55; cursor:pointer; padding:0 0 0 2px; font-size:13px; line-height:1; }
+  .chip .x:hover { opacity:1; color:#e5484d; }
+  .chip .n { font-size:10.5px; opacity:.65; font-variant-numeric:tabular-nums; margin-left:1px; }
+  .chip.link { cursor:pointer; }
+  .chip.sm { font-size:11px; gap:4px; }
+  .chip.sm .ico { width:14px; height:14px; font-size:10.5px; }
+  .chip.lg { font-size:13px; gap:6px; }
+  .chip.lg .ico { width:20px; height:20px; font-size:15px; }
+
+  /* ---- TODAY (as shipped) ---- */
+  .now .tx { gap:6px; border:1px solid var(--line); background:var(--paper-raised); color:var(--ink); border-radius:999px; padding:2px 10px 2px 4px; }
+  .now .tx .ico { width:22px; height:22px; font-size:15px; }
+  .now .tok { border-radius:999px; background:var(--brass-soft); color:var(--brass-dark); padding:3px 8px; font-weight:600; font-family: ui-monospace, Consolas, monospace; }
+  .now .tile { flex-direction:column; width:70px; padding:8px 4px; border:1px solid var(--line); border-radius:8px; gap:4px; font-size:10.5px; white-space:normal; text-align:center; }
+  .now .tile .ico { width:30px; height:30px; font-size:22px; }
+
+  /* =====================================================================
+     A — Tinted category · hollow tag   (recommended)
+     Category = a KIND: soft square-cornered block in its tint hue.
+     Tag      = a LABEL: hollow pill, "#" sigil, neutral.
+     ===================================================================== */
+  .A .cat { --h: var(--hue, var(--muted)); border-radius:6px; padding:4px 8px 4px 6px; font-weight:500; color:var(--ink);
+    background: color-mix(in srgb, var(--h) 16%, var(--paper-raised));
+    border:1px solid color-mix(in srgb, var(--h) 34%, var(--line)); }
+  .A .cat:not(:has(.ico))::before { content:""; width:7px; height:7px; border-radius:2px; background:var(--h); flex-shrink:0; }
+  .A .cat.sm { padding:3px 6px 3px 5px; border-radius:5px; }
+  .A .cat.lg { padding:5px 10px 5px 7px; border-radius:7px; }
+  .A .cat.link:hover, .A .cat.hov { border-color: var(--h); background: color-mix(in srgb, var(--h) 24%, var(--paper-raised)); }
+  .A .cat.sel { box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--h); }
+  .A .cat.off { background:transparent; border-style:dashed; color:var(--muted); }
+  .A .tag { border-radius:999px; padding:3px 9px 3px 7px; color:var(--ink); border:1px solid var(--line); background:transparent; }
+  .A .tag .ico { margin-left:-2px; }
+  .A .tag:not(:has(.ico)) .lbl::before { content:"#"; color:var(--muted); margin-right:1px; }
+  .A .tag.sm { padding:2px 7px 2px 6px; }
+  .A .tag.lg { padding:4px 11px 4px 8px; }
+  .A .tag.link:hover, .A .tag.hov { border-color:var(--brass); color:var(--brass); }
+  .A .tag.sel { background:var(--brass-soft); border-color:var(--brass); color:var(--ink); }
+  .A .tag.sel .lbl::before { color:var(--brass); }
+  .A .tag.off { border-style:dashed; color:var(--muted); }
+  .A .more { border-radius:999px; padding:3px 7px; color:var(--muted); border:1px dashed var(--line); font-size:11px; font-variant-numeric:tabular-nums; }
+
+  /* =====================================================================
+     B — Ledger stamp
+     Category = small-caps mono stamp with a tint bar on the left edge.
+     Tag      = soft filled pill, lowercase body face.
+     ===================================================================== */
+  .B .cat { --h: var(--hue, var(--muted)); font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size:10.5px;
+    text-transform:uppercase; letter-spacing:.07em; font-weight:600; color:var(--ink);
+    padding:4px 8px 4px 7px; border-radius:3px; background:var(--paper-raised);
+    border:1px solid var(--line); border-left:3px solid var(--h); }
+  .B .cat.sm { font-size:9.5px; padding:3px 6px 3px 5px; }
+  .B .cat.lg { font-size:11.5px; padding:5px 10px 5px 8px; }
+  .B .cat.link:hover, .B .cat.hov { background: color-mix(in srgb, var(--h) 14%, var(--paper-raised)); }
+  .B .cat.sel { background: color-mix(in srgb, var(--h) 22%, var(--paper-raised)); border-color: var(--h); }
+  .B .cat.off { color:var(--muted); border-left-style:dashed; }
+  .B .tag { border-radius:999px; padding:3px 9px; background: color-mix(in srgb, var(--ink) 8%, var(--paper-raised)); color:var(--ink); border:1px solid transparent; }
+  .B .tag.sm { padding:2px 7px; }
+  .B .tag.lg { padding:4px 11px; }
+  .B .tag.link:hover, .B .tag.hov { background: color-mix(in srgb, var(--ink) 14%, var(--paper-raised)); }
+  .B .tag.sel { background:var(--brass); color:var(--paper); }
+  .B .tag.off { background:transparent; border:1px dashed var(--line); color:var(--muted); }
+  .B .more { border-radius:999px; padding:3px 7px; color:var(--muted); font-size:11px; background: color-mix(in srgb, var(--ink) 5%, var(--paper-raised)); }
+
+  /* =====================================================================
+     C — Icon-led, quiet
+     Category = icon in a tinted disc + name, no box at all.
+     Tag      = plain text with a muted "#", no box — reads as metadata.
+     ===================================================================== */
+  .C .cat { --h: var(--hue, var(--muted)); gap:6px; font-weight:600; color:var(--ink); padding:2px 6px 2px 2px; border-radius:999px; }
+  .C .cat .ico, .C .cat:not(:has(.ico))::before { width:20px; height:20px; border-radius:999px;
+    background: color-mix(in srgb, var(--h) 22%, var(--paper-raised)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--h) 45%, transparent); }
+  .C .cat:not(:has(.ico))::before { content:""; display:inline-block; flex-shrink:0;
+    background: radial-gradient(circle, var(--h) 0 3.5px, color-mix(in srgb, var(--h) 22%, var(--paper-raised)) 4px); }
+  .C .cat.sm .ico, .C .cat.sm:not(:has(.ico))::before { width:16px; height:16px; }
+  .C .cat.lg .ico, .C .cat.lg:not(:has(.ico))::before { width:26px; height:26px; }
+  .C .cat.link:hover, .C .cat.hov { background: color-mix(in srgb, var(--h) 12%, transparent); }
+  .C .cat.sel { background: color-mix(in srgb, var(--h) 20%, transparent); box-shadow: inset 0 0 0 1px var(--h); }
+  .C .cat.off { color:var(--muted); font-weight:500; }
+  .C .tag { color:var(--muted); padding:2px 4px; border-radius:4px; }
+  .C .tag .lbl::before { content:"#"; opacity:.6; margin-right:1px; }
+  .C .tag:has(.ico) .lbl::before { content:none; }
+  .C .tag.link:hover, .C .tag.hov { color:var(--brass); text-decoration:underline; text-underline-offset:3px; }
+  .C .tag.sel { color:var(--ink); background:var(--brass-soft); }
+  .C .tag.off { opacity:.55; }
+  .C .more { color:var(--muted); font-size:11px; padding:2px 4px; }
+
+  /* =====================================================================
+     D — Icon-first
+     The uploaded icon IS the chip: 22 / 30 / 44px, rendered from a 2×+
+     source. The name is a small label beside it (sm/md) or under it (lg).
+     Category = icon in a tinted rounded square.  Tag = icon in a neutral circle.
+     No icon → a monogram in the same box, so rows never lose their rhythm.
+     ===================================================================== */
+  .D .chip { --h: var(--hue, var(--muted)); gap:7px; padding:3px 9px 3px 3px; border-radius:10px;
+    border:1px solid var(--line); background:var(--paper-raised); }
+  .D .chip .lbl { font-size:11px; font-weight:500; color:var(--ink); letter-spacing:.01em; }
+  .D .chip .ico, .D .chip:not(:has(.ico))::before {
+    width:30px; height:30px; font-size:22px; flex-shrink:0; display:inline-flex; align-items:center; justify-content:center;
+    border-radius:8px; image-rendering:auto;
+    background: linear-gradient(160deg, color-mix(in srgb, var(--h) 30%, var(--paper-raised)), color-mix(in srgb, var(--h) 14%, var(--paper-raised)));
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ink) 14%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--h) 40%, transparent); }
+  .D .chip:not(:has(.ico))::before { content: attr(data-mono); font-size:13px; font-weight:700; color: color-mix(in srgb, var(--h) 55%, var(--ink)); }
+  .D .tag .ico, .D .tag:not(:has(.ico))::before { border-radius:999px;
+    background: color-mix(in srgb, var(--ink) 7%, var(--paper-raised));
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ink) 12%, transparent), inset 0 0 0 1px var(--line); color:var(--muted); }
+  .D .tag { border-radius:999px; padding-right:11px; }
+  .D .tag .lbl { color:var(--muted); }
+  /* sm — for table rows: still an icon you can read, at 22px */
+  .D .chip.sm { gap:5px; padding:2px 7px 2px 2px; border-radius:8px; }
+  .D .tag.sm { border-radius:999px; }
+  .D .chip.sm .lbl { font-size:10px; }
+  .D .chip.sm .ico, .D .chip.sm:not(:has(.ico))::before { width:22px; height:22px; font-size:15px; border-radius:6px; }
+  .D .chip.sm:not(:has(.ico))::before { font-size:10px; }
+  .D .tag.sm .ico, .D .tag.sm:not(:has(.ico))::before { border-radius:999px; }
+  /* lg — a tile: icon on top, label under. Replaces FilterTile. */
+  .D .chip.lg { flex-direction:column; gap:5px; width:84px; padding:8px 6px 7px; border-radius:12px; white-space:normal; }
+  .D .chip.lg .lbl { font-size:10.5px; text-align:center; max-width:100%; }
+  .D .chip.lg .ico, .D .chip.lg:not(:has(.ico))::before { width:46px; height:46px; font-size:32px; border-radius:12px; }
+  .D .chip.lg:not(:has(.ico))::before { font-size:18px; }
+  .D .tag.lg .ico, .D .tag.lg:not(:has(.ico))::before { border-radius:999px; }
+  .D .chip.lg .n { position:absolute; top:4px; right:5px; }
+  .D .chip.lg { position:relative; }
+  .D .chip.lg .x { position:absolute; top:3px; right:5px; padding:0; }
+  /* states */
+  .D .chip.link:hover, .D .chip.hov { border-color: var(--h); }
+  .D .tag.link:hover, .D .tag.hov { border-color: var(--brass); }
+  .D .chip.link:hover .ico, .D .chip.hov .ico { transform: scale(1.06); }
+  .D .chip .ico { transition: transform .15s; }
+  .D .cat.sel { border-color: var(--h); background: color-mix(in srgb, var(--h) 12%, var(--paper-raised)); box-shadow: 0 0 0 1px var(--h); }
+  .D .tag.sel { border-color: var(--brass); background: var(--brass-soft); box-shadow: 0 0 0 1px var(--brass); }
+  .D .tag.sel .lbl { color:var(--ink); }
+  .D .chip.off { border-style:dashed; background:transparent; }
+  .D .chip.off .ico, .D .chip.off::before { filter: grayscale(1); opacity:.45; }
+  .D .chip.off .lbl { color:var(--muted); }
+  .D .more { border-radius:999px; min-width:30px; height:30px; justify-content:center; padding:0 6px;
+    border:1px dashed var(--line); color:var(--muted); font-size:11px; font-weight:600; font-variant-numeric:tabular-nums; }
+  .D .more.sm { min-width:22px; height:22px; font-size:10px; }
+  .D .more.lg { width:46px; height:46px; font-size:13px; }
+</style>
+</head>
+<body data-theme="signal">
+
+<header>
+  <div>
+    <h1>Category &amp; Tag chips — mockup</h1>
+    <p>Proposal for a single <span class="mono">TaxonomyChip</span>, shared by every module. Same data in every board; only the style changes.</p>
+  </div>
+  <div class="seg" id="themes">
+    <button data-t="signal" class="on">Signal Deck</button>
+    <button data-t="ember">Ember Ledger</button>
+    <button data-t="bms">BMS</button>
+    <button data-t="daybreak">Daybreak</button>
+    <button data-t="seaglass">Sea Glass</button>
+  </div>
+</header>
+
+<main>
+
+  <!-- ============ TODAY ============ -->
+  <section class="dir now">
+    <div class="dir-head"><h2>Today — as shipped</h2><span class="pill-note">the problem</span></div>
+    <p class="lede">Three unrelated looks for the same idea, and nothing tells a category from a tag.
+      The brass pill used for tags is also the app's <b>count badge</b>, so a tag and a number look alike.</p>
+    <div class="grid">
+      <div class="cell">
+        <h3>TaxonomyChip (Journal, Documents, Video Library)</h3>
+        <div class="row"><span class="chip tx"><span class="ico">✈️</span><span class="lbl">Travel</span></span>
+          <span class="chip tx"><span class="ico">🍜</span><span class="lbl">Food</span></span>
+          <span class="chip tx"><span class="lbl">beach</span></span>
+          <span class="chip tx"><span class="lbl">winter</span></span></div>
+        <p class="callout">Category or tag? <span class="bad">Can't tell.</span> Big 28px icon makes the row tall.</p>
+      </div>
+      <div class="cell">
+        <h3>TokenPicker (forms) vs. a count badge</h3>
+        <div class="row"><span class="chip tok">beach</span><span class="chip tok">winter</span><span class="chip tok">family</span>
+          <span style="color:var(--muted);font-size:12px">&nbsp;vs&nbsp;</span><span class="count">12</span><span class="count">3 selected</span></div>
+        <p class="callout">Same fill as the counts → <span class="bad">tags read as numbers / status.</span> No icons here.</p>
+      </div>
+      <div class="cell full">
+        <h3>FilterTile (Saved Places filters)</h3>
+        <div class="row"><span class="chip tile"><span class="ico">✈️</span><span class="lbl">Travel</span></span>
+          <span class="chip tile"><span class="ico">🍜</span><span class="lbl">Food</span></span>
+          <span class="chip tile"><span class="ico">🏖️</span><span class="lbl">beach</span></span>
+          <span class="chip tile"><span class="ico">❄️</span><span class="lbl">winter</span></span></div>
+      </div>
+    </div>
+  </section>
+
+  <div id="boards"></div>
+
+  <!-- ============ RULES ============ -->
+  <section class="dir">
+    <div class="dir-head"><h2>Rules the component would enforce (any direction)</h2></div>
+    <div class="grid">
+      <div class="cell">
+        <h3>One component, two kinds</h3>
+        <p style="margin:0">
+          <span class="mono">&lt;TaxonomyChip kind="category" | "tag" …/&gt;</span><br>
+          • <b>Category</b> = what kind of thing it is. Carries the record's tint (the six shared tint keys) when one is set, otherwise neutral.<br>
+          • <b>Tag</b> = a free label. Always neutral, so a row of tags never competes with the categories.<br>
+          • <b>Counts stay the brass badge</b>, and only counts use it.</p>
+      </div>
+      <div class="cell">
+        <h3>Props, not per-module classes</h3>
+        <p style="margin:0">
+          <span class="mono">size</span>: sm (tables, calendar rows) · md (cards, forms) · lg (filter bars)<br>
+          <span class="mono">icon</span>: uploaded icon, shown at 14/16/20px <i>inside</i> the chip<br>
+          <span class="mono">href</span> → link · <span class="mono">onRemove</span> → × · <span class="mono">selected</span> → filter state<br>
+          <span class="mono">count</span> → usage count inside the chip · <span class="mono">unused</span> → dashed<br>
+          <span class="mono">TaxonomyChipRow</span> keeps the <span class="mono">+N</span> overflow</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+  // Sample data, the same in every board
+  const CATS = [
+    { n:"Travel", i:"✈️", t:"ocean" }, { n:"Food", i:"🍜", t:"amber" }, { n:"Family", i:"🏠", t:"rose" },
+    { n:"Work", i:"", t:"indigo" }, { n:"Health", i:"", t:"sage" }, { n:"Log", i:"", t:"slate" }, { n:"Uncategorised", i:"", t:"" },
+  ];
+  const TAGS = [{ n:"beach", i:"" }, { n:"winter", i:"" }, { n:"kids", i:"" }, { n:"sunset", i:"🌅" }, { n:"a-very-long-tag-name-that-truncates", i:"" }];
+
+  const esc = s => s.replace(/&/g,"&amp;").replace(/</g,"&lt;");
+  function cat(c, o={}) {
+    const cls = ["chip","cat", c.t ? "tint-"+c.t : "", o.size||"", o.link?"link":"", o.hov?"hov":"", o.sel?"sel":"", o.off?"off":""].join(" ");
+    return `<span class="${cls}" data-mono="${esc(c.n[0].toUpperCase())}" title="${esc(c.n)}">${c.i?`<span class="ico">${c.i}</span>`:""}<span class="lbl">${esc(c.n)}</span>${o.count!=null?`<span class="n">${o.count}</span>`:""}${o.x?`<button class="x" title="Remove">×</button>`:""}</span>`;
+  }
+  function tag(t, o={}) {
+    const cls = ["chip","tag", o.size||"", o.link?"link":"", o.hov?"hov":"", o.sel?"sel":"", o.off?"off":""].join(" ");
+    const style = o.max ? ` style="max-width:${o.max}px"` : "";
+    return `<span class="${cls}"${style} data-mono="${esc(t.n[0].toUpperCase())}" title="${esc(t.n)}">${t.i?`<span class="ico">${t.i}</span>`:""}<span class="lbl">${esc(t.n)}</span>${o.count!=null?`<span class="n">${o.count}</span>`:""}${o.x?`<button class="x" title="Remove">×</button>`:""}</span>`;
+  }
+  const more = (n, s="") => `<span class="chip more ${s}" title="hidden names">+${n}</span>`;
+
+  function board(key, title, note, lede, icons = {}) {
+    // `icons` fills in icons a direction wants to show off; a name left out keeps its monogram.
+    const C = CATS.map(c => ({ ...c, i: c.i || icons[c.n] || "" }));
+    const T = TAGS.map(t => ({ ...t, i: t.i || icons[t.n] || "" }));
+    return `
+<section class="dir ${key}">
+  <div class="dir-head"><h2>${title}</h2>${note?`<span class="pill-note">${note}</span>`:""}</div>
+  <p class="lede">${lede}</p>
+  <div class="grid">
+    <div class="cell">
+      <h3>Specimens</h3>
+      <div class="row"><span class="lab">Categories</span>${C.slice(0,3).map(c=>cat(c)).join("")}</div>
+      <div class="row"><span class="lab">No icon · tint</span>${C.slice(3).map(c=>cat(c)).join("")}</div>
+      <div class="row"><span class="lab">Tags</span>${T.slice(0,4).map(t=>tag(t)).join("")}</div>
+      <div class="row"><span class="lab">Long name</span>${tag(T[4],{max:170})}${cat({n:"Home improvement & repairs",i:"",t:"amber"})}</div>
+    </div>
+    <div class="cell">
+      <h3>Sizes · sm / md / lg</h3>
+      ${["sm","","lg"].map(s=>`<div class="row"><span class="lab">${s||"md"}</span>${cat(C[0],{size:s})}${cat(C[3],{size:s})}${tag(T[0],{size:s})}${tag(T[3],{size:s})}${more(2,s)}</div>`).join("")}
+    </div>
+    <div class="cell">
+      <h3>States</h3>
+      <div class="row"><span class="lab">Link · hover</span>${cat(C[0],{link:1})}${cat(C[1],{link:1,hov:1})}${tag(T[0],{link:1})}${tag(T[1],{link:1,hov:1})}</div>
+      <div class="row"><span class="lab">Filter on/off</span>${cat(C[0],{sel:1,count:42})}${cat(C[1],{count:17})}${tag(T[0],{sel:1,count:9})}${tag(T[1],{count:4})}</div>
+      <div class="row"><span class="lab">Unused (0)</span>${cat(C[4],{off:1,count:0})}${tag(T[2],{off:1,count:0})}</div>
+      <div class="row"><span class="lab">vs count</span>${tag(T[0])}<span class="count">12</span><span class="count">3 selected</span></div>
+    </div>
+    <div class="cell">
+      <h3>Editing — a form field</h3>
+      <div class="field" style="margin-bottom:8px">${cat(C[0],{x:1})}${cat(C[2],{x:1})}<input placeholder="Add category…"></div>
+      <div class="field">${tag(T[0],{x:1})}${tag(T[1],{x:1})}${tag(T[3],{x:1})}<input placeholder="Add tag…"></div>
+    </div>
+    <div class="cell">
+      <h3>In context — entry card</h3>
+      <div class="entry">
+        <div class="t">Long weekend at Cape May</div>
+        <div class="m">Sat 12 Dec 2026 · Cape May, NJ</div>
+        <div class="row">${cat(C[0],{link:1})}${cat(C[2],{link:1})}${tag(T[0],{link:1})}${tag(T[1],{link:1})}${tag(T[2],{link:1})}</div>
+        <div class="b">Cold but bright. The kids found a horseshoe crab shell and insisted it come home with us. Dinner at the place on the corner again.</div>
+      </div>
+    </div>
+    <div class="cell">
+      <h3>In context — dense table (sm, capped at 3 + N)</h3>
+      <table>
+        <tr><th>Date</th><th>Payee</th><th>Category · Tags</th><th style="text-align:right">Amount</th></tr>
+        <tr><td>12/11</td><td>Shoprite</td><td><div class="row">${cat(C[1],{size:"sm"})}${tag(T[2],{size:"sm"})}</div></td><td class="num">$84.20</td></tr>
+        <tr><td>12/10</td><td>United Airlines</td><td><div class="row">${cat(C[0],{size:"sm"})}${tag(T[1],{size:"sm"})}${tag(T[0],{size:"sm"})}${more(2,"sm")}</div></td><td class="num">$412.00</td></tr>
+        <tr><td>12/09</td><td>CVS</td><td><div class="row">${cat(C[4],{size:"sm"})}</div></td><td class="num">$18.75</td></tr>
+        <tr><td>12/08</td><td>Unknown</td><td><div class="row">${cat(C[6],{size:"sm"})}</div></td><td class="num">$6.00</td></tr>
+      </table>
+    </div>
+    <div class="cell full">
+      <h3>Filter bar (lg) — replaces the square FilterTile on desktop</h3>
+      <div class="row">${cat(C[0],{size:"lg",sel:1,count:42,link:1})}${cat(C[1],{size:"lg",count:17,link:1})}${cat(C[2],{size:"lg",count:31,link:1})}${cat(C[3],{size:"lg",count:8,link:1})}${cat(C[4],{size:"lg",count:0,off:1})}</div>
+      <div class="row">${tag(T[0],{size:"lg",sel:1,count:9,link:1})}${tag(T[1],{size:"lg",count:4,link:1})}${tag(T[2],{size:"lg",count:12,link:1})}${tag(T[3],{size:"lg",count:3,link:1})}</div>
+    </div>
+    <div class="cell full">
+      <h3>Phone · 360px</h3>
+      <div class="phone"><div class="bar"></div>
+        <div class="entry">
+          <div class="t">Long weekend at Cape May</div>
+          <div class="m">Sat 12 Dec · Cape May, NJ</div>
+          <div class="row">${cat(C[0])}${cat(C[2])}${tag(T[0])}${tag(T[1])}${more(1)}</div>
+        </div>
+        <div style="height:10px"></div>
+        <div class="field">${tag(T[0],{x:1,size:"lg"})}${tag(T[1],{x:1,size:"lg"})}<input placeholder="Add tag…"></div>
+      </div>
+    </div>
+  </div>
+</section>`;
+  }
+
+  document.getElementById("boards").innerHTML =
+    board("A", "A — Tinted category · hollow tag", "recommended",
+      "Categories are soft, square-cornered blocks in their own tint (a coloured square when there's no icon). Tags are hollow pills with a muted <b>#</b>. Filled = kind, outlined = label, and the brass fill stays for counts and the selected state only.") +
+    board("B", "B — Ledger stamp", "",
+      "Categories become small-caps mono stamps with a tint bar on the left edge, like a ledger code. Tags are soft grey-filled pills. Strong contrast between the two kinds, at the cost of being more 'designed'. Mono caps make long category names wide.") +
+    board("C", "C — Icon-led, quiet", "",
+      "No boxes. Categories are an icon (or a tint dot) in a tinted disc plus a bold name. Tags are plain <b>#text</b>, like hashtags. Lightest weight, best for dense rows; weakest as tap targets, and tags lose their outline in filters.") +
+    board("D", "D — Icon-first", "new",
+      "The uploaded icon is the chip: 22px in tables, 30px on cards and forms, 46px as a filter tile, drawn from a 2× (or larger) source so it stays crisp. The name is small text beside it, or under it at the large size. Categories sit in a <b>tinted rounded square</b>, tags in a <b>neutral circle</b>, so the shape tells you the kind. A name with no icon gets a monogram in the same box (see <i>Uncategorised</i> and the long tag), so rows keep their rhythm. Best when people upload good icons; the cost is height, since every row grows to fit the icon.",
+      { Work:"💼", Health:"🩺", Log:"📓", beach:"🏖️", winter:"❄️", kids:"🧒" });
+
+  document.getElementById("themes").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    document.body.dataset.theme = b.dataset.t;
+    document.querySelectorAll("#themes button").forEach(x => x.classList.toggle("on", x === b));
+  });
+</script>
+</body>
+</html>

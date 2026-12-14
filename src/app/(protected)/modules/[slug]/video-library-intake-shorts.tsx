@@ -131,6 +131,7 @@ export function VideoLibraryIntakeShorts({
         )}
         <TokenPicker
           label="Categories"
+          kind="category"
           hint={`Every ticked file gets these. Left empty, they are filed as ${SHORT_VIDEO_CATEGORY}. The first one is the folder they are filed into.`}
           value={chosenCategories}
           onChange={setChosenCategories}
@@ -140,6 +141,7 @@ export function VideoLibraryIntakeShorts({
         />
         <TokenPicker
           label="Tags"
+          kind="tag"
           hint="Every ticked file gets these. For different tags, file the files in groups."
           value={chosenTags}
           onChange={setChosenTags}

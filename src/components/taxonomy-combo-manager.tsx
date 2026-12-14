@@ -470,6 +470,7 @@ function ComboEditor({
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <TokenPicker
           label="Categories"
+          kind="category"
           value={categories}
           onChange={setCategories}
           options={categoryOptions}
@@ -478,6 +479,7 @@ function ComboEditor({
         />
         <TokenPicker
           label="Tags"
+          kind="tag"
           value={tags}
           onChange={setTags}
           options={tagOptions}

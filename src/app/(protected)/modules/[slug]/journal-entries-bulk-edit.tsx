@@ -426,6 +426,7 @@ function NameField({
       <div className={enabled ? undefined : "pointer-events-none opacity-40"}>
         <TokenPicker
           label={label}
+          kind={label === "Categories" ? "category" : "tag"}
           value={value}
           onChange={onChange}
           options={options}

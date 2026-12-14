@@ -216,6 +216,7 @@ function DocumentPrefillTemplateEditor({
                   // in a label that cannot be hidden.
                   <TokenPicker
                     label={definition.label}
+                    kind={row.field === "categories" ? "category" : "tag"}
                     hint={definition.hint}
                     value={splitPrefillList(row.value)}
                     onChange={(names) => updateRow(row.key, { value: joinPrefillList(names) })}

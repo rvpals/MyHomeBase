@@ -467,7 +467,7 @@ export function DocumentsMainView({
       // `url` is looked up from the taxonomy lists — a chip with no uploaded icon
       // gets `undefined` and draws its fallback, which `TaxonomyChipRow` handles.
       render: (row) => (
-        <TaxonomyChipRow
+        <TaxonomyChipRow kind="category"
           items={row.categories.map((name) => ({ name, url: categoryIcons.get(name.toLowerCase()) }))}
         />
       ),
@@ -477,7 +477,7 @@ export function DocumentsMainView({
       header: "Tags",
       value: (row) => row.tags.join(", "),
       render: (row) => (
-        <TaxonomyChipRow items={row.tags.map((name) => ({ name, url: tagIcons.get(name.toLowerCase()) }))} />
+        <TaxonomyChipRow kind="tag" items={row.tags.map((name) => ({ name, url: tagIcons.get(name.toLowerCase()) }))} />
       ),
     },
     {

@@ -1,5 +1,37 @@
 # Change History
 
+## 2026-12-13 (night) — Tags & Categories chip styles; Knowledge Center folder
+
+No migration, no `DEFAULT_MODULES` change, no new dependency. One new icon slot
+(`nav_folder_knowledge_center`) and one new Admin section
+(`display-settings-taxonomy-chips`).
+
+**Admin — Display Settings → Tags & Categories**
+
+- A new screen picks, per module, how category chips and tag chips are drawn: Classic,
+  Tinted / hollow, Ledger stamp, Quiet or Icon-first, with a live preview. Categories
+  and tags are chosen separately, and every non-Classic style keeps them visibly apart.
+- Offered for Journal, Documents, Video Library, and the Clips editor's fields. A module
+  with nothing chosen stays Classic, which is exactly how it looked before.
+- Stored as two module-settings rows (`taxonomy_chip_category_style`,
+  `taxonomy_chip_tag_style`), so no migration. An unknown value reads as Classic.
+
+**Journal, Documents, Video Library, Clips — chips follow the module's style**
+
+- Entry and video lists, cards, trees, the calendar, Top Tags / Categories, keyword
+  and recycle-bin screens, editors, templates and short-video intake all draw their
+  categories and tags through the one shared chip, so the chosen style reaches them.
+- The tag pickers in forms and the big filter tiles use the same chip; Classic keeps
+  their old look.
+- A category's colour comes from its tint, falling back to the muted ink.
+- Design reference: `docs/mockups/taxonomy-chip-mockup.html`.
+
+**Navigation — Knowledge Center**
+
+- Clips, Documents and Code Library are grouped under a **Knowledge Center** folder,
+  the same way Media Center groups the media modules: one heading in the tree, one tab
+  with a menu, one label on the phone, one Home card. Navigation only.
+
 ## 2026-12-13 — Video Library: Thumbnail saved beside the video
 
 Migration **0208** (`thumbnail_relative_path` on `vid_videos` and `vid_recycled_videos`).

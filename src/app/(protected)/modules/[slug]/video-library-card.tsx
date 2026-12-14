@@ -65,7 +65,11 @@ export function VideoLibraryCard({
   actions: RowAction[];
 }) {
   const chips = [
-    ...video.categories.map((name) => ({ name, url: categoryIcons.get(name.toLowerCase()) })),
+    ...video.categories.map((name) => ({
+      name,
+      url: categoryIcons.get(name.toLowerCase()),
+      kind: "category" as const,
+    })),
     ...video.tags.map((name) => ({ name, url: tagIcons.get(name.toLowerCase()) })),
   ];
 
@@ -112,7 +116,7 @@ export function VideoLibraryCard({
             <span className="text-ink">Actors:</span> {video.actors.join(", ")}
           </p>
         )}
-        {chips.length > 0 && <TaxonomyChipRow size="md" items={chips} />}
+        {chips.length > 0 && <TaxonomyChipRow kind="tag" size="md" items={chips} />}
         {resume && <VideoResumeLabel resume={resume} className="mt-auto pt-1" />}
         {isLibraryConfigured && (
           <VideoLibraryPlayButtons

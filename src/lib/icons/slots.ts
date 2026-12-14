@@ -2994,6 +2994,18 @@ export const ICON_SLOTS: IconSlot[] = [
     namespace: "tree",
   },
   {
+    // The Knowledge Center navigation folder (2026-12-13): Clips, Documents and Code
+    // Library. `MODULE_FOLDERS` in src/lib/navigation/folders.ts names this id.
+    id: "nav_folder_knowledge_center",
+    label: "Knowledge Center",
+    group: "Shared chrome",
+    where:
+      "The Knowledge Center folder: its side-tree heading, its top tab, its label in the phone module list, and its Home carousel card.",
+    defaultConcept: "note",
+    wired: true,
+    namespace: "tree",
+  },
+  {
     // A *place* by the same test the message-queue bell passes: it always means
     // "search the whole tree" and it is on every screen that renders the tree.
     // The clear (×) beside it is deliberately unslotted — that one is a control

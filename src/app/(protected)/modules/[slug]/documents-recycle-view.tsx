@@ -124,7 +124,11 @@ export function DocumentsRecycleView({ documents }: DocumentsRecycleViewProps) {
           <span className="text-muted">—</span>
         ) : (
           <TaxonomyChipRow
-            items={[...row.categories, ...row.tags].map((name) => ({ name }))}
+            kind="tag"
+            items={[
+              ...row.categories.map((name) => ({ name, kind: "category" as const })),
+              ...row.tags.map((name) => ({ name })),
+            ]}
           />
         ),
     },
