@@ -9,6 +9,8 @@
 //
 // - **Filing** moves the files FIRST, then writes the row. If a move or the row fails,
 //   the moved files go back to intake, so a file never sits in the library with no entry.
+// - **Editing** a video's first category moves its files FIRST, then writes the row and
+//   the new paths together. If a move or the row fails, the files go back where they were.
 // - **Removing a part** deletes the row first, then the file (the same reason as below).
 // - **Adding a screenshot** writes the JPEG first, then the row. A crash between leaves
 //   an orphan picture — invisible and harmless.
@@ -18,8 +20,11 @@
 import { inspectAvi, inspectMatroska, inspectMp4, joinVideoPath, videoContainerOf } from "@/lib/video";
 import { decodeImageUpload, type ImageUploadInput } from "@/lib/shared/image-upload";
 import {
+  categoryFolderFor,
+  categoryFolderOfPath,
   fileNameLooksVr,
   folderOfPath,
+  relocateToCategoryFolder,
   guessDescriptionFromFileName,
   guessTitleFromFileName,
   guessVideoCodeFromFileName,
@@ -41,6 +46,7 @@ import type {
   VideoImageProcessor,
   VideoLibraryFiles,
   VideoLibraryRepository,
+  VideoPathUpdates,
 } from "./ports";
 import {
   VIDEO_IMAGE_MAX_UPLOAD_BYTES,
@@ -897,12 +903,27 @@ export function reorderVideoParts(repo: VideoLibraryRepository, input: ReorderVi
 // Editing and deleting
 // ---------------------------------------------------------------------------
 
-/** Saves a video's fields. The file is never moved, even when the code changes. */
-export function updateVideo(repo: VideoLibraryRepository, input: UpdateVideoInput): Video {
+/**
+ * Saves a video's fields. When the FIRST category's folder changes (Min, 2026-12-14), the
+ * video's files move to the new category folder — see `planCategoryMove`. A code change
+ * never moves or renames anything.
+ *
+ * All or nothing: every destination is checked free before anything moves; a failed move
+ * puts back the ones already moved; the row (fields and new paths, one transaction) is
+ * written only after every move, and a failed write moves the files back.
+ */
+export async function updateVideo(
+  repo: VideoLibraryRepository,
+  files: VideoLibraryFiles,
+  input: UpdateVideoInput,
+): Promise<Video> {
   const parsed = updateVideoSchema.parse(input);
-  if (!repo.getVideoById(parsed.id)) throw new Error("That video no longer exists.");
+  const existing = repo.getVideoById(parsed.id);
+  if (!existing) throw new Error("That video no longer exists.");
   assertCodeIsFree(repo, parsed.videoCode, parsed.id);
-  return repo.updateVideo(parsed.id, {
+  // Mandatory on an edit too (Min, 2026-12-07): removing every category gives MISC back.
+  const categories = withDefaultCategory(parsed.categories);
+  const fields = {
     videoCode: parsed.videoCode,
     title: parsed.title,
     description: parsed.description,
@@ -910,12 +931,153 @@ export function updateVideo(repo: VideoLibraryRepository, input: UpdateVideoInpu
     isVr: parsed.isVr,
     language: parsed.language,
     hasCaptions: parsed.hasCaptions,
-    // Mandatory on an edit too (Min, 2026-12-07): removing every category gives MISC
-    // back. The file does not move — the path was fixed at filing.
-    categories: withDefaultCategory(parsed.categories),
+    categories,
     tags: parsed.tags,
     actors: parsed.actors,
-  });
+  };
+
+  const plan = await planCategoryMove(repo, files, existing, categories);
+  if (plan === undefined) return repo.updateVideo(parsed.id, fields);
+
+  await moveWithinLibrary(files, plan.libraryRoot, plan.moves);
+  let updated: Video;
+  try {
+    updated = repo.updateVideo(parsed.id, fields, plan.paths);
+  } catch (error) {
+    await moveBackWithinLibrary(files, plan.libraryRoot, plan.moves, error);
+    throw error;
+  }
+  // Tidy what the move emptied (`MISC/ABP`, then `MISC`). `removeEmptyFolder` refuses a
+  // folder with anything left in it, so another video's folder is never touched.
+  for (const folder of plan.emptiedFolders) {
+    await files.store.removeEmptyFolder(plan.libraryRoot, folder).catch(() => undefined);
+  }
+  return updated;
+}
+
+/** One file's move inside the library folder. */
+interface LibraryMove {
+  from: string;
+  to: string;
+}
+
+interface CategoryMovePlan {
+  libraryRoot: string;
+  moves: LibraryMove[];
+  paths: VideoPathUpdates;
+  /** The folders the files leave, deepest first — removed afterwards if empty. */
+  emptiedFolders: string[];
+}
+
+/**
+ * What moves when a video's first category changes, or `undefined` when its category
+ * folder stays the same. Everything under the old category folder (the first part's
+ * first segment) moves to the new one with the rest of its path unchanged:
+ * `MISC/ABP/ABP-073.mp4` -> `JAV/ABP/ABP-073.mp4`. That is every part, the thumbnail,
+ * the screenshots and the `.nfo`. A picture or `.nfo` that is not on the share is left
+ * out (its row keeps its path); a missing PART refuses the save, because the share being
+ * unreachable looks the same. A destination already taken refuses the save too, before
+ * anything has moved — a clash is never resolved by renaming.
+ */
+async function planCategoryMove(
+  repo: VideoLibraryRepository,
+  files: VideoLibraryFiles,
+  video: Video,
+  categories: readonly string[],
+): Promise<CategoryMovePlan | undefined> {
+  const firstPart = video.files[0]?.relativePath;
+  if (firstPart === undefined) return undefined;
+  const from = categoryFolderOfPath(firstPart);
+  const to = categoryFolderFor(categories);
+  // SMB ignores case: `jav` -> `JAV` is the same folder.
+  if (from === "" || from.toLowerCase() === to.toLowerCase()) return undefined;
+
+  const libraryRoot = requireLibraryRoot(files);
+  const isOnShare = async (relativePath: string) => (await files.store.statFile(libraryRoot, relativePath)) !== undefined;
+  const moves: LibraryMove[] = [];
+  const paths: VideoPathUpdates = { files: [], screenshots: [] };
+
+  for (const part of video.files) {
+    const target = relocateToCategoryFolder(part.relativePath, from, to);
+    if (target === undefined) continue;
+    if (!(await isOnShare(part.relativePath))) {
+      throw new Error(`${part.relativePath} is not in the library folder, so the video was not moved to ${to}. Nothing was saved.`);
+    }
+    moves.push({ from: part.relativePath, to: target });
+    paths.files.push({ id: part.id, relativePath: target });
+  }
+  for (const shot of repo.listScreenshots(video.id)) {
+    const target = relocateToCategoryFolder(shot.relativePath, from, to);
+    if (target === undefined || !(await isOnShare(shot.relativePath))) continue;
+    moves.push({ from: shot.relativePath, to: target });
+    paths.screenshots.push({ id: shot.id, relativePath: target });
+  }
+  const thumbnailPath = repo.getThumbnailPath(video.id);
+  if (thumbnailPath !== undefined) {
+    const target = relocateToCategoryFolder(thumbnailPath, from, to);
+    if (target !== undefined && (await isOnShare(thumbnailPath))) {
+      moves.push({ from: thumbnailPath, to: target });
+      paths.thumbnailPath = target;
+    }
+  }
+  // The `.nfo` has no row: found by the names filing gives it.
+  for (const nfoPath of nfoPathCandidates(firstPart)) {
+    const target = relocateToCategoryFolder(nfoPath, from, to);
+    if (target !== undefined && (await isOnShare(nfoPath))) moves.push({ from: nfoPath, to: target });
+  }
+
+  for (const move of moves) {
+    if (repo.isRelativePathTaken(move.to) || (await files.store.exists(libraryRoot, move.to))) {
+      throw new Error(`${move.to} is already in the library folder, so the video was not moved to ${to}. Nothing was saved.`);
+    }
+  }
+
+  const emptiedFolders = [...new Set([...moves.map((move) => folderOfPath(move.from)), from])]
+    .filter((folder) => folder !== "")
+    .sort((a, b) => b.split("/").length - a.split("/").length);
+  return { libraryRoot, moves, paths, emptiedFolders };
+}
+
+/**
+ * Moves files inside the library folder, in order. If one fails, the ones already moved
+ * go back before the error is raised, so a video never ends up split across two folders.
+ */
+async function moveWithinLibrary(files: VideoLibraryFiles, libraryRoot: string, moves: LibraryMove[]): Promise<void> {
+  const done: LibraryMove[] = [];
+  try {
+    for (const move of moves) {
+      await files.store.moveFile(libraryRoot, move.from, libraryRoot, move.to);
+      done.push(move);
+    }
+  } catch (error) {
+    await moveBackWithinLibrary(files, libraryRoot, done, error);
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(`The video's files could not be moved, so nothing was saved. (${reason})`);
+  }
+}
+
+/** Undoes `moveWithinLibrary`. A file that will not go back is named, not lost. */
+async function moveBackWithinLibrary(
+  files: VideoLibraryFiles,
+  libraryRoot: string,
+  moved: LibraryMove[],
+  cause: unknown,
+): Promise<void> {
+  const stranded: string[] = [];
+  for (const move of [...moved].reverse()) {
+    try {
+      await files.store.moveFile(libraryRoot, move.to, libraryRoot, move.from);
+    } catch {
+      stranded.push(`${move.to} (belongs at ${move.from})`);
+    }
+  }
+  if (stranded.length > 0) {
+    throw new Error(
+      `The video could not be saved, and these files could not be moved back: ${stranded.join(", ")}. (${
+        cause instanceof Error ? cause.message : String(cause)
+      })`,
+    );
+  }
 }
 
 export interface DeleteVideoResult {

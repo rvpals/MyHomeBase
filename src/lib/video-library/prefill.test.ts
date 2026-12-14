@@ -51,6 +51,25 @@ describe("applyVideoPrefillTemplate", () => {
     expect(next.tags).toEqual(["Own"]);
   });
 
+  const withCategories = { fields: [{ field: "categories" as const, value: "Drama, Sea" }] };
+
+  it("treats the form's untouched starting categories as blank", () => {
+    const start = { ...blank, categories: ["JAV"] };
+    expect(applyVideoPrefillTemplate(withCategories, start, ["JAV"]).categories).toEqual(["Drama", "Sea"]);
+    expect(applyVideoPrefillTemplate(withCategories, { ...blank, categories: ["jav"] }, ["JAV"]).categories).toEqual([
+      "Drama",
+      "Sea",
+    ]);
+    // A template with no categories keeps the starting one rather than emptying the field.
+    expect(applyVideoPrefillTemplate(template, start, ["JAV"]).categories).toEqual(["JAV"]);
+    // Changed by the reader, or no starting value given: the old fill-only-when-blank rule.
+    expect(applyVideoPrefillTemplate(withCategories, { ...blank, categories: ["JAV", "Own"] }, ["JAV"]).categories).toEqual(
+      ["JAV", "Own"],
+    );
+    expect(applyVideoPrefillTemplate(withCategories, start).categories).toEqual(["JAV"]);
+    expect(applyVideoPrefillTemplate(withCategories, blank).categories).toEqual(["Drama", "Sea"]);
+  });
+
   const personal = {
     fields: [
       { field: "personalRating" as const, value: "4" },

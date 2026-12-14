@@ -18,6 +18,7 @@ import { formatBytes } from "@/lib/system-info/format-bytes";
 import { videoStreamUrl } from "@/lib/video/stream";
 // Pure leaves, not the barrel — see the note in video-library-main-view.tsx.
 import { applyVideoCombo, type VideoTaxonomyCombo } from "@/lib/video-library/combos";
+import { DEFAULT_NEW_VIDEO_CATEGORY } from "@/lib/video-library/library-layout";
 import { applyVideoPrefillTemplate, type VideoPrefillTemplate } from "@/lib/video-library/prefill";
 import {
   VIDEO_LANGUAGES,
@@ -166,7 +167,9 @@ export function VideoLibraryEditorView({
   const [isVr, setIsVr] = useState(video?.isVr ?? prefill?.isVr ?? false);
   const [language, setLanguage] = useState<VideoLanguage>(video?.language ?? "japanese");
   const [hasCaptions, setHasCaptions] = useState(video?.hasCaptions ?? false);
-  const [chosenCategories, setChosenCategories] = useState<string[]>(video?.categories ?? []);
+  // New mode starts with JAV (Min, 2026-12-14); Edit shows the video's own.
+  const startingCategories = video ? video.categories : [DEFAULT_NEW_VIDEO_CATEGORY];
+  const [chosenCategories, setChosenCategories] = useState<string[]>(startingCategories);
   // A metadata folder's .nfo genres arrive as tags (Min, 2026-12-09).
   const [chosenTags, setChosenTags] = useState<string[]>(video?.tags ?? prefill?.tags ?? []);
   // A metadata folder's .nfo actors arrive prefilled (Min, 2026-12-08).
@@ -246,16 +249,21 @@ export function VideoLibraryEditorView({
     setTemplateId(id);
     const template = prefillTemplates.find((entry) => String(entry.id) === id);
     if (!template) return;
-    const next = applyVideoPrefillTemplate(template, {
-      description,
-      categories: chosenCategories,
-      tags: chosenTags,
-      language,
-      isVr,
-      hasCaptions,
-      personalRating,
-      personalNote,
-    });
+    // An untouched JAV counts as blank: the template's categories replace it.
+    const next = applyVideoPrefillTemplate(
+      template,
+      {
+        description,
+        categories: chosenCategories,
+        tags: chosenTags,
+        language,
+        isVr,
+        hasCaptions,
+        personalRating,
+        personalNote,
+      },
+      video ? [] : [DEFAULT_NEW_VIDEO_CATEGORY],
+    );
     setDescription(next.description);
     setChosenCategories(next.categories);
     setChosenTags(next.tags);
@@ -520,7 +528,7 @@ export function VideoLibraryEditorView({
             kind="category"
             hint={
               isEditing
-                ? "What kind of video this is. Required — left empty, it is saved as MISC. Changing it does not move the file."
+                ? "What kind of video this is. Required — left empty, it is saved as MISC. Changing the first one moves the video's files to that category's folder."
                 : "What kind of video this is. Required — left empty, it is filed as MISC. The first one is the folder it is filed into."
             }
             value={chosenCategories}

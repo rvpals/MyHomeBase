@@ -87,7 +87,8 @@ export function VideoLibraryInstructions({ section }: { section: VideoLibrarySec
           <li>Each source has its own Instruction card, with the details and examples.</li>
           <li>
             Filing moves the files into the library folder, under the video&apos;s first category:{" "}
-            <code>CATEGORY/PREFIX/CODE.mp4</code>. A category is required — left empty, it is MISC. The{" "}
+            <code>CATEGORY/PREFIX/CODE.mp4</code>. The form starts with JAV; a category is required — left empty, it is
+            MISC. The{" "}
             <strong>How filing works</strong> card below has the details.
           </li>
         </ul>
@@ -270,8 +271,12 @@ export function VideoLibraryFilingGuide({ libraryFolder }: { libraryFolder: stri
             The form shows where each part will land, and updates as you change the ID or the first category.
           </li>
           <li>
-            <strong className="text-ink">The path is fixed once filed.</strong> Editing the ID or the categories later
-            never moves the file. Parts added later go into the folder the first part is in.
+            <strong className="text-ink">Changing the first category moves the video.</strong> Its parts, thumbnail,
+            screenshots and .nfo go to the new category&apos;s folder, same prefix folder and same names (
+            <code className={`${CODE_CLASS} break-all`}>MISC/ABP/ABP-073.mp4</code> →{" "}
+            <code className={`${CODE_CLASS} break-all`}>JAV/ABP/ABP-073.mp4</code>). If a file of that name is already
+            there, nothing moves and nothing is saved. Editing the ID never moves or renames anything. Parts added later
+            go into the folder the first part is in.
           </li>
           <li>
             If the entry cannot be saved after the move, the files are moved back to the intake folder.

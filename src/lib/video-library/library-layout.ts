@@ -20,10 +20,12 @@
 // several categories, the first one (chip order) decides the folder.
 //
 // Grouped by prefix under the category because commercial codes already group that way
-// and a folder of thousands of files is slow to browse in File Station. The path is
-// fixed when the video is filed: editing the code or the categories later does not move
-// the file, which keeps an edit instant and means no edit can fail half-way through a
-// multi-GB move. Parts added later join the folder the video's first part is in.
+// and a folder of thousands of files is slow to browse in File Station. Editing the code
+// does not move or rename anything. Changing the FIRST category does (Min, 2026-12-14):
+// every file in the video's folder — parts, thumbnail, screenshots, `.nfo` — moves to the
+// new category folder under the same prefix folder and the same names
+// (`relocateToCategoryFolder`). Both folders are on the library share, so each move is a
+// rename. Parts added later join the folder the video's first part is in.
 //
 // A filed name keeps the intake file's own extension (V19): .mp4, .m4v, .mov, .mkv, .webm.
 
@@ -40,6 +42,13 @@ export const IMAGES_FOLDER = "images";
  * both apply it, so every video has a category and every filed path a category folder.
  */
 export const DEFAULT_VIDEO_CATEGORY = "MISC";
+
+/**
+ * The category the New Video form starts with (Min, 2026-12-14). Only a starting value on
+ * the form: a save with no category still gets MISC (`DEFAULT_VIDEO_CATEGORY`), and short
+ * videos keep their own.
+ */
+export const DEFAULT_NEW_VIDEO_CATEGORY = "JAV";
 
 /**
  * The categories a video is saved with: the ones given, or `[MISC]` when there are none.
@@ -153,12 +162,35 @@ export function videoFolderFor(categories: readonly string[], videoCode: string)
 
 /**
  * The folder a filed video's files are in — that of its FIRST part. Where parts added
- * later go, so one video's parts never split across folders even after its code or
- * categories change. A path with no folder (never written by this layout) gives `""`.
+ * later go, so one video's parts never split across folders even after its code changes
+ * (a category change moves every part, so the first part's folder is still the right one). A path with no folder (never written by this layout) gives `""`.
  */
 export function folderOfPath(relativePath: string): string {
   const slash = relativePath.lastIndexOf("/");
   return slash < 0 ? "" : relativePath.slice(0, slash);
+}
+
+/** The category folder a filed path is in: its first segment, or `""` with no folder. */
+export function categoryFolderOfPath(relativePath: string): string {
+  const slash = relativePath.indexOf("/");
+  return slash < 0 ? "" : relativePath.slice(0, slash);
+}
+
+/**
+ * The same file under another category folder (2026-12-14): only the first segment
+ * changes. `MISC/ABP/ABP-073.mp4` from `MISC` to `JAV` -> `JAV/ABP/ABP-073.mp4`.
+ * `undefined` when the path is not under `fromFolder` (compared ignoring case, as SMB
+ * does) — an old `images/vid_17/…` screenshot, say — which then stays where it is.
+ */
+export function relocateToCategoryFolder(
+  relativePath: string,
+  fromFolder: string,
+  toFolder: string,
+): string | undefined {
+  if (fromFolder === "" || categoryFolderOfPath(relativePath).toLowerCase() !== fromFolder.toLowerCase()) {
+    return undefined;
+  }
+  return `${toFolder}${relativePath.slice(fromFolder.length)}`;
 }
 
 /** The first-choice path for a one-part video, before any collision suffix. */

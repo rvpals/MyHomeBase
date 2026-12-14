@@ -85,12 +85,15 @@ export {
 } from "./schema";
 
 export {
+  DEFAULT_NEW_VIDEO_CATEGORY,
   DEFAULT_VIDEO_CATEGORY,
   IMAGES_FOLDER,
   MISC_FOLDER,
   categoryFolderFor,
   categoryFolderName,
+  categoryFolderOfPath,
   folderOfPath,
+  relocateToCategoryFolder,
   videoFolderFor,
   withDefaultCategory,
   guessDescriptionFromFileName,

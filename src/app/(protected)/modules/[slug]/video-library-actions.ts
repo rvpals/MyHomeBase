@@ -169,7 +169,8 @@ export async function fileShortVideosAction(
 export async function updateVideoAction(input: UpdateVideoInput): Promise<ActionResult> {
   try {
     await requireModuleAccess(ACCESS_MODULE_SLUG);
-    updateVideo(deps.videoLibraryRepo, input);
+    // Changing the first category moves the files too (2026-12-14).
+    await updateVideo(deps.videoLibraryRepo, videoLibraryFiles(), input);
     refreshModule();
     return { ok: true };
   } catch (error) {

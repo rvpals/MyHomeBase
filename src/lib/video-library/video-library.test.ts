@@ -271,13 +271,22 @@ describe("parts", () => {
     expect(store.has(INTAKE, "b.mp4")).toBe(false);
   });
 
-  it("puts added parts beside the first part, even after its categories change", async () => {
+  it("puts added parts beside the first part, even after its ID changes", async () => {
     const { repo, files, store } = setup();
     const video = await fileOne(repo, files, "a.mp4", "3DVR-1");
-    updateVideo(repo, { id: video.id, videoCode: "3DVR-1", title: "A", categories: ["Drama"] });
+    await updateVideo(repo, files, { id: video.id, videoCode: "ABC-9", title: "A" });
     store.put(INTAKE, "b.mp4");
     const updated = await addVideoPartsFromIntake(repo, files, { videoId: video.id, intakeFileNames: ["b.mp4"] });
-    expect(updated.files[1].relativePath).toBe("MISC/3DVR/3DVR-1-part2.mp4");
+    expect(updated.files[1].relativePath).toBe("MISC/3DVR/ABC-9-part2.mp4");
+  });
+
+  it("puts added parts in the new category folder after a category change", async () => {
+    const { repo, files, store } = setup();
+    const video = await fileOne(repo, files, "a.mp4", "3DVR-1");
+    await updateVideo(repo, files, { id: video.id, videoCode: "3DVR-1", title: "A", categories: ["Drama"] });
+    store.put(INTAKE, "b.mp4");
+    const updated = await addVideoPartsFromIntake(repo, files, { videoId: video.id, intakeFileNames: ["b.mp4"] });
+    expect(updated.files[1].relativePath).toBe("Drama/3DVR/3DVR-1-part2.mp4");
   });
 
   it("reorders the parts, and refuses an order that is not every part once", async () => {
@@ -310,17 +319,17 @@ describe("parts", () => {
 });
 
 describe("updateVideo", () => {
-  it("saves the fields without moving the file, and creates new taxonomy names", async () => {
+  it("saves the fields and creates new taxonomy names; an ID change moves nothing", async () => {
     const { repo, files } = setup();
     const video = await fileOne(repo, files, "a.mp4", "ABC-1");
-    const updated = updateVideo(repo, {
+    const updated = await updateVideo(repo, files, {
       id: video.id,
       videoCode: "xyz-9",
       title: "Renamed",
       isVr: true,
       language: "chinese",
       hasCaptions: true,
-      categories: ["Drama"],
+      categories: ["MISC", "Drama"],
       tags: [" Beach ", ""],
     });
     expect(updated).toMatchObject({ videoCode: "XYZ-9", language: "chinese", tags: ["Beach"] });
@@ -332,15 +341,110 @@ describe("updateVideo", () => {
     const { repo, files } = setup();
     await fileOne(repo, files, "a.mp4", "ABC-1");
     const second = await fileOne(repo, files, "b.mp4", "ABC-2");
-    expect(() => updateVideo(repo, { id: second.id, videoCode: "ABC-1", title: "B" })).toThrow("already used");
+    await expect(updateVideo(repo, files, { id: second.id, videoCode: "ABC-1", title: "B" })).rejects.toThrow(
+      "already used",
+    );
   });
 
-  it("gives back MISC when every category is removed, without moving the file", async () => {
+  it("gives back MISC when every category is removed", async () => {
     const { repo, files } = setup();
     const video = await fileOne(repo, files, "a.mp4", "ABC-1");
-    const updated = updateVideo(repo, { id: video.id, videoCode: "ABC-1", title: "A", categories: [] });
+    const updated = await updateVideo(repo, files, { id: video.id, videoCode: "ABC-1", title: "A", categories: [] });
     expect(updated.categories).toEqual(["MISC"]);
     expect(onlyPath(updated)).toBe("MISC/ABC/ABC-1.mp4");
+  });
+
+  /** A two-part MISC video with a thumbnail, two screenshots and an `.nfo` beside it. */
+  async function dressedVideo() {
+    const { repo, files, store } = setup();
+    store.put(INTAKE, "a.mp4", "part-1");
+    store.put(INTAKE, "b.mp4", "part-2");
+    const video = await fileVideoFromIntake(
+      repo,
+      files,
+      { intakeFileNames: ["a.mp4", "b.mp4"], videoCode: "ABP-073", title: "A" },
+      null,
+    );
+    const processor = new FakeVideoImageProcessor();
+    await setVideoThumbnail(repo, files, processor, { videoId: video.id, image: png });
+    await addVideoScreenshot(repo, files, processor, { videoId: video.id, image: png });
+    await addVideoScreenshot(repo, files, processor, { videoId: video.id, image: png });
+    store.put(LIBRARY, "MISC/ABP/ABP-073.nfo", "<movie/>");
+    return { repo, files, store, video };
+  }
+
+  it("moves parts, thumbnail, screenshots and .nfo when the first category changes", async () => {
+    const { repo, files, store, video } = await dressedVideo();
+    const updated = await updateVideo(repo, files, { id: video.id, videoCode: "ABP-073", title: "A", categories: ["JAV"] });
+
+    expect(updated.categories).toEqual(["JAV"]);
+    expect(updated.files.map((file) => file.relativePath)).toEqual([
+      "JAV/ABP/ABP-073-part1.mp4",
+      "JAV/ABP/ABP-073-part2.mp4",
+    ]);
+    expect(repo.getThumbnailPath(video.id)).toBe("JAV/ABP/ABP-073.jpg");
+    expect(repo.listScreenshots(video.id).map((shot) => shot.relativePath)).toEqual([
+      "JAV/ABP/ABP-073-01.jpg",
+      "JAV/ABP/ABP-073-02.jpg",
+    ]);
+    for (const name of ["ABP-073-part1.mp4", "ABP-073-part2.mp4", "ABP-073.jpg", "ABP-073-01.jpg", "ABP-073-02.jpg", "ABP-073.nfo"]) {
+      expect(store.has(LIBRARY, `JAV/ABP/${name}`)).toBe(true);
+      expect(store.has(LIBRARY, `MISC/ABP/${name}`)).toBe(false);
+    }
+    expect((await store.readFile(LIBRARY, "JAV/ABP/ABP-073-part2.mp4"))?.toString()).toBe("part-2");
+    expect(store.removedFolders).toEqual(["MISC/ABP", "MISC"]);
+  });
+
+  it("moves nothing when only a later category changes", async () => {
+    const { repo, files, store, video } = await dressedVideo();
+    const updated = await updateVideo(repo, files, {
+      id: video.id,
+      videoCode: "ABP-073",
+      title: "A",
+      categories: ["MISC", "JAV"],
+    });
+    expect(updated.files[0].relativePath).toBe("MISC/ABP/ABP-073-part1.mp4");
+    expect(store.has(LIBRARY, "MISC/ABP/ABP-073.nfo")).toBe(true);
+    expect(store.removedFolders).toEqual([]);
+  });
+
+  it("refuses the save, moving nothing, when a name is taken in the new folder", async () => {
+    const { repo, files, store, video } = await dressedVideo();
+    store.put(LIBRARY, "JAV/ABP/ABP-073-02.jpg", "someone else's");
+    await expect(
+      updateVideo(repo, files, { id: video.id, videoCode: "ABP-073", title: "Renamed", categories: ["JAV"] }),
+    ).rejects.toThrow("JAV/ABP/ABP-073-02.jpg is already in the library folder");
+    const after = repo.getVideoById(video.id)!;
+    expect(after).toMatchObject({ title: "A", categories: ["MISC"] });
+    expect(store.has(LIBRARY, "MISC/ABP/ABP-073-part1.mp4")).toBe(true);
+    expect(store.has(LIBRARY, "JAV/ABP/ABP-073-part1.mp4")).toBe(false);
+  });
+
+  it("puts every file back when a move fails half-way, or the row cannot be saved", async () => {
+    const { repo, files, store, video } = await dressedVideo();
+    const everything = () => [...store.files.keys()].filter((key) => key.startsWith(`${LIBRARY}|`)).sort();
+    const before = everything();
+    const edit = { id: video.id, videoCode: "ABP-073", title: "Renamed", categories: ["JAV"] };
+
+    store.unmovable.add("MISC/ABP/ABP-073.jpg");
+    await expect(updateVideo(repo, files, edit)).rejects.toThrow("could not be moved, so nothing was saved");
+    expect(everything()).toEqual(before);
+    expect(repo.getVideoById(video.id)?.title).toBe("A");
+
+    store.unmovable.clear();
+    repo.failNextUpdate = new Error("database is locked");
+    await expect(updateVideo(repo, files, edit)).rejects.toThrow("database is locked");
+    expect(everything()).toEqual(before);
+    expect(repo.getVideoById(video.id)?.files[0].relativePath).toBe("MISC/ABP/ABP-073-part1.mp4");
+  });
+
+  it("refuses to move a video whose part is missing from the share", async () => {
+    const { repo, files, store, video } = await dressedVideo();
+    await store.deleteFile(LIBRARY, "MISC/ABP/ABP-073-part2.mp4");
+    await expect(
+      updateVideo(repo, files, { id: video.id, videoCode: "ABP-073", title: "A", categories: ["JAV"] }),
+    ).rejects.toThrow("MISC/ABP/ABP-073-part2.mp4 is not in the library folder");
+    expect(store.has(LIBRARY, "MISC/ABP/ABP-073-part1.mp4")).toBe(true);
   });
 });
 
@@ -349,7 +453,7 @@ describe("listVideos", () => {
     const { repo, files } = setup();
     const a = await fileOne(repo, files, "a.mp4", "ABC-1");
     await fileOne(repo, files, "b.mp4", "XYZ-2");
-    updateVideo(repo, { id: a.id, videoCode: "ABC-1", title: "Beach", isVr: true, tags: ["Sea"] });
+    await updateVideo(repo, files, { id: a.id, videoCode: "ABC-1", title: "Beach", isVr: true, tags: ["Sea"] });
     expect(listVideos(repo, { search: "beach" }).map((video) => video.id)).toEqual([a.id]);
     expect(listVideos(repo, { kind: "vr" }).map((video) => video.id)).toEqual([a.id]);
     expect(listVideos(repo, { tags: ["sea"] }).map((video) => video.id)).toEqual([a.id]);
@@ -371,7 +475,7 @@ describe("actors", () => {
     const other = await fileOne(repo, files, "b.mp4");
     expect(other.actors).toEqual([]);
 
-    const edited = updateVideo(repo, { id: filed.id, title: "A", actors: ["Mia", "Ken"] });
+    const edited = await updateVideo(repo, files, { id: filed.id, title: "A", actors: ["Mia", "Ken"] });
     expect(edited.actors).toEqual(["Mia", "Ken"]);
     expect(listVideos(repo, { actors: ["mia"] }).map((video) => video.id)).toEqual([filed.id]);
     expect(listVideos(repo, { search: "mia" }).map((video) => video.id)).toEqual([filed.id]);
@@ -381,7 +485,9 @@ describe("actors", () => {
   it("refuses an actor's name over the cap and leaves the video as it was", async () => {
     const { repo, files } = setup();
     const video = await fileOne(repo, files, "a.mp4");
-    expect(() => updateVideo(repo, { id: video.id, title: "A", actors: ["x".repeat(101)] })).toThrow("under 100");
+    await expect(updateVideo(repo, files, { id: video.id, title: "A", actors: ["x".repeat(101)] })).rejects.toThrow(
+      "under 100",
+    );
     expect(repo.getVideoById(video.id)?.actors).toEqual([]);
   });
 });

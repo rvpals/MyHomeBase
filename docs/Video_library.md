@@ -159,8 +159,10 @@ overlay says so.
 
 ### Rules
 
-- **The path is fixed once filed.** Editing the ID or the categories later never moves a
-  file, so an edit is instant and can't fail half-way through a multi-GB move.
+- **Editing the ID never moves a file.** Changing the **first category** moves the
+  video's parts, thumbnail, screenshots and `.nfo` to the new category folder, same
+  prefix folder and names (`MISC/ABP/ABP-073.mp4` → `JAV/ABP/ABP-073.mp4`). A name
+  already taken there refuses the save with nothing moved; a failed move puts everything back.
 - **Parts added later** go into the folder the video's **first part** is in, so one
   video's parts never split across folders, even after its ID or categories change.
 - **Order of operations:** every header is read before anything moves, so a vanished file

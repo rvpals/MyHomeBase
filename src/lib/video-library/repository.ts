@@ -15,6 +15,7 @@ import type {
   VideoCreateData,
   VideoFileWriteData,
   VideoLibraryRepository,
+  VideoPathUpdates,
   VideoWriteData,
 } from "./ports";
 import {
@@ -665,8 +666,19 @@ export class SqliteVideoLibraryRepository implements VideoLibraryRepository {
     fileIds.forEach((fileId, index) => update.run(index + 1, fileId, videoId));
   }
 
-  updateVideo(id: number, input: VideoWriteData): Video {
+  updateVideo(id: number, input: VideoWriteData, paths?: VideoPathUpdates): Video {
     this.db.transaction((data: VideoWriteData) => {
+      if (paths) {
+        const setFile = this.db.prepare(`UPDATE vid_video_files SET relative_path = ? WHERE id = ? AND video_id = ?`);
+        for (const file of paths.files) setFile.run(file.relativePath, file.id, id);
+        const setShot = this.db.prepare(
+          `UPDATE vid_video_screenshots SET relative_path = ? WHERE id = ? AND video_id = ?`,
+        );
+        for (const shot of paths.screenshots) setShot.run(shot.relativePath, shot.id, id);
+        if (paths.thumbnailPath !== undefined) {
+          this.db.prepare(`UPDATE vid_videos SET thumbnail_relative_path = ? WHERE id = ?`).run(paths.thumbnailPath, id);
+        }
+      }
       this.db
         .prepare(
           `UPDATE vid_videos SET

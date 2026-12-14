@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_NEW_VIDEO_CATEGORY,
   DEFAULT_VIDEO_CATEGORY,
   categoryFolderFor,
   categoryFolderName,
+  categoryFolderOfPath,
   folderOfPath,
+  relocateToCategoryFolder,
   videoFolderFor,
   withDefaultCategory,
   fileNameLooksVr,
@@ -49,6 +52,23 @@ describe("the category folder", () => {
     expect(withDefaultCategory([])).toEqual([DEFAULT_VIDEO_CATEGORY]);
     expect(DEFAULT_VIDEO_CATEGORY).toBe("MISC");
     expect(withDefaultCategory(["Drama", "Sea"])).toEqual(["Drama", "Sea"]);
+  });
+
+  it("starts the New Video form with JAV, but still saves an empty list as MISC", () => {
+    expect(DEFAULT_NEW_VIDEO_CATEGORY).toBe("JAV");
+    expect(withDefaultCategory([])).toEqual(["MISC"]);
+  });
+
+  it("moves a path to another category folder, and only one under the old folder", () => {
+    expect(categoryFolderOfPath("MISC/ABP/ABP-073.mp4")).toBe("MISC");
+    expect(categoryFolderOfPath("loose.mp4")).toBe("");
+    expect(relocateToCategoryFolder("MISC/ABP/ABP-073.mp4", "MISC", "JAV")).toBe("JAV/ABP/ABP-073.mp4");
+    // SMB ignores case.
+    expect(relocateToCategoryFolder("misc/ABP/ABP-073.jpg", "MISC", "JAV")).toBe("JAV/ABP/ABP-073.jpg");
+    // An old-style screenshot, another folder, a look-alike prefix and a bare file stay put.
+    expect(relocateToCategoryFolder("images/vid_17/screenshot-1.jpg", "MISC", "JAV")).toBeUndefined();
+    expect(relocateToCategoryFolder("MISCELLANY/a.mp4", "MISC", "JAV")).toBeUndefined();
+    expect(relocateToCategoryFolder("loose.mp4", "", "JAV")).toBeUndefined();
   });
 
   it("files under the FIRST category, then the code's prefix", () => {

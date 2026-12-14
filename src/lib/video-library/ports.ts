@@ -43,6 +43,17 @@ export interface VideoFileWriteData {
   durationSeconds: number;
 }
 
+/**
+ * New paths for a video's files after they moved to another category folder (2026-12-14).
+ * Written in the same transaction as the edit, so the row and its paths change together.
+ */
+export interface VideoPathUpdates {
+  files: { id: number; relativePath: string }[];
+  screenshots: { id: number; relativePath: string }[];
+  /** The thumbnail file's new path; omitted = unchanged. */
+  thumbnailPath?: string;
+}
+
 /** Filing adds the parts, in play order — at least one. */
 export interface VideoCreateData extends VideoWriteData {
   files: VideoFileWriteData[];
@@ -70,8 +81,11 @@ export interface VideoLibraryRepository extends TaxonomyComboRepository {
   /** Whether a part of a live video OR of a binned one already holds this path. */
   isRelativePathTaken(relativePath: string): boolean;
   createVideo(input: VideoCreateData): Video;
-  /** A full replace of the video's own fields and its taxonomy. The file is untouched. */
-  updateVideo(id: number, input: VideoWriteData): Video;
+  /**
+   * A full replace of the video's own fields and its taxonomy — and, when its files were
+   * moved, their new paths, in the same transaction. Never touches a file on disk.
+   */
+  updateVideo(id: number, input: VideoWriteData, paths?: VideoPathUpdates): Video;
   /** Deletes the video, its pairings, its part rows and its screenshot rows in one transaction. */
   deleteVideo(id: number): void;
 

@@ -9,6 +9,7 @@ import {
   listVideoBookmarks,
   getVideo,
   getVideoAlbum,
+  isPathInside,
   listCategories,
   listFavoriteVideos,
   listVideoAlbums,
@@ -474,9 +475,11 @@ export async function VideoLibrarySection({
                 // The intake folder is a playable root (module-guarded), so the frame
                 // grabber can play each part before it is filed.
                 //
-                // A metadata folder is NOT a playable root (the stream route serves only
-                // the configured folders), so it gets no paths and the grabber stays off;
-                // its own .mp4s are the "other files" a part can be added from.
+                // A metadata folder plays only when it sits inside the intake folder (the
+                // folder browser starts there, so it usually does): the stream route serves
+                // only the configured folders. One elsewhere on the NAS gets no paths and
+                // the grabber stays off. Its own video files are the "other files" a part
+                // can be added from either way.
                 //
                 // Picked files sit inside the intake folder, so they ARE playable: the
                 // grabber gets each file's path under it.
@@ -489,8 +492,15 @@ export async function VideoLibrarySection({
                         ]),
                       )
                     : prefill.sourceFolder
-                      ? {}
-                      : Object.fromEntries(intakeFiles.map((file) => [file.fileName, intakePathOf(file.fileName)]))
+                      ? settings.intakeFolder !== "" && isPathInside(settings.intakeFolder, prefill.sourceFolder)
+                        ? Object.fromEntries(
+                            (prefill.sourceFiles ?? []).map((file) => [
+                              file.fileName,
+                              joinVideoPath(prefill.sourceFolder as string, file.fileName),
+                            ]),
+                          )
+                        : {}
+                      :Object.fromEntries(intakeFiles.map((file) => [file.fileName, intakePathOf(file.fileName)]))
                 }
                 intakeFiles={prefill.sourceFiles ?? intakeFiles}
                 libraryFolder={settings.libraryFolder}

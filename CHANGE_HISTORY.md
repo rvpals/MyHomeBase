@@ -1,5 +1,34 @@
 # Change History
 
+## 2026-12-14 — Video Library: changing the category moves the video; JAV by default
+
+No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.
+
+**Video Library — Edit: changing the first category moves the files**
+
+- Saving a video whose first category changed moves its parts, thumbnail, screenshots and
+  `.nfo` to the new category folder, keeping the prefix folder and the names
+  (`MISC/ABP/ABP-073.mp4` → `JAV/ABP/ABP-073.mp4`). The row and the new paths are saved in
+  one transaction.
+- All or nothing: a name already taken at the destination, or a part missing from the
+  share, refuses the save before anything moves; a failed move or save puts every file
+  back. The old folders are removed only if the move left them empty.
+- Changing the video ID still never moves or renames anything. The Edit form's hint and
+  the **How filing works** card say so.
+
+**Video Library — New Video starts with JAV**
+
+- The New Video form opens with **JAV** as its category. A prefill template's categories
+  replace that untouched JAV; a save with no category still gets MISC.
+
+**Video Library — fixes**
+
+- Short Videos: **▶ Play selected** now plays on a phone — the run moved out of the
+  Actions sheet, which closed and took the player with it. Ticking Shuffle no longer
+  closes the sheet.
+- Filing from a metadata folder inside the intake folder now lets the frame grabber play
+  its files; one elsewhere on the NAS still has no grabber.
+
 ## 2026-12-13 (night) — Tags & Categories chip styles; Knowledge Center folder
 
 No migration, no `DEFAULT_MODULES` change, no new dependency. One new icon slot

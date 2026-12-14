@@ -306,8 +306,11 @@ the original name would otherwise survive only as the part's stored original fil
 
 ### Rules that keep it safe
 
-- **The path is fixed at filing.** Editing the ID or categories later never moves a
-  file, so an edit is instant and can't fail half-way through a multi-GB move.
+- **Editing the ID never moves a file.** Changing the **first category** does: every
+  part, the thumbnail, the screenshots and the `.nfo` move to the new category folder,
+  same prefix folder and names (`MISC/ABP/ABP-073.mp4` → `JAV/ABP/ABP-073.mp4`). A taken
+  destination or a missing part refuses the save before anything moves; a failed move or
+  save moves everything back. The row and the new paths are written in one transaction.
 - **Parts added later** (Edit → Add parts, top-level intake files only) join the folder of
   the video's **first part**, never a recomputed one. A one-part `ID.mp4` keeps its name;
   new parts are `ID-part2…`. So one video's parts never split across folders.

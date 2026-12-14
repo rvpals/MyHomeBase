@@ -19,6 +19,7 @@ import type {
   VideoLibraryFiles,
   VideoLibraryFileStore,
   VideoLibraryRepository,
+  VideoPathUpdates,
   VideoWriteData,
 } from "./ports";
 import type { VideoPrefillTemplate, VideoPrefillTemplateWriteData } from "./prefill";
@@ -68,6 +69,8 @@ export class FakeVideoLibraryRepository implements VideoLibraryRepository {
   files = new Map<number, VideoFile>();
   /** When set, `createVideo` throws it — to prove the files are moved back. */
   failNextCreate?: Error;
+  /** Thrown by the next `updateVideo` — to prove moved files go back when the row can't be saved. */
+  failNextUpdate?: Error;
   private nextVideoId = 1;
   private nextScreenshotId = 1;
   private nextRecycledId = 1;
@@ -194,8 +197,21 @@ export class FakeVideoLibraryRepository implements VideoLibraryRepository {
     return this.getVideoById(id)!;
   }
 
-  updateVideo(id: number, input: VideoWriteData): Video {
+  updateVideo(id: number, input: VideoWriteData, paths?: VideoPathUpdates): Video {
+    if (this.failNextUpdate) {
+      const error = this.failNextUpdate;
+      this.failNextUpdate = undefined;
+      throw error;
+    }
     const stored = this.videos.get(id)!;
+    if (paths) {
+      for (const { id: fileId, relativePath } of paths.files) {
+        const file = this.files.get(fileId);
+        if (file && file.videoId === id) this.files.set(fileId, { ...file, relativePath });
+      }
+      for (const { id: shotId, relativePath } of paths.screenshots) this.setScreenshotPath(shotId, relativePath);
+      if (paths.thumbnailPath !== undefined) stored.thumbnailPath = paths.thumbnailPath;
+    }
     this.ensureTaxonomy(input.categories, input.tags);
     this.videos.set(id, {
       ...stored,
@@ -797,6 +813,8 @@ export class FakeVideoLibraryFileStore implements VideoLibraryFileStore {
   removedFolders: string[] = [];
   /** Relative paths whose delete throws — to prove a failure is reported, not swallowed. */
   undeletable = new Set<string>();
+  /** Relative paths whose move throws — to prove a half-done move is put back. */
+  unmovable = new Set<string>();
 
   private key(root: string, relativePath: string) {
     return `${root}|${relativePath.toLowerCase()}`;
@@ -850,6 +868,7 @@ export class FakeVideoLibraryFileStore implements VideoLibraryFileStore {
   async moveFile(fromRoot: string, fromRelative: string, toRoot: string, toRelative: string) {
     const data = this.files.get(this.key(fromRoot, fromRelative));
     if (!data) throw new Error(`${fromRelative} is not there.`);
+    if (this.unmovable.has(fromRelative)) throw new Error(`${fromRelative} could not be moved.`);
     if (this.has(toRoot, toRelative)) throw new Error(`${toRelative} already exists in the destination folder.`);
     this.files.delete(this.key(fromRoot, fromRelative));
     this.files.set(this.key(toRoot, toRelative), data);

@@ -160,18 +160,30 @@ export interface VideoPrefillFormState {
  * hold a value — a "blank" Japanese is indistinguishable from a chosen one — and
  * picking a template is an explicit request for its values. Fields the template
  * does not hold are left alone.
+ *
+ * `startingCategories` is what the form opened with (JAV, 2026-12-14). Categories still
+ * exactly that count as blank, so a template's categories replace them — a template
+ * with no categories leaves them as they are.
  */
 export function applyVideoPrefillTemplate(
   template: Pick<VideoPrefillTemplate, "fields">,
   current: VideoPrefillFormState,
+  startingCategories: readonly string[] = [],
 ): VideoPrefillFormState {
   const next = { ...current, categories: [...current.categories], tags: [...current.tags] };
+  const stillStarting =
+    next.categories.length === startingCategories.length &&
+    next.categories.every((name, index) => name.toLowerCase() === startingCategories[index].toLowerCase());
   for (const entry of template.fields) {
     switch (entry.field) {
       case "description":
         if (next.description.trim() === "" && entry.value.trim() !== "") next.description = entry.value;
         break;
-      case "categories":
+      case "categories": {
+        const fromTemplate = splitPrefillList(entry.value);
+        if (stillStarting && fromTemplate.length > 0) next.categories = fromTemplate;
+        break;
+      }
       case "tags":
         if (next[entry.field].length === 0) next[entry.field] = splitPrefillList(entry.value);
         break;

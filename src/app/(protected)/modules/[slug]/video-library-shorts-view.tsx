@@ -5,7 +5,7 @@ import { Button } from "@/components/button";
 import { DataGrid, type DataGridColumn } from "@/components/data-grid";
 import { TaxonomyComboPicker } from "@/components/taxonomy-combo-picker";
 import { TokenPicker } from "@/components/token-picker";
-import { VideoPlayer } from "@/components/video-player";
+import { VideoPlayer, useVideoPlayback } from "@/components/video-player";
 import { useIsCompact } from "@/components/viewport-context";
 // Pure leaves, not the barrel — see the note in video-library-main-view.tsx.
 import type { VideoTaxonomyCombo } from "@/lib/video-library/combos";
@@ -27,7 +27,8 @@ import { videoComboGroupIconUrl, videoLibraryEditHref, videoLibrarySectionHref }
 // the list's own order, so "list order" is always the order on screen.
 //
 // Narrow: the grid's list layout (title, length on the right, tags under it); the filter
-// fields stack; the play controls wrap under the selection count.
+// fields stack; the play controls sit in the grid's Actions sheet, and the run plays in
+// a player owned by this view, because that sheet closes (and unmounts) on the tap.
 
 const INPUT_CLASS =
   "w-full rounded-md border border-line bg-paper px-3 py-1.5 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass";
@@ -49,6 +50,16 @@ export function VideoLibraryShortsView({
   const [chosenTags, setChosenTags] = useState<string[]>([]);
   const [isComboPickerOpen, setIsComboPickerOpen] = useState(false);
   const [shuffle, setShuffle] = useState(false);
+  // The phone's run lives here, not in the play controls: on a phone the grid shows
+  // those controls in an Actions sheet that closes on the tap, and a player inside it
+  // would be unmounted with it. Flat only: a VR run is refused on a phone below.
+  const [phoneRun, setPhoneRun] = useState<string[]>([]);
+  const phonePlayback = useVideoPlayback({ parts: phoneRun, mode: "flat" });
+  /** Synchronous on purpose: play() needs the tap. */
+  function playOnPhone(paths: string[]) {
+    setPhoneRun(paths);
+    phonePlayback.play(paths[0]);
+  }
 
   const shown = useMemo(() => filterShortVideos(videos, { search, tags: chosenTags }), [videos, search, chosenTags]);
   // The tags the short videos actually carry: the only ones worth filtering by.
@@ -188,10 +199,13 @@ export function VideoLibraryShortsView({
               playPaths={playPaths}
               shuffle={shuffle}
               onShuffleChange={setShuffle}
+              onPlayOnPhone={playOnPhone}
             />
           )}
         />
       </div>
+
+      {phonePlayback.player}
 
       {isComboPickerOpen && (
         <TaxonomyComboPicker
@@ -220,11 +234,14 @@ function ShortVideoPlayControls({
   playPaths,
   shuffle,
   onShuffleChange,
+  onPlayOnPhone,
 }: {
   videos: Video[];
   playPaths: Record<number, string[]>;
   shuffle: boolean;
   onShuffleChange: (next: boolean) => void;
+  /** Starts a flat run in the view's own player, outside the closing Actions sheet. */
+  onPlayOnPhone: (paths: string[]) => void;
 }) {
   const isCompact = useIsCompact();
   const [round, setRound] = useState(0);
@@ -246,7 +263,8 @@ function ShortVideoPlayControls({
 
   return (
     <span className="flex flex-wrap items-center gap-2">
-      <label className="flex items-center gap-1.5 text-sm text-ink">
+      {/* Kept from bubbling: on a phone a tap on it would otherwise close the Actions sheet. */}
+      <label className="flex items-center gap-1.5 text-sm text-ink" onClick={(event) => event.stopPropagation()}>
         <input
           type="checkbox"
           className="h-4 w-4 accent-brass max-lg:h-5 max-lg:w-5"
@@ -255,7 +273,9 @@ function ShortVideoPlayControls({
         />
         Shuffle
       </label>
-      {blockedReason === undefined && mode !== undefined ? (
+      {blockedReason === undefined && mode !== undefined && isCompact ? (
+        <Button onClick={() => onPlayOnPhone(paths)}>{`▶ Play selected (${videos.length})`}</Button>
+      ) : blockedReason === undefined && mode !== undefined ? (
         <VideoPlayer
           file={paths[0]}
           parts={paths}
