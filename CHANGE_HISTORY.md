@@ -1,5 +1,36 @@
 # Change History
 
+## 2026-12-14 (evening) — Ticker Viewer header; Documents: export selected files
+
+No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.
+
+**Investments — Ticker Viewer: fixed header and key-figures strip**
+
+- A header that never scrolls: logo, symbol, exchange/type and Held / Watch only chips,
+  the company name, then the live price, a green/red ▲/▼ $/% pill and a freshness line
+  ("Market open · as of …", "Market closed · as of …", or "Recorded price · updated …"
+  when the quote failed). Favorite, Monitor, the alert marker and Ask AI sit on a labelled
+  row beneath; on a phone the labels collapse to icons.
+- A key-figures strip above the tabs: position, today's $ and unrealized for a held ticker;
+  previous close, volume and since-watched otherwise; then the day and 52-week ranges.
+  A figure the provider didn't send is left out. One row on desktop, two columns on a phone.
+- The quote now loads when the viewer opens rather than on entering Market, and carries the
+  company name, exchange, type, 52-week range, volume, market time and whether the regular
+  session is open (read from the same Yahoo chart response, no extra call).
+
+**Documents — Export all document files**
+
+- A bulk action on the list screen: tick documents and download every attachment as one
+  zip (`documents-<date>.zip`), one folder per document. Files missing from the share are
+  skipped and named afterwards. Up to 500 documents per export.
+- Same from the terminal: `list-documents --ids 3,7 --zip out.zip`.
+
+**Components**
+
+- `RangeBar` (new): where a value sits between a low and a high, with both ends labelled.
+- `Modal` gains `header`, which replaces the title block for a dialog whose header is
+  content; `title` stays as the hidden accessible name.
+
 ## 2026-12-14 (afternoon) — Video Library: Performers
 
 No migration, no `DEFAULT_MODULES` change, no new dependency. One new icon slot

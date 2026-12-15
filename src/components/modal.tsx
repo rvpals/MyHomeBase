@@ -53,6 +53,17 @@ export interface ModalProps {
    * this is a title bar, not a toolbar, and it shares its row with the chrome.
    */
   titleAction?: ReactNode;
+  /**
+   * Optional replacement for the whole title block (title, icon and description),
+   * for a dialog whose header *is* the content — the Ticker Viewer's symbol, name
+   * and price. It fills the header row up to the window chrome, which stays.
+   *
+   * `title` is still required and still the accessible name: it renders as a
+   * visually hidden heading, so `aria-labelledby` keeps working. `titleIcon` and
+   * `description` are ignored when this is set. Use it sparingly — a dialog that
+   * only needs a sub-heading wants `description`, not this.
+   */
+  header?: ReactNode;
   /** The dialog body. */
   children: ReactNode;
   /**
@@ -175,6 +186,7 @@ export function Modal({
   titleIcon,
   description,
   titleAction,
+  header,
   children,
   footer,
   onClose,
@@ -435,7 +447,9 @@ export function Modal({
         role="dialog"
         aria-modal={isNonModal ? undefined : "true"}
         aria-labelledby={titleId}
-        aria-describedby={description ? descriptionId : undefined}
+        // A custom `header` drops the description element, so pointing at it
+        // would name an id that doesn't exist.
+        aria-describedby={description && !header ? descriptionId : undefined}
         tabIndex={-1}
         // The offset is a transform rather than left/top so dragging never
         // triggers layout — the panel holds tables and a chart, and reflowing
@@ -472,17 +486,26 @@ export function Modal({
               : ""
           }`}
         >
-          <div>
-            <h3 id={titleId} className="flex items-center gap-2 font-display text-lg text-ink">
-              {titleIcon}
-              {title}
-            </h3>
-            {description && (
-              <p id={descriptionId} className="mt-1 text-sm text-muted">
-                {description}
-              </p>
-            )}
-          </div>
+          {header ? (
+            <div className="min-w-0 flex-1">
+              <h3 id={titleId} className="sr-only">
+                {title}
+              </h3>
+              {header}
+            </div>
+          ) : (
+            <div>
+              <h3 id={titleId} className="flex items-center gap-2 font-display text-lg text-ink">
+                {titleIcon}
+                {title}
+              </h3>
+              {description && (
+                <p id={descriptionId} className="mt-1 text-sm text-muted">
+                  {description}
+                </p>
+              )}
+            </div>
+          )}
           <div className="flex shrink-0 items-center gap-1">
             {/* Left of the chrome, with a gap after it: an action that belongs to the
                 dialog's content should not read as a fourth window button. */}

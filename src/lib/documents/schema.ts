@@ -129,6 +129,16 @@ export const removeAttachmentSchema = z.object({
 
 export type RemoveAttachmentInput = z.infer<typeof removeAttachmentSchema>;
 
+/** The most documents one bulk export may name. The byte cap is the real brake. */
+export const MAX_EXPORT_DOCUMENTS = 500;
+
+/** The list screen's bulk "Export all document files": the ticked documents' ids. */
+export const exportDocumentsSchema = z.object({
+  ids: z.array(z.number().int().positive()).min(1).max(MAX_EXPORT_DOCUMENTS),
+});
+
+export type ExportDocumentsInput = z.infer<typeof exportDocumentsSchema>;
+
 /** The list filter: any of the three may be absent, and an empty filter is everything. */
 export const documentFilterSchema = z.object({
   /** Matched against title and description, case-insensitively. */

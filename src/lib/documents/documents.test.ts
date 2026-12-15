@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   addAttachment,
   buildDocumentArchive,
+  buildDocumentsArchive,
   clearCategoryIcon,
   createDocument,
   deleteDocument,
@@ -500,6 +501,104 @@ describe("buildDocumentArchive", () => {
   it("is undefined for a document that does not exist", async () => {
     const { repo, files } = setup();
     expect(await buildDocumentArchive(repo, files, 404)).toBeUndefined();
+  });
+});
+
+describe("buildDocumentsArchive", () => {
+  async function fileDocument(
+    repo: FakeRepository,
+    files: DocumentFiles,
+    title: string,
+    fileNames: string[],
+  ) {
+    const document = createDocument(repo, { title, description: "", categories: [], tags: [] }, null);
+    const attachments = [];
+    for (const fileName of fileNames) {
+      const { attachment } = await addAttachment(repo, files, LIMITS, {
+        documentId: document.id,
+        fileName,
+        data: Buffer.from(`${title}:${fileName}`),
+      });
+      attachments.push(attachment);
+    }
+    return { document, attachments };
+  }
+
+  /** Entry names are stored uncompressed and UTF-8, so a byte search finds them. */
+  function holds(data: Uint8Array, name: string): boolean {
+    return Buffer.from(data).includes(Buffer.from(name));
+  }
+
+  it("zips several documents, one folder each, named by date", async () => {
+    const { repo, files } = setup();
+    const lease = await fileDocument(repo, files, "Car Lease", ["contract.pdf", "Scan.pdf"]);
+    const policy = await fileDocument(repo, files, "Home Policy", ["contract.pdf"]);
+
+    const archive = await buildDocumentsArchive(
+      repo,
+      files,
+      { ids: [lease.document.id, policy.document.id] },
+      new Date("2026-12-14T10:00:00Z"),
+    );
+
+    expect(archive?.fileName).toBe("documents-2026-12-14.zip");
+    expect(archive?.missing).toEqual([]);
+    expect(holds(archive!.data, "Car-Lease/contract.pdf")).toBe(true);
+    expect(holds(archive!.data, "Car-Lease/Scan.pdf")).toBe(true);
+    // The same file name under two documents is no collision: they sit in different folders.
+    expect(holds(archive!.data, "Home-Policy/contract.pdf")).toBe(true);
+  });
+
+  it("gives two documents with one title separate folders", async () => {
+    const { repo, files } = setup();
+    const first = await fileDocument(repo, files, "Receipt", ["a.pdf"]);
+    const second = await fileDocument(repo, files, "Receipt", ["a.pdf"]);
+
+    const archive = await buildDocumentsArchive(repo, files, {
+      ids: [first.document.id, second.document.id],
+    });
+
+    expect(holds(archive!.data, "Receipt/a.pdf")).toBe(true);
+    expect(holds(archive!.data, "Receipt-2/a.pdf")).toBe(true);
+  });
+
+  it("skips missing files and attachment-less or deleted documents", async () => {
+    const { repo, store, files } = setup();
+    const kept = await fileDocument(repo, files, "Kept", ["there.pdf", "gone.pdf"]);
+    const empty = await fileDocument(repo, files, "Empty", []);
+    store.files.delete(kept.attachments[1].relativePath);
+
+    const archive = await buildDocumentsArchive(repo, files, {
+      ids: [kept.document.id, empty.document.id, 404],
+    });
+
+    expect(archive?.missing).toEqual(["gone.pdf"]);
+    expect(holds(archive!.data, "Kept/there.pdf")).toBe(true);
+    expect(holds(archive!.data, "Empty/")).toBe(false);
+  });
+
+  it("is undefined when nothing could be read", async () => {
+    const { repo, files } = setup();
+    const empty = await fileDocument(repo, files, "Empty", []);
+    expect(await buildDocumentsArchive(repo, files, { ids: [empty.document.id] })).toBeUndefined();
+  });
+
+  it("refuses an empty selection", async () => {
+    const { repo, files } = setup();
+    await expect(buildDocumentsArchive(repo, files, { ids: [] })).rejects.toThrow();
+  });
+
+  it("refuses a selection past the size cap", async () => {
+    const { repo, store, files } = setup();
+    const big = await fileDocument(repo, files, "Big", ["huge.iso"]);
+    // A stand-in that only claims its size: the cap is checked before the bytes are used.
+    store.files.set(big.attachments[0].relativePath, {
+      byteLength: Number.MAX_SAFE_INTEGER,
+    } as unknown as Buffer);
+
+    await expect(buildDocumentsArchive(repo, files, { ids: [big.document.id] })).rejects.toThrow(
+      /too large for one download/,
+    );
   });
 });
 

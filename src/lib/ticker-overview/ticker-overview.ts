@@ -51,6 +51,7 @@ import type {
   TickerHoldingTotals,
   TickerIncome,
   TickerIntradaySeries,
+  TickerMarketSession,
   TickerNewsFeed,
   TickerAccountWeight,
   TickerOwnData,
@@ -581,10 +582,28 @@ export function getTickerOwnData(
 // Use-cases — market data. Each one is a provider round-trip, called on demand.
 // ---------------------------------------------------------------------------
 
+/**
+ * Whether the regular session is trading at `nowSeconds`, from the session
+ * bounds the provider reported.
+ *
+ * Only the regular session counts as "open": pre- and post-market prints are
+ * thin, and a header that said "open" at 7 PM would overstate how live the
+ * price is. Missing or inverted bounds give `"unknown"`, never a guess.
+ */
+export function quoteSession(
+  bounds: { sessionStart?: number; sessionEnd?: number },
+  nowSeconds: number,
+): TickerMarketSession {
+  const { sessionStart: start, sessionEnd: end } = bounds;
+  if (start === undefined || end === undefined || end <= start) return "unknown";
+  return nowSeconds >= start && nowSeconds < end ? "open" : "closed";
+}
+
 /** A live quote with the day's move worked out. Network only — no DB read. */
 export async function getTickerQuote(
   client: MarketDataClient,
   input: { ticker: string },
+  now: Date = new Date(),
 ): Promise<TickerQuote> {
   const { ticker } = tickerOverviewSchema.parse(input);
   const quote = await client.getQuote(ticker);
@@ -600,7 +619,16 @@ export async function getTickerQuote(
     dayHighCents: quote.dayHighCents,
     dayLowCents: quote.dayLowCents,
     dividendRateCents: quote.dividendRateCents,
-    fetchedAt: new Date().toISOString(),
+    fetchedAt: now.toISOString(),
+    longName: quote.longName,
+    exchangeName: quote.exchangeName,
+    instrumentType: quote.instrumentType,
+    fiftyTwoWeekHighCents: quote.fiftyTwoWeekHighCents,
+    fiftyTwoWeekLowCents: quote.fiftyTwoWeekLowCents,
+    volume: quote.volume,
+    marketTime:
+      quote.marketTime === undefined ? undefined : new Date(quote.marketTime * 1000).toISOString(),
+    session: quoteSession(quote, Math.floor(now.getTime() / 1000)),
   };
 }
 

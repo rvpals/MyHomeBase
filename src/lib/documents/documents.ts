@@ -25,6 +25,7 @@ import {
   buildAttachmentPath,
   mimeTypeFor,
   sanitizeFileName,
+  sanitizeNameSegment,
   withCollisionSuffix,
 } from "./attachment-path";
 import { hashAndFindDuplicates } from "./content-hash";
@@ -38,6 +39,7 @@ import {
   documentTaxonomySchema,
   formatBytes,
   removeAttachmentSchema,
+  exportDocumentsSchema,
   updateDocumentSchema,
   type CreateDocumentInput,
   type DeleteDocumentInput,
@@ -368,21 +370,99 @@ export async function buildDocumentArchive(
   const attachments = repo.listAttachments(documentId);
   if (attachments.length === 0) return undefined;
 
-  const entries: ZipEntry[] = [];
-  const missing: string[] = [];
-  const usedNames = new Set<string>();
-  let total = 0;
+  const archive = newArchiveState();
+  await addAttachmentEntries(files, root, attachments, "", archive);
 
+  if (archive.entries.length === 0) return undefined;
+
+  return {
+    fileName: `${sanitizeFileName(document.title)}.zip`,
+    data: buildZip(archive.entries),
+    missing: archive.missing,
+  };
+}
+
+/**
+ * The attachments of several documents, as one zip: the Document Library list's bulk
+ * "Export all document files".
+ *
+ * Each document gets its own folder, named after its title, so the reader can tell
+ * which `contract.pdf` came from which document. Two documents sharing a title get a
+ * suffixed folder rather than a merged one.
+ *
+ * As with the single-document archive: a file missing from the share is skipped and
+ * named in `missing`; a document with no attachments (or that no longer exists) is
+ * skipped silently. Undefined when nothing at all could be read — an empty zip opens
+ * onto nothing and reads as a broken feature. Throws past `MAX_ARCHIVE_BYTES`.
+ *
+ * Files are read one at a time, never in parallel: these come off an SMB share, and a
+ * running byte total is only a real brake if the reads are sequential.
+ */
+export async function buildDocumentsArchive(
+  repo: DocumentsRepository,
+  files: DocumentFiles,
+  input: { ids: number[] },
+  now: Date = new Date(),
+): Promise<{ fileName: string; data: Uint8Array; missing: string[] } | undefined> {
+  const { ids } = exportDocumentsSchema.parse(input);
+  const root = requireRoot(files);
+
+  const archive = newArchiveState();
+  const usedFolders = new Set<string>();
+
+  for (const documentId of new Set(ids)) {
+    const document = repo.getDocumentById(documentId);
+    if (!document) continue;
+    const attachments = repo.listAttachments(documentId);
+    if (attachments.length === 0) continue;
+
+    const base = sanitizeNameSegment(document.title) || `document-${documentId}`;
+    let folder = base;
+    for (let n = 2; usedFolders.has(folder.toLowerCase()); n += 1) folder = `${base}-${n}`;
+    usedFolders.add(folder.toLowerCase());
+
+    await addAttachmentEntries(files, root, attachments, `${folder}/`, archive);
+  }
+
+  if (archive.entries.length === 0) return undefined;
+
+  return {
+    fileName: `documents-${now.toISOString().slice(0, 10)}.zip`,
+    data: buildZip(archive.entries),
+    missing: archive.missing,
+  };
+}
+
+/** What an archive accumulates as attachments are read into it. */
+interface ArchiveState {
+  entries: ZipEntry[];
+  missing: string[];
+  usedNames: Set<string>;
+  total: number;
+}
+
+function newArchiveState(): ArchiveState {
+  return { entries: [], missing: [], usedNames: new Set(), total: 0 };
+}
+
+/** Reads each attachment into `archive` under `prefix`, enforcing the size cap. */
+async function addAttachmentEntries(
+  files: DocumentFiles,
+  root: string,
+  attachments: DocumentAttachment[],
+  prefix: string,
+  archive: ArchiveState,
+): Promise<void> {
   for (const attachment of attachments) {
     const data = await files.store.read(root, attachment.relativePath);
     if (!data) {
-      missing.push(attachment.originalName);
+      archive.missing.push(attachment.originalName);
       continue;
     }
-    total += data.byteLength;
-    if (total > MAX_ARCHIVE_BYTES) {
+    archive.total += data.byteLength;
+    if (archive.total > MAX_ARCHIVE_BYTES) {
       throw new Error(
-        `These files come to more than ${formatBytes(MAX_ARCHIVE_BYTES)}, which is too large for one download. Download them individually.`,
+        `These files come to more than ${formatBytes(MAX_ARCHIVE_BYTES)}, which is too large for one download. Select fewer documents, or download them individually.`,
       );
     }
 
@@ -394,22 +474,15 @@ export async function buildDocumentArchive(
     // It also refuses DUPLICATES outright, and two files on one document legitimately
     // share a name (the stored path disambiguates them with a suffix, the original
     // name does not). So the suffix is reapplied here, per archive.
-    let name = sanitizeFileName(attachment.originalName);
-    for (let n = 2; usedNames.has(name.toLowerCase()); n += 1) {
-      name = withCollisionSuffix(sanitizeFileName(attachment.originalName), n);
+    const base = `${prefix}${sanitizeFileName(attachment.originalName)}`;
+    let name = base;
+    for (let n = 2; archive.usedNames.has(name.toLowerCase()); n += 1) {
+      name = withCollisionSuffix(base, n);
     }
-    usedNames.add(name.toLowerCase());
+    archive.usedNames.add(name.toLowerCase());
 
-    entries.push({ name, data });
+    archive.entries.push({ name, data });
   }
-
-  if (entries.length === 0) return undefined;
-
-  return {
-    fileName: `${sanitizeFileName(document.title)}.zip`,
-    data: buildZip(entries),
-    missing,
-  };
 }
 
 // ---------------------------------------------------------------------------

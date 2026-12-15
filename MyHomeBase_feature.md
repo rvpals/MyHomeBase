@@ -133,7 +133,10 @@ that opens into a detail panel, **Biggest Changes** and **Volatility**.
 
 ### Analysis
 
-- **Ticker viewer** — everything about one symbol in one full-screen dialog: today's
+- **Ticker viewer** — everything about one symbol in one full-screen dialog. A fixed
+  header leads with the symbol, company name and live price, the day's ▲/▼ move and
+  whether the market is open. A key-figures strip below it shows your position (or
+  previous close, volume and since-watched), plus the day and 52-week ranges. Then: today's
   session, candlesticks, per-ticker news, **Events** (what actually moved the price),
   and **My past performance** (your trades against the market around them).
 - **Yahoo Finance Detail** — six sections in one request.
@@ -551,6 +554,9 @@ on a folder on the NAS.
 - **Home screen** — every document with its attachment count and size, a filter box (text,
   category, tag), the links into filing and editing a document, and **bulk edit**: tick
   several documents and add or remove categories and tags, or recycle them, in one step.
+  **Export all document files** downloads every attachment of the ticked documents as one
+  zip (`documents-<date>.zip`), one folder per document; files missing from the share are
+  skipped and named afterwards. Also from the terminal: `list-documents --ids 3,7 --zip out.zip`.
   A row's actions — **Show files**, **Download all**, **Edit**, **Delete** — are icon buttons
   in a bar that appears over the hovered row, docked at the right of its title (always visible
   on touch, and on its own line under the title on a phone). Each has a hint naming the

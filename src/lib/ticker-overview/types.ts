@@ -218,7 +218,26 @@ export interface TickerQuote {
   dividendRateCents: number;
   /** ISO instant the quote was fetched — a quote is only true for a moment. */
   fetchedAt: string;
+  // Header figures, passed through from the provider's quote. Each is
+  // `undefined` when the provider didn't say; the viewer leaves that slot out
+  // rather than inventing a value.
+  longName?: string;
+  exchangeName?: string;
+  instrumentType?: string;
+  fiftyTwoWeekHighCents?: number;
+  fiftyTwoWeekLowCents?: number;
+  volume?: number;
+  /** ISO instant of the last regular-market price — what "as of" means. */
+  marketTime?: string;
+  /** Whether the regular session was trading when the quote was fetched. */
+  session: TickerMarketSession;
 }
+
+/**
+ * Where the regular session stood when a quote was fetched. `"unknown"` when the
+ * provider gave no session times, so the header says nothing rather than guess.
+ */
+export type TickerMarketSession = "open" | "closed" | "unknown";
 
 /** The windows the price chart offers. Values are the provider's range vocabulary. */
 export const TICKER_HISTORY_RANGES = ["1mo", "3mo", "6mo", "1y", "5y"] as const;

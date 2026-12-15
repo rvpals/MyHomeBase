@@ -119,6 +119,7 @@ function quote(overrides: Partial<TickerQuote> = {}): TickerQuote {
     dayLowCents: 19_750,
     dividendRateCents: 100,
     fetchedAt: "2026-09-14T18:00:00.000Z",
+    session: "open",
     ...overrides,
   };
 }

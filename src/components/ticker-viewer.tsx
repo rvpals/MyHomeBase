@@ -26,6 +26,7 @@ import { ChartCandle } from "@/components/chart-candle";
 import { ChartLine } from "@/components/chart-line";
 import { CollapsibleCard } from "@/components/collapsible-card";
 import { SlotIcon } from "@/components/slot-icon";
+import { RangeBar } from "@/components/range-bar";
 import { TickerLogo } from "@/components/ticker-logo";
 import { TreeIcon } from "@/components/tree-icons";
 import { getIconSlot } from "@/lib/icons";
@@ -2289,6 +2290,309 @@ function TabStrip<K extends string>({
   );
 }
 
+// ---------------------------------------------------------------------------
+// The header — who this is and what it's worth, ahead of everything else.
+// ---------------------------------------------------------------------------
+
+/** "EQUITY" → "Equity", "MUTUALFUND" → "Mutualfund"; the provider shouts. */
+function titleCase(value: string): string {
+  return value.charAt(0).toUpperCase() + value.slice(1).toLowerCase();
+}
+
+/** "3:42 PM" — the time alone, for a quote from today's open session. */
+function formatClockTime(value: string): string {
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return value;
+  return parsed.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+}
+
+const HEADER_CHIP = "rounded-full border px-2 py-0.5 text-xs font-semibold uppercase tracking-wider";
+
+/**
+ * Says how live the header price is, under the price. A price with no
+ * provenance is the thing this redesign set out to stop showing.
+ */
+function Freshness({ quote, ownData }: { quote: TickerPanelState<TickerQuote>; ownData: TickerPanelState<TickerOwnData> }) {
+  const data = quote.data;
+  if (data) {
+    const asOf = data.marketTime ?? data.fetchedAt;
+    if (data.session === "open") {
+      return (
+        <span className="inline-flex items-center gap-1.5">
+          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-emerald-400" />
+          Market open · as of {formatClockTime(asOf)}
+        </span>
+      );
+    }
+    if (data.session === "closed") return <span>Market closed · as of {formatDateTime(asOf)}</span>;
+    return <span>As of {formatDateTime(asOf)}</span>;
+  }
+  if (quote.isLoading || (!quote.error && !ownData.data)) return <span>Fetching the live quote…</span>;
+  // The quote failed; the price on screen (if any) is our own recorded one.
+  if (ownData.data?.lastUpdatedAt) {
+    return <span>Recorded price · updated {formatDateTime(ownData.data.lastUpdatedAt)}</span>;
+  }
+  return <span>No live quote</span>;
+}
+
+function TickerHeader({
+  ticker,
+  quote,
+  ownData,
+  favorite,
+  onConsultAi,
+  monitor,
+}: Pick<TickerViewerProps, "ticker" | "quote" | "ownData" | "favorite" | "onConsultAi" | "monitor">) {
+  // The price prefers the live quote and falls back to our own recorded price,
+  // so the header still says what a share is worth if the provider is down.
+  const priceCents = quote.data?.priceCents ?? ownData.data?.holdings[0]?.currentPriceCents;
+  const changeCents = quote.data?.changeCents;
+  const changePct = quote.data?.changePct ?? ownData.data?.totals.dayChangePct;
+  const name = quote.data?.longName || quote.data?.shortName || ownData.data?.name || "";
+  const typeLabel = ownData.data?.type ?? (quote.data?.instrumentType ? titleCase(quote.data.instrumentType) : undefined);
+  const own = ownData.data;
+
+  return (
+    <div>
+      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+        <div className="flex min-w-0 items-center gap-4 max-lg:gap-3">
+          <TickerLogo ticker={ticker} size={52} />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="font-mono text-3xl font-bold leading-none tracking-wide text-ink max-lg:text-2xl">
+                {ticker}
+              </span>
+              {quote.data?.exchangeName && (
+                <span className={`${HEADER_CHIP} border-line text-muted`}>{quote.data.exchangeName}</span>
+              )}
+              {typeLabel && <span className={`${HEADER_CHIP} border-line text-muted`}>{typeLabel}</span>}
+              {own?.isHeld && (
+                <span className={`${HEADER_CHIP} border-brass-dark bg-brass-soft text-brass-dark`}>Held</span>
+              )}
+              {own?.isHeld === false && own.isWatched && (
+                <span className={`${HEADER_CHIP} border-transparent bg-brass-soft text-brass-dark`}>Watch only</span>
+              )}
+            </div>
+            {name && (
+              <div className="mt-1.5 truncate font-display text-lg text-ink max-lg:text-base" title={name}>
+                {name}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="text-right max-lg:w-full max-lg:text-left">
+          <div className="font-mono text-4xl font-bold leading-none text-ink max-lg:text-3xl">
+            {priceCents != null ? formatCents(priceCents) : "—"}
+          </div>
+          <div className="mt-2 flex flex-wrap items-center justify-end gap-x-3 gap-y-1 max-lg:justify-start">
+            {changePct != null && (
+              <span
+                className={`inline-flex items-center gap-2 rounded-md px-2 py-0.5 font-mono text-sm font-semibold ${
+                  changePct > 0 ? "bg-emerald-400/15" : changePct < 0 ? "bg-red-400/15" : "bg-line"
+                } ${gainToneClass(changePct)}`}
+              >
+                {changeCents != null && (
+                  <span>
+                    <span aria-hidden="true">{changeCents > 0 ? "▲ " : changeCents < 0 ? "▼ " : ""}</span>
+                    {signedCents(changeCents)}
+                  </span>
+                )}
+                <span>{formatPct(changePct)}</span>
+              </span>
+            )}
+            <span className="text-xs text-muted">
+              <Freshness quote={quote} ownData={ownData} />
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Actions get their own row so they stop competing with the name. On a
+          phone the labels go to screen readers only and the icons carry it. */}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {favorite && (
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={favorite.onToggle}
+            disabled={favorite.isSaving}
+            ariaPressed={favorite.isFavorite}
+            title={favorite.isFavorite ? "Remove from favorites" : "Mark as favorite"}
+          >
+            {/* Outline vs solid carries the state; both glyphs are the same
+                silhouette so the press reads as a fill, not a swap. */}
+            <TreeIcon name={favorite.isFavorite ? "star-filled" : "star"} className="h-4 w-4 text-brass" />
+            <span className="max-lg:sr-only">{favorite.isFavorite ? "Favorite" : "Add to favorites"}</span>
+          </Button>
+        )}
+        {monitor && (
+          <Button size="sm" variant="secondary" onClick={monitor.onOpen} title="Set up monitoring for this ticker">
+            Monitor
+          </Button>
+        )}
+        {monitor && monitor.warningCount > 0 && (
+          // A separate control from Monitor on purpose: one sets the conditions,
+          // the other reports that one of them is true now. Collapsing them would
+          // mean a reader who wants to read the warning lands in a settings form.
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={monitor.onShowWarning}
+            title={
+              monitor.warningCount === 1
+                ? "A monitor for this ticker has triggered"
+                : `${monitor.warningCount} monitors for this ticker have triggered`
+            }
+            className="!border-brass-dark !text-brass-dark"
+          >
+            <TreeIcon name="warning" className="h-4 w-4" />
+            <span className="max-lg:sr-only">
+              {monitor.warningCount === 1 ? "1 alert triggered" : `${monitor.warningCount} alerts triggered`}
+            </span>
+          </Button>
+        )}
+        {onConsultAi && (
+          <Button size="sm" variant="secondary" onClick={onConsultAi} title="Consulting AI about this ticker">
+            {/* Two filled sparkles rather than a star: it sits beside the
+                favourite toggle, so it must not read as another star. */}
+            <TreeIcon name="ai-spark" className="h-4 w-4 text-brass" />
+            <span className="max-lg:sr-only">Ask AI</span>
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** One cell of the key-figures strip. */
+function KeyFigure({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="min-w-0 border-line p-3 lg:border-r lg:last:border-r-0 max-lg:border-b">
+      <div className="text-xs font-medium uppercase tracking-wide text-muted">{label}</div>
+      {children}
+    </div>
+  );
+}
+
+function KeyValue({ value, hint, move }: { value: string; hint?: string; move?: number }) {
+  return (
+    <>
+      <div className={`mt-0.5 truncate font-mono text-base font-semibold ${move != null ? gainToneClass(move) : "text-ink"}`}>
+        {value}
+      </div>
+      {hint && <div className="truncate text-xs text-muted">{hint}</div>}
+    </>
+  );
+}
+
+/**
+ * The numbers a reader opens this dialog for, above the tabs so no tab has to
+ * be chosen first. A held ticker leads with the position; anything else leads
+ * with the market's figures. Each cell is left out when its data isn't in.
+ */
+function KeyFigures({ quote, ownData }: { quote: TickerPanelState<TickerQuote>; ownData: TickerPanelState<TickerOwnData> }) {
+  const q = quote.data;
+  const own = ownData.data;
+  const cells: ReactNode[] = [];
+
+  if (own?.isHeld) {
+    const t = own.totals;
+    cells.push(
+      <KeyFigure key="position" label="Your position">
+        <KeyValue
+          value={`${formatShares(t.quantity)} sh · ${formatCents(t.valueCents)}`}
+          hint={`${t.accountCount} account(s)${
+            own.portfolioWeight.portfolioValueCents > 0
+              ? ` · ${formatPlainPct(own.portfolioWeight.weightPct)} of portfolio`
+              : ""
+          }`}
+        />
+      </KeyFigure>,
+      <KeyFigure key="today" label="Today">
+        <KeyValue value={signedCents(t.dayGainLossCents)} move={t.dayGainLossCents} hint="on your shares" />
+      </KeyFigure>,
+      <KeyFigure key="unrealized" label="Unrealized">
+        <KeyValue
+          value={signedCents(t.unrealizedGainLossCents)}
+          move={t.unrealizedGainLossCents}
+          hint={
+            t.costCents > 0
+              ? `${formatPct(t.totalReturnPct)} · cost ${formatCents(t.averageUnitCostCents)}/sh`
+              : "Cost not recorded"
+          }
+        />
+      </KeyFigure>,
+    );
+  } else {
+    if (q) {
+      cells.push(
+        <KeyFigure key="prev" label="Previous close">
+          <KeyValue value={formatCents(q.previousCloseCents)} />
+        </KeyFigure>,
+      );
+      if (q.volume != null) {
+        cells.push(
+          <KeyFigure key="volume" label="Volume">
+            <KeyValue value={formatCount(q.volume)} hint="regular session" />
+          </KeyFigure>,
+        );
+      }
+    }
+    const watch = own?.watchEntries[0];
+    if (watch) {
+      cells.push(
+        <KeyFigure key="watch" label="Since watched">
+          <KeyValue
+            value={formatPct(watch.changeSinceAddedPct)}
+            move={watch.changeSinceAddedPct}
+            hint={`Added ${formatDate(watch.addedDate)} at ${formatCents(watch.priceWhenAddedCents)}`}
+          />
+        </KeyFigure>,
+      );
+    }
+  }
+
+  if (q && q.dayHighCents > 0 && q.dayLowCents > 0) {
+    cells.push(
+      <KeyFigure key="day" label="Day range">
+        <RangeBar
+          low={q.dayLowCents}
+          high={q.dayHighCents}
+          value={q.priceCents}
+          lowLabel={formatCents(q.dayLowCents)}
+          highLabel={formatCents(q.dayHighCents)}
+          label={`Day range ${formatCents(q.dayLowCents)} to ${formatCents(q.dayHighCents)}, now ${formatCents(q.priceCents)}`}
+        />
+      </KeyFigure>,
+    );
+  }
+  if (q?.fiftyTwoWeekLowCents != null && q.fiftyTwoWeekHighCents != null) {
+    cells.push(
+      <KeyFigure key="year" label="52-week range">
+        <RangeBar
+          low={q.fiftyTwoWeekLowCents}
+          high={q.fiftyTwoWeekHighCents}
+          value={q.priceCents}
+          lowLabel={formatCents(q.fiftyTwoWeekLowCents)}
+          highLabel={formatCents(q.fiftyTwoWeekHighCents)}
+          label={`52-week range ${formatCents(q.fiftyTwoWeekLowCents)} to ${formatCents(q.fiftyTwoWeekHighCents)}, now ${formatCents(q.priceCents)}`}
+        />
+      </KeyFigure>,
+    );
+  }
+
+  if (cells.length === 0) return null;
+
+  return (
+    // Desktop: one row, as many equal columns as there are cells. Phone: two
+    // columns, and an odd last cell spans both so the grid has no hole.
+    <div className="grid overflow-hidden rounded-xl border border-line lg:auto-cols-fr lg:grid-flow-col max-lg:grid-cols-2 max-lg:[&>*:nth-child(odd)]:border-r max-lg:[&>*:last-child:nth-child(odd)]:col-span-2 max-lg:[&>*:last-child:nth-child(odd)]:border-r-0">
+      {cells}
+    </div>
+  );
+}
+
 export function TickerViewer({
   ticker,
   activeGroup,
@@ -2313,110 +2617,35 @@ export function TickerViewer({
   monitor,
   className = "",
 }: TickerViewerProps) {
-  // The header price prefers the live quote and falls back to our own recorded
-  // price, so the dialog still says what a share is worth before the Market tab
-  // has ever been opened.
-  const headerPriceCents = quote.data?.priceCents ?? ownData.data?.holdings[0]?.currentPriceCents;
-  const headerChangePct = quote.data?.changePct ?? ownData.data?.totals.dayChangePct;
-  const name = quote.data?.shortName || ownData.data?.name || "";
-
   return (
     <Modal
       title={ticker}
       size="window"
       onClose={onClose}
       className={className}
-      description={
-        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <TickerLogo ticker={ticker} size={28} />
-          {name && <span className="text-ink">{name}</span>}
-          {headerPriceCents != null && (
-            <span className="font-mono text-ink">{formatCents(headerPriceCents)}</span>
-          )}
-          {headerChangePct != null && (
-            <span className={gainToneClass(headerChangePct)}>{formatPct(headerChangePct)}</span>
-          )}
-          {ownData.data?.isHeld === false && ownData.data.isWatched && (
-            <span className="rounded bg-brass-soft px-1.5 py-0.5 text-xs font-medium text-brass-dark">
-              Watch only
-            </span>
-          )}
-          {favorite && (
-            <button
-              type="button"
-              onClick={favorite.onToggle}
-              disabled={favorite.isSaving}
-              aria-pressed={favorite.isFavorite}
-              title={favorite.isFavorite ? "Remove from favorites" : "Mark as favorite"}
-              aria-label={favorite.isFavorite ? "Remove from favorites" : "Mark as favorite"}
-              className="rounded-md p-0.5 text-brass hover:text-brass-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass disabled:opacity-50"
-            >
-              {/* Outline vs solid carries the state; both glyphs are the same
-                  silhouette so the press reads as a fill, not a swap. */}
-              <TreeIcon
-                name={favorite.isFavorite ? "star-filled" : "star"}
-                className="h-5 w-5"
-              />
-            </button>
-          )}
-          {onConsultAi && (
-            <button
-              type="button"
-              onClick={onConsultAi}
-              title="Consulting AI about this ticker"
-              aria-label="Consulting AI about this ticker"
-              className="rounded-md p-0.5 text-brass hover:text-brass-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass"
-            >
-              {/* Two filled sparkles rather than a star: it sits immediately
-                  beside the favourite toggle, so the one thing it must not do is
-                  read as another star. */}
-              <TreeIcon name="ai-spark" className="h-5 w-5" />
-            </button>
-          )}
-          {monitor && (
-            <button
-              type="button"
-              onClick={monitor.onOpen}
-              title="Set up monitoring for this ticker"
-              aria-label="Set up monitoring for this ticker"
-              className="rounded-md px-2 py-0.5 text-sm font-medium text-brass transition-colors hover:bg-line/60 hover:text-brass-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass"
-            >
-              Monitor
-            </button>
-          )}
-          {monitor && monitor.warningCount > 0 && (
-            // A separate control from the Monitor button on purpose: one sets
-            // the conditions, the other reports that one of them is true now.
-            // Collapsing them would mean a reader who wants to read the warning
-            // lands in a settings form instead.
-            <button
-              type="button"
-              onClick={monitor.onShowWarning}
-              title={
-                monitor.warningCount === 1
-                  ? "A monitor for this ticker has triggered"
-                  : `${monitor.warningCount} monitors for this ticker have triggered`
-              }
-              aria-label={
-                monitor.warningCount === 1
-                  ? "A monitor for this ticker has triggered"
-                  : `${monitor.warningCount} monitors for this ticker have triggered`
-              }
-              className="rounded-md p-0.5 text-brass-dark hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass"
-            >
-              <TreeIcon name="warning" className="h-5 w-5" />
-            </button>
-          )}
-        </span>
+      // The header sits in the Modal's non-scrolling title bar, so the symbol,
+      // name and price stay on screen however far the cards below scroll.
+      header={
+        <TickerHeader
+          ticker={ticker}
+          quote={quote}
+          ownData={ownData}
+          favorite={favorite}
+          onConsultAi={onConsultAi}
+          monitor={monitor}
+        />
       }
     >
-      <TabStrip
-        label="Data source"
-        items={GROUPS}
-        activeKey={activeGroup}
-        onSelect={onSelectGroup}
-      />
+      <KeyFigures quote={quote} ownData={ownData} />
 
+      <div className="mt-4">
+        <TabStrip
+          label="Data source"
+          items={GROUPS}
+          activeKey={activeGroup}
+          onSelect={onSelectGroup}
+        />
+      </div>
       {/* One card per section, all open. The inactive tab's cards are unmounted
           rather than hidden, so switching tabs doesn't leave two charts
           measuring themselves against a container they can't see. */}

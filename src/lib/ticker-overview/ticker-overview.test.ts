@@ -32,6 +32,7 @@ import {
   getTickerRisk,
   getTickerTradeTimeline,
   historyRangeCovering,
+  quoteSession,
   rankStories,
   summarizeHoldings,
   summarizePortfolioWeight,
@@ -709,6 +710,64 @@ describe("getTickerQuote", () => {
       { ticker: "AAPL" },
     );
     expect(quote.changePct).toBe(0);
+  });
+
+  it("passes the header fields through and dates the last price", async () => {
+    const start = Date.UTC(2026, 11, 14, 14, 30) / 1000;
+    const end = Date.UTC(2026, 11, 14, 21, 0) / 1000;
+    const quote = await getTickerQuote(
+      fakeMarketClient(
+        {},
+        {
+          longName: "Apple Inc.",
+          exchangeName: "NasdaqGS",
+          fiftyTwoWeekHighCents: 26_000,
+          fiftyTwoWeekLowCents: 16_000,
+          volume: 1_234,
+          marketTime: start + 60,
+          sessionStart: start,
+          sessionEnd: end,
+        },
+      ),
+      { ticker: "AAPL" },
+      new Date((start + 3_600) * 1000),
+    );
+
+    expect(quote).toMatchObject({
+      longName: "Apple Inc.",
+      exchangeName: "NasdaqGS",
+      fiftyTwoWeekHighCents: 26_000,
+      fiftyTwoWeekLowCents: 16_000,
+      volume: 1_234,
+      marketTime: "2026-12-14T14:31:00.000Z",
+      session: "open",
+    });
+  });
+
+  it("says nothing about the session when the provider gave no times", async () => {
+    const quote = await getTickerQuote(fakeMarketClient({}), { ticker: "AAPL" });
+    expect(quote.session).toBe("unknown");
+    expect(quote.marketTime).toBeUndefined();
+  });
+});
+
+describe("quoteSession", () => {
+  const bounds = { sessionStart: 1_000, sessionEnd: 2_000 };
+
+  it("is open from the bell up to, but not including, the close", () => {
+    expect(quoteSession(bounds, 1_000)).toBe("open");
+    expect(quoteSession(bounds, 1_999)).toBe("open");
+  });
+
+  it("is closed before the open and from the close on", () => {
+    expect(quoteSession(bounds, 999)).toBe("closed");
+    expect(quoteSession(bounds, 2_000)).toBe("closed");
+  });
+
+  it("is unknown when a bound is missing or the bounds are inverted", () => {
+    expect(quoteSession({ sessionStart: 1_000 }, 1_500)).toBe("unknown");
+    expect(quoteSession({}, 1_500)).toBe("unknown");
+    expect(quoteSession({ sessionStart: 2_000, sessionEnd: 1_000 }, 1_500)).toBe("unknown");
   });
 });
 

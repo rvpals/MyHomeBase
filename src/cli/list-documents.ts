@@ -1,5 +1,6 @@
 import {
   buildDocumentArchive,
+  buildDocumentsArchive,
   formatBytes,
   getDocument,
   getDocumentLimits,
@@ -18,6 +19,7 @@ import { parseFlags } from "./parse-flags";
  *   list-documents --category Insurance --tag car
  *   list-documents --id 17
  *   list-documents --id 17 --zip ./lease.zip
+ *   list-documents --ids 3,7,12 --zip ./documents.zip
  *
  * `--id` prints one document in full, with every attachment and where it sits on the
  * share. `--zip` writes that document's files to a single archive, which is the one
@@ -35,6 +37,37 @@ export async function listDocumentsCommand(args: string[]): Promise<void> {
   // presentation layer that builds its own repository is the anti-pattern
   // ARCHITECTURE.md names.
   const files = { store: deps.documentFileStore, root: settings.documentRoot };
+
+  // Several documents' files as one zip — the list screen's "Export all document files".
+  if (flags.ids) {
+    if (!flags.zip) {
+      console.error("--ids needs --zip <path> to say where the archive goes.");
+      process.exitCode = 1;
+      return;
+    }
+    const ids = flags.ids.split(",").map((part) => Number(part.trim()));
+    let archive;
+    try {
+      // The schema inside rejects a non-integer or empty list.
+      archive = await buildDocumentsArchive(deps.documentsRepo, files, { ids });
+    } catch (error) {
+      console.error(error instanceof Error ? error.message : String(error));
+      process.exitCode = 1;
+      return;
+    }
+    if (!archive) {
+      console.error("None of those documents has a file that could be read.");
+      process.exitCode = 1;
+      return;
+    }
+    const { writeFile } = await import("node:fs/promises");
+    await writeFile(flags.zip, archive.data);
+    console.log(`Wrote ${flags.zip} (${formatBytes(archive.data.byteLength)}).`);
+    if (archive.missing.length > 0) {
+      console.log(`Missing from the share, not included: ${archive.missing.join(", ")}`);
+    }
+    return;
+  }
 
   // One document, in full.
   if (flags.id) {

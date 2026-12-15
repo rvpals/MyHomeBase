@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ticker Viewer — redesign mockup</title>
+<style>
+  /* Default theme tokens, copied from globals.css. In the real build these
+     come from the theme; nothing below uses a literal colour outside :root
+     except the gain/loss tones, which match gainToneClass (emerald-400 / red-400). */
+  :root {
+    --paper: #12161a;
+    --paper-raised: #1a1f26;
+    --ink: #eef2f3;
+    --line: #2b323b;
+    --muted: #8b96a1;
+    --brass: #33e2b8;
+    --brass-dark: #1c8a71;
+    --brass-soft: #15332d;
+    --gain: #34d399;
+    --gain-soft: rgba(52, 211, 153, .12);
+    --loss: #f87171;
+    --loss-soft: rgba(248, 113, 113, .12);
+    --font-display: Georgia, "Times New Roman", serif;
+    --font-body: system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: #0b0e11; color: var(--ink);
+    font-family: var(--font-body); font-size: 14px; line-height: 1.45;
+  }
+  .num { font-variant-numeric: tabular-nums; font-family: var(--font-mono); }
+  .gain { color: var(--gain); } .loss { color: var(--loss); } .muted { color: var(--muted); }
+
+  /* ---------- mockup chrome (not part of the design) ---------- */
+  .stage-bar {
+    display: flex; flex-wrap: wrap; gap: 16px; align-items: center;
+    padding: 12px 20px; border-bottom: 1px solid var(--line); background: #0f1316;
+  }
+  .stage-bar h1 { font: 600 15px var(--font-body); margin: 0 12px 0 0; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button {
+    background: none; border: 0; color: var(--muted); padding: 6px 12px; cursor: pointer; font: inherit;
+  }
+  .seg button[aria-pressed="true"] { background: var(--brass-soft); color: var(--brass); }
+  .stage { display: flex; justify-content: center; padding: 28px 16px 60px; }
+  .notes {
+    max-width: 1100px; margin: 0 auto; padding: 0 20px 60px; color: var(--muted);
+  }
+  .notes h2 { color: var(--ink); font: 600 18px var(--font-display); }
+  .notes li { margin: 6px 0; }
+  .notes b { color: var(--ink); }
+
+  /* ---------- the dialog ---------- */
+  .dialog {
+    width: min(1100px, 100%); height: 820px; display: flex; flex-direction: column;
+    background: var(--paper); border: 1px solid var(--line); border-radius: 14px;
+    box-shadow: 0 30px 80px rgba(0,0,0,.55); overflow: hidden; transition: width .25s;
+  }
+  .phone .dialog { width: 390px; height: 780px; border-radius: 26px; }
+  .scroll { flex: 1; overflow-y: auto; position: relative; }
+
+  /* Hero: identity on the left, price on the right. Nothing else competes. */
+  .hero {
+    display: grid; grid-template-columns: 1fr auto; gap: 8px 32px; align-items: end;
+    padding: 22px 28px 18px;
+    background:
+      radial-gradient(120% 140% at 100% 0%, var(--tone-soft) 0%, transparent 55%),
+      var(--paper-raised);
+    border-bottom: 1px solid var(--line);
+  }
+  .identity { display: flex; gap: 16px; align-items: center; min-width: 0; }
+  .logo {
+    width: 56px; height: 56px; border-radius: 14px; flex: none;
+    display: grid; place-items: center; font: 700 22px var(--font-display);
+    background: linear-gradient(135deg, #2a3340, #1d232b); border: 1px solid var(--line);
+  }
+  .sym-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .symbol { font: 700 34px/1 var(--font-mono); letter-spacing: .02em; }
+  .chip {
+    font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em;
+    padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted);
+  }
+  .chip.held { color: var(--brass); border-color: var(--brass-dark); background: var(--brass-soft); }
+  .chip.watch { color: #e7c26a; border-color: #6d5a2c; background: rgba(231,194,106,.1); }
+  .company { font: 500 19px var(--font-display); margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sub { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+
+  .price-block { text-align: right; }
+  .price { font: 700 44px/1 var(--font-mono); letter-spacing: -.01em; }
+  .change {
+    display: inline-flex; gap: 8px; align-items: center; margin-top: 8px;
+    padding: 4px 10px; border-radius: 8px; font-weight: 600; font-size: 15px;
+    background: var(--tone-soft); color: var(--tone);
+  }
+  .asof { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--gain); margin-right: 5px; box-shadow: 0 0 0 3px var(--gain-soft); }
+
+  /* Action bar: the controls leave the title line and get their own row. */
+  .actions {
+    grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; margin-top: 10px;
+  }
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px; font: 500 13px var(--font-body);
+    padding: 6px 11px; border-radius: 8px; cursor: pointer;
+    color: var(--ink); background: transparent; border: 1px solid var(--line);
+  }
+  .btn:hover { border-color: var(--brass-dark); color: var(--brass); }
+  .btn[aria-pressed="true"] { color: var(--brass); border-color: var(--brass-dark); background: var(--brass-soft); }
+  .btn.warn { color: #e7c26a; border-color: #6d5a2c; background: rgba(231,194,106,.08); }
+  .btn svg { width: 15px; height: 15px; }
+  .spacer { flex: 1; }
+  .close { border: 0; color: var(--muted); font-size: 20px; padding: 2px 8px; }
+
+  /* Key-figures strip: the five numbers a reader opens this dialog for. */
+  .strip {
+    display: grid; grid-template-columns: repeat(5, 1fr); border-bottom: 1px solid var(--line);
+    background: var(--paper);
+  }
+  .kf { padding: 12px 18px; border-right: 1px solid var(--line); min-width: 0; }
+  .kf:last-child { border-right: 0; }
+  .kf .l { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
+  .kf .v { font: 600 17px var(--font-mono); margin-top: 3px; white-space: nowrap; }
+  .kf .h { font-size: 12px; color: var(--muted); }
+  .range { margin-top: 7px; height: 4px; border-radius: 2px; background: var(--line); position: relative; }
+  .range i { position: absolute; top: -3px; width: 2px; height: 10px; background: var(--ink); border-radius: 1px; }
+  .range-ends { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 3px; }
+
+  /* Sticky compact header: appears once the hero has scrolled away, so the
+     ticker and price are never off-screen. */
+  .mini {
+    position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 10px;
+    padding: 9px 20px; background: rgba(26,31,38,.92); backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line);
+    transform: translateY(-100%); opacity: 0; transition: .18s; margin-bottom: -45px; height: 45px;
+  }
+  .mini.show { transform: none; opacity: 1; }
+  .mini .logo { width: 26px; height: 26px; border-radius: 7px; font-size: 12px; }
+  .mini .s { font: 700 16px var(--font-mono); }
+  .mini .n { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mini .p { margin-left: auto; font: 700 16px var(--font-mono); }
+  .mini .c { font-weight: 600; color: var(--tone); }
+
+  /* Tabs */
+  .tabs {
+    position: sticky; top: 45px; z-index: 4; display: flex; gap: 4px;
+    padding: 0 20px; background: var(--paper); border-bottom: 1px solid var(--line);
+  }
+  .tab {
+    background: none; border: 0; color: var(--muted); font: 500 14px var(--font-body);
+    padding: 12px 12px 11px; cursor: pointer; border-bottom: 2px solid transparent;
+  }
+  .tab[aria-selected="true"] { color: var(--ink); border-color: var(--brass); }
+  .tab small { display: block; font-size: 11px; color: var(--muted); font-weight: 400; }
+
+  .body { padding: 18px 20px 40px; display: grid; gap: 14px; }
+  .card { background: var(--paper-raised); border: 1px solid var(--line); border-radius: 12px; }
+  .card > header {
+    display: flex; align-items: center; gap: 8px; padding: 11px 16px;
+    font: 600 15px var(--font-display); border-bottom: 1px solid var(--line);
+  }
+  .card > header .btn { margin-left: auto; font-size: 12px; padding: 4px 9px; }
+  .card .in { padding: 14px 16px; }
+  .two { display: grid; grid-template-columns: 2fr 1fr; gap: 14px; }
+
+  .ranges { display: flex; gap: 2px; margin-left: auto; }
+  .ranges button {
+    background: none; border: 0; color: var(--muted); font: 500 12px var(--font-body);
+    padding: 4px 8px; border-radius: 6px; cursor: pointer;
+  }
+  .ranges button[aria-pressed="true"] { background: var(--brass-soft); color: var(--brass); }
+  svg.chart { width: 100%; height: 230px; display: block; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; font-weight: 500; color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  td { padding: 8px; border-bottom: 1px solid var(--line); }
+  td.r, th.r { text-align: right; }
+  tr:last-child td { border-bottom: 0; }
+  dl.kv { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; margin: 0; }
+  dl.kv dt { color: var(--muted); } dl.kv dd { margin: 0; text-align: right; }
+  .news a { color: var(--ink); text-decoration: none; display: block; padding: 9px 0; border-bottom: 1px solid var(--line); }
+  .news a:last-child { border-bottom: 0; }
+  .news span { color: var(--muted); font-size: 12px; display: block; }
+  .hidden { display: none !important; }
+
+  /* ---------- phone (below 1024px in the real app: max-lg:) ---------- */
+  .phone .hero { grid-template-columns: 1fr; padding: 18px 18px 14px; gap: 14px; }
+  .phone .logo { width: 44px; height: 44px; font-size: 18px; border-radius: 12px; }
+  .phone .symbol { font-size: 26px; }
+  .phone .company { font-size: 16px; }
+  .phone .price-block { text-align: left; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+  .phone .price { font-size: 38px; }
+  .phone .change { margin-top: 0; }
+  .phone .asof { width: 100%; margin-top: 0; }
+  .phone .actions { margin-top: 0; overflow-x: auto; }
+  .phone .actions .lbl { display: none; }
+  .phone .strip { grid-template-columns: repeat(2, 1fr); }
+  .phone .kf { border-bottom: 1px solid var(--line); }
+  .phone .kf:nth-child(2n) { border-right: 0; }
+  .phone .kf:last-child { grid-column: 1 / -1; border-bottom: 0; }
+  .phone .two { grid-template-columns: 1fr; }
+  .phone .tabs { overflow-x: auto; padding: 0 10px; }
+  .phone .tab small { display: none; }
+  .phone .body { padding: 14px 12px 30px; }
+  .phone .hide-phone { display: none; }
+</style>
+</head>
+<body>
+
+<div class="stage-bar">
+  <h1>Ticker Viewer — redesign mockup</h1>
+  <span class="muted">Layout</span>
+  <div class="seg" id="seg-size">
+    <button aria-pressed="true" data-v="desk">Desktop</button>
+    <button aria-pressed="false" data-v="phone">Phone (&lt;1024px)</button>
+  </div>
+  <span class="muted">Day</span>
+  <div class="seg" id="seg-tone">
+    <button aria-pressed="true" data-v="up">Up day</button>
+    <button aria-pressed="false" data-v="down">Down day</button>
+  </div>
+  <span class="muted">Position</span>
+  <div class="seg" id="seg-held">
+    <button aria-pressed="true" data-v="held">Held</button>
+    <button aria-pressed="false" data-v="watch">Watch only</button>
+  </div>
+</div>
+
+<div class="stage" id="stage">
+  <div class="dialog" role="dialog" aria-label="MSFT ticker viewer">
+    <div class="scroll" id="scroll">
+
+      <!-- Sticky mini header -->
+      <div class="mini" id="mini">
+        <div class="logo">M</div>
+        <span class="s">MSFT</span>
+        <span class="n">Microsoft Corporation</span>
+        <span class="p num" data-price>$447.82</span>
+        <span class="c num" data-pct>+1.84%</span>
+      </div>
+
+      <!-- Hero -->
+      <section class="hero" id="hero">
+        <div class="identity">
+          <div class="logo">M</div>
+          <div style="min-width:0">
+            <div class="sym-row">
+              <span class="symbol">MSFT</span>
+              <span class="chip">NASDAQ</span>
+              <span class="chip">Stock</span>
+              <span class="chip held" id="chip-held">Held</span>
+            </div>
+            <div class="company">Microsoft Corporation</div>
+            <div class="sub">Technology · Software—Infrastructure</div>
+          </div>
+        </div>
+
+        <div class="price-block">
+          <div class="price num" data-price>$447.82</div>
+          <div class="change num"><span data-abs>▲ $8.09</span><span data-pct>+1.84%</span></div>
+          <div class="asof"><span class="dot" id="live-dot"></span>Market open · as of 3:42 PM ET</div>
+        </div>
+
+        <div class="actions">
+          <button class="btn" id="fav" aria-pressed="true" title="Remove from favorites">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.5 1.3 6.6L12 17.3l-5.9 3.2 1.3-6.6L2.5 9.4l6.6-.8z"/></svg>
+            <span class="lbl">Favorite</span>
+          </button>
+          <button class="btn" title="Set up monitoring for this ticker">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 1112 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21h4"/></svg>
+            <span class="lbl">Monitor</span>
+          </button>
+          <button class="btn warn" title="A monitor for this ticker has triggered">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg>
+            <span class="lbl">1 alert triggered</span>
+          </button>
+          <button class="btn" title="Consulting AI about this ticker">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 2l1.8 5.2L16 9l-5.2 1.8L9 16l-1.8-5.2L2 9l5.2-1.8zM18 13l.9 2.6 2.6.9-2.6.9L18 20l-.9-2.6-2.6-.9 2.6-.9z"/></svg>
+            <span class="lbl">Ask AI</span>
+          </button>
+          <span class="spacer"></span>
+          <button class="btn close" title="Close">✕</button>
+        </div>
+      </section>
+
+      <!-- Key figures -->
+      <section class="strip" id="strip">
+        <div class="kf held-only">
+          <div class="l">Your position</div>
+          <div class="v num">120 sh · $53,738</div>
+          <div class="h">3 accounts · 6.4% of portfolio</div>
+        </div>
+        <div class="kf held-only">
+          <div class="l">Today</div>
+          <div class="v num" data-tone>+$970.80</div>
+          <div class="h">on your shares</div>
+        </div>
+        <div class="kf held-only">
+          <div class="l">Unrealized</div>
+          <div class="v num gain">+$14,322</div>
+          <div class="h"><span class="gain">+36.3%</span> · cost $328.47/sh</div>
+        </div>
+        <div class="kf watch-only hidden">
+          <div class="l">Previous close</div>
+          <div class="v num">$439.73</div>
+          <div class="h">Open $440.10</div>
+        </div>
+        <div class="kf watch-only hidden">
+          <div class="l">Market cap</div>
+          <div class="v num">$3.33T</div>
+          <div class="h">P/E 36.8 · Div 0.74%</div>
+        </div>
+        <div class="kf watch-only hidden">
+          <div class="l">Watching since</div>
+          <div class="v num">Mar 4, 2026</div>
+          <div class="h">Target $420.00</div>
+        </div>
+        <div class="kf">
+          <div class="l">Day range</div>
+          <div class="range"><i style="left:82%"></i></div>
+          <div class="range-ends num"><span>$438.95</span><span>$449.20</span></div>
+        </div>
+        <div class="kf">
+          <div class="l">52-week range</div>
+          <div class="range"><i style="left:71%"></i></div>
+          <div class="range-ends num"><span>$344.79</span><span>$489.12</span></div>
+        </div>
+      </section>
+
+      <!-- Tabs -->
+      <nav class="tabs" role="tablist">
+        <button class="tab" role="tab" aria-selected="false" data-tab="own">Our data<small>Recorded in MyHomeBase</small></button>
+        <button class="tab" role="tab" aria-selected="true" data-tab="market">Market<small>From the provider</small></button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="yahoo">Yahoo Finance detail<small>Full reference record</small></button>
+      </nav>
+
+      <!-- Market tab -->
+      <div class="body" data-panel="market">
+        <div class="card">
+          <header>Price history
+            <div class="ranges" id="ranges">
+              <button aria-pressed="false">1D</button><button aria-pressed="false">5D</button>
+              <button aria-pressed="false">1M</button><button aria-pressed="false">6M</button>
+              <button aria-pressed="true">1Y</button><button aria-pressed="false">5Y</button>
+            </div>
+          </header>
+          <div class="in">
+            <svg class="chart" viewBox="0 0 800 230" preserveAspectRatio="none" id="chart">
+              <defs><linearGradient id="fill" x1="0" x2="0" y1="0" y2="1">
+                <stop offset="0" stop-color="var(--tone)" stop-opacity=".28"/><stop offset="1" stop-color="var(--tone)" stop-opacity="0"/>
+              </linearGradient></defs>
+              <g stroke="var(--line)" stroke-width="1">
+                <line x1="0" x2="800" y1="57" y2="57"/><line x1="0" x2="800" y1="115" y2="115"/><line x1="0" x2="800" y1="172" y2="172"/>
+              </g>
+              <path id="area" fill="url(#fill)"/>
+              <path id="line" fill="none" stroke="var(--tone)" stroke-width="2"/>
+              <!-- event markers: dividend + earnings -->
+              <g font-size="11" font-family="system-ui" fill="var(--muted)">
+                <circle cx="210" cy="216" r="4" fill="var(--brass)"/><text x="218" y="220">Div</text>
+                <circle cx="470" cy="216" r="4" fill="#e7c26a"/><text x="478" y="220">Earnings</text>
+              </g>
+            </svg>
+          </div>
+        </div>
+
+        <div class="two">
+          <div class="card">
+            <header>News</header>
+            <div class="in news">
+              <a href="#">Microsoft expands Azure capacity in three new regions<span>Reuters · 2h ago</span></a>
+              <a href="#">Analysts lift price targets ahead of Q2 earnings<span>MarketWatch · 5h ago</span></a>
+              <a href="#">Copilot seat growth beats estimates, survey shows<span>Bloomberg · yesterday</span></a>
+            </div>
+          </div>
+          <div class="card">
+            <header>Risks <button class="btn">Recalculate</button></header>
+            <div class="in">
+              <dl class="kv num">
+                <dt>Beta (1y)</dt><dd>0.91</dd>
+                <dt>Volatility (ann.)</dt><dd>22.4%</dd>
+                <dt>Max drawdown</dt><dd class="loss">−17.9%</dd>
+                <dt>Sharpe</dt><dd>1.32</dd>
+              </dl>
+              <div class="muted" style="font-size:12px;margin-top:10px">Calculated Dec 12, 2026</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <header>Events</header>
+          <div class="in">
+            <table class="num">
+              <thead><tr><th>Date</th><th>Event</th><th class="r">Amount</th></tr></thead>
+              <tbody>
+                <tr><td>Jan 28, 2027</td><td>Earnings (est.)</td><td class="r">EPS $3.41 est.</td></tr>
+                <tr><td>Nov 20, 2026</td><td>Ex-dividend</td><td class="r">$0.83</td></tr>
+                <tr><td>Oct 29, 2026</td><td>Earnings</td><td class="r gain">$3.30 vs $3.10</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Our data tab -->
+      <div class="body hidden" data-panel="own">
+        <div class="card">
+          <header>Holdings</header>
+          <div class="in">
+            <table class="num">
+              <thead><tr><th>Account</th><th class="r">Shares</th><th class="r hide-phone">Unit cost</th><th class="r">Value</th><th class="r">Unrealized</th></tr></thead>
+              <tbody>
+                <tr><td>Brokerage</td><td class="r">80</td><td class="r hide-phone">$301.12</td><td class="r">$35,826</td><td class="r gain">+$11,736</td></tr>
+                <tr><td>Roth IRA</td><td class="r">30</td><td class="r hide-phone">$384.50</td><td class="r">$13,435</td><td class="r gain">+$1,900</td></tr>
+                <tr><td>401(k)</td><td class="r">10</td><td class="r hide-phone">$402.00</td><td class="r">$4,478</td><td class="r gain">+$458</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <header>Transactions <button class="btn">Calculate Tax Lots</button></header>
+          <div class="in">
+            <table class="num">
+              <thead><tr><th>Date</th><th>Type</th><th class="r">Shares</th><th class="r">Price</th></tr></thead>
+              <tbody>
+                <tr><td>Aug 2, 2026</td><td>Buy</td><td class="r">10</td><td class="r">$402.00</td></tr>
+                <tr><td>Feb 14, 2025</td><td>Buy</td><td class="r">30</td><td class="r">$384.50</td></tr>
+                <tr><td>Jun 3, 2022</td><td>Buy</td><td class="r">80</td><td class="r">$301.12</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Yahoo tab -->
+      <div class="body hidden" data-panel="yahoo">
+        <div class="card"><header>Market data</header><div class="in muted">Unchanged from today — six collapsible reference sections.</div></div>
+        <div class="card"><header>Company profile</header></div>
+        <div class="card"><header>Analysis recommendations</header></div>
+        <div class="card"><header>Valuation &amp; trading</header></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<div class="notes">
+  <h2>What changed, and why</h2>
+  <ul>
+    <li><b>The identity and the price become the hero.</b> Today the ticker is the modal title, and the company name, price and change share one small description line with the star, AI and Monitor buttons, all at body size. In this version the symbol is 34px mono, the company name sits on its own line in the display face, and the price is 44px on the right, which is where your eye ends up.</li>
+    <li><b>The day's change is a tinted pill</b> that shows both $ and %, with an arrow. The hero background picks up a faint wash of the same green or red, so up or down reads at a glance before you read any digits. Use the <i>Up/Down day</i> toggle above to compare.</li>
+    <li><b>Freshness is stated:</b> "Market open · as of 3:42 PM", or the close time once the market has shut. That answers "is this live?" right under the number.</li>
+    <li><b>Actions move to their own row</b>, with labels, so they stop competing with the name. The triggered-monitor warning becomes a labelled amber button ("1 alert triggered") instead of a bare glyph.</li>
+    <li><b>A key-figures strip</b> answers "what does this mean for me?" without opening a tab: position, today's $, unrealized and the day/52-week range bars. A watch-only ticker swaps the first three for previous close, market cap and watching-since/target. Try the <i>Position</i> toggle.</li>
+    <li><b>The ticker never scrolls out of view.</b> Once the hero scrolls away, a slim sticky bar holds logo, symbol, name, price and %. The tab strip sticks under it. Scroll inside the dialog to see it.</li>
+    <li><b>Market opens first.</b> The chart is the first card, coloured by the day's tone, with dividend and earnings markers on the axis. News and Risks sit side by side on desktop. <i>Open question: should a held ticker open on Our data instead?</i></li>
+    <li><b>Phone (&lt;1024px):</b> the hero stacks: identity, then price and pill on one line, then icon-only actions. The strip becomes 2 columns and lower-value table columns drop out. All of this is <code>max-lg:</code> restyling in one component, with no separate compact file.</li>
+  </ul>
+  <p>Colours are the default theme's tokens (<code>paper</code>, <code>paper-raised</code>, <code>ink</code>, <code>line</code>, <code>brass</code>), and the gain/loss colours match <code>gainToneClass</code>. The fonts here are stand-ins: the real build uses the theme's display, body and mono faces. Every number on the page is placeholder data.</p>
+</div>
+
+<script>
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+
+  function seg(id, fn) {
+    $$(`#${id} button`).forEach(b => b.onclick = () => {
+      $$(`#${id} button`).forEach(x => x.setAttribute("aria-pressed", x === b));
+      fn(b.dataset.v);
+    });
+  }
+
+  seg("seg-size", v => $("#stage").classList.toggle("phone", v === "phone"));
+
+  function setTone(up) {
+    const r = document.documentElement.style;
+    r.setProperty("--tone", up ? "var(--gain)" : "var(--loss)");
+    r.setProperty("--tone-soft", up ? "var(--gain-soft)" : "var(--loss-soft)");
+    $$("[data-price]").forEach(e => e.textContent = up ? "$447.82" : "$431.06");
+    $$("[data-pct]").forEach(e => e.textContent = up ? "+1.84%" : "−1.97%");
+    $$("[data-abs]").forEach(e => e.textContent = up ? "▲ $8.09" : "▼ $8.67");
+    $$("[data-tone]").forEach(e => { e.textContent = up ? "+$970.80" : "−$1,040.40"; e.className = "v num " + (up ? "gain" : "loss"); });
+    drawChart(up);
+  }
+  seg("seg-tone", v => setTone(v === "up"));
+
+  seg("seg-held", v => {
+    const held = v === "held";
+    $$(".held-only").forEach(e => e.classList.toggle("hidden", !held));
+    $$(".watch-only").forEach(e => e.classList.toggle("hidden", held));
+    const chip = $("#chip-held");
+    chip.textContent = held ? "Held" : "Watch only";
+    chip.className = "chip " + (held ? "held" : "watch");
+  });
+
+  $$(".tab").forEach(t => t.onclick = () => {
+    $$(".tab").forEach(x => x.setAttribute("aria-selected", x === t));
+    $$("[data-panel]").forEach(p => p.classList.toggle("hidden", p.dataset.panel !== t.dataset.tab));
+  });
+
+  $$("#ranges button").forEach(b => b.onclick = () =>
+    $$("#ranges button").forEach(x => x.setAttribute("aria-pressed", x === b)));
+
+  $("#fav").onclick = e => {
+    const b = e.currentTarget, on = b.getAttribute("aria-pressed") !== "true";
+    b.setAttribute("aria-pressed", on);
+    b.querySelector("svg").setAttribute("fill", on ? "currentColor" : "none");
+    b.querySelector("svg").setAttribute("stroke", "currentColor");
+  };
+
+  // Show the sticky mini header once the hero has scrolled out.
+  const scroll = $("#scroll"), hero = $("#hero"), mini = $("#mini");
+  scroll.addEventListener("scroll", () =>
+    mini.classList.toggle("show", scroll.scrollTop > hero.offsetHeight - 20));
+
+  function drawChart(up) {
+    let seed = up ? 7 : 11, y = up ? 150 : 70, pts = [];
+    const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+    for (let i = 0; i <= 80; i++) {
+      y += (rnd() - 0.5) * 16 + (up ? -1.1 : 1.1);
+      y = Math.max(18, Math.min(195, y));
+      pts.push([i * 10, y]);
+    }
+    const d = pts.map((p, i) => (i ? "L" : "M") + p[0] + " " + p[1].toFixed(1)).join(" ");
+    $("#line").setAttribute("d", d);
+    $("#area").setAttribute("d", d + " L800 205 L0 205 Z");
+  }
+  setTone(true);
+</script>
+</body>
+</html>

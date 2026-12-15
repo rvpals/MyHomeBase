@@ -163,7 +163,9 @@ function TickerViewerHostInner({
   // timeline above: a provider call that loads with the "Our data" tab, so its
   // high/low/average are as of the moment the reader opened the viewer.
   const intraday = useLazyPanel(onOwnTab, ticker, () => fetchTickerIntradayAction(ticker));
-  const quote = useLazyPanel(onMarketTab, ticker, () => fetchTickerQuoteAction(ticker));
+  // Loaded on open, whatever the tab: the header's price, day move and ranges
+  // come from it, and the header is the one thing every tab shares.
+  const quote = useLazyPanel(true, ticker, () => fetchTickerQuoteAction(ticker));
   const priceSeries = useLazyPanel(onMarketTab, `${ticker}:${range}`, () =>
     fetchTickerPriceSeriesAction(ticker, range),
   );

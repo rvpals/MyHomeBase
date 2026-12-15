@@ -153,6 +153,7 @@ belongs in `src/components/` as usual.
 | [`UsageMeter`](#usagemeter) | A stat tile whose value is part of a known total | [src/components/usage-meter.tsx](src/components/usage-meter.tsx) | no |
 | [`Progress3D`](#progress3d) | **Any progress bar** — work underway, 0..max | [src/components/progress-3d.tsx](src/components/progress-3d.tsx) | no |
 | [`RankBar`](#rankbar) | **One row of a ranked list** — magnitude relative to the biggest | [src/components/rank-bar.tsx](src/components/rank-bar.tsx) | no |
+| [`RangeBar`](#rangebar) | **Where a value sits between a low and a high** — day range, 52-week range | [src/components/range-bar.tsx](src/components/range-bar.tsx) | no |
 | [`HeatGrid`](#heatgrid) | **A rows × columns heat map** — pinned labels, grouped headers, shaded cells, tap to read | [src/components/heat-grid.tsx](src/components/heat-grid.tsx) | yes |
 | [`InsightCard`](#insightcard) | **One ranked plain-English finding** — info / warning / alert, with a drill-down link | [src/components/insight-card.tsx](src/components/insight-card.tsx) | yes |
 | [`TaxonomyIcon`](#taxonomyicon) | **A tag/category/vendor's uploaded icon** — plus `TaxonomyChip` and `TaxonomyChipRow` for the labelled forms | [src/components/taxonomy-icon.tsx](src/components/taxonomy-icon.tsx) | no |
@@ -1491,6 +1492,7 @@ site change: a `Modal` you already render picks it up.
 | `titleIcon?` | `ReactNode` | Small glyph left of the title, for a dialog that *is* a place (the Arcade's boards badge themselves with the game's icon). **Decorative only** — `title` remains the accessible name, so pass an `aria-hidden` icon (`SlotIcon`/`TreeIcon` already are). Stays `shrink-0`. |
 | `description?` | `ReactNode` | Sub-heading under the title — context, not actions. |
 | `titleAction?` | `ReactNode` | A control in the header, between the title and the `_ ▢ ✕` chrome, for an affordance that acts on *this dialog* rather than confirming it — the Arcade's Bridge board puts its **Rules** toggle here. Not `footer`: a `size="full"` game renders no footer, and growing one back for one button returns the row of chrome full-bleed exists to drop. One or two small controls — it shares its row with the window chrome. |
+| `header?` | `ReactNode` | Replaces the whole title block (title, `titleIcon`, `description`) for a dialog whose header **is** content — the Ticker Viewer's symbol, name and price. Fills the header row up to the window chrome, which stays, and doesn't scroll. `title` is still required: it renders as an `sr-only` heading so it stays the accessible name. `titleIcon` and `description` are ignored when this is set. If all you need is a sub-heading, use `description`. |
 | `children` | `ReactNode` | The body. The only part that scrolls. |
 | `footer?` | `ReactNode` | Bottom-right action bar; pass `Button`s in reading order. |
 | `onClose` | `() => void` | Fired by Escape, an overlay click, and the ✕. |
@@ -5993,7 +5995,7 @@ composing those yourself.
 ```
 
 **Used by:** the About screen
-[src/app/(protected)/admin/about/view.tsx](src/app/(protected)/admin/about/view.tsx) — system
+ — [src/app/(protected)/admin/about/view.tsx](src/app/(protected)/admin/about/view.tsx) — system
 RAM on one row, Process RSS and Process Heap on the next.
 
 **Notes:** the percentage is printed beside the label, so the fill is never the only
@@ -6008,6 +6010,41 @@ numbers.
 **Not `ChartBar`.** A meter answers "how full is this one thing"; `ChartBar` compares
 several categories and brings Recharts with it. Three used/total pairs are three meters,
 not a chart.
+
+---
+
+## RangeBar
+
+Where one value sits between a low and a high: a thin track, a tick at the value, and
+the two ends printed underneath. Use it for the day's range or the 52-week range, or any
+"low … now … high" figure. It is not a progress bar (that's [`Progress3D`](#progress3d)),
+and it is not a ranked row (that's [`RankBar`](#rankbar)).
+
+- **Source:** [src/components/range-bar.tsx](src/components/range-bar.tsx)
+- **Import:** `import { RangeBar } from "@/components/range-bar";`
+- **Client component:** no (renders no hooks)
+
+| Prop | Type | Notes |
+|------|------|-------|
+| `low` | `number` | Bottom of the range, same unit as `value`. |
+| `high` | `number` | Top of the range. If `high <= low`, the tick is centred rather than dividing by zero. |
+| `value` | `number` | Where the tick goes. Clamped into the range. |
+| `lowLabel` / `highLabel` | `string` | The end labels, already formatted by the caller. |
+| `label` | `string` | What a screen reader hears in place of the drawing, e.g. "Day range $427.95 to $443.05, now $428.19". |
+| `className?` | `string` | Merged last. |
+
+```tsx
+<RangeBar
+  low={q.dayLowCents}
+  high={q.dayHighCents}
+  value={q.priceCents}
+  lowLabel={formatCents(q.dayLowCents)}
+  highLabel={formatCents(q.dayHighCents)}
+  label={`Day range ${formatCents(q.dayLowCents)} to ${formatCents(q.dayHighCents)}`}
+/>
+```
+
+**Used by:** the Ticker Viewer's key-figures strip (day range, 52-week range).
 
 ---
 
@@ -7175,8 +7212,23 @@ route.
 
 ## TickerViewer
 
-**Everything about one ticker, in one dialog.** **Three tabs, each a stack of
-`CollapsibleCard`s** — not nested tabs:
+**Everything about one ticker, in one dialog.** It has a fixed header, a key-figures
+strip, then **three tabs, each a stack of `CollapsibleCard`s**, not nested tabs.
+
+**The header is passed through `Modal`'s `header` prop**, so it never scrolls away. On
+the left it shows the logo, the symbol (large mono), chips for exchange, type and
+Held / Watch only, and the company name. On the right it shows the price (largest text
+in the dialog), a ▲/▼ $/% pill tinted green or red, and a freshness line: "Market open · as of
+3:42 PM", "Market closed · as of …", or "Recorded price · updated …" when the quote
+failed. The actions (Favorite, Monitor, the alert marker, Ask AI) sit on their own row
+below with labels; on a phone (`max-lg:`) the labels become `sr-only` and the icons carry
+them.
+
+**The key-figures strip** sits above the tabs. A held ticker shows position, today's $,
+unrealized, then the day and 52-week [`RangeBar`](#rangebar)s. Any other ticker shows
+previous close, volume, "since watched" (if it is on a watchlist), then the ranges. A
+cell is dropped when its data isn't in. Desktop shows one row; a phone shows two
+columns.
 
 | Tab | Cards | Source |
 |---|---|---|
@@ -7210,7 +7262,8 @@ mistaken for a recorded one.
 | `ownData` | `TickerPanelState<TickerOwnData>` | Feeds all three "Our data" cards. |
 | `intraday?` | `TickerPanelState<TickerIntradaySeries>` | Today's session, drawn in the Holdings card's **Today** box: high / low / mid, then the session's shape — a bare price line, or **candles** via a Line/Candles switch beside the figures (same button vocabulary as the Price History card, its own `localStorage` key, and the box grows to 208px in candle mode because 5-minute bars are unreadable at the line's 64px). The switch is hidden unless every bar is complete (`hasFullBars`), so a short-barred symbol just gets the line. A provider call on an otherwise-local tab — that's deliberate, since the figures are only "as of when you opened this" if fetched on open. **Optional** — omit it and the Today box shows just the move. A failure costs the chart, never the move. |
 | `tradeTimeline` | `TickerPanelState<TickerTradeTimeline>` | The "My past performance" chart inside Transactions. A provider call, so the table renders first and the chart fills in. |
-| `quote` / `priceSeries` / `events` / `risk` / `news` | `TickerPanelState<…>` | One per Market card. |
+| `quote` | `TickerPanelState<TickerQuote>` | The Market tab's Quote card, **and** the header and key-figures strip. The host therefore loads it on open, not on entering Market. |
+| `priceSeries` / `events` / `risk` / `news` | `TickerPanelState<…>` | One per Market card. |
 | `detail` | `TickerPanelState<TickerYahooDetail>` | Feeds **all six** Yahoo cards from one fetch. |
 | `range` | `TickerHistoryRange` | The chart window currently selected. |
 | `onSelectRange` | `(range: TickerHistoryRange) => void` | Fired by the 1M/3M/6M/1Y/5Y buttons. |
@@ -7248,7 +7301,8 @@ ones had anything in them. Don't reintroduce one.
 **Loading is per tab, not per card.** Entering a tab loads everything on it, so scrolling
 never meets a card that hasn't started. Two consequences worth knowing: the Yahoo tab is a
 **single** request (`quoteSummary` takes a module list, so six sections cost one round-trip),
-and Risks reads a cached row rather than recomputing.
+and Risks reads a cached row rather than recomputing. **One exception: `quote` loads on
+open**, whatever the tab, because the header and the key-figures strip are built from it.
 
 **Card open-state.** Our data and Market open all their cards; the Yahoo tab opens only
 **Market Data** — six expanded reference tables is a very long page, and the rest are looked

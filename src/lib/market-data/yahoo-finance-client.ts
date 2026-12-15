@@ -32,7 +32,17 @@ interface ChartResult {
     chartPreviousClose?: number;
     previousClose?: number;
     shortName?: string;
+    longName?: string;
+    fullExchangeName?: string;
+    instrumentType?: string;
     trailingAnnualDividendRate?: number;
+    regularMarketDayHigh?: number;
+    regularMarketDayLow?: number;
+    regularMarketVolume?: number;
+    regularMarketTime?: number;
+    fiftyTwoWeekHigh?: number;
+    fiftyTwoWeekLow?: number;
+    currentTradingPeriod?: { regular?: { start?: number; end?: number } };
   };
   timestamp?: number[];
   indicators?: {
@@ -98,6 +108,17 @@ const REQUEST_TIMEOUT_MS = 10_000;
 
 /** How long to wait after a 429 before the single retry. */
 const RATE_LIMIT_BACKOFF_MS = 2_000;
+
+/** A finite number, or `undefined` — the provider sends `null` and omits fields freely. */
+function finiteOrUndefined(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
+/** A finite price above zero; a 0 or negative "high" is the provider's placeholder. */
+function positive(value: unknown): number | undefined {
+  const number = finiteOrUndefined(value);
+  return number !== undefined && number > 0 ? number : undefined;
+}
 
 export interface YahooFinanceClientOptions {
   /** Overrides {@link REQUEST_TIMEOUT_MS}; tests use a few milliseconds. */
@@ -174,14 +195,32 @@ export class YahooFinanceClient
     // altogether (checked 2026-12-03), so the fallback still runs on most quotes.
     const dividendRate = meta.trailingAnnualDividendRate ?? (await this.fetchDividendRateFallback(ticker));
 
+    // The meta's own day high/low is the exchange's figure; the bar extremes are
+    // a reconstruction from 1-minute bars and can miss an auction print. Prefer
+    // the meta, fall back to the bars for a symbol whose meta omits it.
+    const dayHigh = positive(meta.regularMarketDayHigh) ?? (highs.length ? Math.max(...highs) : 0);
+    const dayLow = positive(meta.regularMarketDayLow) ?? (lows.length ? Math.min(...lows) : 0);
+    const yearHigh = positive(meta.fiftyTwoWeekHigh);
+    const yearLow = positive(meta.fiftyTwoWeekLow);
+    const session = meta.currentTradingPeriod?.regular;
+
     return {
       ticker,
       priceCents: Math.round(price * 100),
       previousCloseCents: Math.round((meta.chartPreviousClose ?? meta.previousClose ?? 0) * 100),
       shortName: meta.shortName,
-      dayHighCents: highs.length ? Math.round(Math.max(...highs) * 100) : 0,
-      dayLowCents: lows.length ? Math.round(Math.min(...lows) * 100) : 0,
+      dayHighCents: Math.round(dayHigh * 100),
+      dayLowCents: Math.round(dayLow * 100),
       dividendRateCents: Math.round(dividendRate * 100),
+      longName: meta.longName || undefined,
+      exchangeName: meta.fullExchangeName || undefined,
+      instrumentType: meta.instrumentType || undefined,
+      fiftyTwoWeekHighCents: yearHigh === undefined ? undefined : Math.round(yearHigh * 100),
+      fiftyTwoWeekLowCents: yearLow === undefined ? undefined : Math.round(yearLow * 100),
+      volume: finiteOrUndefined(meta.regularMarketVolume),
+      marketTime: finiteOrUndefined(meta.regularMarketTime),
+      sessionStart: finiteOrUndefined(session?.start),
+      sessionEnd: finiteOrUndefined(session?.end),
     };
   }
 

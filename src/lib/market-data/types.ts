@@ -6,6 +6,24 @@ export interface Quote {
   dayHighCents: number;
   dayLowCents: number;
   dividendRateCents: number;
+  // Everything below is read off the same chart response at no extra cost, and
+  // is optional because the provider omits it for some symbols (and fakes and
+  // older callers never set it). A reader must treat `undefined` as "not known".
+  /** The provider's full name, e.g. "Microsoft Corporation". */
+  longName?: string;
+  /** The exchange's display name, e.g. "NasdaqGS". */
+  exchangeName?: string;
+  /** The provider's instrument type, e.g. "EQUITY", "ETF". */
+  instrumentType?: string;
+  fiftyTwoWeekHighCents?: number;
+  fiftyTwoWeekLowCents?: number;
+  /** Shares traded in the regular session so far. */
+  volume?: number;
+  /** Epoch seconds of the last regular-market price. */
+  marketTime?: number;
+  /** Epoch seconds the current (or most recent) regular session opens and closes. */
+  sessionStart?: number;
+  sessionEnd?: number;
 }
 
 /**

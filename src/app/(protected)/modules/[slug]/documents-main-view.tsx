@@ -245,6 +245,55 @@ export function DocumentsMainView({
     });
   }
 
+  /**
+   * Downloads every attachment of a ticked selection as one zip, one folder per
+   * document. A fetch and a hand-saved blob rather than an `<a download>`, because the
+   * route is a POST (a selection's ids don't belong in a URL) and its errors arrive as
+   * JSON worth showing. The selection is kept: exporting changes nothing.
+   */
+  function exportSelection(rows: DocumentSummary[]) {
+    setError(undefined);
+    setNotice(undefined);
+    startTransition(async () => {
+      try {
+        const response = await fetch("/api/documents/export", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ids: rows.map((row) => row.id) }),
+        });
+
+        if (!response.ok) {
+          const body = await response.json().catch(() => undefined);
+          setError(body?.error ?? "Couldn't build that download.");
+          notifyError("export the document files", body?.error);
+          return;
+        }
+
+        const disposition = response.headers.get("Content-Disposition") ?? "";
+        const fileName = /filename="([^"]+)"/.exec(disposition)?.[1] ?? "documents.zip";
+        const missingHeader = response.headers.get("X-Missing-Files");
+        const missing = missingHeader ? decodeURIComponent(missingHeader) : "";
+
+        const blob = await response.blob();
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = fileName;
+        document.body.appendChild(anchor);
+        anchor.click();
+        document.body.removeChild(anchor);
+        URL.revokeObjectURL(url);
+
+        const exported = `Exported the files of ${rows.length} document${rows.length === 1 ? "" : "s"}.`;
+        setNotice(missing ? `${exported} These could not be found on the share: ${missing}.` : exported);
+        notifySuccess("Document files exported");
+      } catch (caught) {
+        setError("Couldn't export those document files.");
+        notifyError("export the document files", caught);
+      }
+    });
+  }
+
   /** Applies one taxonomy change to a ticked selection. */
   function applyBulkTaxonomy(
     rows: DocumentSummary[],
@@ -645,6 +694,13 @@ export function DocumentsMainView({
                 onClick={() => setBulkEdit({ rows: selectedRows, clearSelection })}
               >
                 Categories &amp; tags
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={isPending}
+                onClick={() => exportSelection(selectedRows)}
+              >
+                Export all document files
               </Button>
               <Button
                 variant="danger"

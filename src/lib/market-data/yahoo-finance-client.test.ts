@@ -195,6 +195,57 @@ describe("YahooFinanceClient getQuote", () => {
     expect(counts.quoteSummary).toBe(1);
   });
 
+  it("reads the header fields — names, ranges, session — off the chart meta", async () => {
+    stubChart({
+      regularMarketPrice: 428.19,
+      trailingAnnualDividendRate: 3.32,
+      shortName: "Microsoft Corporation",
+      longName: "Microsoft Corporation",
+      fullExchangeName: "NasdaqGS",
+      instrumentType: "EQUITY",
+      regularMarketDayHigh: 443.05,
+      regularMarketDayLow: 427.95,
+      regularMarketVolume: 25_730_043,
+      regularMarketTime: 1_797_282_001,
+      fiftyTwoWeekHigh: 559.15,
+      fiftyTwoWeekLow: 349.2,
+      currentTradingPeriod: { regular: { start: 1_797_258_600, end: 1_797_282_000 } },
+    });
+
+    const quote = await new YahooFinanceClient().getQuote("MSFT");
+
+    expect(quote).toMatchObject({
+      longName: "Microsoft Corporation",
+      exchangeName: "NasdaqGS",
+      instrumentType: "EQUITY",
+      dayHighCents: 44305,
+      dayLowCents: 42795,
+      fiftyTwoWeekHighCents: 55915,
+      fiftyTwoWeekLowCents: 34920,
+      volume: 25_730_043,
+      marketTime: 1_797_282_001,
+      sessionStart: 1_797_258_600,
+      sessionEnd: 1_797_282_000,
+    });
+  });
+
+  it("leaves the header fields undefined when the meta omits them", async () => {
+    stubChart({ regularMarketPrice: 10, trailingAnnualDividendRate: 0, fiftyTwoWeekHigh: 0 });
+
+    const quote = await new YahooFinanceClient().getQuote("XYZ");
+
+    expect(quote.longName).toBeUndefined();
+    expect(quote.exchangeName).toBeUndefined();
+    // A 0 high is the provider's placeholder, not a range.
+    expect(quote.fiftyTwoWeekHighCents).toBeUndefined();
+    expect(quote.fiftyTwoWeekLowCents).toBeUndefined();
+    expect(quote.volume).toBeUndefined();
+    expect(quote.sessionStart).toBeUndefined();
+    // No meta high/low and no bars: the day range stays 0, as before.
+    expect(quote.dayHighCents).toBe(0);
+    expect(quote.dayLowCents).toBe(0);
+  });
+
   it("gives up on a request that never answers, with a readable error", async () => {
     vi.unstubAllGlobals();
     // Hangs until the timeout's signal aborts it, the way a stalled socket does.
