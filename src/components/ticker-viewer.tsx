@@ -1419,7 +1419,7 @@ function QuotePanel({ data }: { data: TickerQuote }) {
           <span className="text-xs uppercase tracking-wide text-muted">Low → High</span>
           <span className="font-mono text-ink">{formatCents(data.dayHighCents)}</span>
         </div>
-        <RangeBar
+        <PriceTrack
           low={data.dayLowCents}
           high={data.dayHighCents}
           current={data.priceCents}
@@ -1432,8 +1432,8 @@ function QuotePanel({ data }: { data: TickerQuote }) {
   );
 }
 
-/** Where a price sits between a low and a high. */
-function RangeBar({
+/** Where a price sits between a low and a high (the Quote and Risk cards). Unlabelled, unlike the shared `RangeBar`. */
+function PriceTrack({
   low,
   high,
   current,
@@ -1630,7 +1630,7 @@ function RiskPanel({ data }: { data: TickerRisk }) {
           <span className="font-display text-ink">{formatCents(data.currentPriceCents)}</span>
           <span className="font-mono text-ink">{formatCents(data.high52wCents)}</span>
         </div>
-        <RangeBar
+        <PriceTrack
           low={data.low52wCents}
           high={data.high52wCents}
           current={data.currentPriceCents}
