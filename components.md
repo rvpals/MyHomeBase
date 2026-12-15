@@ -1968,6 +1968,11 @@ not the same as a path the server can write to, and on an SMB share or a Synolog
 real path, and the folder being chosen has to be one the *server* can reach anyway. The
 reader's own filesystem is not the subject.
 
+A **filter box** under ↑ Up narrows the current level's folders as you type — every word
+must appear in the name, any case (the same `matchesFilter` as
+[`ServerFileBrowser`](#serverfilebrowser)). It is cleared on every navigation, and shows
+"N of M folder(s) match" while it holds text.
+
 - **Source:** [src/components/folder-browser.tsx](src/components/folder-browser.tsx)
 - **Import:** `import { FolderBrowser } from "@/components/folder-browser";`
 - **Client component:** yes
@@ -1999,7 +2004,8 @@ Configuration → Backup Data (both backup folders), Administration → Configur
 Application (the Camera Roll Sorter root and the Code Tester's VR video folder), and Tools → Camera Roll Sorter (source and
 target — its browse action is confined to that root and returns `parent: null` there),
 and Administration → Code Tester → VR Video (confined to the VR video folder app setting; its
-action also returns the folder's `.mp4` files, which the dialog ignores and the card lists).
+action also returns the folder's `.mp4` files, which the dialog ignores and the card lists),
+Documents → Configuration, and Video Library → Configuration and its intake folder picker.
 
 ## ServerFileBrowser
 
@@ -3095,7 +3101,7 @@ the covers are. Which shape renders is `useIsCompact()`, not a prop.
 | `onActivate?` | `(item) => void` | Instead of a link: the centre cover becomes a button that calls this inside the click, so it may start playback. Wins over `getHref`. Video Library → Performers plays the video with it. |
 | `captionFollowsHover?` | `boolean` | The caption shows the cover the **mouse** last rested on (side covers too), and keeps it when the mouse moves down into the caption; moving the selection resets it to the centre. Touch never hovers. Default `false`. |
 | `getLabel` | `(item) => string` | For the covers' accessible names ("Open …" / "Show …"). |
-| `aspect?` | `"video" \| "square"` | Cover shape. Default `video` (16:9). |
+| `aspect?` | `"video" \| "square" \| "portrait"` | Cover shape. Default `video` (16:9). `portrait` is 3:4 at 300×400 (narrower than the others), for people cards — Video Library → Performers. |
 | `label` | `string` | The carousel's accessible name. |
 | `initialIndex?` | `number` | Which starts centred. Clamped. Default first. |
 | `className?` | `string` | |

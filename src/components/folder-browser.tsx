@@ -18,6 +18,7 @@
 import { useState } from "react";
 import { Button } from "@/components/button";
 import { Modal } from "@/components/modal";
+import { matchesFilter } from "@/components/server-file-browser";
 
 /**
  * One level of the server's folder tree.
@@ -74,10 +75,14 @@ export function FolderBrowser({
   // Loads on first render and on every navigation. `useState` + this flag rather than
   // `useEffect`: there is exactly one load in flight and the dialog owns it.
   const [requested, setRequested] = useState<string>();
+  // Narrows the current level only, and is cleared on every navigation: a filter
+  // typed for one folder's children means nothing one level down.
+  const [filter, setFilter] = useState("");
 
   async function open(path: string) {
     setIsLoading(true);
     setError(undefined);
+    setFilter("");
     const result = await onBrowse(path);
     setIsLoading(false);
     if (!result.ok || !result.listing) {
@@ -91,6 +96,10 @@ export function FolderBrowser({
     setRequested(startPath);
     void open(startPath);
   }
+
+  const allFolders = listing?.folders ?? [];
+  const folders = allFolders.filter((name) => matchesFilter(name, filter));
+  const isFiltering = filter.trim() !== "";
 
   return (
     <Modal
@@ -131,16 +140,36 @@ export function FolderBrowser({
           </Button>
         </div>
 
+        <label className="flex flex-col gap-1">
+          <span className="sr-only">Filter the folders</span>
+          <input
+            type="search"
+            value={filter}
+            onChange={(event) => setFilter(event.target.value)}
+            placeholder="Filter folders — every word must match…"
+            className="w-full rounded-md border border-line bg-paper px-3 py-1.5 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass"
+          />
+        </label>
+
         {isLoading ? (
           <p className="text-sm text-muted">Reading the folder…</p>
         ) : (
+          <>
+          {isFiltering && listing && (
+            <p className="text-xs text-muted">
+              {folders.length} of {allFolders.length} folder(s) match
+            </p>
+          )}
           <ul className="panel-inset flex max-h-80 flex-col overflow-auto rounded-md bg-paper">
-            {listing?.folders.length === 0 && (
+            {listing && allFolders.length === 0 && (
               <li className="px-3 py-2 text-sm text-muted">
                 No sub-folders here. &ldquo;Use this folder&rdquo; chooses it as it is.
               </li>
             )}
-            {listing?.folders.map((name) => (
+            {allFolders.length > 0 && folders.length === 0 && (
+              <li className="px-3 py-2 text-sm text-muted">No folder here matches the filter.</li>
+            )}
+            {listing && folders.map((name) => (
               <li key={name}>
                 <button
                   type="button"
@@ -152,6 +181,7 @@ export function FolderBrowser({
               </li>
             ))}
           </ul>
+          </>
         )}
 
         {hint && <p className="text-xs text-muted">{hint}</p>}

@@ -1,5 +1,35 @@
 # Change History
 
+## 2026-12-14 (night) — Performers as a cover flow; folder filter; dialogs over the chrome
+
+No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.
+
+**Video Library — Performers: a real carousel**
+
+- The headshot strip is now a 3D cover flow of portrait cards (headshot, name, video
+  count) with shadow and reflection — a swipeable card stack on a phone. Drag, scroll
+  sideways or use ← / → to flip; click the centre card to open that performer.
+- Cards are 300×400, the size headshots are stored at, so they stay sharp. The flow opens
+  on the picked performer; the performer's description moves to the caption under the card.
+- Picking a performer scrolls their videos into view below.
+
+**Folder picker — filter box**
+
+- `FolderBrowser` gains a filter box under ↑ Up that narrows the current level's folders
+  (every word must match, any case), with an "N of M folder(s) match" count. It clears on
+  every navigation. Used by Documents and Video Library configuration, backups, and more.
+
+**Dialogs cover the desktop chrome**
+
+- On the full layout, a dialog opened inside a module (e.g. a maximized Ticker Viewer) no
+  longer sits under the top tab bands, tree column or header: the chrome steps down while
+  a dialog is open.
+
+**Components**
+
+- `CoverFlow` gains `aspect="portrait"` (3:4, 300×400).
+- `ServerFileBrowser` exports `matchesFilter`, shared with `FolderBrowser`.
+
 ## 2026-12-14 (evening) — Ticker Viewer header; Documents: export selected files
 
 No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.

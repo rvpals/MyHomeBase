@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
-import { Button } from "@/components/button";
 import { CoverFlow } from "@/components/cover-flow";
 import { StarRating } from "@/components/star-rating";
 import { formatDuration } from "@/lib/video-library/schema";
@@ -14,19 +13,25 @@ import { VideoLibraryPlayButtons, type VideoPlayHandle } from "./video-library-p
 import { VideoResumeLabel } from "./video-library-resume";
 import { videoLibraryEditHref, videoLibraryPerformerHref } from "./video-library-sections";
 
-// Video Library → Performers (2026-12-14). Top: a flat, scrolling row of headshots, every
-// actor A–Z. Picking one (`?actor=`) shows their videos in the shared CoverFlow below.
-// Hovering a cover shows its details and screenshots under the flow; clicking the centre
-// cover plays it, through the same Play press (and resume prompt) as the Play button.
+// Video Library → Performers (2026-12-14). Two CoverFlows, one above the other:
 //
-// Headshots are stored at 400px on their longest edge (VIDEO_ACTOR_HEADSHOT_MAX_EDGE), so
-// a tile is kept at or under that — a bigger one would upscale and blur (Min: "no fuzzy").
-// No blurred backdrop, no reflection: a plain row of pictures, by decision.
+//   - Performers: every actor A–Z as a portrait card (headshot, name, video count) in the
+//     shared 3D flow — cast shadow, mirror-floor reflection, a swipeable card stack on a
+//     phone (Min: "a real carousel", not a scrolling strip). Clicking the centre card
+//     opens that performer (`?actor=`).
+//   - Their videos: hovering a cover shows its details and screenshots under the flow;
+//     clicking the centre cover plays it, through the same Play press (and resume
+//     prompt) as the Play button.
+//
+// Headshots are stored at 400px on their longest edge (VIDEO_ACTOR_HEADSHOT_MAX_EDGE). The
+// portrait cover is 300×400, so a headshot is drawn at its own size — never upscaled into
+// a blur (Min: "no fuzzy").
 
 /** Up to two initials, for a performer with no headshot. */
 function initialsOf(name: string): string {
-  const words = name.trim().split(/\s+/);
-  return words
+  return name
+    .trim()
+    .split(/\s+/)
     .slice(0, 2)
     .map((word) => word.charAt(0).toUpperCase())
     .join("");
@@ -36,27 +41,53 @@ function videoCountText(count: number): string {
   return count === 1 ? "1 video" : `${count} videos`;
 }
 
-function PerformerRow({ performers, selected }: { performers: VideoActor[]; selected?: string }) {
+/**
+ * One performer's card: the headshot filling the face, name and count on a scrim along
+ * the bottom. Drawn twice by CoverFlow (card and reflection), so pictures and text only.
+ */
+function PerformerCard({ performer, isSelected }: { performer: VideoActor; isSelected: boolean }) {
+  const url = headshotUrl(performer);
+  return (
+    <div className="relative h-full w-full bg-paper">
+      {url ? (
+        // eslint-disable-next-line @next/next/no-img-element -- a module-guarded route, not a static asset.
+        <img src={url} alt="" className="h-full w-full object-cover" draggable={false} />
+      ) : (
+        <span
+          aria-hidden="true"
+          className="flex h-full w-full items-center justify-center bg-brass-soft font-display text-6xl text-brass-dark"
+        >
+          {initialsOf(performer.name)}
+        </span>
+      )}
+      {isSelected && (
+        <span className="pointer-events-none absolute left-2 top-2 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">
+          Showing
+        </span>
+      )}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-0.5 bg-gradient-to-t from-black/80 via-black/50 to-transparent px-3 pb-3 pt-10 text-white">
+        <span className="truncate font-display text-lg font-semibold">{performer.name}</span>
+        <span className="text-xs text-white/80">{videoCountText(performer.videoCount)}</span>
+      </div>
+    </div>
+  );
+}
+
+function PerformerFlow({ performers, selected }: { performers: VideoActor[]; selected?: string }) {
   const [query, setQuery] = useState("");
-  const rowRef = useRef<HTMLDivElement>(null);
   const shown = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return needle === "" ? performers : performers.filter((performer) => performer.name.toLowerCase().includes(needle));
   }, [performers, query]);
-
-  // Bring the picked performer into view when the page opens on one.
-  useEffect(() => {
-    rowRef.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: "nearest", inline: "center" });
-  }, [selected]);
-
-  function scrollByPage(direction: 1 | -1) {
-    const row = rowRef.current;
-    if (row) row.scrollBy({ left: direction * row.clientWidth * 0.85, behavior: "smooth" });
-  }
+  // Open on the picked performer, so coming back to `?actor=` doesn't jump to "A".
+  const selectedIndex = Math.max(
+    shown.findIndex((performer) => performer.name === selected),
+    0,
+  );
 
   return (
     <section aria-label="Performers" className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center justify-center gap-2">
         <input
           type="search"
           value={query}
@@ -68,55 +99,39 @@ function PerformerRow({ performers, selected }: { performers: VideoActor[]; sele
         <span className="text-xs text-muted tabular-nums">
           {shown.length} of {performers.length}
         </span>
-        <div className="ml-auto flex gap-2 max-lg:hidden">
-          <Button variant="secondary" size="sm" ariaLabel="Scroll performers left" onClick={() => scrollByPage(-1)}>
-            ‹
-          </Button>
-          <Button variant="secondary" size="sm" ariaLabel="Scroll performers right" onClick={() => scrollByPage(1)}>
-            ›
-          </Button>
-        </div>
       </div>
 
       {shown.length === 0 ? (
-        <p className="text-sm text-muted">No performer matches “{query.trim()}”.</p>
+        <p className="text-center text-sm text-muted">No performer matches “{query.trim()}”.</p>
       ) : (
-        <div ref={rowRef} className="flex snap-x gap-3 overflow-x-auto pb-2">
-          {shown.map((performer) => {
-            const isSelected = performer.name === selected;
-            const url = headshotUrl(performer);
-            return (
-              <Link
-                key={performer.name}
-                href={videoLibraryPerformerHref(performer.name)}
-                scroll={false}
-                aria-current={isSelected || undefined}
-                className={`group flex w-[200px] shrink-0 snap-start flex-col gap-1.5 rounded-lg p-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass max-lg:w-[150px] ${
-                  isSelected ? "bg-brass-soft ring-2 ring-brass" : "hover:bg-paper"
-                }`}
-              >
-                {/* 3:4, at most 200×267 CSS px: under the stored 400px edge, so never upscaled past 1.5×. */}
-                <div className="aspect-[3/4] w-full overflow-hidden rounded-md border border-line bg-paper">
-                  {url ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- a module-guarded route, not a static asset.
-                    <img src={url} alt="" loading="lazy" className="h-full w-full object-cover" draggable={false} />
-                  ) : (
-                    <span
-                      aria-hidden="true"
-                      className="flex h-full w-full items-center justify-center font-display text-4xl text-muted"
-                    >
-                      {initialsOf(performer.name)}
-                    </span>
-                  )}
-                </div>
-                <span className="truncate text-center text-sm font-semibold text-ink" title={performer.name}>
-                  {performer.name}
-                </span>
-                <span className="text-center text-xs text-muted">{videoCountText(performer.videoCount)}</span>
-              </Link>
-            );
-          })}
-        </div>
+        <CoverFlow
+          // A new search starts the flow again, on the picked performer if they match.
+          key={query.trim().toLowerCase()}
+          label="Performers"
+          aspect="portrait"
+          items={shown}
+          initialIndex={selectedIndex}
+          getKey={(performer) => performer.name}
+          getLabel={(performer) => performer.name}
+          getHref={(performer) => videoLibraryPerformerHref(performer.name)}
+          renderCover={(performer) => <PerformerCard performer={performer} isSelected={performer.name === selected} />}
+          renderCaption={(performer) => (
+            <div className="flex min-h-[3.5rem] flex-col items-center gap-1 text-center">
+              {performer.description !== "" && (
+                <p className="line-clamp-2 text-sm text-muted" title={performer.description}>
+                  {performer.description}
+                </p>
+              )}
+              <p className="text-xs text-muted">
+                {performer.name === selected
+                  ? "Their videos are below."
+                  : performer.videoCount > 0
+                    ? "Click the card to see their videos."
+                    : "No video names them yet."}
+              </p>
+            </div>
+          )}
+        />
       )}
     </section>
   );
@@ -194,12 +209,7 @@ function VideoDetail({
 
       <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
         {isLibraryConfigured && (
-          <VideoLibraryPlayButtons
-            video={video}
-            playPaths={playPaths}
-            resume={resume}
-            playRef={playRef}
-          />
+          <VideoLibraryPlayButtons video={video} playPaths={playPaths} resume={resume} playRef={playRef} />
         )}
         <Link href={videoLibraryEditHref(video.id)} className="text-sm text-brass-dark underline-offset-2 hover:underline">
           Edit
@@ -229,6 +239,17 @@ export function VideoLibraryPerformersView({
 }) {
   /** The detail panel's Play press, for the centre cover's click. */
   const playRef = useRef<VideoPlayHandle | null>(null);
+  const videosRef = useRef<HTMLElement>(null);
+  const pickedName = gallery?.performer.name;
+  const firstPickRef = useRef(pickedName);
+
+  // Picking a performer brings their videos up, below the tall card flow. Not on the first
+  // render: a page opened on `?actor=` stays at the top.
+  useEffect(() => {
+    if (pickedName === undefined || pickedName === firstPickRef.current) return;
+    firstPickRef.current = undefined;
+    videosRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [pickedName]);
 
   if (performers.length === 0) {
     return (
@@ -240,7 +261,7 @@ export function VideoLibraryPerformersView({
 
   return (
     <div className="mt-4 flex flex-col gap-6">
-      <PerformerRow performers={performers} selected={gallery?.performer.name} />
+      <PerformerFlow performers={performers} selected={gallery?.performer.name} />
 
       {error && (
         <p role="alert" className="rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink">
@@ -248,15 +269,16 @@ export function VideoLibraryPerformersView({
         </p>
       )}
 
-      {!gallery && !error && <p className="text-sm text-muted">Pick a performer to see their videos.</p>}
+      {!gallery && !error && <p className="text-center text-sm text-muted">Pick a performer to see their videos.</p>}
 
       {gallery && (
-        <section aria-label={`${gallery.performer.name}'s videos`} className="flex flex-col gap-3">
+        <section
+          ref={videosRef}
+          aria-label={`${gallery.performer.name}'s videos`}
+          className="flex scroll-mt-4 flex-col gap-3"
+        >
           <header className="text-center">
             <h2 className="font-display text-xl text-ink">{gallery.performer.name}</h2>
-            {gallery.performer.description !== "" && (
-              <p className="mx-auto max-w-2xl text-sm text-muted">{gallery.performer.description}</p>
-            )}
           </header>
           {gallery.videos.length === 0 ? (
             <p className="text-center text-sm text-muted">No video names {gallery.performer.name} yet.</p>

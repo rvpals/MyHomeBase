@@ -762,10 +762,12 @@ filing one **moves** it into the **library folder**.
   reorder, take videos out, or **Play album** back to back when every video plays the same
   way. Deleting an album never deletes a video; a binned video drops out of its albums and
   favourites and returns on restore.
-- **Performers** — a scrolling row of headshots, every actor A–Z, with a name filter. Pick
-  one to see their videos as a cover flow; hover a cover (side ones too) to see its title,
-  details and screenshots below, and click the centre cover to play it (with the usual
-  resume prompt). Headshots are shown no larger than they are stored, so they stay sharp.
+- **Performers** — every actor A–Z as a portrait card (headshot, name, video count) in a 3D
+  cover flow with shadow and reflection (a swipeable card stack on a phone), with a name
+  filter. Click the centre card to see their videos in a second cover flow; hover a cover
+  (side ones too) to see its title, details and screenshots below, and click the centre
+  cover to play it (with the usual resume prompt). Cards are 300×400, the size headshots
+  are stored at, so they stay sharp.
 - The nav is grouped: **Watch** (Home, Favorites, Albums, Performers, Bookmarks, Tree, Keywords), **File**
   (Intake, Templates), **Manage** (Meta Data, Review, Recycled, Configuration).
 - **Video Tree** browses by category, narrows by tag, and shows the picked video below the

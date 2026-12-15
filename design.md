@@ -1639,7 +1639,10 @@ mean the same thing on every screen in the app.
    globals.css sizes the overlay to the space *between* the two bars whenever
    `html[data-sectiontrigger="bar"]` is set — the bars stay on top, the dialog sits under
    the header and above the bottom bar. A change to either bar's height must update that
-   rule.
+   rule. **The full layout has the same trap, answered the other way:** while a
+   `.modal-layer` is open, `html:is([data-shell="horizontal"], [data-shell="tree"])`
+   drops `.shell-topnav`, `.shell-tree` and `.chrome-bar` to `z-index: 0`, so the dialog
+   covers the docked chrome. A new docked chrome surface needs adding to that rule.
 5. **Theme tokens only** — `bg-paper-raised`, `border-line`, `text-brass-dark`. Check it
    against a light theme (Daybreak) before calling it done: `paperRaised` is *lighter* than
    `paper` there, the inverse of the dark themes, and a rail-plus-panel design loses the

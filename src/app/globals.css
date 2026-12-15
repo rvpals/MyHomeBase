@@ -293,6 +293,22 @@ html[data-sectiontrigger="bar"] .modal-layer > [role="dialog"] {
   max-height: 100%;
 }
 
+/* Full layout: the same trap, the other answer. A Modal opened inside the
+   `[data-app-texture]` stacking context (z-index 0) loses to the docked chrome
+   outside it -- the horizontal shape's sticky `.shell-topnav` (z-30), the tree
+   column (z-31) and the sticky `AppHeader` (z-20) -- so a maximized Ticker Viewer
+   had its header row under the two tab bands. On a wide screen a dialog is meant
+   to cover the page, chrome included (it already does when no texture is set and
+   there is no stacking context), so while one is open the chrome steps down to
+   z-index 0. It comes before the content in the DOM, so at equal z the content's
+   context -- and the dialog in it -- paints over it.
+   `data-shell` is only `horizontal` or `tree` on the full layout; compact keeps
+   the between-the-bars rule above. */
+html:is([data-shell="horizontal"], [data-shell="tree"]):has(.modal-layer)
+  :is(.shell-topnav, .shell-tree, .chrome-bar) {
+  z-index: 0;
+}
+
 html[data-sectiontrigger] .app-main {
   padding-bottom: calc(
     var(--section-trigger-height) + var(--music-player-height, 0px) +

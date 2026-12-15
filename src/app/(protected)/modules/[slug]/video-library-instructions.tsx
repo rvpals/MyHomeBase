@@ -115,8 +115,11 @@ export function VideoLibraryInstructions({ section }: { section: VideoLibrarySec
     case "performers":
       return (
         <ul className={LIST_CLASS}>
-          <li>Every performer, A–Z, by headshot. Add or change a headshot on Meta Data → Actors.</li>
-          <li>Pick one to see their videos as a cover flow. Hover a cover for its title, details and screenshots.</li>
+          <li>
+            Every performer, A–Z, as a card. Drag, scroll sideways or use ← / → to flip through; click the centre card to
+            see their videos. Add or change a headshot on Meta Data → Actors.
+          </li>
+          <li>Their videos come up below as a cover flow. Hover a cover for its title, details and screenshots.</li>
           <li>Click the centre cover to play it; click a side cover to bring it to the centre.</li>
         </ul>
       );

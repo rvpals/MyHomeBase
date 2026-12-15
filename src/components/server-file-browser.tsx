@@ -78,8 +78,11 @@ export interface ServerFileBrowserProps<F extends ServerFileBrowserFile> {
 const INPUT_CLASS =
   "w-full rounded-md border border-line bg-paper px-3 py-1.5 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass";
 
-/** Every word of the filter must appear in the name, any case: `abp desc` finds `ABP-4444 (my desc).mp4`. */
-function matchesFilter(name: string, filter: string): boolean {
+/**
+ * Every word of the filter must appear in the name, any case: `abp desc` finds `ABP-4444 (my desc).mp4`.
+ * Exported so `FolderBrowser`'s filter box matches exactly the same way.
+ */
+export function matchesFilter(name: string, filter: string): boolean {
   const words = filter.toLowerCase().split(/\s+/).filter((word) => word !== "");
   const lower = name.toLowerCase();
   return words.every((word) => lower.includes(word));

@@ -27,7 +27,8 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, typ
 import { Button } from "@/components/button";
 import { useIsCompact } from "@/components/viewport-context";
 
-type CoverAspect = "video" | "square";
+/** `portrait` is 3:4, for people cards (Video Library → Performers). */
+type CoverAspect = "video" | "square" | "portrait";
 
 export interface CoverFlowProps<T> {
   items: readonly T[];
@@ -68,6 +69,7 @@ export interface CoverFlowProps<T> {
 const DRAG_THRESHOLD_PX = 6;
 const FULL_COVER_WIDTH = 320;
 const COMPACT_MAX_COVER_WIDTH = 360;
+const PORTRAIT_COVER_WIDTH = 300;
 /** How many covers either side of the centre are drawn. */
 const FULL_WINDOW = 7;
 const COMPACT_WINDOW = 3;
@@ -198,10 +200,17 @@ export function CoverFlow<T>({
     setHoveredIndex(undefined);
   }
 
-  const coverWidth = isCompact
-    ? Math.max(Math.min((stageWidth || 320) - 48, COMPACT_MAX_COVER_WIDTH), 160)
-    : FULL_COVER_WIDTH;
-  const coverHeight = aspect === "square" ? coverWidth : Math.round((coverWidth * 9) / 16);
+  // Portrait covers are a little narrower, so a 3:4 card is 300×400 — the size headshots
+  // are stored at — and its height doesn't swamp the page.
+  const fullWidth = aspect === "portrait" ? PORTRAIT_COVER_WIDTH : FULL_COVER_WIDTH;
+  const compactMax = aspect === "portrait" ? PORTRAIT_COVER_WIDTH : COMPACT_MAX_COVER_WIDTH;
+  const coverWidth = isCompact ? Math.max(Math.min((stageWidth || 320) - 48, compactMax), 160) : fullWidth;
+  const coverHeight =
+    aspect === "square"
+      ? coverWidth
+      : aspect === "portrait"
+        ? Math.round((coverWidth * 4) / 3)
+        : Math.round((coverWidth * 9) / 16);
   const reflectionHeight = Math.round(coverHeight * REFLECTION_SHARE);
   /** Pixels of drag per cover moved. */
   const pixelsPerCover = isCompact ? coverWidth * 1.15 : coverWidth * 0.32;
