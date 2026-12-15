@@ -38,6 +38,7 @@ import {
   type SaveVideoAlbumInput,
   prefillFromIntake,
   inspectIntakeFolder,
+  eraseIntakeSourceFolder,
   browseIntakeFiles,
   fileVideoFromPickedFiles,
   fileShortVideos,
@@ -127,6 +128,24 @@ export async function fileVideoAction(input: FileVideoInput): Promise<ActionResu
     return { ok: true, id: video.id };
   } catch (error) {
     return toErrorResult(error, "Could not file that video.");
+  }
+}
+
+/**
+ * "Erase source folder after intake" (2026-12-15): erases a just-filed metadata folder
+ * and everything left in it. Refused while the Configuration switch is off, so a stale
+ * form cannot erase after an admin turned it off; lib refuses any folder that is not a
+ * release folder (`eraseIntakeSourceFolder`).
+ */
+export async function eraseIntakeFolderAction(folder: string): Promise<ActionResult & { folder?: string }> {
+  try {
+    await requireModuleAccess(ACCESS_MODULE_SLUG);
+    if (!getVideoLibrarySettings(deps.moduleRepo, deps.moduleSettingsRepo).eraseSourceFolder) {
+      throw new Error("Erase source folder after intake is off in Configuration.");
+    }
+    return { ok: true, folder: await eraseIntakeSourceFolder(videoLibraryFiles(), folder) };
+  } catch (error) {
+    return toErrorResult(error, "Could not erase that folder.");
   }
 }
 

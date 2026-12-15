@@ -5,19 +5,24 @@
 // Printing goes through the `print-sheet` / `no-print` classes defined in the
 // @media print block in globals.css — no per-view print CSS. See design.md.
 
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/button";
 import {
+  arrangeAttendanceDetailReport,
   attendanceDetailReportToCsv,
   attendanceReportCsvFileName,
   attendanceReportToCsv,
 } from "@/lib/attendance";
 import type {
+  ArrangedAttendanceDetailReport,
+  ArrangedAttendanceDetailRow,
   AttendanceActionLegendEntry,
   AttendanceClass,
   AttendanceDetailReport,
-  AttendanceDetailRow,
+  AttendanceDetailViewOptions,
   AttendanceEntry,
+  AttendanceNameOrder,
   AttendanceReport,
   AttendanceReportFormat,
 } from "@/lib/attendance";
@@ -51,6 +56,32 @@ export function AttendanceReportView({
 }) {
   const router = useRouter();
 
+  // The detail grid's view options. Held here rather than in the URL: they only
+  // re-cut a grid already on screen, and they survive switching class because
+  // this view stays mounted across the soft navigation.
+  const [viewOptions, setViewOptions] = useState<AttendanceDetailViewOptions>({
+    sortBy: "last",
+    nameOrder: "last",
+    tallyCodes: ["EC"],
+  });
+
+  const arrangedDetail = useMemo(
+    () => (detailReport ? arrangeAttendanceDetailReport(detailReport, viewOptions) : undefined),
+    [detailReport, viewOptions],
+  );
+
+  function toggleTallyCode(code: string) {
+    setViewOptions((current) => {
+      const has = current.tallyCodes.some((kept) => kept.toUpperCase() === code.toUpperCase());
+      return {
+        ...current,
+        tallyCodes: has
+          ? current.tallyCodes.filter((kept) => kept.toUpperCase() !== code.toUpperCase())
+          : [...current.tallyCodes, code],
+      };
+    });
+  }
+
   // The selection lives in the URL so a report is linkable and survives a
   // refresh — the same reasoning the journal's ?filter= uses.
   function go(
@@ -75,7 +106,7 @@ export function AttendanceReportView({
   function handleExport() {
     const file = detailReport
       ? {
-          csv: attendanceDetailReportToCsv(detailReport),
+          csv: attendanceDetailReportToCsv(detailReport, viewOptions),
           name: attendanceReportCsvFileName(detailReport.className),
         }
       : report
@@ -149,6 +180,23 @@ export function AttendanceReportView({
         )}
 
 
+        {format === "detail" && (
+          <>
+            <NameOrderSelect
+              label="Sort by"
+              value={viewOptions.sortBy}
+              onChange={(sortBy) => setViewOptions((current) => ({ ...current, sortBy }))}
+            />
+            <NameOrderSelect
+              label="Show name as"
+              value={viewOptions.nameOrder}
+              onChange={(nameOrder) => setViewOptions((current) => ({ ...current, nameOrder }))}
+              firstLabel="First Last"
+              lastLabel="Last, First"
+            />
+          </>
+        )}
+
         {format === "brief" && recordedDates.length > 0 && (
           <label className="flex flex-col gap-1">
             <span className={LABEL_CLASS}>Days with attendance</span>
@@ -177,17 +225,43 @@ export function AttendanceReportView({
         )}
       </div>
 
+      {format === "detail" && detailReport && detailReport.tallyChoices.length > 0 && (
+        <fieldset className="no-print -mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <legend className={`${LABEL_CLASS} mb-1`}>
+            Tally the following additional action code
+          </legend>
+          {detailReport.tallyChoices.map((choice) => (
+            <label
+              key={choice.code}
+              className="flex items-center gap-1.5 text-sm text-ink"
+              title={choice.name}
+            >
+              <input
+                type="checkbox"
+                checked={viewOptions.tallyCodes.some(
+                  (code) => code.toUpperCase() === choice.code.toUpperCase(),
+                )}
+                onChange={() => toggleTallyCode(choice.code)}
+                className="accent-brass"
+              />
+              <span className="font-mono font-semibold text-brass-dark">{choice.code}</span>
+              <span className="text-muted">{choice.name}</span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+
       {!selectedClassId ? (
         <EmptyState>
           Pick a class to see its report.
         </EmptyState>
       ) : format === "detail" ? (
-        !detailReport || detailReport.dates.length === 0 ? (
+        !arrangedDetail || arrangedDetail.dates.length === 0 ? (
           <EmptyState>
             No attendance has been taken for this class yet.
           </EmptyState>
         ) : (
-          <DetailSheet report={detailReport} />
+          <DetailSheet report={arrangedDetail} />
         )
       ) : !report ? (
         <EmptyState>
@@ -326,7 +400,8 @@ function shortDate(isoDate: string): string {
  * (whose row it is) on screen while the dates move under it, which is what makes
  * the grid usable at any width without a second component.
  */
-function DetailSheet({ report }: { report: AttendanceDetailReport }) {
+function DetailSheet({ report }: { report: ArrangedAttendanceDetailReport }) {
+  const totalsHeading = ["P", "A", ...report.tallyCodes].join(" / ");
   return (
     <div className="print-sheet print-landscape rounded-xl border border-line p-6 max-lg:p-4">
       <header>
@@ -378,7 +453,7 @@ function DetailSheet({ report }: { report: AttendanceDetailReport }) {
                 </th>
               ))}
               <th className="whitespace-nowrap border-l border-line/25 px-3 py-2 text-right font-semibold text-paper">
-                P / A
+                {totalsHeading}
               </th>
             </tr>
           </thead>
@@ -396,6 +471,8 @@ function DetailSheet({ report }: { report: AttendanceDetailReport }) {
         <span className="font-mono text-muted">&mdash;</span> not enrolled that day.
         Any further codes are the actions noted that day; a day registered more than
         once shows its latest session.
+        {report.tallyCodes.length > 0 &&
+          ` The last column also counts the days marked ${report.tallyCodes.join(", ")}.`}
       </p>
 
       <ActionLegend entries={report.actionLegend} />
@@ -444,7 +521,7 @@ function ActionLegend({ entries }: { entries: AttendanceActionLegendEntry[] }) {
   );
 }
 
-function DetailRow({ row, dates }: { row: AttendanceDetailRow; dates: string[] }) {
+function DetailRow({ row, dates }: { row: ArrangedAttendanceDetailRow; dates: string[] }) {
   return (
     <tr className="border-b border-line">
       {/* `w-px` plus `whitespace-nowrap` is the shrink-to-fit idiom for a table
@@ -458,7 +535,7 @@ function DetailRow({ row, dates }: { row: AttendanceDetailRow; dates: string[] }
         scope="row"
         className="sticky left-0 z-10 w-px whitespace-nowrap border-r border-line bg-paper px-3 py-1.5 text-left font-normal text-ink max-lg:px-2"
       >
-        {row.studentName}
+        {row.displayName}
       </th>
 
       {row.cells.map((cell, index) => (
@@ -498,8 +575,37 @@ function DetailRow({ row, dates }: { row: AttendanceDetailRow; dates: string[] }
       ))}
 
       <td className="whitespace-nowrap border-l border-line px-3 py-1.5 text-right font-mono text-xs text-muted">
-        {row.presentCount} / {row.absentCount}
+        {[row.presentCount, row.absentCount, ...row.tallyCounts].join(" / ")}
       </td>
     </tr>
+  );
+}
+
+/** One of the detail grid's two first-vs-last pickers. Same look as Format. */
+function NameOrderSelect({
+  label,
+  value,
+  onChange,
+  firstLabel = "First name",
+  lastLabel = "Last name",
+}: {
+  label: string;
+  value: AttendanceNameOrder;
+  onChange: (next: AttendanceNameOrder) => void;
+  firstLabel?: string;
+  lastLabel?: string;
+}) {
+  return (
+    <label className="flex flex-col gap-1">
+      <span className={LABEL_CLASS}>{label}</span>
+      <select
+        value={value}
+        onChange={(event) => onChange(event.target.value as AttendanceNameOrder)}
+        className={INPUT_CLASS}
+      >
+        <option value="last">{lastLabel}</option>
+        <option value="first">{firstLabel}</option>
+      </select>
+    </label>
   );
 }

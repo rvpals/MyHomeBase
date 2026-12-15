@@ -337,6 +337,11 @@ Record* showing, class by class, the days that class's registers name them, newe
 with totals. A day the class met without them is not counted absent. The home screen opens
 on today's class.
 
+The detail report grid can **sort by first or last name**, **show names as "First Last" or
+"Last, First"** (both default to last name), and **tally extra action codes** per student
+beside P / A (Extra Credit by default; one checkbox per action code). A tally counts days.
+The CSV export follows the same choices.
+
 ### Exam
 
 **Exam Maker** and **Grader**, with **QR diagnostics**.
@@ -647,6 +652,12 @@ filing one **moves** it into the **library folder**.
     taken name gets `-2`.
   - If any move fails, every file goes back to the folder.
   - The pictures (`<ID>.jpg`, `fanart.jpg`) and anything else stay in the folder.
+  - **Erase source folder after intake** (Configuration → Intake, admin-only, **off** by
+    default): on, the last step of filing asks *"The Video record is filed. Erase the
+    selected folder …?"*. Yes erases the folder with every file and sub-folder left in it;
+    No leaves it. The intake and library folders, anything holding or inside them, and a
+    drive or share root are never erased. CLI: `erase-source-folder [on|off]`, and
+    `file --folder … --erase-folder yes`.
   - Deleting the video for good with its files deletes its `.nfo` too; recycling leaves it.
   A folder inside the library is refused. No preview or frame
   grab for these files — the player only reads the configured folders.
@@ -665,7 +676,14 @@ filing one **moves** it into the **library folder**.
     its actor names and `<artist>`s; the **thumbnail** from `<ID>.jpg`.
   - Filing moves the video file(s) and the `.nfo` (beside the video, named like it), then
     **deletes `<ID>.jpg`** for good once the video is saved. A failed delete leaves the
-    video filed and says which file is left. Every other file in the folder is untouched.
+    video filed and says which file is left.
+  - **Same-name files move too**: picking `A123.mp4` also moves every
+    `A123.<ext>` in that folder (`A123.srt`, `A123.txt`), exact name only, case ignored,
+    into the library beside the video and renamed like it (`ABP-4444.srt`; `-2` if taken).
+    Each part brings its own. Other video files are never swept up. They move in the same
+    step as the video, so a failure puts every file back. The form lists them first. A
+    **delete for good** removes a part's same-name files with it; recycling leaves them.
+    Every other file in the folder is untouched.
     The related files are found again on the server from the file's name, never taken
     from the browser. A frame can be grabbed from these files — they are inside the
     intake folder, which the player reads.

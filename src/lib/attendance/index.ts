@@ -1,6 +1,12 @@
 export {
+  ATTENDANCE_NAME_ORDERS,
   ATTENDANCE_REPORT_FORMATS,
   ATTENDANCE_STATUSES,
+  type ArrangedAttendanceDetailReport,
+  type ArrangedAttendanceDetailRow,
+  type AttendanceDetailViewOptions,
+  type AttendanceNameOrder,
+  type AttendanceTallyChoice,
   CLASS_WEEKDAYS,
   CLASS_WEEKDAY_LABELS,
   CLASS_WEEKDAY_UNSET,
@@ -35,6 +41,7 @@ export {
   MAX_ATTENDANCE_ACTION_ICON_BYTES,
   attendanceClassSchema,
   attendanceImageUploadSchema,
+  attendanceDetailViewOptionsSchema,
   attendanceRecordIdsSchema,
   attendanceReportQuerySchema,
   createClassSchema,
@@ -49,6 +56,7 @@ export {
   updateClassSchema,
   updateStudentActionSchema,
   updateStudentSchema,
+  type AttendanceDetailViewOptionsInput,
   type AttendanceReportQuery,
   type ClassWriteData,
   type CreateClassInput,
@@ -108,6 +116,7 @@ export {
 export { buildIndividualStudentRecord } from "./student-record";
 export { resolveWeekdayClassId, weekdayOfIsoDate } from "./weekday";
 export { pickTopClasses, type TopClass } from "./top-classes";
+export { arrangeAttendanceDetailReport } from "./detail-view";
 export {
   attendanceDetailReportToCsv,
   attendanceReportCsvFileName,

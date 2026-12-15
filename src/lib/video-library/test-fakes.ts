@@ -829,9 +829,13 @@ export class FakeVideoLibraryFileStore implements VideoLibraryFileStore {
   }
 
   async listFileNames(root: string): Promise<string[]> {
-    const names = [...this.files.keys()]
-      .filter((key) => key.startsWith(`${root}|`) && !key.slice(root.length + 1).includes("/"))
-      .map((key) => key.slice(root.length + 1));
+    // A file `put` as (R, "a/b.x") is also in folder `R/a`, as on a real disk.
+    const names = [...this.files.keys()].flatMap((key) => {
+      const bar = key.indexOf("|");
+      const full = `${key.slice(0, bar)}/${key.slice(bar + 1)}`;
+      const slash = full.lastIndexOf("/");
+      return full.slice(0, slash).toLowerCase() === root.toLowerCase() ? [full.slice(slash + 1)] : [];
+    });
     if (names.length === 0 && !this.folders.has(root)) throw new Error(`There is no folder at ${root}.`);
     return names;
   }
@@ -910,6 +914,19 @@ export class FakeVideoLibraryFileStore implements VideoLibraryFileStore {
 
   async removeEmptyFolder(_root: string, relativePath: string) {
     this.removedFolders.push(relativePath);
+  }
+
+  /** Full paths `deleteFolder` erased, in order. */
+  deletedFolders: string[] = [];
+
+  /** Drops every file whose root is `absolutePath` or below it. */
+  async deleteFolder(absolutePath: string) {
+    for (const key of [...this.files.keys()]) {
+      const root = key.slice(0, key.indexOf("|"));
+      if (root === absolutePath || root.startsWith(`${absolutePath}/`)) this.files.delete(key);
+    }
+    this.folders.delete(absolutePath);
+    this.deletedFolders.push(absolutePath);
   }
 
   async checkFolder(path: string): Promise<VideoFolderCheck> {

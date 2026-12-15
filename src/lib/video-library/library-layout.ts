@@ -135,6 +135,19 @@ export function nfoPathFor(firstPartPath: string, isMultiPart: boolean): string 
 }
 
 /**
+ * Where a same-name companion of a part goes (2026-12-15): beside the part, named like it
+ * with its own extension, lower-cased as a video's is. `Drama/ABP/ABP-073.mp4` with
+ * `A123.SRT` -> `Drama/ABP/ABP-073.srt`.
+ */
+export function sameNamePathFor(partPath: string, companionFileName: string): string {
+  const slash = partPath.lastIndexOf("/");
+  const dot = partPath.lastIndexOf(".");
+  const stem = dot > slash ? partPath.slice(0, dot) : partPath;
+  const extDot = companionFileName.lastIndexOf(".");
+  return `${stem}${extDot > 0 ? companionFileName.slice(extDot).toLowerCase() : ""}`;
+}
+
+/**
  * Every place a video's `.nfo` may be, for a permanent delete: named as `nfoPathFor`
  * would have named it, with the video as filed and as it is now (a part removed since
  * can make one video of several). Missing ones are simply not there.

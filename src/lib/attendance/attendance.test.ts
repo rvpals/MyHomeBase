@@ -29,6 +29,7 @@ import {
   updateStudent,
   updateStudentAction,
 } from "./attendance";
+import { arrangeAttendanceDetailReport } from "./detail-view";
 import type { AttendanceRepository } from "./ports";
 import { MAX_ATTENDANCE_ACTION_ICON_BYTES } from "./schema";
 import type {
@@ -1372,6 +1373,130 @@ describe("getAttendanceReportById action tallies", () => {
     });
 
     expect(getAttendanceReportById(repo, record.id)!.actionTallies).toEqual([]);
+  });
+});
+
+describe("arrangeAttendanceDetailReport", () => {
+  /** Two days: Ben earns credit on both, Ava is late on one and earns credit on one. */
+  function twoDays() {
+    const seeded = seededRepo();
+    const { late, extraCredit } = seedActions(seeded.repo);
+    const { mathClass, ava, ben, chi } = seeded;
+
+    saveAttendance(seeded.repo, {
+      classId: mathClass.id,
+      attendanceDate: "2026-08-17",
+      recordedByUserId: 1,
+      entries: [
+        { studentId: ava.id, status: "present", actionIds: [late.id, extraCredit.id] },
+        { studentId: ben.id, status: "present", actionIds: [extraCredit.id] },
+        { studentId: chi.id, status: "absent" },
+      ],
+    });
+    saveAttendance(seeded.repo, {
+      classId: mathClass.id,
+      attendanceDate: "2026-08-24",
+      recordedByUserId: 1,
+      entries: [
+        { studentId: ava.id, status: "present" },
+        { studentId: ben.id, status: "present", actionIds: [extraCredit.id] },
+        { studentId: chi.id, status: "present" },
+      ],
+    });
+    return seeded;
+  }
+
+  it("defaults to sorting and showing last name first, tallying EC", () => {
+    const { repo, mathClass } = twoDays();
+
+    const grid = arrangeAttendanceDetailReport(buildAttendanceDetailReport(repo, mathClass.id));
+
+    expect(grid.rows.map((row) => row.displayName)).toEqual([
+      "Chen, Ava",
+      "Nguyen, Chi",
+      "Ortiz, Ben",
+    ]);
+    expect(grid.tallyCodes).toEqual(["EC"]);
+    expect(grid.rows.map((row) => row.tallyCounts)).toEqual([[1], [0], [2]]);
+  });
+
+  it("sorts and displays by first name when asked, independently", () => {
+    const { repo, mathClass } = twoDays();
+    const report = buildAttendanceDetailReport(repo, mathClass.id);
+
+    const byFirst = arrangeAttendanceDetailReport(report, { sortBy: "first", nameOrder: "first" });
+    expect(byFirst.rows.map((row) => row.displayName)).toEqual([
+      "Ava Chen",
+      "Ben Ortiz",
+      "Chi Nguyen",
+    ]);
+
+    // Sorted by last name, shown first name first.
+    const mixed = arrangeAttendanceDetailReport(report, { sortBy: "last", nameOrder: "first" });
+    expect(mixed.rows.map((row) => row.displayName)).toEqual([
+      "Ava Chen",
+      "Chi Nguyen",
+      "Ben Ortiz",
+    ]);
+  });
+
+  it("tallies several codes, case-insensitively and once each, counting days", () => {
+    const { repo, mathClass } = twoDays();
+
+    const grid = arrangeAttendanceDetailReport(buildAttendanceDetailReport(repo, mathClass.id), {
+      sortBy: "first",
+      tallyCodes: ["ec", "L", "EC", "ZZ"],
+    });
+
+    expect(grid.tallyCodes).toEqual(["ec", "L", "ZZ"]);
+    // Ava, Ben, Chi. An unused code still gets its column, at zero.
+    expect(grid.rows.map((row) => row.tallyCounts)).toEqual([
+      [1, 1, 0],
+      [2, 0, 0],
+      [0, 0, 0],
+    ]);
+  });
+
+  it("drops the tally when no code is chosen", () => {
+    const { repo, mathClass } = twoDays();
+
+    const grid = arrangeAttendanceDetailReport(buildAttendanceDetailReport(repo, mathClass.id), {
+      tallyCodes: [],
+    });
+
+    expect(grid.tallyCodes).toEqual([]);
+    expect(grid.rows.every((row) => row.tallyCounts.length === 0)).toBe(true);
+  });
+
+  it("rejects an unknown sort", () => {
+    const { repo, mathClass } = twoDays();
+    const report = buildAttendanceDetailReport(repo, mathClass.id);
+
+    expect(() =>
+      arrangeAttendanceDetailReport(report, { sortBy: "middle" as unknown as "first" }),
+    ).toThrow();
+  });
+
+  it("sorts a renamed student by the name the sheet prints, split off the snapshot", () => {
+    const { repo, mathClass, ben } = twoDays();
+    // After the registers were taken: the snapshot still says "Ben Ortiz".
+    updateStudent(repo, ben.id, { firstName: "Ben", lastName: "Abbott" });
+
+    const grid = arrangeAttendanceDetailReport(buildAttendanceDetailReport(repo, mathClass.id));
+
+    expect(grid.rows.map((row) => row.displayName)).toEqual([
+      "Chen, Ava",
+      "Nguyen, Chi",
+      "Ortiz, Ben",
+    ]);
+  });
+
+  it("offers the active catalog's codes as tally choices", () => {
+    const { repo, mathClass } = twoDays();
+
+    expect(
+      buildAttendanceDetailReport(repo, mathClass.id).tallyChoices.map((choice) => choice.code),
+    ).toEqual(["L", "EC"]);
   });
 });
 

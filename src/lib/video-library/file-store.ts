@@ -213,6 +213,19 @@ export class NodeVideoLibraryFileStore implements VideoLibraryFileStore {
     }
   }
 
+  async deleteFolder(absolutePath: string): Promise<void> {
+    const folder = path.resolve(absolutePath);
+    let info;
+    try {
+      info = await stat(folder);
+    } catch (error) {
+      if (errorCode(error) === "ENOENT") return;
+      throw error;
+    }
+    if (!info.isDirectory()) throw new Error(`${absolutePath} is a file, not a folder.`);
+    await rm(folder, { recursive: true });
+  }
+
   async checkFolder(folder: string): Promise<VideoFolderCheck> {
     // A probe write, not `access(W_OK)` alone. See `probeWritableFolder`.
     return checkWritableRoot(folder, ".myhomebase-write-test-");

@@ -36,6 +36,7 @@ import type {
   AttendanceReport,
   AttendanceSessionSummary,
   AttendanceSheet,
+  AttendanceTallyChoice,
   Student,
   StudentAction,
 } from "./types";
@@ -50,7 +51,10 @@ import type {
  * A student with only one of the two names still reads sensibly either way: the
  * comma is only placed when there is something on both sides of it.
  */
-export function formatStudentName(student: Student, lastNameFirst = false): string {
+export function formatStudentName(
+  student: Pick<Student, "firstName" | "lastName">,
+  lastNameFirst = false,
+): string {
   const first = student.firstName.trim();
   const last = student.lastName.trim();
 
@@ -645,8 +649,11 @@ export function buildAttendanceDetailReport(
     }
   }
 
+  const rosterById = new Map(repo.listStudents().map((student) => [student.id, student]));
+
   const rows: AttendanceDetailRow[] = [...namesByStudentId.entries()]
     .map(([studentId, studentName]) => {
+      const { firstName, lastName } = nameParts(studentName, rosterById.get(studentId));
       const cells: AttendanceDetailCell[] = dates.map((date) => {
         const entry = latestByDate
           .get(date)
@@ -660,21 +667,69 @@ export function buildAttendanceDetailReport(
       return {
         studentId,
         studentName,
+        firstName,
+        lastName,
         cells,
         presentCount: cells.filter((cell) => cell.status === "present").length,
         absentCount: cells.filter((cell) => cell.status === "absent").length,
       };
     })
-    // Same collation as every other student list on this module's screens.
+    // A stable base order. The reader's chosen sort is applied on top by
+    // `arrangeAttendanceDetailReport`.
     .sort((a, b) => a.studentName.localeCompare(b.studentName, undefined, { sensitivity: "base" }));
+
+  const actionLegend = buildActionLegend(repo, rows);
 
   return {
     classId,
     className: attendanceClass.name,
     dates,
     rows,
-    actionLegend: buildActionLegend(repo, rows),
+    actionLegend,
+    tallyChoices: buildTallyChoices(repo, actionLegend),
   };
+}
+
+/**
+ * Splits a stored snapshot name into first and last.
+ *
+ * The roster's own fields are used only when they still produce the snapshot,
+ * so a renamed student keeps sorting under the name the sheet prints. Otherwise
+ * the last word is taken as the last name: right for "Ava Chen", and the only
+ * reasonable guess for a student whose roster row is gone.
+ */
+function nameParts(
+  snapshot: string,
+  rosterStudent: Student | undefined,
+): { firstName: string; lastName: string } {
+  if (rosterStudent && formatStudentName(rosterStudent) === snapshot.trim()) {
+    return { firstName: rosterStudent.firstName.trim(), lastName: rosterStudent.lastName.trim() };
+  }
+  const trimmed = snapshot.trim();
+  const split = trimmed.lastIndexOf(" ");
+  if (split === -1) return { firstName: "", lastName: trimmed };
+  return { firstName: trimmed.slice(0, split).trim(), lastName: trimmed.slice(split + 1) };
+}
+
+/**
+ * The codes the tally picker offers: every active catalog action in picker
+ * order, then any code the grid shows that is no longer active -- a retired
+ * action can still have history worth counting.
+ */
+function buildTallyChoices(
+  repo: AttendanceRepository,
+  legend: AttendanceActionLegendEntry[],
+): AttendanceTallyChoice[] {
+  const choices: AttendanceTallyChoice[] = repo
+    .listStudentActions(false)
+    .map((action) => ({ code: action.code, name: action.name }));
+  const seen = new Set(choices.map((choice) => choice.code.toUpperCase()));
+  for (const entry of legend) {
+    if (seen.has(entry.code.toUpperCase())) continue;
+    seen.add(entry.code.toUpperCase());
+    choices.push({ code: entry.code, name: entry.name });
+  }
+  return choices;
 }
 
 /**

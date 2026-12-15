@@ -41,6 +41,11 @@ export const VIDEO_LIBRARY_SETTING_KEYS = {
    * `on` / `off`, no row means on. Household-wide and admin-only, like resume.
    */
   showBookmarkNote: "show_bookmark_note",
+  /**
+   * "Erase source folder after intake" (Min, 2026-12-15): `on` / `off`. No row means
+   * OFF — unlike the others, it leads to deleting files, so nobody meets it unasked.
+   */
+  eraseSourceFolder: "erase_source_folder",
 } as const;
 
 /** The two folder settings — what `setVideoLibraryFolder` may write. */
@@ -61,6 +66,11 @@ export interface VideoLibrarySettings {
   resumePlayback: boolean;
   /** Whether opening a bookmark shows its note over the picture for a few seconds. */
   showBookmarkNote: boolean;
+  /**
+   * Whether filing from a metadata folder ends by offering to erase that folder, with
+   * whatever is left in it. Off: no prompt, nothing is erased.
+   */
+  eraseSourceFolder: boolean;
 }
 
 const FOLDER_DESCRIPTIONS: Record<VideoFolderKind, string> = {
@@ -83,20 +93,23 @@ export function resolveVideoLibrarySettings(rows: { key: string; value: string }
     // On unless the row says off: a hand-edited "OFF " still counts.
     resumePlayback: isSwitchOn(byKey.get(VIDEO_LIBRARY_SETTING_KEYS.resumePlayback)),
     showBookmarkNote: isSwitchOn(byKey.get(VIDEO_LIBRARY_SETTING_KEYS.showBookmarkNote)),
+    // Off unless the row says on: it leads to erasing files.
+    eraseSourceFolder: isSwitchOn(byKey.get(VIDEO_LIBRARY_SETTING_KEYS.eraseSourceFolder), "off"),
   };
 }
 
-/** An on/off row: on unless it says off, so a missing row is on. */
-function isSwitchOn(value: string | undefined): boolean {
-  return (value ?? "on").trim().toLowerCase() !== "off";
+/** An on/off row: on unless it says off. A missing row is `whenMissing` (on by default). */
+function isSwitchOn(value: string | undefined, whenMissing: "on" | "off" = "on"): boolean {
+  return (value ?? whenMissing).trim().toLowerCase() !== "off";
 }
 
 /** The module's on/off switches, each a `sys_module_settings` row. */
-export type VideoLibrarySwitch = "resumePlayback" | "showBookmarkNote";
+export type VideoLibrarySwitch = "resumePlayback" | "showBookmarkNote" | "eraseSourceFolder";
 
 const SWITCH_DESCRIPTIONS: Record<VideoLibrarySwitch, string> = {
   resumePlayback: "Whether the Video Library offers to resume a video where each reader stopped (on/off).",
   showBookmarkNote: "Whether opening a Video Library bookmark shows its note over the picture for a few seconds (on/off).",
+  eraseSourceFolder: "Whether filing from a metadata folder offers to erase that folder afterwards (on/off; off when unset).",
 };
 
 /** Turns one of the module's switches on or off. Returns the settings as stored. */

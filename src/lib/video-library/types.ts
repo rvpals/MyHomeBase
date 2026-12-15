@@ -222,8 +222,12 @@ export interface IntakePrefill {
    * tells the form to file through `fileVideoFromPickedFiles`.
    */
   pickFolder?: string;
-  /** The related files found by the video's ID: the `.nfo` moves beside it, the `.jpg` is deleted. */
-  relatedFiles?: { nfoFileName?: string; thumbnailFileName?: string };
+  /**
+   * The related files found by the video's ID: the `.nfo` moves beside it, the `.jpg` is
+   * deleted. `sameNameFileNames`: each part's same-name files (`A123.srt` beside
+   * `A123.mp4`, 2026-12-15), which move beside their part, renamed like it.
+   */
+  relatedFiles?: { nfoFileName?: string; thumbnailFileName?: string; sameNameFileNames?: string[] };
 }
 
 /** One video file in the pick browser, with the related files its ID finds. */
@@ -232,6 +236,8 @@ export interface IntakeBrowseFile extends IntakeFile {
   videoCode: string;
   nfoFileName?: string;
   thumbnailFileName?: string;
+  /** Its same-name files (`A123.srt` for `A123.mp4`), less the two above. */
+  sameNameFileNames: string[];
 }
 
 /** One level of the pick browser, inside the intake folder. */

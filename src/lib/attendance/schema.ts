@@ -1,7 +1,12 @@
 import { z } from "zod";
 import { IMAGE_UPLOAD_MIME_TYPES, imageUploadSchema } from "@/lib/shared/image-upload";
 import { ATTENDANCE_ACTION_ICONS } from "./action-icons";
-import { ATTENDANCE_STATUSES, CLASS_WEEKDAYS, CLASS_WEEKDAY_UNSET } from "./types";
+import {
+  ATTENDANCE_NAME_ORDERS,
+  ATTENDANCE_STATUSES,
+  CLASS_WEEKDAYS,
+  CLASS_WEEKDAY_UNSET,
+} from "./types";
 
 /** YYYY-MM-DD. Rejects a timestamp so a date column never gains a time part. */
 const isoDateSchema = z
@@ -228,6 +233,18 @@ export const attendanceReportQuerySchema = z.object({
 });
 
 export type AttendanceReportQuery = z.input<typeof attendanceReportQuerySchema>;
+
+/**
+ * The detail grid's view options. Every field defaults, so `{}` is the default
+ * view: sorted and shown last name first, tallying Extra Credit.
+ */
+export const attendanceDetailViewOptionsSchema = z.object({
+  sortBy: z.enum(ATTENDANCE_NAME_ORDERS).default("last"),
+  nameOrder: z.enum(ATTENDANCE_NAME_ORDERS).default("last"),
+  tallyCodes: z.array(z.string().trim().min(1)).default(["EC"]),
+});
+
+export type AttendanceDetailViewOptionsInput = z.input<typeof attendanceDetailViewOptionsSchema>;
 
 // --- A student action's uploaded icon -----------------------------------------
 

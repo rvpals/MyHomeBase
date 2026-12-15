@@ -3,6 +3,7 @@ import {
   describePickedVideo,
   describeVideoNfo,
   findRelatedFiles,
+  findSameNameFiles,
   relatedFileRank,
   findNfoFileName,
   findThumbnailFileName,
@@ -177,6 +178,35 @@ describe("relatedFileRank / findRelatedFiles (pick files on the NAS)", () => {
     });
     expect(findRelatedFiles(["fanart.jpg", "a.nfo"], "ABP-4444")).toEqual({ nfoFileName: undefined, thumbnailFileName: undefined });
     expect(findRelatedFiles(["ABP-4444.jpg"], "")).toEqual({});
+  });
+});
+
+describe("findSameNameFiles (2026-12-15)", () => {
+  const NAMES = [
+    "A123.mp4",
+    "A123.srt",
+    "a123.TXT",
+    "A123.nfo",
+    "A123.jpg",
+    "A123.mkv",
+    "A1234.srt",
+    "A123-poster.jpg",
+    "A123 (text).srt",
+    "A123",
+    "B9.srt",
+  ];
+
+  it("finds the files named like the video but for the extension, ignoring case, A–Z", () => {
+    expect(findSameNameFiles(NAMES, "A123.mp4")).toEqual(["A123.jpg", "A123.nfo", "A123.srt", "a123.TXT"]);
+  });
+
+  it("leaves out the excluded .nfo and .jpg, other video files, and the video itself", () => {
+    expect(findSameNameFiles(NAMES, "A123.mp4", ["a123.NFO", "A123.jpg", undefined])).toEqual(["A123.srt", "a123.TXT"]);
+    expect(findSameNameFiles(["A123.mp4"], "A123.mp4")).toEqual([]);
+  });
+
+  it("matches a name with spaces and brackets literally", () => {
+    expect(findSameNameFiles(NAMES, "A123 (text).mp4")).toEqual(["A123 (text).srt"]);
   });
 });
 

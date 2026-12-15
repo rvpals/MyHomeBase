@@ -270,6 +270,15 @@ export interface AttendanceDetailCell {
 export interface AttendanceDetailRow {
   studentId: number;
   studentName: string;
+  /**
+   * The two halves of `studentName`, for sorting and for "Last, First".
+   *
+   * From the roster when the student's current name still matches the stored
+   * snapshot; otherwise (deleted or renamed since) split off the snapshot, the
+   * last word being the last name.
+   */
+  firstName: string;
+  lastName: string;
   /** One cell per date in `AttendanceDetailReport.dates`, same order. */
   cells: AttendanceDetailCell[];
   /** Totals across the row, so a reader can scan a term without counting. */
@@ -329,6 +338,49 @@ export interface AttendanceDetailReport {
    * reasoning that keeps `actionTallies` to what occurred.
    */
   actionLegend: AttendanceActionLegendEntry[];
+  /**
+   * The codes a reader can choose to tally per student: every active catalog
+   * action, then any code the grid shows that has since been retired or
+   * deleted. Catalog order.
+   */
+  tallyChoices: AttendanceTallyChoice[];
+}
+
+/** One action code offered by "Tally the following additional action code". */
+export interface AttendanceTallyChoice {
+  code: string;
+  name: string;
+}
+
+/** Which half of a student's name leads — for sorting, and separately for display. */
+export const ATTENDANCE_NAME_ORDERS = ["first", "last"] as const;
+export type AttendanceNameOrder = (typeof ATTENDANCE_NAME_ORDERS)[number];
+
+/**
+ * How the reader has asked to see the detail grid. A display choice only:
+ * nothing about the stored registers changes.
+ */
+export interface AttendanceDetailViewOptions {
+  /** Sort rows by first name (then last) or by last name (then first). */
+  sortBy: AttendanceNameOrder;
+  /** "Ava Chen" (`first`) or "Chen, Ava" (`last`). */
+  nameOrder: AttendanceNameOrder;
+  /** Action codes counted per student beside P / A. Matched case-insensitively. */
+  tallyCodes: string[];
+}
+
+/** One row of the arranged grid: the name as asked for, and a count per tally code. */
+export interface ArrangedAttendanceDetailRow extends AttendanceDetailRow {
+  displayName: string;
+  /** Days carrying each `ArrangedAttendanceDetailReport.tallyCodes` entry, same order. */
+  tallyCounts: number[];
+}
+
+/** The detail grid after `arrangeAttendanceDetailReport` has applied the view options. */
+export interface ArrangedAttendanceDetailReport extends AttendanceDetailReport {
+  rows: ArrangedAttendanceDetailRow[];
+  /** The tallied codes, de-duplicated, in the order the totals columns show them. */
+  tallyCodes: string[];
 }
 
 /** One session in a picker: enough to label it, without its entries. */

@@ -1,5 +1,35 @@
 # Change History
 
+## 2026-12-15 (evening) — Intake: same-name files and erase the source folder; Attendance detail view options
+
+No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.
+
+**Video Library — Intake from a folder with metadata**
+
+- **Same-name files move too:** picking `A123.mp4` also moves every `A123.<ext>` in that
+  folder (`A123.srt`, `A123.txt`): exact name, any case. They land beside the video,
+  renamed to match it (`-2` if the name is taken). Each part brings its own; other video
+  files are never swept up. They move in the same step as the video, so a failure puts
+  every file back. The form lists them. A delete for good removes them with the part;
+  recycling leaves them.
+- **Erase source folder after intake** (Configuration → new *Intake* card, admin-only,
+  off by default): when it's on, filing ends by asking whether to erase the source folder
+  with everything left in it. The intake and library folders, anything holding them, and
+  drive/share roots are never erased.
+- CLI: `video-library erase-source-folder [on|off]`, `file --folder … --erase-folder yes`;
+  `file` lists the same-name files it will move.
+
+**Classroom — Attendance detail report**
+
+- New controls: **Sort by** first/last name and **Show name as** "First Last" / "Last,
+  First" (both default to last name).
+- "Tally the following additional action code": one checkbox per action code adds a
+  per-student count column beside P / A (Extra Credit by default). A tally counts days,
+  not marks.
+- The CSV export uses the same sort, names and tally columns.
+- `arrangeAttendanceDetailReport` (new `src/lib/attendance/detail-view.ts`) does the
+  arranging, so the screen and the CSV share it.
+
 ## 2026-12-14 (night) — Performers as a cover flow; folder filter; dialogs over the chrome
 
 No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.

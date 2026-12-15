@@ -43,6 +43,7 @@ import { PAGE_CONTAINER } from "../../page-container";
 import {
   addScreenshotAction,
   clearThumbnailAction,
+  eraseIntakeFolderAction,
   fileVideoAction,
   filePickedVideoAction,
   inspectIntakePartsAction,
@@ -123,6 +124,7 @@ export function VideoLibraryEditorView({
   combos = [],
   bookmarks = [],
   showBookmarkNote = true,
+  eraseSourceFolder = false,
 }: {
   /** New mode: what the server worked out about the intake file(s). */
   prefill?: IntakePrefill;
@@ -153,6 +155,11 @@ export function VideoLibraryEditorView({
   bookmarks?: VideoBookmarkEntry[];
   /** The module's "Show note on bookmark when playing bookmarked video". */
   showBookmarkNote?: boolean;
+  /**
+   * The module's "Erase source folder after intake": filing from a metadata folder ends
+   * by asking whether to erase that folder.
+   */
+  eraseSourceFolder?: boolean;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -312,7 +319,8 @@ export function VideoLibraryEditorView({
           setError(result.error ?? "Could not save that video.");
           return;
         }
-        router.refresh();
+        // Saved: back to the module's home screen, like filing does (Min, 2026-12-15).
+        router.push(videoLibrarySectionHref("main"));
         return;
       }
       if (!prefill) return;
@@ -364,6 +372,22 @@ export function VideoLibraryEditorView({
       else notifyWarning(`${savedName || "Video"} is saved, but these pictures were not — add them again in Edit: ${failed.join("; ")}`);
       // A related .jpg that could not be deleted: the filing stands, the file is named.
       for (const warning of result.warnings ?? []) notifyWarning(warning);
+      // Intake from a folder, with "Erase source folder after intake" on (Min,
+      // 2026-12-15): the very last step. No leaves the folder as it is; a refused erase
+      // only warns — the video is filed either way.
+      const sourceFolder = prefill.sourceFolder;
+      if (
+        eraseSourceFolder &&
+        prefill.pickFolder === undefined &&
+        sourceFolder !== undefined &&
+        window.confirm(`The Video record is filed. Erase the selected folder "${sourceFolder}"?`)
+      ) {
+        setBusyMessage("Erasing the folder…");
+        const erased = await eraseIntakeFolderAction(sourceFolder);
+        setBusyMessage(undefined);
+        if (erased.ok) notifySuccess(`Erased ${erased.folder ?? sourceFolder}.`);
+        else notifyWarning(`The folder was not erased: ${erased.error ?? "refused"}`);
+      }
       router.push(videoLibrarySectionHref("main"));
     });
   }
@@ -397,13 +421,27 @@ export function VideoLibraryEditorView({
                       <code className="break-all">{prefill.relatedFiles.thumbnailFileName}</code> is{" "}
                       <strong>deleted</strong> once the video is saved — its picture is the thumbnail.
                     </>
+                  ) : null}
+                  {(prefill.relatedFiles?.sameNameFileNames ?? []).length > 0 ? (
+                    <>
+                      {" "}
+                      Also moving, beside the video and renamed like it:{" "}
+                      {(prefill.relatedFiles?.sameNameFileNames ?? []).map((name, index) => (
+                        <span key={name}>
+                          {index > 0 && ", "}
+                          <code className="break-all">{name}</code>
+                        </span>
+                      ))}
+                      .
+                    </>
                   ) : null}{" "}
                   Other files in the folder are not touched.
                 </p>
               ) : (
                 <p className="text-ink">
                   Filing from <code className="break-all">{prefill.sourceFolder}</code>. Its video file(s) move into the
-                  library with the .nfo beside them (named like the video); the pictures and anything else stay in the folder.
+                  library with the .nfo beside them (named like the video); the pictures and anything else stay in the folder
+                  {eraseSourceFolder ? <>, and once it is saved you are asked whether to <strong>erase</strong> the folder</> : null}.
                 </p>
               )}
               {(prefill.notes ?? []).length > 0 && (

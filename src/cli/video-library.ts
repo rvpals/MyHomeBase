@@ -31,6 +31,7 @@ import {
   prefillFromIntake,
   inspectIntakeFolder,
   prefillFromIntakeFolder,
+  eraseIntakeSourceFolder,
   browseIntakeFiles,
   prefillFromPickedFiles,
   fileVideoFromPickedFiles,
@@ -96,9 +97,11 @@ const HEADSHOT_MIME_BY_EXTENSION: Record<string, string> = {
  *   video-library file --name "drop.mp4" --title "Beach" [--code 3DVR-344]
  *   video-library file --names "part1.mp4,part2.mp4" ...   (several files, one video)
  *   video-library file --folder "<full path>" ...   (a metadata folder: ID, title, .nfo, fanart)
+ *        [--erase-folder yes]   (then erase that folder and all left in it; needs erase-source-folder on)
  *   video-library intake --pick "Drop"   (one level inside the intake folder; a bare --pick is its top)
  *   video-library file --pick "Drop" --name "ABP-4444 (text).mp4" ...   (picked file(s): <ID>.nfo
- *        moves beside the video, <ID>.jpg is the thumbnail and is then DELETED)
+ *        moves beside the video, <ID>.jpg is the thumbnail and is then DELETED;
+ *        each part's same-name files, A123.srt for A123.mp4, move beside it renamed like it)
  *        [--vr yes|no] [--language japanese|chinese|english] [--captions yes|no]
  *        [--length 1:30:05] [--description "..."] [--categories "A,B"] [--tags "C,D"] [--actors "E,F"]
  *        [--rating 1-5] [--note "..."]   (the personal rating and note)
@@ -117,6 +120,7 @@ const HEADSHOT_MIME_BY_EXTENSION: Record<string, string> = {
  *   video-library bookmark-edit --bookmark 5 [--at 42:15] [--note "..."]
  *   video-library bookmark-delete --bookmark 5
  *   video-library bookmark-note [on|off]   ("Show note on bookmark when playing bookmarked video")
+ *   video-library erase-source-folder [on|off]   ("Erase source folder after intake"; off when unset)
  *
  * `file` MOVES the intake file into the library folder, exactly as the browser's
  * File video button does — to `CATEGORY/PREFIX/CODE.mp4`, the first of `--categories`
@@ -310,6 +314,18 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
         console.log(`Show note on bookmark: ${next.showBookmarkNote ? "on" : "off"}`);
         return;
       }
+      case "erase-source-folder": {
+        // "Erase source folder after intake", Configuration → Intake (2026-12-15).
+        const [value] = rest;
+        if (value === undefined) {
+          console.log(`Erase source folder after intake: ${settings.eraseSourceFolder ? "on" : "off"}`);
+          return;
+        }
+        if (value !== "on" && value !== "off") throw new Error("Use: video-library erase-source-folder [on|off]");
+        const next = setVideoLibrarySwitch(deps.moduleRepo, deps.moduleSettingsRepo, "eraseSourceFolder", value === "on");
+        console.log(`Erase source folder after intake: ${next.eraseSourceFolder ? "on" : "off"}`);
+        return;
+      }
       case "personal": {
         // The Personal tab's two fields (migration 0202). Either alone; --rating 0 clears
         // the stars, --note "" clears the note.
@@ -336,6 +352,8 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
                 file.nfoFileName ?? "no .nfo"
               } · ${file.thumbnailFileName ?? "no .jpg"}]`,
             );
+            // Its same-name files, which `file --pick` moves with it (2026-12-15).
+            if (file.sameNameFileNames.length > 0) console.log(`  + moves  ${file.sameNameFileNames.join(", ")}`);
           }
           return;
         }
@@ -378,6 +396,8 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
               ? await prefillFromIntakeFolder(files, deps.videoImageProcessor, flags.folder)
               : await prefillFromIntake(files, names);
         for (const note of prefill.notes ?? []) console.log(`Note: ${note}`);
+        const sameName = prefill.relatedFiles?.sameNameFileNames ?? [];
+        if (sameName.length > 0) console.log(`Also moving: ${sameName.join(", ")}`);
         const yes = (value: string | undefined, fallback: boolean) =>
           value === undefined ? fallback : ["yes", "true", "1", "y"].includes(value.toLowerCase());
         const list = (value: string | undefined) => (value ?? "").split(",");
@@ -426,6 +446,23 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
           });
         }
         console.log(`Filed #${video.id} “${video.title}” as ${video.files.map((file) => file.relativePath).join(", ")}`);
+        // "Erase source folder after intake" (2026-12-15): the browser's Yes, asked for up
+        // front. A metadata folder only, and only while the switch is on — as the browser.
+        if (yes(flags["erase-folder"], false)) {
+          if (!flags.folder || prefill.pickFolder !== undefined) {
+            console.log("Warning: --erase-folder applies to --folder only; nothing was erased.");
+          } else if (!settings.eraseSourceFolder) {
+            console.log("Warning: Erase source folder after intake is off (erase-source-folder on); nothing was erased.");
+          } else {
+            try {
+              console.log(`Erased ${await eraseIntakeSourceFolder(files, flags.folder)}`);
+            } catch (error) {
+              // The video is filed either way.
+              console.log(`Warning: the folder was not erased: ${error instanceof Error ? error.message : String(error)}`);
+              process.exitCode = 1;
+            }
+          }
+        }
         return;
       }
       case "file-shorts": {
@@ -611,7 +648,7 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
       }
       default:
         console.error(
-          "Usage: video-library list [--actor NAME] | entries [--filter Q | --saved ID] | filters | filter-save --name N --filter Q [--category C] [--description D] [--id ID] | filter-delete --id ID | actors | actor --name N | actor-save --name N [--description T] | actor-rename --name N --to M | actor-headshot --name N --file F|--clear | actor-delete --name N | show --id N | intake | file --name FILE [--title ...] | file-shorts --pick DIR --names A,B|--all [--tags T] [--categories C] | shorts [--tags T] [--search S] | keywords [--word W] | review | relocate-screenshots [--dry-run] | relocate-thumbnails [--dry-run] | templates | favorites | albums [--id N] | positions --user NAME [--clear ID] | resume [on|off] | personal --id N [--rating 0-5] [--note TEXT] | bookmarks [--id N] [--by category|tag [--group NAME]] | bookmark-add --id N --at T [--part P] [--note TEXT] | bookmark-edit --bookmark B [--at T] [--note TEXT] | bookmark-delete --bookmark B | bookmark-note [on|off]",
+          "Usage: video-library list [--actor NAME] | entries [--filter Q | --saved ID] | filters | filter-save --name N --filter Q [--category C] [--description D] [--id ID] | filter-delete --id ID | actors | actor --name N | actor-save --name N [--description T] | actor-rename --name N --to M | actor-headshot --name N --file F|--clear | actor-delete --name N | show --id N | intake | file --name FILE [--title ...] | file-shorts --pick DIR --names A,B|--all [--tags T] [--categories C] | shorts [--tags T] [--search S] | keywords [--word W] | review | relocate-screenshots [--dry-run] | relocate-thumbnails [--dry-run] | templates | favorites | albums [--id N] | positions --user NAME [--clear ID] | resume [on|off] | personal --id N [--rating 0-5] [--note TEXT] | bookmarks [--id N] [--by category|tag [--group NAME]] | bookmark-add --id N --at T [--part P] [--note TEXT] | bookmark-edit --bookmark B [--at T] [--note TEXT] | bookmark-delete --bookmark B | bookmark-note [on|off] | erase-source-folder [on|off]",
         );
         process.exitCode = 1;
     }

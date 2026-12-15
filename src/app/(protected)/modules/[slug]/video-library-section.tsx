@@ -497,6 +497,7 @@ export async function VideoLibrarySection({
               libraryFolder={settings.libraryFolder}
               resumePlayback={settings.resumePlayback}
               showBookmarkNote={settings.showBookmarkNote}
+              eraseSourceFolder={settings.eraseSourceFolder}
               canEdit={isAdmin}
             />
           )}
@@ -505,6 +506,7 @@ export async function VideoLibrarySection({
               <VideoLibraryEditorView
                 prefill={prefill}
                 prefillTemplates={templates}
+                eraseSourceFolder={settings.eraseSourceFolder}
                 // The intake folder is a playable root (module-guarded), so the frame
                 // grabber can play each part before it is filed.
                 //

@@ -31,6 +31,7 @@ import {
   libraryPartPathFor,
   nfoPathCandidates,
   nfoPathFor,
+  sameNamePathFor,
   isLegacyScreenshotPath,
   nextScreenshotSlot,
   SCREENSHOT_NAME_MAX_NUMBER,
@@ -90,6 +91,7 @@ import {
   describePickedVideo,
   describeVideoNfo,
   findRelatedFiles,
+  findSameNameFiles,
   findThumbnailFileName,
   findNfoFileName,
   folderBaseName,
@@ -361,6 +363,35 @@ export async function prefillFromIntakeFolder(
 }
 
 /**
+ * "Erase source folder after intake" (Min, 2026-12-15): erases a metadata folder that
+ * has just been filed — every file and sub-folder left in it, then the folder itself.
+ * Returns the folder erased.
+ *
+ * Refused, so a wrong path can never wipe the collection: a relative path, a folder
+ * inside the library (`sourceRootFor`), the intake or library folder itself or any
+ * folder holding either, and a drive or share root.
+ */
+export async function eraseIntakeSourceFolder(files: VideoLibraryFiles, folder: string): Promise<string> {
+  const root = sourceRootFor(files, folder);
+  for (const kept of [files.intakeRoot, files.libraryRoot]) {
+    if (kept.trim() !== "" && isPathInside(root, kept)) {
+      throw new Error(`${root} is, or holds, the Video Library's intake or library folder — it is not erased.`);
+    }
+  }
+  if (isTopLevelPath(root)) throw new Error(`${root} is a drive or share root — it is not erased.`);
+  await files.store.deleteFolder(root);
+  return root;
+}
+
+/** `C:/`, `C:/x`, `/x`, `//host` or `//host/share` — too near the top to ever erase. */
+function isTopLevelPath(folder: string): boolean {
+  const segments = folder.split(/[\\/]+/).filter((segment) => segment !== "");
+  const isUnc = /^[\\/]{2}[^\\/]/.test(folder);
+  const isDrive = /^[A-Za-z]:$/.test(segments[0] ?? "");
+  return segments.length < (isUnc || isDrive ? 3 : 2);
+}
+
+/**
  * Reads and parses a `.nfo`, or says in `notes` why there is none. Undefined when there
  * is no file or it cannot be read — never an error, the form opens with less filled in.
  */
@@ -438,10 +469,22 @@ function pickedFolderRoot(files: VideoLibraryFiles, rawFolder: string): { root: 
   return { root, relative };
 }
 
-/** The related files of a picked file, found among its folder's files by the ID in its name. */
-async function relatedFilesOf(files: VideoLibraryFiles, root: string, fileName: string) {
-  const videoCode = guessVideoCodeFromFileName(fileName);
-  return { videoCode, ...findRelatedFiles(await files.store.listFileNames(root), videoCode) };
+/**
+ * The related files of picked parts, among their folder's files: the `.nfo` and `.jpg`
+ * the first part's ID finds, and each part's same-name files (`A123.mp4` -> `A123.srt`,
+ * 2026-12-15) less those two, which their own rules handle.
+ */
+async function relatedFilesOf(files: VideoLibraryFiles, root: string, partFileNames: string[]) {
+  const names = await files.store.listFileNames(root);
+  const videoCode = guessVideoCodeFromFileName(partFileNames[0] ?? "");
+  const related = findRelatedFiles(names, videoCode);
+  const sameName = partFileNames.flatMap((partFileName, partIndex) =>
+    findSameNameFiles(names, partFileName, [related.nfoFileName, related.thumbnailFileName]).map((fileName) => ({
+      partIndex,
+      fileName,
+    })),
+  );
+  return { videoCode, ...related, sameName };
 }
 
 /**
@@ -466,7 +509,13 @@ export async function browseIntakeFiles(files: VideoLibraryFiles, folder: string
     ),
     files: videos.map((file) => {
       const videoCode = guessVideoCodeFromFileName(file.fileName);
-      return { ...file, videoCode, ...findRelatedFiles(names, videoCode) };
+      const related = findRelatedFiles(names, videoCode);
+      return {
+        ...file,
+        videoCode,
+        ...related,
+        sameNameFileNames: findSameNameFiles(names, file.fileName, [related.nfoFileName, related.thumbnailFileName]),
+      };
     }),
   };
 }
@@ -486,7 +535,11 @@ export async function prefillFromPickedFiles(
 ): Promise<IntakePrefill> {
   const { root, relative } = pickedFolderRoot(files, folder);
   const base = await prefillFromIntake(files, rawFileNames, root);
-  const related = await relatedFilesOf(files, root, base.parts[0].fileName);
+  const related = await relatedFilesOf(
+    files,
+    root,
+    base.parts.map((part) => part.fileName),
+  );
   const notes: string[] = [];
   if (related.videoCode === "") notes.push("No video ID was found in the file name, so no .nfo or .jpg was looked for.");
 
@@ -515,13 +568,18 @@ export async function prefillFromPickedFiles(
     thumbnail,
     notes,
     pickFolder: relative,
-    relatedFiles: { nfoFileName: related.nfoFileName, thumbnailFileName: related.thumbnailFileName },
+    relatedFiles: {
+      nfoFileName: related.nfoFileName,
+      thumbnailFileName: related.thumbnailFileName,
+      sameNameFileNames: related.sameName.map((entry) => entry.fileName),
+    },
   };
 }
 
 /**
  * Files picked files as a new video. The parts and the `.nfo` move exactly as a metadata
- * folder's do (and go back together if anything fails). Only once the entry is written
+ * folder's do, and so does each part's same-name files (`A123.mp4` brings `A123.srt`,
+ * renamed like the part, 2026-12-15) — all in one move, back together if anything fails. Only once the entry is written
  * is the `<ID>.jpg` deleted; a delete that fails does not undo the filing — it comes
  * back in `warnings`, naming the file left behind.
  *
@@ -536,8 +594,8 @@ export async function fileVideoFromPickedFiles(
 ): Promise<{ video: Video; warnings: string[] }> {
   const parsed = filePickedVideoSchema.parse(input);
   const { root } = pickedFolderRoot(files, parsed.pickFolder);
-  const related = await relatedFilesOf(files, root, parsed.intakeFileNames[0]);
-  const video = await fileParts(repo, files, parsed, root, createdBy, related.nfoFileName);
+  const related = await relatedFilesOf(files, root, parsed.intakeFileNames);
+  const video = await fileParts(repo, files, parsed, root, createdBy, related.nfoFileName, related.sameName);
 
   const warnings: string[] = [];
   if (related.thumbnailFileName !== undefined) {
@@ -722,6 +780,8 @@ async function fileParts(
   intakeRoot: string,
   createdBy: number | null,
   nfoFileName: string | undefined,
+  /** Picked files' same-name companions (2026-12-15), each beside its part, renamed like it. */
+  sameNameFiles: { partIndex: number; fileName: string }[] = [],
 ): Promise<Video> {
   const libraryRoot = requireLibraryRoot(files);
   assertCodeIsFree(repo, parsed.videoCode);
@@ -745,6 +805,10 @@ async function fileParts(
   );
   const moves = parts.map((part, index) => ({ intakeFileName: part.fileName, relativePath: paths[index] }));
   if (nfoFileName !== undefined) moves.push(await planNfoMove(files, nfoFileName, libraryRoot, paths[0], isMultiPart));
+  for (const companion of sameNameFiles) {
+    const wanted = sameNamePathFor(paths[companion.partIndex], companion.fileName);
+    moves.push(await planCompanionMove(files, companion.fileName, libraryRoot, wanted, moves));
+  }
   await moveIntoLibrary(files, intakeRoot, libraryRoot, moves);
 
   try {
@@ -773,6 +837,27 @@ async function fileParts(
     await moveBackToIntake(files, intakeRoot, libraryRoot, moves, error);
     throw error;
   }
+}
+
+/**
+ * Where a same-name companion goes: `wanted`, or the videos' `-2` rule when that name is
+ * taken in the library or by another file of this filing (an `.nfo` of the same name).
+ */
+async function planCompanionMove(
+  files: VideoLibraryFiles,
+  fileName: string,
+  libraryRoot: string,
+  wanted: string,
+  planned: readonly { relativePath: string }[],
+): Promise<{ intakeFileName: string; relativePath: string }> {
+  for (let n = 1; n <= MAX_NFO_SUFFIX; n += 1) {
+    const candidate = withCollisionSuffix(wanted, n);
+    if (planned.some((move) => move.relativePath.toLowerCase() === candidate.toLowerCase())) continue;
+    if ((await files.store.statFile(libraryRoot, candidate)) === undefined) {
+      return { intakeFileName: fileName, relativePath: candidate };
+    }
+  }
+  throw new Error(`There is no free name for ${fileName} beside ${wanted}.`);
 }
 
 /** The most `-2`, `-3`… tried for an `.nfo` name already taken in the library. */
@@ -1127,7 +1212,8 @@ export async function deleteVideo(
 }
 
 /**
- * Deletes a video's parts, its `.nfo` (when one was moved in beside it, 2026-12-07) and its
+ * Deletes a video's parts, its `.nfo` (when one was moved in beside it, 2026-12-07), each
+ * part's same-name companions (`ABP-073.srt` beside `ABP-073.mp4`, 2026-12-15) and its
  * pictures (`screenshotPaths`: the screenshots and the thumbnail file), then its old
  * (now empty) `images/vid_<id>` folder. Every file is attempted; the ones
  * that fail are returned rather than stopping the rest.
@@ -1149,7 +1235,24 @@ async function removeVideoFiles(
       }
     }
   }
-  for (const relativePath of [...partPaths, ...nfoPaths, ...screenshotPaths]) {
+  // Same-name companions (2026-12-15): each part's `<its name>.*` beside it, found by name
+  // like the .nfo — video files never, so another video's file is never touched.
+  const companionPaths: string[] = [];
+  for (const partPath of partPaths) {
+    const folder = folderOfPath(partPath);
+    const partFileName = partPath.slice(partPath.lastIndexOf("/") + 1);
+    const names = await files.store
+      .listFileNames(folder === "" ? libraryRoot : joinVideoPath(libraryRoot, folder))
+      .catch(() => [] as string[]);
+    for (const name of findSameNameFiles(names, partFileName)) {
+      companionPaths.push(folder === "" ? name : `${folder}/${name}`);
+    }
+  }
+  const toDelete = [...partPaths, ...nfoPaths, ...companionPaths, ...screenshotPaths];
+  const unique = toDelete.filter(
+    (path, index) => toDelete.findIndex((other) => other.toLowerCase() === path.toLowerCase()) === index,
+  );
+  for (const relativePath of unique) {
     try {
       await files.store.deleteFile(libraryRoot, relativePath);
     } catch {

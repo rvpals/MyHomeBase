@@ -13,6 +13,7 @@
 // `<ID>.jpg` is the thumbnail (2026-12-09), else `fanart.jpg`. Both stay in the folder,
 // as do its other files.
 
+import { isVideoFileName } from "@/lib/video/formats";
 import { guessVideoCodeFromFileName } from "./library-layout";
 import { VIDEO_DESCRIPTION_MAX_LENGTH } from "./schema";
 
@@ -155,6 +156,32 @@ export function findRelatedFiles(fileNames: readonly string[], videoCode: string
     nfoFileName: bestRelated(fileNames, videoCode, /\.nfo$/i),
     thumbnailFileName: bestRelated(fileNames, videoCode, /\.jpe?g$/i),
   };
+}
+
+/** A file name less its last extension: `A123.part.srt` -> `A123.part`. */
+function stemOf(fileName: string): string {
+  const dot = fileName.lastIndexOf(".");
+  return dot > 0 ? fileName.slice(0, dot) : fileName;
+}
+
+/**
+ * The files named exactly like `videoFileName` but for the extension — `A123.mp4` finds
+ * `A123.srt` and `A123.txt`, never `A1234.srt` or `A123-poster.jpg` (Min, 2026-12-15).
+ * Compared ignoring case, as SMB does. Video files are left out: one beside it is a
+ * part to tick, not a companion — and in the library, another video's file. So are the
+ * video itself and `exclude` (the `.nfo` and `.jpg` other rules already handle). A–Z.
+ */
+export function findSameNameFiles(
+  fileNames: readonly string[],
+  videoFileName: string,
+  exclude: readonly (string | undefined)[] = [],
+): string[] {
+  const stem = stemOf(videoFileName).toLowerCase();
+  const skipped = new Set([videoFileName, ...exclude].filter((name) => name !== undefined).map((name) => name.toLowerCase()));
+  return fileNames
+    .filter((name) => name.lastIndexOf(".") > 0 && stemOf(name).toLowerCase() === stem)
+    .filter((name) => !skipped.has(name.toLowerCase()) && !isVideoFileName(name))
+    .sort((a, b) => a.localeCompare(b));
 }
 
 /**

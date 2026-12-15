@@ -8,6 +8,8 @@
 // goes through the same pair.
 
 import { toCsv, type CellValue } from "@/lib/shared/table";
+import { arrangeAttendanceDetailReport } from "./detail-view";
+import type { AttendanceDetailViewOptionsInput } from "./schema";
 import type { AttendanceDetailReport, AttendanceEntry, AttendanceReport } from "./types";
 
 /** What a present student's cell reads in the detail grid. */
@@ -59,14 +61,20 @@ export function attendanceReportToCsv(report: AttendanceReport): string {
  * collapsing it here would quietly turn "wasn't enrolled yet" into "missed the
  * class" for anyone who totalled the column.
  *
- * The two trailing totals are the ones the grid already shows, carried over so a
- * reader doesn't have to recount what the screen had worked out.
+ * The trailing totals are the ones the grid already shows -- Present, Absent,
+ * then one column per tallied action code -- carried over so a reader doesn't
+ * have to recount what the screen had worked out. Rows, names and tallies follow
+ * the same view options the screen used (`arrangeAttendanceDetailReport`).
  */
-export function attendanceDetailReportToCsv(report: AttendanceDetailReport): string {
-  const header = ["Student", ...report.dates, "Present", "Absent"];
+export function attendanceDetailReportToCsv(
+  detail: AttendanceDetailReport,
+  options: AttendanceDetailViewOptionsInput = {},
+): string {
+  const report = arrangeAttendanceDetailReport(detail, options);
+  const header = ["Student", ...report.dates, "Present", "Absent", ...report.tallyCodes];
 
   const rows: CellValue[][] = report.rows.map((row) => [
-    row.studentName,
+    row.displayName,
     ...row.cells.map((cell) => {
       if (!cell.status) return "";
       const mark = cell.status === "present" ? PRESENT_MARK : ABSENT_MARK;
@@ -75,6 +83,7 @@ export function attendanceDetailReportToCsv(report: AttendanceDetailReport): str
     }),
     row.presentCount,
     row.absentCount,
+    ...row.tallyCounts,
   ]);
 
   return toCsv(header, rows);

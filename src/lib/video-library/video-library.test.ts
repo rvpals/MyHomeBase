@@ -7,6 +7,7 @@ import {
   fileShortVideos,
   prefillFromPickedFiles,
   deleteVideo,
+  eraseIntakeSourceFolder,
   removeVideoPart,
   reorderVideoParts,
   fileVideoFromIntake,
@@ -898,6 +899,139 @@ describe("intake from a folder that contains meta data", () => {
     await deleteVideo(repo, files, { id: video.id, deleteFile: true });
     expect(store.has(LIBRARY, "Drama/ABP/ABP-073.mp4")).toBe(false);
     expect(store.has(LIBRARY, "Drama/ABP/ABP-073.nfo")).toBe(false);
+  });
+});
+
+describe("eraseIntakeSourceFolder (Erase source folder after intake, 2026-12-15)", () => {
+  const FOLDER = "/volume1/drop/ABP-073 [Prestige] - Some text description";
+
+  it("erases the folder with everything left in it, sub-folders included", async () => {
+    const { files, store } = setup();
+    store.put(FOLDER, "fanart.jpg");
+    store.put(`${FOLDER}/extras`, "behind.mp4");
+    store.put("/volume1/drop/ABP-074", "ABP-074.mp4");
+
+    expect(await eraseIntakeSourceFolder(files, FOLDER)).toBe(FOLDER);
+    expect(store.deletedFolders).toEqual([FOLDER]);
+    expect(store.has(FOLDER, "fanart.jpg")).toBe(false);
+    expect(store.has(`${FOLDER}/extras`, "behind.mp4")).toBe(false);
+    // A neighbour is untouched.
+    expect(store.has("/volume1/drop/ABP-074", "ABP-074.mp4")).toBe(true);
+  });
+
+  it("refuses the intake and library folders, anything holding or inside them, roots and relative paths", async () => {
+    const { files, store } = setup();
+    await expect(eraseIntakeSourceFolder(files, INTAKE)).rejects.toThrow("intake or library folder");
+    await expect(eraseIntakeSourceFolder(files, "//NAS")).rejects.toThrow("intake or library folder");
+    await expect(eraseIntakeSourceFolder(files, `${LIBRARY}/Drama`)).rejects.toThrow("inside the library folder");
+    await expect(eraseIntakeSourceFolder(files, "/volume1")).rejects.toThrow("root");
+    await expect(eraseIntakeSourceFolder(files, "C:/Users")).rejects.toThrow("root");
+    await expect(eraseIntakeSourceFolder(files, "//OTHER/share")).rejects.toThrow("root");
+    await expect(eraseIntakeSourceFolder(files, "drop/ABP-073")).rejects.toThrow("full path");
+    expect(store.deletedFolders).toEqual([]);
+  });
+
+  it("allows a release folder inside the intake folder", async () => {
+    const { files, store } = setup();
+    await eraseIntakeSourceFolder(files, `${INTAKE}/ABP-073`);
+    expect(store.deletedFolders).toEqual([`${INTAKE}/ABP-073`]);
+  });
+});
+
+describe("pick files on the NAS: same-name files move with the video (2026-12-15)", () => {
+  const DROP = `${INTAKE}/Drop`;
+  const fields = { pickFolder: "Drop", videoCode: "ABP-4444", title: "T", categories: ["Drama"] };
+
+  function companionSetup() {
+    const { repo, files, store } = setup();
+    store.folders.add(INTAKE);
+    store.put(DROP, "ABP-4444.mp4", "video-bytes");
+    store.put(DROP, "ABP-4444.srt", "subs");
+    store.put(DROP, "ABP-4444.TXT", "notes");
+    store.put(DROP, "ABP-4444.nfo", "<movie><title>N</title></movie>");
+    store.put(DROP, "ABP-4444.jpg", "jpeg");
+    store.put(DROP, "ABP-44445.srt", "someone else's");
+    return { repo, files, store };
+  }
+
+  it("lists them on the form, less the .nfo and .jpg their own rules handle", async () => {
+    const { files } = companionSetup();
+    const prefill = await prefillFromPickedFiles(files, new FakeVideoImageProcessor(), "Drop", ["ABP-4444.mp4"]);
+    expect(prefill.relatedFiles?.sameNameFileNames).toEqual(["abp-4444.srt", "abp-4444.txt"]);
+    expect((await browseIntakeFiles(files, "Drop")).files[0].sameNameFileNames).toEqual(["abp-4444.srt", "abp-4444.txt"]);
+  });
+
+  it("moves them beside the video, renamed like it; a near-miss name stays", async () => {
+    const { repo, files, store } = companionSetup();
+    await fileVideoFromPickedFiles(repo, files, { ...fields, intakeFileNames: ["ABP-4444.mp4"] }, null);
+    expect(store.has(LIBRARY, "Drama/ABP/ABP-4444.srt")).toBe(true);
+    expect(store.has(LIBRARY, "Drama/ABP/ABP-4444.txt")).toBe(true);
+    expect(store.has(LIBRARY, "Drama/ABP/ABP-4444.nfo")).toBe(true);
+    expect(store.has(DROP, "ABP-4444.srt")).toBe(false);
+    expect(store.has(DROP, "ABP-4444.jpg")).toBe(false);
+    expect(store.has(DROP, "ABP-44445.srt")).toBe(true);
+  });
+
+  it("takes -2 when the name is already used in the library", async () => {
+    const { repo, files, store } = companionSetup();
+    store.put(LIBRARY, "Drama/ABP/ABP-4444.srt", "older");
+    await fileVideoFromPickedFiles(repo, files, { ...fields, intakeFileNames: ["ABP-4444.mp4"] }, null);
+    expect(store.has(LIBRARY, "Drama/ABP/ABP-4444-2.srt")).toBe(true);
+    expect(store.files.get(`${LIBRARY}|drama/abp/abp-4444.srt`)?.toString()).toBe("older");
+  });
+
+  it("puts every file back when one of them cannot be moved", async () => {
+    const { repo, files, store } = companionSetup();
+    store.unmovable.add("abp-4444.txt");
+    await expect(
+      fileVideoFromPickedFiles(repo, files, { ...fields, intakeFileNames: ["ABP-4444.mp4"] }, null),
+    ).rejects.toThrow("could not be moved");
+    expect(store.has(DROP, "ABP-4444.mp4")).toBe(true);
+    expect(store.has(DROP, "ABP-4444.srt")).toBe(true);
+    expect(store.has(DROP, "ABP-4444.nfo")).toBe(true);
+    expect(store.has(LIBRARY, "Drama/ABP/ABP-4444.srt")).toBe(false);
+    expect(listVideos(repo)).toHaveLength(0);
+  });
+
+  it("brings each part's own same-name files, beside that part", async () => {
+    const { repo, files, store } = setup();
+    store.folders.add(INTAKE);
+    store.put(DROP, "ABP-4444-1.mp4");
+    store.put(DROP, "ABP-4444-1.srt");
+    store.put(DROP, "ABP-4444-2.mp4");
+    store.put(DROP, "ABP-4444-2.srt");
+    const { video } = await fileVideoFromPickedFiles(
+      repo,
+      files,
+      { ...fields, intakeFileNames: ["ABP-4444-1.mp4", "ABP-4444-2.mp4"] },
+      null,
+    );
+    const [first, second] = video.files.map((file) => file.relativePath);
+    expect(store.has(LIBRARY, first.replace(/\.mp4$/, ".srt"))).toBe(true);
+    expect(store.has(LIBRARY, second.replace(/\.mp4$/, ".srt"))).toBe(true);
+  });
+
+  it("a delete for good removes them too, but never another video's file", async () => {
+    const { repo, files, store } = companionSetup();
+    const { video } = await fileVideoFromPickedFiles(repo, files, { ...fields, intakeFileNames: ["ABP-4444.mp4"] }, null);
+    store.put(LIBRARY, "Drama/ABP/ABP-4444.mkv", "a different video");
+    store.put(LIBRARY, "Drama/ABP/ABP-4444-01.jpg", "unrelated");
+
+    const result = await deleteVideo(repo, files, { id: video.id, deleteFile: true });
+    expect(result.leftBehind).toEqual([]);
+    expect(store.has(LIBRARY, "Drama/ABP/ABP-4444.mp4")).toBe(false);
+    expect(store.has(LIBRARY, "Drama/ABP/ABP-4444.srt")).toBe(false);
+    expect(store.has(LIBRARY, "Drama/ABP/ABP-4444.txt")).toBe(false);
+    expect(store.has(LIBRARY, "Drama/ABP/ABP-4444.nfo")).toBe(false);
+    expect(store.has(LIBRARY, "Drama/ABP/ABP-4444.mkv")).toBe(true);
+    expect(store.has(LIBRARY, "Drama/ABP/ABP-4444-01.jpg")).toBe(true);
+  });
+
+  it("recycling leaves them where they are", async () => {
+    const { repo, files, store } = companionSetup();
+    const { video } = await fileVideoFromPickedFiles(repo, files, { ...fields, intakeFileNames: ["ABP-4444.mp4"] }, null);
+    await deleteVideo(repo, files, { id: video.id, deleteFile: false });
+    expect(store.has(LIBRARY, "Drama/ABP/ABP-4444.srt")).toBe(true);
   });
 });
 

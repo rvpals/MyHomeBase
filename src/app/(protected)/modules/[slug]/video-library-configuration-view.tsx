@@ -33,6 +33,7 @@ export function VideoLibraryConfigurationView({
   libraryFolder,
   resumePlayback,
   showBookmarkNote,
+  eraseSourceFolder,
   canEdit,
 }: {
   intakeFolder: string;
@@ -41,6 +42,8 @@ export function VideoLibraryConfigurationView({
   resumePlayback: boolean;
   /** "Show note on bookmark when playing bookmarked video". */
   showBookmarkNote: boolean;
+  /** "Erase source folder after intake". */
+  eraseSourceFolder: boolean;
   /** Whether this reader is an admin. The actions enforce it; this only hides. */
   canEdit: boolean;
 }) {
@@ -83,9 +86,47 @@ export function VideoLibraryConfigurationView({
           keeps every video playable, and pointing it somewhere empty leaves them unplayable until the files are copied
           across. The two folders cannot be the same folder.
         </p>
+        <IntakeCard eraseSourceFolder={eraseSourceFolder} canEdit={canEdit} />
         <PlaybackCard resumePlayback={resumePlayback} showBookmarkNote={showBookmarkNote} canEdit={canEdit} />
       </div>
     </div>
+  );
+}
+
+/** Flips one of the module's switches, toasts the result and refreshes the page. */
+function useSwitchChanger() {
+  const router = useRouter();
+  const [isBusy, setIsBusy] = useState(false);
+  async function change(name: VideoLibrarySwitch, enabled: boolean, label: string) {
+    setIsBusy(true);
+    const result = await setVideoLibrarySwitchAction(name, enabled);
+    setIsBusy(false);
+    notifyResult(result, `${label}: ${enabled ? "on" : "off"}`, "change that setting");
+    if (result.ok) router.refresh();
+  }
+  return { isBusy, change };
+}
+
+/** The Intake switch (Min, 2026-12-15): "Erase source folder after intake". Admins only. */
+function IntakeCard({ eraseSourceFolder, canEdit }: { eraseSourceFolder: boolean; canEdit: boolean }) {
+  const { isBusy, change } = useSwitchChanger();
+  return (
+    <CollapsibleCard title="Intake" defaultOpen>
+      <ToggleSwitch
+        checked={eraseSourceFolder}
+        onChange={(enabled) => void change("eraseSourceFolder", enabled, "Erase source folder")}
+        disabled={!canEdit || isBusy}
+        label="Erase source folder after intake."
+        description={
+          <>
+            For <strong>Intake from a folder that contains meta data</strong>. On, once a video is filed and saved, you
+            are asked whether to <strong>erase the folder it came from</strong>, with every file and sub-folder still in
+            it. Saying no leaves it as it is. Off, nothing is asked and nothing is erased.
+            {!canEdit && " Only an administrator can change this."}
+          </>
+        }
+      />
+    </CollapsibleCard>
   );
 }
 
@@ -103,16 +144,7 @@ function PlaybackCard({
   showBookmarkNote: boolean;
   canEdit: boolean;
 }) {
-  const router = useRouter();
-  const [isBusy, setIsBusy] = useState(false);
-
-  async function change(name: VideoLibrarySwitch, enabled: boolean, label: string) {
-    setIsBusy(true);
-    const result = await setVideoLibrarySwitchAction(name, enabled);
-    setIsBusy(false);
-    notifyResult(result, `${label}: ${enabled ? "on" : "off"}`, "change that setting");
-    if (result.ok) router.refresh();
-  }
+  const { isBusy, change } = useSwitchChanger();
 
   const adminOnly = !canEdit && " Only an administrator can change this.";
 

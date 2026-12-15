@@ -316,6 +316,12 @@ export interface VideoLibraryFileStore {
   readFile(root: string, relativePath: string): Promise<Buffer | undefined>;
   /** Removes an EMPTY folder. Not there, or not empty, is not an error. */
   removeEmptyFolder(root: string, relativePath: string): Promise<void>;
+  /**
+   * Erases a folder by its FULL path, with every file and sub-folder in it. Not there is
+   * not an error; a file (not a folder) is refused. No guard of its own on WHICH folder:
+   * `eraseIntakeSourceFolder` decides that before calling it — never call it elsewhere.
+   */
+  deleteFolder(absolutePath: string): Promise<void>;
   /** Whether a folder exists and accepts a write (a probe file, not `access()`). */
   checkFolder(path: string): Promise<VideoFolderCheck>;
   /** The folder browser. An empty path starts at the server's filesystem root. */

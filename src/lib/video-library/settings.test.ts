@@ -46,6 +46,7 @@ describe("resolveVideoLibrarySettings", () => {
       ignoredKeywords: [],
       resumePlayback: true,
       showBookmarkNote: true,
+      eraseSourceFolder: false,
     });
     expect(resolveVideoLibrarySettings([])).toEqual({
       intakeFolder: "",
@@ -53,6 +54,7 @@ describe("resolveVideoLibrarySettings", () => {
       ignoredKeywords: [],
       resumePlayback: true,
       showBookmarkNote: true,
+      eraseSourceFolder: false,
     });
   });
 
@@ -96,6 +98,16 @@ describe("setVideoLibrarySwitch", () => {
     const settings = setVideoLibrarySwitch(moduleRepo, settingsRepo, "showBookmarkNote", false);
     expect(settings.showBookmarkNote).toBe(false);
     expect(settings.resumePlayback).toBe(true);
+  });
+
+  it("reads Erase source folder as OFF unless the row says on, and turns it on and off", () => {
+    expect(resolveVideoLibrarySettings([]).eraseSourceFolder).toBe(false);
+    expect(resolveVideoLibrarySettings([{ key: "erase_source_folder", value: " ON " }]).eraseSourceFolder).toBe(true);
+    const { moduleRepo, settingsRepo } = settingsFakes();
+    expect(setVideoLibrarySwitch(moduleRepo, settingsRepo, "eraseSourceFolder", true).eraseSourceFolder).toBe(true);
+    const off = setVideoLibrarySwitch(moduleRepo, settingsRepo, "eraseSourceFolder", false);
+    expect(off.eraseSourceFolder).toBe(false);
+    expect(off.resumePlayback).toBe(true);
   });
 
   it("refuses a switch that doesn't exist", () => {
