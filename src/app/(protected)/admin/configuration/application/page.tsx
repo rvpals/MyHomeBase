@@ -4,6 +4,7 @@ import { useAdminSettings } from "../../admin-shell";
 import { PAGE_CONTAINER } from "../../../page-container";
 import { CameraRollRootControl } from "./camera-roll-root-control";
 import { CullCapControl } from "./cull-cap-control";
+import { FileCenterRootControl } from "./file-center-root-control";
 import { UploadCapControl } from "./upload-cap-control";
 import { DocumentLimitsControl } from "./document-limits-control";
 import { HttpTimeoutControl } from "./http-timeout-control";
@@ -37,6 +38,7 @@ export default function ApplicationConfigurationPage() {
 
         <UploadCapControl />
         <CameraRollRootControl />
+        <FileCenterRootControl />
         <VrVideoRootControl />
         <CullCapControl />
         <DocumentLimitsControl />

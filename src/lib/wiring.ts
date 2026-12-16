@@ -105,6 +105,7 @@ import { SqliteUploadedCsvFileRepository } from "./csv-file-browser/repository";
 import { SqliteTodoCategoryRepository, SqliteTodoItemRepository } from "./todo/repository";
 import { NodeCameraRollFileStore } from "./camera-roll/file-store";
 import { SqliteCameraRollFavoriteRepository } from "./camera-roll/favorites-repository";
+import { NodeFileCenterFileStore } from "./file-center/file-store";
 import { SqliteStockAnalyticsRepository } from "./stock-analytics/repository";
 import { SqliteDailySnapshotRepository } from "./stock-daily-snapshot/repository";
 import { SqliteStockPositionRepository } from "./stock-positions/repository";
@@ -565,6 +566,10 @@ export const deps = {
   // `tools_camera_roll_root` by the use-case. Favorites are shared, like TODO Lists.
   cameraRollFiles: new NodeCameraRollFileStore(),
   cameraRollFavoriteRepo: new SqliteCameraRollFavoriteRepository(db),
+  // The Tools module's File Center. Like the Camera Roll store it holds no root: every
+  // path is confined to the admin's `tools_file_center_root` by the use-case, read per
+  // call so a changed root applies at once. Jobs live in memory (`fileCenterJobs()`).
+  fileCenterFiles: new NodeFileCenterFileStore(),
   systemInfoRepo: new RealSystemInfoRepository(),
   changeHistoryRepo: new FileChangeHistoryRepository(),
   // The feature catalogue (MyHomeBase_feature.md) the About screen's Features tab

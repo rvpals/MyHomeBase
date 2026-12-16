@@ -1,6 +1,8 @@
 import { CollapsibleCard } from "@/components/collapsible-card";
 import { cameraRollRuns, getCameraRollRoot, listFavorites } from "@/lib/camera-roll";
 import { ToolsCameraRollView } from "./tools-camera-roll-view";
+import { fileCenterJobs, getFileCenterRoot } from "@/lib/file-center";
+import { ToolsFileCenterView } from "./tools-file-center-view";
 import { listUploadedCsvFiles } from "@/lib/csv-file-browser";
 import { getMaxUploadBytes, listUploadedDatabases } from "@/lib/sqlite-browser";
 import { buildTodoBoard } from "@/lib/todo";
@@ -80,6 +82,15 @@ export async function ToolsSection({ section }: { section: ToolsSectionName }) {
               root={getCameraRollRoot(deps.moduleRepo, deps.moduleSettingsRepo)}
               favorites={listFavorites(deps.cameraRollFavoriteRepo)}
               activeRunId={cameraRollRuns().activeRunId()}
+            />
+          )}
+          {section === "file-center" && (
+            // The root is read per render, like the sorter's. The folder itself loads in
+            // the browser (see the view); jobs are handed over so a reload resumes them.
+            <ToolsFileCenterView
+              root={getFileCenterRoot(deps.moduleRepo, deps.moduleSettingsRepo)}
+              maxUploadBytes={maxUploadBytes}
+              initialJobs={fileCenterJobs().snapshots()}
             />
           )}
         </div>

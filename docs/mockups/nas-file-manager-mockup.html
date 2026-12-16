@@ -1,0 +1,638 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NAS File Manager — mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+  /* Default theme tokens (Signal Deck), copied from src/app/globals.css :root */
+  :root {
+    --paper: #12161a; --paper-raised: #1a1f26; --ink: #eef2f3; --line: #2b323b;
+    --muted: #8b96a1; --brass: #33e2b8; --brass-dark: #1c8a71; --brass-soft: #15332d;
+    --page: #0b0e11; --danger: #f87171; --ok: #34d399;
+    --font-body: "Inter", system-ui, sans-serif;
+    --font-display: "Space Grotesk", var(--font-body);
+    --font-mono: "JetBrains Mono", ui-monospace, monospace;
+    --row: 34px;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.45 var(--font-body); }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+
+  /* ---------- app shell: tree column + main ---------- */
+  .app { display: grid; grid-template-columns: 260px 1fr; height: 100vh; }
+  .tree { background: var(--paper); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  .tree h1 { font: 600 16px var(--font-display); margin: 0; padding: 16px 16px 8px; }
+  .tree .roots { overflow: auto; flex: 1; padding: 4px 8px 12px; }
+  .tree .root-label { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 12px 8px 4px; }
+  .node { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 6px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+  .node:hover { background: var(--paper-raised); color: var(--ink); }
+  .node.active { background: var(--brass-soft); color: var(--brass); }
+  .node .chev { width: 12px; font-size: 10px; opacity: .7; }
+  .tree .filter { margin: 8px; padding: 7px 10px; background: var(--paper-raised); border: 1px solid var(--line); border-radius: 6px; }
+
+  main { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--paper); }
+
+  /* ---------- toolbar ---------- */
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .crumbs { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 200px; font-family: var(--font-display); font-size: 15px; overflow: hidden; }
+  .crumbs a { color: var(--muted); cursor: pointer; white-space: nowrap; }
+  .crumbs a:last-child { color: var(--ink); }
+  .crumbs a:hover { color: var(--brass); }
+  .crumbs .sep { color: var(--line); }
+
+  .btn { border: 1px solid var(--line); background: var(--paper-raised); padding: 6px 12px; border-radius: 6px; box-shadow: 3px 3px 0 var(--line); transition: transform .06s, box-shadow .06s; white-space: nowrap; }
+  .btn:hover { border-color: var(--brass-dark); }
+  .btn:active { transform: translate(3px,3px); box-shadow: 0 0 0 var(--line); }
+  .btn.primary { background: var(--brass); color: #06221b; border-color: var(--brass); box-shadow: 3px 3px 0 var(--brass-dark); font-weight: 600; }
+  .btn.danger { color: var(--danger); }
+  .btn:disabled { opacity: .4; pointer-events: none; }
+
+  /* ---------- filter row ---------- */
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+  .search { flex: 1; min-width: 220px; display: flex; align-items: center; gap: 8px; background: var(--paper-raised); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; }
+  .search input { flex: 1; background: none; border: 0; outline: 0; }
+  .search kbd { font: 11px var(--font-mono); color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+  .chip { border: 1px solid var(--line); background: transparent; border-radius: 999px; padding: 3px 10px; font-size: 12.5px; color: var(--muted); }
+  .chip.on { background: var(--brass-soft); color: var(--brass); border-color: var(--brass-dark); }
+  select.mini, label.mini { background: var(--paper-raised); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; font-size: 12.5px; color: var(--muted); }
+  label.mini { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+
+  /* ---------- virtualised list ---------- */
+  .list-head, .row { display: grid; grid-template-columns: 36px minmax(200px,1fr) 110px 150px 90px; align-items: center; }
+  .list-head { font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 0 16px; height: 32px; border-bottom: 1px solid var(--line); user-select: none; }
+  .list-head span { cursor: pointer; }
+  .list-head span:hover { color: var(--ink); }
+  .list-head .sorted { color: var(--brass); }
+  .viewport { flex: 1; overflow: auto; position: relative; min-height: 0; }
+  .spacer { position: relative; }
+  .row { position: absolute; left: 0; right: 0; height: var(--row); padding: 0 16px; border-bottom: 1px solid color-mix(in srgb, var(--line) 50%, transparent); cursor: default; }
+  .row:hover { background: var(--paper-raised); }
+  .row.sel { background: var(--brass-soft); }
+  .row .name { display: flex; align-items: center; gap: 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .row .name b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
+  .row .name mark { background: none; color: var(--brass); }
+  .row .dim { color: var(--muted); font-size: 12.5px; }
+  .row .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .ico { width: 18px; text-align: center; flex: none; }
+  .row input[type=checkbox], .list-head input { accent-color: var(--brass); }
+
+  .status { display: flex; gap: 16px; padding: 6px 16px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+  .status b { color: var(--ink); font-weight: 500; }
+  .empty { padding: 48px; text-align: center; color: var(--muted); }
+
+  /* ---------- selection action bar ---------- */
+  .selbar { display: none; align-items: center; gap: 8px; padding: 8px 16px; background: var(--paper-raised); border-bottom: 1px solid var(--line); }
+  .selbar.show { display: flex; flex-wrap: wrap; }
+  .selbar .count { font-weight: 600; margin-right: auto; }
+
+  /* ---------- jobs drawer ---------- */
+  .jobs { position: fixed; right: 16px; bottom: 16px; width: 340px; background: var(--paper-raised); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.35); display: none; }
+  .jobs.show { display: block; }
+  .jobs header { display: flex; justify-content: space-between; padding: 10px 12px; border-bottom: 1px solid var(--line); font: 600 13px var(--font-display); }
+  .jobs header button { background: none; border: 0; color: var(--muted); }
+  .job { padding: 10px 12px; border-bottom: 1px solid var(--line); font-size: 12.5px; }
+  .job:last-child { border-bottom: 0; }
+  .job .top { display: flex; justify-content: space-between; gap: 8px; }
+  .job .sub { color: var(--muted); margin-top: 2px; }
+  .groove { height: 8px; border-radius: 4px; background: var(--paper); border: 1px solid var(--line); margin-top: 6px; overflow: hidden; }
+  .fill { height: 100%; background: var(--brass); box-shadow: 3px 3px 0 var(--brass-dark); transition: width .2s; }
+  .job.done .fill { background: var(--ok); }
+  .job a { color: var(--brass-dark); cursor: pointer; }
+
+  /* ---------- dialog ---------- */
+  dialog { background: var(--paper-raised); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; padding: 0; width: min(520px, 94vw); box-shadow: 0 20px 50px rgba(0,0,0,.45); }
+  dialog::backdrop { background: rgba(0,0,0,.55); }
+  dialog header { padding: 14px 16px; border-bottom: 1px solid var(--line); font: 600 15px var(--font-display); }
+  dialog .body { padding: 14px 16px; display: grid; gap: 12px; }
+  dialog footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); }
+  .picker { border: 1px solid var(--line); border-radius: 8px; max-height: 220px; overflow: auto; padding: 4px; background: var(--paper); }
+  .field { display: grid; gap: 4px; font-size: 12.5px; color: var(--muted); }
+  .field input, .field select { background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; color: var(--ink); }
+  .radios { display: flex; gap: 14px; flex-wrap: wrap; color: var(--ink); font-size: 13px; }
+  .radios input { accent-color: var(--brass); }
+  .note { font-size: 12px; color: var(--muted); background: var(--paper); border: 1px dashed var(--line); border-radius: 6px; padding: 8px 10px; }
+
+  /* ---------- design notes toggle ---------- */
+  .notes-btn { position: fixed; left: 276px; bottom: 16px; z-index: 5; }
+  .notes { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: none; z-index: 10; overflow: auto; }
+  .notes.show { display: block; }
+  .notes article { max-width: 860px; margin: 40px auto; background: var(--paper-raised); border: 1px solid var(--line); border-radius: 12px; padding: 24px 28px; }
+  .notes h2 { font: 600 20px var(--font-display); margin: 0 0 4px; }
+  .notes h3 { font: 600 15px var(--font-display); margin: 20px 0 6px; color: var(--brass); }
+  .notes p, .notes li { color: var(--muted); font-size: 13.5px; }
+  .notes code { font: 12.5px var(--font-mono); color: var(--ink); background: var(--paper); padding: 1px 5px; border-radius: 4px; }
+  .notes pre { font: 12px/1.5 var(--font-mono); background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 12px; overflow: auto; color: var(--ink); }
+
+  /* ---------- compact (< 1024px) ---------- */
+  .menu-btn { display: none; }
+  @media (max-width: 1023px) {
+    .app { grid-template-columns: 1fr; }
+    .tree { position: fixed; inset: 0 30% 0 0; z-index: 8; transform: translateX(-100%); transition: transform .2s; box-shadow: 10px 0 30px rgba(0,0,0,.4); }
+    .tree.open { transform: none; }
+    .menu-btn { display: inline-block; }
+    .list-head, .row { grid-template-columns: 36px 1fr 80px; }
+    .col-date, .col-type { display: none; }
+    .row { height: 48px; }
+    .notes-btn { left: 16px; }
+    .jobs { left: 8px; right: 8px; width: auto; bottom: 8px; }
+    .selbar .btn { flex: 1; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- ======== tree column ======== -->
+  <aside class="tree" id="tree">
+    <h1>📂 NAS Files</h1>
+    <div class="roots" id="roots"></div>
+    <input class="filter" placeholder="Filter folders…" id="treeFilter">
+  </aside>
+
+  <!-- ======== main ======== -->
+  <main>
+    <div class="bar">
+      <button class="btn menu-btn" onclick="tree.classList.toggle('open')">☰</button>
+      <nav class="crumbs" id="crumbs"></nav>
+      <button class="btn" onclick="newFolder()">＋ Folder</button>
+      <button class="btn" onclick="toast('Upload: streams to a temp name, then renames — never a half-written file')">⇪ Upload</button>
+      <button class="btn" onclick="jobsEl.classList.toggle('show')">⧗ Jobs <span id="jobCount"></span></button>
+    </div>
+
+    <div class="filters">
+      <div class="search">🔍<input id="q" placeholder="Filter this folder — name, *.mkv, size:>1gb, mod:<30d"><kbd>/</kbd></div>
+      <span id="typeChips"></span>
+      <label class="mini"><input type="checkbox" id="deep"> Include subfolders</label>
+      <label class="mini"><input type="checkbox" id="hidden"> Show hidden</label>
+    </div>
+
+    <div class="selbar" id="selbar">
+      <span class="count" id="selCount"></span>
+      <button class="btn" onclick="openTransfer('copy')">⎘ Copy to…</button>
+      <button class="btn" onclick="openTransfer('move')">➜ Move to…</button>
+      <button class="btn" onclick="openZip()">🗜 Zip</button>
+      <button class="btn" onclick="toast('Download: one file streams directly; several stream as a zip')">⇩ Download</button>
+      <button class="btn danger" onclick="openDelete()">🗑 Delete</button>
+      <button class="btn" onclick="clearSel()">✕</button>
+    </div>
+
+    <div class="list-head" id="head">
+      <input type="checkbox" id="all" title="Select all visible">
+      <span data-k="name">Name</span>
+      <span data-k="size" class="num">Size</span>
+      <span data-k="mtime" class="col-date">Modified</span>
+      <span data-k="type" class="col-type">Type</span>
+    </div>
+    <div class="viewport" id="vp"><div class="spacer" id="spacer"></div></div>
+    <div class="status" id="status"></div>
+  </main>
+</div>
+
+<!-- ======== jobs drawer ======== -->
+<section class="jobs" id="jobsEl">
+  <header>Background jobs <button onclick="jobsEl.classList.remove('show')">✕</button></header>
+  <div id="jobList"></div>
+</section>
+
+<!-- ======== copy / move dialog ======== -->
+<dialog id="dlgTransfer">
+  <header id="tTitle"></header>
+  <div class="body">
+    <div class="field">Destination
+      <div class="picker" id="tPicker"></div>
+    </div>
+    <div class="field">If a file with the same name exists
+      <div class="radios">
+        <label><input type="radio" name="conf" value="rename" checked> Keep both (rename)</label>
+        <label><input type="radio" name="conf" value="skip"> Skip</label>
+        <label><input type="radio" name="conf" value="overwrite"> Overwrite</label>
+      </div>
+    </div>
+    <div class="note" id="tNote"></div>
+  </div>
+  <footer><button class="btn" onclick="dlgTransfer.close()">Cancel</button><button class="btn primary" id="tGo">Start</button></footer>
+</dialog>
+
+<!-- ======== zip dialog ======== -->
+<dialog id="dlgZip">
+  <header>Zip selected items</header>
+  <div class="body">
+    <label class="field">Archive name <input id="zName"></label>
+    <div class="field">Compression
+      <div class="radios">
+        <label><input type="radio" name="zc" value="auto" checked> Auto (store media, deflate the rest)</label>
+        <label><input type="radio" name="zc" value="store"> Store only (fastest)</label>
+      </div>
+    </div>
+    <div class="field">Output
+      <div class="radios">
+        <label><input type="radio" name="zo" value="here" checked> Save in this folder on the NAS</label>
+        <label><input type="radio" name="zo" value="dl"> Download to this device</label>
+      </div>
+    </div>
+    <div class="note">Streamed straight to disk as each file is read, so a 40 GB folder never sits in memory. Written as <code>.name.zip.part</code> and renamed when complete.</div>
+  </div>
+  <footer><button class="btn" onclick="dlgZip.close()">Cancel</button><button class="btn primary" onclick="startZip()">Create zip</button></footer>
+</dialog>
+
+<!-- ======== delete dialog ======== -->
+<dialog id="dlgDel">
+  <header>Delete items</header>
+  <div class="body">
+    <div id="dMsg"></div>
+    <div class="radios" style="flex-direction:column;gap:6px">
+      <label><input type="radio" name="dm" value="recycle" checked> Move to the share's <code>#recycle</code> bin (recoverable)</label>
+      <label><input type="radio" name="dm" value="perm"> Delete permanently</label>
+    </div>
+  </div>
+  <footer><button class="btn" onclick="dlgDel.close()">Cancel</button><button class="btn danger" onclick="startDelete()">Delete</button></footer>
+</dialog>
+
+<button class="btn notes-btn" onclick="notes.classList.add('show')">ⓘ Design notes</button>
+<div class="notes" id="notes" onclick="if(event.target===this)this.classList.remove('show')">
+<article>
+  <h2>NAS File Manager — how it's built</h2>
+  <p>Mock only: data is generated in the browser. Click outside to close.</p>
+
+  <h3>1. Layering</h3>
+<pre>src/lib/file-manager/
+  roots.ts        configured shares (id, label, absolute path, readOnly) — the allowlist
+  paths.ts        RootPath {rootId, rel} → absolute, via shared resolveInsideRoot
+  list.ts         listFolder(port, rootPath, opts) → { entries, truncated }
+  filter.ts       parseQuery("*.mkv size:>1gb mod:<30d") → predicate (pure, tested)
+  walk.ts         async generator for "include subfolders" — bounded, cancellable
+  jobs/           copy · move · delete · zip as resumable jobs (fmg_jobs table)
+  zip-stream.ts   streaming zip writer (store + deflate), ZIP64 for > 4 GB
+  ports.ts        FsPort — node:fs in prod, in-memory fake in tests
+src/app/…/files-*.ts   server actions: requireModuleAccess(FILES_SLUG) on line 1
+src/cli/files.ts       same use-cases: files ls / cp / mv / rm / zip</pre>
+
+  <h3>2. Listing fast over SMB</h3>
+  <ul>
+    <li><code>opendir</code> + <code>withFileTypes</code> streams names and kinds in one pass — no per-entry <code>stat</code> just to tell a folder from a file.</li>
+    <li>Size and mtime need a <code>stat</code> each; that's the slow part on a share. Run them with a concurrency limit (~16), and send the first page of rows before the rest finish.</li>
+    <li>Cache each folder's listing keyed by the folder's own mtime; revisiting an unchanged folder costs one <code>stat</code>.</li>
+    <li>Hide NAS housekeeping by default: <code>@eaDir</code>, <code>#recycle</code>, <code>#snapshot</code>, <code>.DS_Store</code>, <code>Thumbs.db</code>.</li>
+    <li>The browser gets the whole folder (names are cheap; 50k rows ≈ 3 MB JSON) and renders only the visible rows — this mock holds 20,000 rows in one folder to show it.</li>
+  </ul>
+
+  <h3>3. Filtering</h3>
+  <ul>
+    <li><b>This folder:</b> client-side, on every keystroke, over the already-loaded list. Glob, plain substring, and tokens <code>size:</code> <code>mod:</code> <code>type:</code>. The parser lives in <code>lib</code> so the CLI uses the same grammar.</li>
+    <li><b>Include subfolders:</b> server-side walk, results stream back in batches, capped (e.g. 5,000 hits / depth 12) and cancelled when the query changes.</li>
+  </ul>
+
+  <h3>4. Operations are jobs, not requests</h3>
+  <ul>
+    <li>Copy, move, delete and zip insert a row in <code>fmg_jobs</code> and return at once; a worker processes it and updates progress. The page polls the job (or listens via SSE). Closing the tab doesn't kill it.</li>
+    <li><b>Move</b> on the same volume = <code>rename</code> (instant). Across volumes = copy → verify size → delete source, per file, so an interruption never loses data.</li>
+    <li><b>Copy</b> writes to <code>name.part</code>, then renames. Conflict policy: rename / skip / overwrite, chosen once per job.</li>
+    <li><b>Delete</b> defaults to the share's <code>#recycle</code> (Synology's own bin), permanent only on request.</li>
+    <li>Every job is cancellable and records per-file failures, shown when it finishes.</li>
+  </ul>
+
+  <h3>5. Zip</h3>
+  <ul>
+    <li>The existing <code>buildZip</code> is in-memory and capped (<code>MAX_ARCHIVE_BYTES</code>) — fine for receipts, wrong for a NAS folder. A streaming writer pipes each file through (deflate or store) to disk or to the HTTP response.</li>
+    <li>"Auto" stores already-compressed types (video, jpg, zip, mp3) — deflating them burns NAS CPU for ~0% gain.</li>
+    <li>ZIP64 records for archives or entries over 4 GB.</li>
+  </ul>
+
+  <h3>6. Safety</h3>
+  <ul>
+    <li>Every path is a <code>{rootId, rel}</code> pair, resolved through <code>resolveInsideRoot</code>; the client never sends an absolute path.</li>
+    <li><code>realpath</code> before acting, so a symlink can't lead outside the root.</li>
+    <li>Read-only roots refuse writes in <code>lib</code>, not only in the UI.</li>
+    <li>Refuse moving a folder into itself; refuse deleting a root.</li>
+  </ul>
+
+  <h3>7. Phone</h3>
+  <p>Below 1024px the tree becomes a slide-in sheet, the list drops the Modified/Type columns and grows taller rows for touch, and the selection bar's buttons stretch full width. Resize this window to see it.</p>
+</article>
+</div>
+
+<script>
+/* ================= fake NAS ================= */
+const KINDS = {
+  video: { ico: "🎞", ext: ["mkv","mp4","avi","mov"], big: true },
+  image: { ico: "🖼", ext: ["jpg","png","heic","raw"] },
+  audio: { ico: "🎵", ext: ["mp3","flac","m4a"] },
+  doc:   { ico: "📄", ext: ["pdf","docx","xlsx","txt"] },
+  archive:{ ico: "🗜", ext: ["zip","7z","tar.gz"] },
+};
+const words = ["holiday","family","invoice","scan","project","backup","beach","concert","draft","report","birthday","trip","tax","receipt","clip","export","summer","winter","garden","raw"];
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const pick = a => a[Math.floor(rnd() * a.length)];
+
+function makeFiles(n, kinds) {
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const k = pick(kinds), meta = KINDS[k], ext = pick(meta.ext);
+    const size = Math.floor((meta.big ? 2e8 + rnd() * 6e9 : rnd() * 2.5e7) );
+    out.push({ name: `${pick(words)}_${pick(words)}_${String(i).padStart(4,"0")}.${ext}`, kind: k, size, mtime: Date.now() - rnd() * 3e10, dir: false });
+  }
+  return out;
+}
+const dir = (name, children = [], files = []) => ({ name, dir: true, children, files, mtime: Date.now() - rnd() * 3e10 });
+
+const ROOTS = [
+  { id: "video", label: "video", tree: dir("video", [
+      dir("Movies", [], makeFiles(320, ["video"])),
+      dir("TV", [dir("Season 1", [], makeFiles(24, ["video"])), dir("Season 2", [], makeFiles(22, ["video"]))]),
+      dir("_Intake", [], makeFiles(60, ["video","image"])),
+    ], makeFiles(12, ["video","doc"])) },
+  { id: "photo", label: "photo", tree: dir("photo", [
+      dir("2024", [], makeFiles(1800, ["image"])),
+      dir("2025", [], makeFiles(2600, ["image","video"])),
+      dir("Camera Uploads", [], makeFiles(20000, ["image","video"])),
+    ]) },
+  { id: "docs", label: "documents", tree: dir("documents", [
+      dir("Tax", [dir("2024", [], makeFiles(40, ["doc"])), dir("2025", [], makeFiles(35, ["doc"]))]),
+      dir("Scans", [], makeFiles(400, ["doc","image"])),
+      dir("Archive", [], makeFiles(30, ["archive"])),
+    ], makeFiles(8, ["doc"])) },
+  { id: "music", label: "music (read-only)", readOnly: true, tree: dir("music", [dir("Lossless", [], makeFiles(900, ["audio"])), dir("MP3", [], makeFiles(1500, ["audio"]))]) },
+];
+// a couple of hidden housekeeping folders
+ROOTS.forEach(r => r.tree.children.push(Object.assign(dir("@eaDir"), { hidden: true }), Object.assign(dir("#recycle"), { hidden: true })));
+
+/* ================= state ================= */
+const S = { root: ROOTS[1], path: [], sort: { k: "name", asc: true }, sel: new Set(), types: new Set(), view: [] };
+const $ = id => document.getElementById(id);
+const folderAt = (root, path) => path.reduce((d, n) => d.children.find(c => c.name === n), root.tree);
+const fmtSize = b => b == null ? "" : b < 1024 ? b + " B" : b < 1048576 ? (b/1024).toFixed(0) + " KB" : b < 1073741824 ? (b/1048576).toFixed(1) + " MB" : (b/1073741824).toFixed(2) + " GB";
+const fmtDate = t => new Date(t).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+
+/* ================= tree ================= */
+const expanded = new Set(["photo/"]);
+function renderTree() {
+  const f = $("treeFilter").value.toLowerCase();
+  let h = "";
+  for (const r of ROOTS) {
+    h += `<div class="root-label">${r.label}</div>`;
+    const walk = (d, path, depth) => {
+      for (const c of d.children) {
+        if (c.hidden) continue;
+        const p = [...path, c.name], key = r.id + "/" + p.join("/");
+        const match = !f || c.name.toLowerCase().includes(f);
+        const open = expanded.has(key) || f;
+        if (match) {
+          const active = S.root === r && S.path.join("/") === p.join("/");
+          h += `<div class="node ${active ? "active" : ""}" style="padding-left:${8 + depth * 14}px" data-r="${r.id}" data-p="${encodeURIComponent(p.join("/"))}">
+            <span class="chev">${c.children.filter(x=>!x.hidden).length ? (open ? "▾" : "▸") : ""}</span>📁 ${c.name}</div>`;
+        }
+        if (open) walk(c, p, depth + 1);
+      }
+    };
+    const rootActive = S.root === r && !S.path.length;
+    h += `<div class="node ${rootActive ? "active" : ""}" data-r="${r.id}" data-p=""><span class="chev">▾</span>🗄 ${r.tree.name}</div>`;
+    walk(r.tree, [], 1);
+  }
+  $("roots").innerHTML = h;
+}
+$("roots").onclick = e => {
+  const n = e.target.closest(".node"); if (!n) return;
+  const r = ROOTS.find(x => x.id === n.dataset.r), p = decodeURIComponent(n.dataset.p);
+  const key = r.id + "/" + p; expanded.has(key) ? expanded.delete(key) : expanded.add(key);
+  go(r, p ? p.split("/") : []); $("tree").classList.remove("open");
+};
+$("treeFilter").oninput = renderTree;
+
+/* ================= navigation ================= */
+function go(root, path) {
+  S.root = root; S.path = path; S.sel.clear(); $("q").value = ""; S.types.clear();
+  $("vp").scrollTop = 0; renderAll();
+}
+function renderCrumbs() {
+  const parts = [S.root.tree.name, ...S.path];
+  $("crumbs").innerHTML = parts.map((p, i) => `<a data-i="${i}">${i ? p : "🗄 " + p}</a>`).join('<span class="sep">/</span>');
+}
+$("crumbs").onclick = e => { const a = e.target.closest("a"); if (a) go(S.root, S.path.slice(0, +a.dataset.i)); };
+
+/* ================= filter (mirrors lib/file-manager/filter.ts) ================= */
+function parseQuery(q) {
+  const preds = [], terms = [];
+  for (const tok of q.trim().split(/\s+/).filter(Boolean)) {
+    let m;
+    if ((m = tok.match(/^size:([<>])(\d+(?:\.\d+)?)(kb|mb|gb)?$/i))) {
+      const mult = { kb: 1024, mb: 1048576, gb: 1073741824 }[(m[3]||"").toLowerCase()] || 1, n = +m[2] * mult;
+      preds.push(e => !e.dir && (m[1] === ">" ? e.size > n : e.size < n));
+    } else if ((m = tok.match(/^mod:([<>])(\d+)d$/i))) {
+      const t = Date.now() - +m[2] * 864e5; preds.push(e => m[1] === "<" ? e.mtime > t : e.mtime < t);
+    } else if (tok.includes("*") || tok.includes("?")) {
+      const re = new RegExp("^" + tok.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".") + "$", "i");
+      preds.push(e => re.test(e.name));
+    } else { terms.push(tok.toLowerCase()); preds.push(e => e.name.toLowerCase().includes(tok.toLowerCase())); }
+  }
+  return { test: e => preds.every(p => p(e)), terms };
+}
+
+function computeView() {
+  const d = folderAt(S.root, S.path);
+  const showHidden = $("hidden").checked;
+  let entries = [
+    ...d.children.filter(c => showHidden || !c.hidden).map(c => ({ ...c, kind: "folder", size: null, rel: c.name })),
+    ...d.files.map(f => ({ ...f, rel: f.name })),
+  ];
+  if ($("deep").checked) {  // the server walk, simulated
+    const walk = (dd, prefix) => dd.children.forEach(c => { if (c.hidden) return; c.files.forEach(f => entries.push({ ...f, rel: prefix + c.name + "/" + f.name })); walk(c, prefix + c.name + "/"); });
+    walk(d, "");
+  }
+  const q = parseQuery($("q").value); S.terms = q.terms;
+  entries = entries.filter(e => q.test(e) && (!S.types.size || S.types.has(e.kind)));
+  const { k, asc } = S.sort;
+  entries.sort((a, b) => (b.dir - a.dir) || ((k === "name" ? a.rel.localeCompare(b.rel, undefined, { numeric: true }) : k === "type" ? a.kind.localeCompare(b.kind) : (a[k] ?? 0) - (b[k] ?? 0)) * (asc ? 1 : -1)));
+  S.view = entries;
+}
+
+/* ================= virtualised list ================= */
+const rowH = () => parseInt(getComputedStyle(document.documentElement).getPropertyValue("--row")) * (innerWidth < 1024 ? 48/34 : 1);
+function hl(name) {
+  let s = name.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+  for (const t of S.terms || []) s = s.replace(new RegExp("(" + t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "ig"), "<mark>$1</mark>");
+  return s;
+}
+function renderRows() {
+  const vp = $("vp"), h = rowH(), n = S.view.length;
+  $("spacer").style.height = n * h + "px";
+  if (!n) { $("spacer").innerHTML = `<div class="empty">Nothing matches.</div>`; return; }
+  const first = Math.max(0, Math.floor(vp.scrollTop / h) - 10), last = Math.min(n, Math.ceil((vp.scrollTop + vp.clientHeight) / h) + 10);
+  let out = "";
+  for (let i = first; i < last; i++) {
+    const e = S.view[i], sel = S.sel.has(e.rel);
+    out += `<div class="row ${sel ? "sel" : ""}" style="top:${i * h}px" data-i="${i}">
+      <input type="checkbox" ${sel ? "checked" : ""}>
+      <span class="name"><span class="ico">${e.dir ? "📁" : KINDS[e.kind].ico}</span><b>${hl(e.rel)}</b></span>
+      <span class="num dim">${e.dir ? "" : fmtSize(e.size)}</span>
+      <span class="dim col-date">${fmtDate(e.mtime)}</span>
+      <span class="dim col-type">${e.kind}</span></div>`;
+  }
+  $("spacer").innerHTML = out;
+}
+let raf; $("vp").onscroll = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(renderRows); };
+let lastClick = -1;
+$("spacer").onclick = e => {
+  const r = e.target.closest(".row"); if (!r) return;
+  const i = +r.dataset.i, ent = S.view[i];
+  if (e.shiftKey && lastClick >= 0) { const [a, b] = [Math.min(i, lastClick), Math.max(i, lastClick)]; for (let j = a; j <= b; j++) S.sel.add(S.view[j].rel); }
+  else if (e.target.type === "checkbox" || e.ctrlKey || e.metaKey) S.sel.has(ent.rel) ? S.sel.delete(ent.rel) : S.sel.add(ent.rel);
+  else { S.sel.clear(); S.sel.add(ent.rel); }
+  lastClick = i; renderSel(); renderRows();
+};
+$("spacer").ondblclick = e => {
+  const r = e.target.closest(".row"); if (!r) return;
+  const ent = S.view[+r.dataset.i];
+  if (ent.dir) go(S.root, [...S.path, ...ent.rel.split("/")]); else toast(`Open ${ent.name}: preview for images/PDF/video, else download`);
+};
+
+/* ================= header, chips, status ================= */
+$("head").onclick = e => {
+  const k = e.target.dataset?.k; if (!k) return;
+  S.sort = { k, asc: S.sort.k === k ? !S.sort.asc : true }; renderAll(false);
+};
+$("all").onchange = e => { e.target.checked ? S.view.forEach(v => S.sel.add(v.rel)) : S.sel.clear(); renderSel(); renderRows(); };
+function renderHead() {
+  document.querySelectorAll("#head span").forEach(s => { s.classList.toggle("sorted", s.dataset.k === S.sort.k); s.textContent = s.textContent.replace(/ [▲▼]$/, "") + (s.dataset.k === S.sort.k ? (S.sort.asc ? " ▲" : " ▼") : ""); });
+}
+function renderChips() {
+  $("typeChips").innerHTML = ["folder", ...Object.keys(KINDS)].map(k => `<button class="chip ${S.types.has(k) ? "on" : ""}" data-k="${k}">${k}</button>`).join(" ");
+}
+$("typeChips").onclick = e => { const k = e.target.dataset.k; if (!k) return; S.types.has(k) ? S.types.delete(k) : S.types.add(k); renderAll(false); };
+function renderSel() {
+  const n = S.sel.size; $("selbar").classList.toggle("show", n > 0);
+  const bytes = S.view.filter(v => S.sel.has(v.rel)).reduce((a, v) => a + (v.size || 0), 0);
+  $("selCount").textContent = `${n.toLocaleString()} selected · ${fmtSize(bytes)}${S.root.readOnly ? " · read-only share" : ""}`;
+  document.querySelectorAll("#selbar .danger, #selbar button[onclick*='move']").forEach(b => b.disabled = !!S.root.readOnly);
+  $("all").checked = n > 0 && n === S.view.length;
+}
+function renderStatus(ms) {
+  const d = folderAt(S.root, S.path), total = d.children.filter(c => !c.hidden).length + d.files.length;
+  const bytes = S.view.reduce((a, v) => a + (v.size || 0), 0);
+  $("status").innerHTML = `<span><b>${S.view.length.toLocaleString()}</b> of ${total.toLocaleString()} items</span><span>${fmtSize(bytes)}</span><span>filtered + sorted in ${ms.toFixed(1)} ms · ${$("spacer").children.length} rows in the DOM</span>`;
+}
+function renderAll(withTree = true) {
+  const t = performance.now(); computeView(); const ms = performance.now() - t;
+  if (withTree) renderTree(); renderCrumbs(); renderChips(); renderHead(); renderRows(); renderSel(); renderStatus(ms);
+}
+let deb; $("q").oninput = () => { clearTimeout(deb); deb = setTimeout(() => { S.sel.clear(); renderAll(false); }, $("deep").checked ? 250 : 0); };
+$("deep").onchange = $("hidden").onchange = () => renderAll(false);
+addEventListener("keydown", e => {
+  if (e.key === "/" && document.activeElement.tagName !== "INPUT") { e.preventDefault(); $("q").focus(); }
+  if (e.key === "Escape") clearSel();
+  if (e.key === "Delete" && S.sel.size && document.activeElement.tagName !== "INPUT") openDelete();
+  if ((e.ctrlKey || e.metaKey) && e.key === "a" && document.activeElement.tagName !== "INPUT") { e.preventDefault(); $("all").click(); }
+});
+addEventListener("resize", renderRows);
+function clearSel() { S.sel.clear(); renderSel(); renderRows(); }
+
+/* ================= jobs ================= */
+const jobs = [];
+function addJob(label, sub, items, onDone) {
+  const j = { id: jobs.length + 1, label, sub, done: 0, total: items, state: "running", onDone };
+  jobs.unshift(j); $("jobsEl").classList.add("show"); tickJobs();
+  const iv = setInterval(() => {
+    if (j.state === "cancelled") return clearInterval(iv);
+    j.done = Math.min(j.total, j.done + Math.max(1, Math.ceil(j.total / (12 + rnd() * 10))));
+    if (j.done >= j.total) { j.state = "done"; clearInterval(iv); j.onDone?.(); renderAll(); }
+    tickJobs();
+  }, 180);
+}
+function tickJobs() {
+  const running = jobs.filter(j => j.state === "running").length;
+  $("jobCount").textContent = running ? `(${running})` : "";
+  $("jobList").innerHTML = jobs.slice(0, 6).map(j => `<div class="job ${j.state}">
+    <div class="top"><b>${j.label}</b><span>${j.state === "running" ? `<a onclick="cancelJob(${j.id})">Cancel</a>` : j.state === "done" ? "✓ Done" : "Cancelled"}</span></div>
+    <div class="sub">${j.sub} · ${j.done.toLocaleString()} / ${j.total.toLocaleString()}</div>
+    <div class="groove"><div class="fill" style="width:${(j.done / j.total * 100).toFixed(0)}%"></div></div></div>`).join("") || `<div class="job sub">No jobs yet.</div>`;
+}
+function cancelJob(id) { const j = jobs.find(x => x.id === id); j.state = "cancelled"; tickJobs(); }
+
+/* ================= dialogs ================= */
+const selEntries = () => S.view.filter(v => S.sel.has(v.rel));
+let tMode, tDest;
+function openTransfer(mode) {
+  tMode = mode; tDest = null;
+  $("tTitle").textContent = `${mode === "copy" ? "Copy" : "Move"} ${S.sel.size.toLocaleString()} item(s) to…`;
+  let h = "";
+  for (const r of ROOTS) {
+    if (r.readOnly) { h += `<div class="node" style="opacity:.4">🗄 ${r.tree.name} — read-only</div>`; continue; }
+    const walk = (d, p, depth) => { h += `<div class="node" style="padding-left:${8 + depth * 14}px" data-r="${r.id}" data-p="${encodeURIComponent(p.join("/"))}">${depth ? "📁" : "🗄"} ${d.name}</div>`; d.children.filter(c => !c.hidden).forEach(c => walk(c, [...p, c.name], depth + 1)); };
+    walk(r.tree, [], 0);
+  }
+  $("tPicker").innerHTML = h; $("tNote").textContent = "Pick a destination folder."; $("tGo").disabled = true;
+  $("dlgTransfer").showModal();
+}
+$("tPicker").onclick = e => {
+  const n = e.target.closest(".node[data-r]"); if (!n) return;
+  $("tPicker").querySelectorAll(".node").forEach(x => x.classList.remove("active")); n.classList.add("active");
+  const r = ROOTS.find(x => x.id === n.dataset.r), p = decodeURIComponent(n.dataset.p);
+  tDest = { r, p: p ? p.split("/") : [] };
+  const same = r === S.root && tDest.p.join("/") === S.path.join("/");
+  const into = tMode === "move" && r === S.root && selEntries().some(v => v.dir && (tDest.p.join("/") + "/").startsWith([...S.path, v.rel].join("/") + "/"));
+  $("tGo").disabled = same || into;
+  $("tNote").innerHTML = same ? "That's the folder they're already in." : into ? "Can't move a folder into itself." :
+    tMode === "move" && r === S.root ? "Same share: a rename on the NAS — instant, whatever the size." :
+    tMode === "move" ? "Different share: each file is copied, its size checked, then the original removed — an interruption never loses a file." :
+    "Each file is written as <code>name.part</code> and renamed when complete.";
+};
+$("tGo").onclick = () => {
+  const items = selEntries(), dest = tDest, mode = tMode, conf = document.querySelector("input[name=conf]:checked").value;
+  const src = folderAt(S.root, S.path), dst = folderAt(dest.r, dest.p);
+  $("dlgTransfer").close();
+  addJob(`${mode === "copy" ? "Copy" : "Move"} ${items.length} item(s)`, `→ /${[dest.r.tree.name, ...dest.p].join("/")} · ${conf}`, items.length * (mode === "copy" || dest.r !== S.root ? 8 : 1), () => {
+    for (const it of items.filter(i => !i.rel.includes("/"))) {
+      const listKey = it.dir ? "children" : "files", obj = src[listKey].find(x => x.name === it.name);
+      let name = obj.name;
+      if (dst[listKey].some(x => x.name === name)) { if (conf === "skip") continue; if (conf === "rename") name = name.replace(/(\.[^.]+)?$/, " (2)$1"); else dst[listKey] = dst[listKey].filter(x => x.name !== name); }
+      dst[listKey].push({ ...obj, name });
+      if (mode === "move") src[listKey] = src[listKey].filter(x => x !== obj);
+    }
+    S.sel.clear();
+  });
+};
+function openZip() { $("zName").value = (S.path.at(-1) || S.root.tree.name) + `-${new Date().toISOString().slice(0,10)}.zip`; $("dlgZip").showModal(); }
+function startZip() {
+  const items = selEntries(), name = $("zName").value, here = document.querySelector("input[name=zo]:checked").value === "here";
+  const bytes = items.reduce((a, v) => a + (v.size || 0), 0);
+  $("dlgZip").close();
+  addJob(`Zip → ${name}`, `${fmtSize(bytes)} · ${here ? "saved on the NAS" : "download"}`, Math.max(10, items.length * 3), () => {
+    if (here && !S.root.readOnly) folderAt(S.root, S.path).files.push({ name, kind: "archive", size: Math.round(bytes * 0.92), mtime: Date.now(), dir: false });
+    else toast(`${name} downloaded`);
+  });
+}
+function openDelete() {
+  if (S.root.readOnly) return toast("This share is read-only.");
+  const items = selEntries(), folders = items.filter(i => i.dir).length;
+  $("dMsg").innerHTML = `Delete <b>${items.length.toLocaleString()}</b> item(s)${folders ? `, including <b>${folders}</b> folder(s) and everything inside` : ""}?`;
+  $("dlgDel").showModal();
+}
+function startDelete() {
+  const items = selEntries(), perm = document.querySelector("input[name=dm]:checked").value === "perm", src = folderAt(S.root, S.path);
+  $("dlgDel").close();
+  addJob(`Delete ${items.length} item(s)`, perm ? "permanent" : "→ #recycle", items.length, () => {
+    const names = new Set(items.filter(i => !i.rel.includes("/")).map(i => i.name));
+    src.files = src.files.filter(f => !names.has(f.name)); src.children = src.children.filter(c => c.hidden || !names.has(c.name));
+    S.sel.clear();
+  });
+}
+function newFolder() {
+  if (S.root.readOnly) return toast("This share is read-only.");
+  const n = prompt("New folder name"); if (!n) return;
+  if (/[\\/:*?"<>|]/.test(n)) return toast("A name can't contain \\ / : * ? \" < > |");
+  folderAt(S.root, S.path).children.push(dir(n)); renderAll();
+}
+function toast(msg) {
+  const t = Object.assign(document.createElement("div"), { textContent: msg });
+  Object.assign(t.style, { position: "fixed", left: "50%", top: "16px", transform: "translateX(-50%)", background: "var(--paper-raised)", border: "1px solid var(--line)", padding: "8px 14px", borderRadius: "8px", zIndex: 20, boxShadow: "0 8px 20px rgba(0,0,0,.35)" });
+  document.body.append(t); setTimeout(() => t.remove(), 2800);
+}
+
+/* start in the 20,000-file folder to show the virtual list */
+go(ROOTS[1], ["Camera Uploads"]); tickJobs();
+</script>
+</body>
+</html>

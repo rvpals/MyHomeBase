@@ -10,3 +10,7 @@ export { buildZip, crc32, MAX_ARCHIVE_BYTES, type ZipEntry } from "./zip";
 // handed to a browser. Unlike `buildZip` this one imports `node:zlib`, so it is a
 // separate entry point and must not be pulled into a client component.
 export { buildGzippedZip } from "./gzip";
+
+// The streaming writer, for archives too big to hold in memory (Tools → File Center).
+// Server-only for the same reason as `gzip.ts`: it imports `node:zlib`.
+export { ZipStreamWriter, toDosDateTime, writableSink, type ZipFileOptions, type ZipSink } from "./stream";

@@ -2407,8 +2407,8 @@ plain data, so they are CLI-ready by construction (`createAlbum(deps.albumRepo, 
 and friends); adding commands for them would need no change to `src/lib/albums`.
 
 **Tools** (`tools`) — a home for small standalone utilities, the things that belong to
-no other module. Four sections: a Dashboard listing what is available, and three
-utilities.
+no other module. Six sections: a Dashboard listing what is available, and five
+utilities (SQLite and CSV browsers, Camera Roll Sorter, File Center, TODO Lists).
 
 The **SQLite File Browser** opens a `.db` file the reader uploads: its tables and views
 are listed with row counts, and one opens in a `DataGrid` with search, per-column
@@ -2580,6 +2580,45 @@ TODO Lists) and one module setting, `tools_camera_roll_root`. CLI: `camera-roll-
 
 Narrow: sections in the shared bottom bar. The picker controls wrap, the gallery inside
 the `BusyOverlay` drops to three columns.
+
+**File Center** (2026-12-15, no migration) is a file manager for one NAS folder: list,
+filter, copy, move, delete, zip, upload and download. Backed by `src/lib/file-center`,
+the streaming zip writer `src/lib/zip/stream.ts`, one module setting
+(`tools_file_center_root`, Configuration → Application, blank = off) and no table. CLI:
+`file-center ls|find|mkdir|cp|mv|rm|zip|upload|download`.
+
+- **Every path is relative to the root**, `""` being the root, and the browser never sends
+  an absolute one. `paths.ts` refuses `..`, resolves through `resolveInsideRoot`, then
+  `confine` resolves links and checks again — unlike Camera Roll, a link pointing out of
+  the root is refused, because this tool deletes. Walking a folder never follows a link.
+- **Changes run as jobs, held in memory** (`job-registry.ts`, pinned on `globalThis`, one
+  at a time, polled once a second). Not a table (Min, 2026-12-15): a restart loses a
+  job's progress, not data, because of the next point.
+- **Nothing half-written appears under a real name.** Copies, zips and uploads are written
+  as `.name.part` (a dot-file, so hidden) and renamed when complete. A move is one
+  `rename` on the same volume; on `EXDEV` it copies, checks, and deletes the original only
+  when every file arrived.
+- **Delete goes to `<root>/#recycle/<same path>`** unless permanent — Synology's own bin
+  when the root is a share's top. Anything already in `#recycle` is deleted for good.
+- **Conflicts are chosen once per job**: rename (`name (2)`), skip, or overwrite (a folder
+  merges, a file is replaced only after its new copy is complete). Copying into the item's
+  own folder always renames.
+- **The zip writer streams** (data descriptors, ZIP64 only where needed, deflate or
+  store per entry) because `buildZip` holds everything in memory and caps out below 4 GB.
+  Hand-written rather than `yazl` (Min, 2026-12-15), for the dependency reason `zip.ts`
+  gives. "Auto" stores already-compressed types (`kinds.ts`).
+- **Listing fetches the whole folder** (16 `stat`s at a time) and the browser filters,
+  sorts and hides; the filter grammar (`filter.ts`) is pure and shared with the CLI.
+  "Include subfolders" is a server walk capped at 5,000 results, 12 levels and 200,000
+  names, and says so when it stops early.
+- **Upload and download are route handlers** (`/api/tools/file-center/upload` and
+  `/download`), for the 4 MB server-action cap and because an action can't return a file.
+  Upload reuses the Tools upload cap. Download serves inline only the types
+  `inlineContentType` allows — never HTML or SVG, which would run on the app's origin.
+
+Narrow: sections in the shared bottom bar. The toolbar and filter row wrap, and
+`VirtualFileList` drops the Modified and Type columns and grows its rows to 48px; a tap
+on a name opens it, a tap elsewhere toggles the tick.
 
 **TODO Lists** (migration 0123) is the third utility: the household's shared lists of
 things to do, as a section of Tools *and* as a home-screen card. Backed by

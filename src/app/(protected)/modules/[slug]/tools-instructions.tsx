@@ -44,6 +44,11 @@ function DashboardInstructions() {
             copied from a camera into PHOTO, VIDEO and MISC folders, renaming the photos and
             videos by when they were taken.
           </li>
+          <li>
+            <strong className="text-ink">File Center</strong> — browse the NAS folder an
+            administrator set up, filter it, and copy, move, delete, zip, upload or download
+            files there.
+          </li>
         </ul>
       </Section>
     </>
@@ -310,6 +315,79 @@ function CameraRollInstructions() {
   );
 }
 
+function FileCenterInstructions({ maxUploadBytes }: { maxUploadBytes: number }) {
+  return (
+    <>
+      <p className="text-sm text-muted">
+        A file manager for one folder on the NAS, chosen by an administrator at Administration →
+        Configuration → Application. Nothing outside that folder can be reached, and anyone who
+        can open Tools can use it.
+      </p>
+      <Section title="Finding files">
+        <p>
+          Double-click a folder to open it (on a phone, tap its name); use the path at the top or{" "}
+          <em>↑ Up</em> to go back. Double-clicking a file opens photos, PDFs, text and videos in a
+          new tab and downloads anything else.
+        </p>
+        <p>
+          The filter box narrows the folder as you type. Words match anywhere in the name;{" "}
+          <code className="font-mono text-xs">*.mkv</code> is a wildcard;{" "}
+          <code className="font-mono text-xs">size:&gt;1gb</code> and{" "}
+          <code className="font-mono text-xs">size:&lt;500kb</code> filter by size;{" "}
+          <code className="font-mono text-xs">mod:&lt;30d</code> (changed in the last 30 days) and{" "}
+          <code className="font-mono text-xs">mod:&gt;1y</code> by date; the chips filter by type.
+          Tick <em>Include subfolders</em> to search every folder below this one — that search
+          stops after 5,000 matches and says so.
+        </p>
+        <p>
+          NAS housekeeping folders (<code className="font-mono text-xs">@eaDir</code>,{" "}
+          <code className="font-mono text-xs">#recycle</code>) and dot-files are hidden until you
+          tick <em>Show hidden</em>.
+        </p>
+      </Section>
+      <Section title="Selecting">
+        <p>
+          Click a row to select it, Ctrl-click (⌘ on a Mac) to add one, Shift-click for a range, or
+          use the tick boxes. The keyboard works too: arrows, Space, Enter, Ctrl+A, Delete and Esc.
+        </p>
+      </Section>
+      <Section title="Copy, move, delete and zip">
+        <p>
+          These run on the server in the background — the <em>Jobs</em> box shows progress and a{" "}
+          <em>Cancel</em> button, and you can keep browsing or leave the page. Only one runs at a
+          time. A file that fails is listed under <em>Problems</em> and the rest carry on.
+        </p>
+        <p>
+          When something with the same name is already there you choose once: keep both (the new
+          one gets a <code className="font-mono text-xs">(2)</code>), skip it, or replace it
+          (folders are merged). Files are written under a temporary name and renamed when
+          complete, and a move to another disk removes the original only once its copy is
+          complete.
+        </p>
+        <p>
+          <strong className="text-ink">Delete</strong> moves items to the{" "}
+          <code className="font-mono text-xs">#recycle</code> folder at the top, keeping their
+          folders, unless you tick <em>Delete permanently</em>. Deleting something already in{" "}
+          <code className="font-mono text-xs">#recycle</code> is always permanent.
+        </p>
+        <p>
+          <strong className="text-ink">Zip</strong> writes the archive on the NAS. Photos, videos
+          and music are stored as they are (they are already compressed); everything else is
+          compressed.
+        </p>
+      </Section>
+      <Section title="Upload and download">
+        <p>
+          <em>Upload</em> (or drop files on the list) sends files into the folder shown, one at a
+          time, up to {formatCap(maxUploadBytes)} each — the Tools upload limit. A name that is
+          taken gets a <code className="font-mono text-xs">(2)</code>; an upload never replaces a
+          file. <em>Download</em> sends one file as it is, and several items or a folder as a zip.
+        </p>
+      </Section>
+    </>
+  );
+}
+
 function TodoInstructions() {
   return (
     <>
@@ -381,6 +459,7 @@ export function ToolsInstructions({
       )}
       {section === "csv-browser" && <CsvBrowserInstructions maxUploadBytes={maxUploadBytes} />}
       {section === "camera-roll-sorter" && <CameraRollInstructions />}
+      {section === "file-center" && <FileCenterInstructions maxUploadBytes={maxUploadBytes} />}
     </div>
   );
 }

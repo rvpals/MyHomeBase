@@ -163,7 +163,7 @@ describe("sectionSlotId", () => {
       games: ["main", "scores", "configuration"],
       music: ["main", "magic", "player", "queue", "scan", "configuration"],
       gallery: ["main", "favorites", "albums", "magic-list"],
-      tools: ["main", "todo", "sqlite-browser", "csv-browser"],
+      tools: ["main", "todo", "sqlite-browser", "csv-browser", "file-center"],
       // The two `-group` ids are the tree's group headings (Recipes, HSA Tracker),
       // which `SectionPanel` derives a slot for exactly as it does for a real row.
       household: ["main", "recipes", "recipes-import", "hsa", "configuration", "recipes-group", "hsa-group"],

@@ -65,6 +65,7 @@ import { setStartupMessageCommand } from "./set-startup-message";
 import { browseCsvCommand } from "./browse-csv";
 import { browseSqliteCommand } from "./browse-sqlite";
 import { cameraRollSortCommand } from "./camera-roll-sort";
+import { fileCenterCommand } from "./file-center";
 import { savedSqlCommand } from "./saved-sql";
 import { menuItemsCommand } from "./menu-items";
 import { toolbarsCommand } from "./toolbars";
@@ -184,6 +185,7 @@ const commands: Record<string, Command> = {
   "browse-sqlite": browseSqliteCommand,
   "browse-csv": browseCsvCommand,
   "camera-roll-sort": cameraRollSortCommand,
+  "file-center": fileCenterCommand,
   "saved-sql": savedSqlCommand,
   "table-usage": tableUsageCommand,
   "menu-items": menuItemsCommand,

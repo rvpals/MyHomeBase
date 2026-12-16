@@ -12,6 +12,7 @@ export const TOOLS_SECTIONS = [
   "sqlite-browser",
   "csv-browser",
   "camera-roll-sorter",
+  "file-center",
 ] as const;
 
 export type ToolsSection = (typeof TOOLS_SECTIONS)[number];
@@ -42,6 +43,10 @@ export const TOOLS_SECTION_INFO: Record<ToolsSection, { label: string; descripti
     label: "Camera Roll Sorter",
     description: "Sort a folder of camera files into photos and videos, renamed by when they were taken.",
   },
+  "file-center": {
+    label: "File Center",
+    description: "Browse, filter, copy, move, delete, zip, upload and download files on the NAS.",
+  },
 };
 
 /**
@@ -60,6 +65,8 @@ export const TOOLS_SECTION_ICONS: Record<ToolsSection, string> = {
   "sqlite-browser": "database",
   "csv-browser": "csv-file",
   "camera-roll-sorter": "photo-stack",
+  // `folder`, added for this section: `photo-folder` means "a folder of photos".
+  "file-center": "folder",
 };
 
 const BASE_PATH = "/modules/tools";

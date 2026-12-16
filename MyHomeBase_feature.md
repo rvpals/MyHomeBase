@@ -509,6 +509,22 @@ against three bots), **Pac-Man**, **Bridge**, **Pictionary**, **Word Wizard**,
     stay on the page afterwards. Folders can be saved as shared favourites.
   - Confined to a root folder an administrator sets; while that is blank the tool is off.
     A `camera-roll-sort` CLI runs the same thing.
+- **File Center** — a file manager for one NAS folder an administrator sets (blank = off).
+  - Lists a folder of tens of thousands of files smoothly (only the rows on screen are
+    drawn), sorted by name, size, date or type, folders first.
+  - Filters as you type: words, wildcards (`*.mkv`), `size:>1gb`, `mod:<30d`, `type:video`
+    and type chips; **Include subfolders** searches the tree below (up to 5,000 matches).
+    Housekeeping folders (`@eaDir`, `#recycle`) and dot-files stay hidden unless asked.
+  - **Copy**, **Move**, **Delete** and **Zip** run as background jobs with progress and
+    Cancel, one at a time. Name clashes: keep both `(2)`, skip, or replace (folders merge).
+    Files are written as `.part` and renamed when complete; a move across disks deletes the
+    original only after its copy is complete; Delete goes to `#recycle` unless permanent.
+  - Zips are streamed to disk (ZIP64 for big archives), storing media as is.
+  - **Upload** (button or drag-and-drop, Tools upload cap) and **Download** (one file as
+    is, several items or a folder as a streamed zip); double-click opens photos, PDFs, text
+    and video in a tab.
+  - A `file-center` CLI does the same: `ls`, `find`, `mkdir`, `cp`, `mv`, `rm`, `zip`,
+    `upload`, `download`.
 
 ## Household
 
@@ -910,7 +926,7 @@ filing one **moves** it into the **library folder**.
 
 - **Configuration** — module and application configuration (including the photo-culling
   ceiling, a switch for resizing photos on the server to make strip thumbnails, the
-  **Public sign-up** switch, the Camera Roll Sorter's root folder and the Code Tester's **VR
+  **Public sign-up** switch, the Camera Roll Sorter's and File Center's root folders and the Code Tester's **VR
   video folder**, whose Save checks the server can open it, and an **outside-service
   request timeout**, 0 = no timeout, for the services with none of their own), **Backup Data** (database, attachment and Document Library folders, all required).
 - **Display Settings** — Color Themes, Icons (tabbed), Script Fonts, **Tags & Categories**

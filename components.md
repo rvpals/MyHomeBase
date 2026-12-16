@@ -90,6 +90,7 @@ belongs in `src/components/` as usual.
 | [`DesktopWidgetsConfig`](#desktopwidgetsconfig) | **Choosing which cards a screen shows, and their order** — a row per widget with a drag handle and a visibility checkbox | [src/components/desktop-widgets-config.tsx](src/components/desktop-widgets-config.tsx) | yes |
 | [`FolderBrowser`](#folderbrowser) | **Picks a folder on the server** — modal, one level at a time | [src/components/folder-browser.tsx](src/components/folder-browser.tsx) | yes |
 | [`ServerFileBrowser`](#serverfilebrowser) | **Ticks files on the server** — inline, inside one root, with a filter; ticks kept in order | [src/components/server-file-browser.tsx](src/components/server-file-browser.tsx) | yes |
+| [`VirtualFileList`](#virtualfilelist) | **A file-manager list for huge folders** — only visible rows are drawn; sortable columns, click/Ctrl/Shift/keyboard selection | [src/components/virtual-file-list.tsx](src/components/virtual-file-list.tsx) | yes |
 | [`VideoPlayer`](#videoplayer) | **THE video player** — plays a server `.mp4`, flat or 180°/360° VR: WebXR headset session, or full-window | [src/components/video-player.tsx](src/components/video-player.tsx) | yes |
 | [`CustomizableCard`](#customizablecard) | **Redesign sandbox** — a clone of `CollapsibleCard`, free to restyle | [src/components/customizable-card.tsx](src/components/customizable-card.tsx) | yes |
 | [`Tabs`](#tabs) | One-of-N panels in the same space | [src/components/tabs.tsx](src/components/tabs.tsx) | yes |
@@ -2001,11 +2002,47 @@ must appear in the name, any case (the same `matchesFilter` as
 
 **Call sites:** Household → Configuration (the HSA receipt root) and Administration →
 Configuration → Backup Data (both backup folders), Administration → Configuration →
-Application (the Camera Roll Sorter root and the Code Tester's VR video folder), and Tools → Camera Roll Sorter (source and
+Application (the Camera Roll Sorter and File Center roots and the Code Tester's VR video folder), Tools → File Center (the copy / move / zip destination, confined to its root), and Tools → Camera Roll Sorter (source and
 target — its browse action is confined to that root and returns `parent: null` there),
 and Administration → Code Tester → VR Video (confined to the VR video folder app setting; its
 action also returns the folder's `.mp4` files, which the dialog ignores and the card lists),
 Documents → Configuration, and Video Library → Configuration and its intake folder picker.
+
+## VirtualFileList
+
+**A file manager's list that stays fast at tens of thousands of rows.** Only the rows in
+view, plus a margin, are in the DOM, positioned inside a spacer as tall as the whole list;
+fixed row heights make that cheap. Reach for it when a folder can be large (a camera roll,
+a share's top level). For picking a few files inside a root, `ServerFileBrowser` is
+simpler.
+
+Pure presentation: the caller sorts, filters and formats; the list owns only selection
+gestures — click selects one, Ctrl/⌘-click toggles, Shift-click selects a range, the tick
+boxes toggle, and the keyboard does ↑/↓ (Shift extends), Space, Enter (open) and Ctrl+A.
+
+- **Source:** [src/components/virtual-file-list.tsx](src/components/virtual-file-list.tsx)
+- **Import:** `import { VirtualFileList } from "@/components/virtual-file-list";`
+- **Client component:** yes
+
+| Prop | Type | Notes |
+|------|------|-------|
+| `items` | `VirtualFileListItem[]` | `{ id, name, isFolder, icon, sizeLabel, modifiedLabel, typeLabel, muted? }`, already sorted and formatted. **Memoise it**: a new array is treated as a new list (scroll and cursor reset). |
+| `selectedIds` | `ReadonlySet<string>` | Selection, by `id`. |
+| `onSelectionChange` | `(next: Set<string>) => void` | Raised with the whole new selection. |
+| `onOpen` | `(item) => void` | Double-click, Enter, or (narrow) a tap on the name. |
+| `sortKey` / `sortAscending` | `"name" \| "size" \| "modified" \| "type"` / `boolean` | Which header shows the arrow. |
+| `onSortChange` | `(key) => void` | A header was clicked; the caller re-sorts. |
+| `highlight?` | `string[]` | Words marked in names (the filter's words). |
+| `emptyText?` | `ReactNode` | Shown when `items` is empty. |
+| `ariaLabel` | `string` | The listbox's name. |
+| `className?` | `string` | Merged last. |
+
+**Narrow:** rows grow from 36px to 48px, the Modified and Type columns drop out, a tap on
+the row toggles its tick (no Ctrl key on a phone), and a tap on the name opens it. The
+list scrolls inside `65vh` (`60vh` narrow).
+
+**Call sites:** Tools → File Center
+([tools-file-center-view.tsx](src/app/(protected)/modules/[slug]/tools-file-center-view.tsx)).
 
 ## ServerFileBrowser
 

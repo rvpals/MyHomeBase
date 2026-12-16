@@ -563,6 +563,19 @@ const PhotoFolder: IconComponent = (props) => (
   </svg>
 );
 
+/* A plain folder: the mark for "files on disk" — Tools → File Center's section, and its
+   folder rows. Added because the only folder here, `photo-folder`, deliberately means
+   "a folder OF photos" and would mislabel a general file manager.
+
+   The same tab and body as `PhotoFolder`, empty, so the two read as one family and the
+   picture inside is the only difference. */
+const Folder: IconComponent = (props) => (
+  <svg {...shared} {...props}>
+    <path d="M3.5 7.5V6.4A1.4 1.4 0 0 1 4.9 5h3.4l1.6 2.5" />
+    <rect x="3.5" y="7.5" width="17" height="11.5" rx="1.6" />
+  </svg>
+);
+
 /* A framed photograph: a rounded rect, a sun, and a hill. The mark for "show me the
    pictures", used on the journal calendar's per-day and per-month photo buttons.
 
@@ -1045,6 +1058,7 @@ const TREE_ICONS = {
   "photo-stack": PhotoStack,
   photo: Photo,
   "photo-folder": PhotoFolder,
+  folder: Folder,
   album: Album,
   vinyl: Vinyl,
   musician: Musician,

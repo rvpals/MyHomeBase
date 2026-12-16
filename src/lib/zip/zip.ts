@@ -101,11 +101,16 @@ function getCrcTable(): Uint32Array {
  *
  * Exported because the tests check it against the published values for known inputs
  * (`"" -> 0`, `"123456789" -> 0xcbf43926`), which is the cheapest way to know the table
- * above was built correctly. Nothing outside this module should need it otherwise.
+ * above was built correctly, and because the streaming writer (`stream.ts`) checksums
+ * a file one chunk at a time.
+ *
+ * `previous` continues a checksum across chunks: `crc32(b, crc32(a))` equals
+ * `crc32(a + b)`. It is the same convention as zlib's `crc32(data, value)`, so the
+ * default of 0 starts a fresh checksum.
  */
-export function crc32(data: Uint8Array): number {
+export function crc32(data: Uint8Array, previous = 0): number {
   const table = getCrcTable();
-  let crc = 0xffffffff;
+  let crc = (previous ^ 0xffffffff) >>> 0;
   for (let index = 0; index < data.length; index += 1) {
     crc = table[(crc ^ data[index]) & 0xff]! ^ (crc >>> 8);
   }
@@ -121,7 +126,7 @@ export function crc32(data: Uint8Array): number {
  * rather than trusted to have been checked upstream. Same belt-and-braces argument the
  * photo route makes about its path.
  */
-function assertSafeName(name: string): void {
+export function assertSafeName(name: string): void {
   if (name === "") throw new Error("A zip entry needs a name.");
   // A leading slash or a drive letter makes an absolute path; some extractors honour
   // one, which is how a zip writes outside the folder you opened it in.

@@ -1350,6 +1350,20 @@ export const ICON_SLOTS: IconSlot[] = [
     wired: true,
     namespace: "tree",
   },
+  {
+    // Derived by `sectionSlotId` from the section slug `file-center`. Locked together
+    // like the rest: renaming either silently orphans any uploaded override.
+    id: "tools_section_file_center",
+    label: "File Center",
+    group: "Tools sections",
+    where: "Tools → section panel → File Center, and its Dashboard card.",
+    // `folder`, a concept added with this section (proposed in the plan Min approved,
+    // 2026-12-15).
+    // Not `photo-folder`, which means "a folder of photos"; File Center holds anything.
+    defaultConcept: "folder",
+    wired: true,
+    namespace: "tree",
+  },
 
   /* ---------------------------------------------------------------------------------
      Household — nav sections.

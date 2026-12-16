@@ -86,6 +86,8 @@ export const TREE_ICON_NAMES = [
   "photo-stack",
   "photo",
   "photo-folder",
+  // Tools → File Center: a plain folder, "files on disk".
+  "folder",
   "album",
   // Music Library view tabs. A vinyl record for Albums and a bewigged composer's bust
   // for Artists -- hand-drawn in every icon set (no themed set ships either).

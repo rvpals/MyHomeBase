@@ -1,5 +1,33 @@
 # Change History
 
+## 2026-12-15 (night) — Tools: File Center, a file manager for the NAS
+
+No migration, no `DEFAULT_MODULES` change, no new dependency. One new icon slot,
+`tools_section_file_center` (default concept `folder`, a new tree icon).
+
+**Tools — File Center** (new section)
+
+- A file manager confined to one NAS folder set at Administration → Configuration →
+  Application → *File Center root* (blank = off). Module setting `tools_file_center_root`.
+- Lists folders of tens of thousands of files smoothly via the new `VirtualFileList`
+  component (only visible rows drawn; sortable columns; click / Ctrl / Shift / keyboard
+  selection). Narrow: 48px rows, Modified and Type columns drop, tap toggles, tap the name
+  opens.
+- Filter as you type: words, wildcards, `size:>1gb`, `mod:<30d`, `type:video`, type chips;
+  **Include subfolders** walks the tree (capped at 5,000 matches). `@eaDir`, `#recycle`
+  and dot-files hidden unless asked.
+- **Copy, Move, Delete, Zip** run as in-memory background jobs with progress and Cancel,
+  one at a time. Conflicts: keep both `(2)`, skip, or replace (folders merge). Writes go
+  to `.part` files renamed when complete; a cross-disk move deletes the original only
+  after the copy is complete; Delete goes to `#recycle` unless permanent. Links pointing
+  out of the root are refused.
+- **Upload** (button or drag-and-drop, Tools upload cap) and **Download** (one file as is,
+  several or a folder as a streamed zip) through `/api/tools/file-center/upload` and
+  `/download`; inline view only for safe types (never HTML/SVG).
+- New streaming zip writer `src/lib/zip/stream.ts` (data descriptors, ZIP64 where
+  needed, stores already-compressed media); `crc32` now continues across chunks.
+- CLI: `file-center ls|find|mkdir|cp|mv|rm|zip|upload|download`.
+
 ## 2026-12-15 (evening) — Intake: same-name files and erase the source folder; Attendance detail view options
 
 No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.
