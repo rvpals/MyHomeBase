@@ -801,7 +801,9 @@ filing one **moves** it into the **library folder**.
   filter. Click the centre card to see their videos in a second cover flow; hover a cover
   (side ones too) to see its title, details and screenshots below, and click the centre
   cover to play it (with the usual resume prompt). Cards are 300×400, the size headshots
-  are stored at, so they stay sharp.
+  are stored at, so they stay sharp. A favourite performer has a heart on their card, and
+  the heart under the flow toggles the centre card's. A **Favourites only** switch beside
+  the name filter shows only hearted performers.
 - The nav is grouped: **Watch** (Home, Favorites, Albums, Performers, Bookmarks, Tree, Keywords), **File**
   (Intake, Templates), **Manage** (Meta Data, Review, Recycled, Configuration).
 - **Video Tree** browses by category, narrows by tag, and shows the picked video below the
@@ -876,7 +878,7 @@ filing one **moves** it into the **library folder**.
   - **Finding:** the Home list has an **Actor** filter and an Actors column, cards show an
     Actors line, and the search box matches actor names.
   - **Lifecycle:** a binned video keeps its actors through a restore.
-  - **Actor profiles (Meta Data → Categories & Tags → Actors card):** every actor, whether
+  - **Actor profiles (Meta Data → Categories & Tags → Performers card):** every actor, whether
     named on a video or added on the card, with a **headshot** (stored in the database,
     shrunk to 400px) and a **description**.
     - **Add** creates an actor before any video names them.
@@ -884,14 +886,18 @@ filing one **moves** it into the **library folder**.
     - **Rename** renames the actor on every video. Onto an existing name the two merge: the
       target keeps its own profile and fills only its blanks from the old one.
     - **Delete profile** removes the description and headshot only. Videos keep the name.
+    - **The heart** marks a favourite performer, shared by the household. It doesn't need
+      a profile, survives Delete profile, follows a rename (a merge keeps it if either
+      side had it), and the list stays A–Z. The Performers cover flow shows it too: a
+      heart badge on the card, and a heart button under the flow.
     - **Clicking an actor** opens their profile and **works**, each work linking to its
       Edit screen, plus **Show on Home screen** for the Home list filtered to them.
   - **Backfill:** migration 0205 filled Actors for videos already filed, from their
     `Actor = …` description line.
   - **CLI:** `video-library file … --actors "A,B"`, `list --actor NAME` and `actors`, and
     `show` prints the actors. For profiles: `actor --name N` (profile and works),
-    `actor-save`, `actor-rename --name N --to M`, `actor-headshot --name N --file F | --clear`
-    and `actor-delete`.
+    `actor-save`, `actor-rename --name N --to M`, `actor-headshot --name N --file F | --clear`,
+    `actor-delete` and `actor-favorite --name N [--off]`.
 - **Personal rating and note.** Each video has a **personal rating** (1–5 stars) and a
   **personal note**, one shared value for the household. They're edited on the Edit
   screen's **Personal** tab (beside **Details**) and on the Video Tree's picked-video

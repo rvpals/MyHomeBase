@@ -384,6 +384,12 @@ export class SqliteVideoLibraryRepository implements VideoLibraryRepository {
       updated_at: string;
       video_count: number;
     }[];
+    // The hearts (migration 0209) are a handful of names: one read, matched ignoring case.
+    const favorites = new Set(
+      (this.db.prepare(`SELECT name FROM vid_favorite_actors`).all() as { name: string }[]).map((row) =>
+        row.name.toLowerCase(),
+      ),
+    );
     return rows.map((row) => ({
       name: row.name,
       description: row.description,
@@ -391,6 +397,7 @@ export class SqliteVideoLibraryRepository implements VideoLibraryRepository {
       hasProfile: row.has_profile === 1,
       videoCount: row.video_count,
       updatedAt: row.updated_at,
+      isFavorite: favorites.has(row.name.toLowerCase()),
     }));
   }
 
@@ -432,9 +439,18 @@ export class SqliteVideoLibraryRepository implements VideoLibraryRepository {
         this.db.prepare(`UPDATE vid_video_actors SET actor_name = @to WHERE actor_name = @from`).run({ from, to });
         this.db.prepare(`UPDATE vid_recycled_video_actors SET actor_name = @to WHERE actor_name = @from`).run({ from, to });
         this.db.prepare(`UPDATE vid_actors SET name = @to, updated_at = datetime('now') WHERE name = @from`).run({ from, to });
+        this.db.prepare(`UPDATE vid_favorite_actors SET name = @to WHERE name = @from`).run({ from, to });
         return;
       }
       const target = this.actorSpelling(to);
+      // The heart follows the name; onto a favourite, the merged actor stays one.
+      this.db
+        .prepare(
+          `INSERT OR IGNORE INTO vid_favorite_actors (name, created_at)
+             SELECT @target, created_at FROM vid_favorite_actors WHERE name = @from`,
+        )
+        .run({ from, target });
+      this.db.prepare(`DELETE FROM vid_favorite_actors WHERE name = ?`).run(from);
       // A video already naming the target keeps that pairing and drops the old one.
       this.db
         .prepare(
@@ -496,6 +512,14 @@ export class SqliteVideoLibraryRepository implements VideoLibraryRepository {
         )
         .run({ name, data: image?.data ?? null, mimeType: image?.mimeType ?? null });
     })();
+  }
+
+  setActorFavorite(name: string, isFavorite: boolean): void {
+    if (isFavorite) {
+      this.db.prepare(`INSERT OR IGNORE INTO vid_favorite_actors (name) VALUES (?)`).run(this.actorSpelling(name));
+    } else {
+      this.db.prepare(`DELETE FROM vid_favorite_actors WHERE name = ?`).run(name);
+    }
   }
 
   /** Every part of these videos in one query, keyed by video, in play order. */

@@ -175,6 +175,7 @@ export {
   listActors,
   renameActor,
   saveActor,
+  setActorFavorite,
   setActorHeadshot,
 } from "./actors";
 export { getPerformerGallery, type PerformerGallery } from "./performer-gallery";

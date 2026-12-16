@@ -160,7 +160,7 @@ function TaxonomyCards({
       {/* Below the two lists, full width (Min, 2026-12-09): an actor carries a headshot
           and a description, so a row wants more room than a name does. */}
       <div className="col-span-2 max-lg:col-span-1">
-        <CollapsibleCard title="Actors" defaultOpen>
+        <CollapsibleCard title="Performers" defaultOpen>
           <VideoLibraryActorsCard actors={actors} />
         </CollapsibleCard>
       </div>

@@ -117,7 +117,7 @@ export function VideoLibraryInstructions({ section }: { section: VideoLibrarySec
         <ul className={LIST_CLASS}>
           <li>
             Every performer, A–Z, as a card. Drag, scroll sideways or use ← / → to flip through; click the centre card to
-            see their videos. Add or change a headshot on Meta Data → Actors.
+            see their videos. Add or change a headshot on Meta Data → Performers.
           </li>
           <li>Their videos come up below as a cover flow. Hover a cover for its title, details and screenshots.</li>
           <li>Click the centre cover to play it; click a side cover to bring it to the centre.</li>

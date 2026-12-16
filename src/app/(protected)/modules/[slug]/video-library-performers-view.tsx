@@ -4,10 +4,12 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { CoverFlow } from "@/components/cover-flow";
 import { StarRating } from "@/components/star-rating";
+import { ToggleSwitch } from "@/components/toggle-switch";
+import { TreeIcon } from "@/components/tree-icons";
 import { formatDuration } from "@/lib/video-library/schema";
 import type { PerformerGallery } from "@/lib/video-library/performer-gallery";
 import type { ResumePoint, Video, VideoActor, VideoScreenshot } from "@/lib/video-library/types";
-import { headshotUrl } from "./video-library-actors-card";
+import { ActorFavoriteButton, headshotUrl } from "./video-library-actors-card";
 import { VideoCover } from "./video-library-cover-flow";
 import { VideoLibraryPlayButtons, type VideoPlayHandle } from "./video-library-play-buttons";
 import { VideoResumeLabel } from "./video-library-resume";
@@ -18,7 +20,10 @@ import { videoLibraryEditHref, videoLibraryPerformerHref } from "./video-library
 //   - Performers: every actor A–Z as a portrait card (headshot, name, video count) in the
 //     shared 3D flow — cast shadow, mirror-floor reflection, a swipeable card stack on a
 //     phone (Min: "a real carousel", not a scrolling strip). Clicking the centre card
-//     opens that performer (`?actor=`).
+//     opens that performer (`?actor=`). A favourite (migration 0209) has a heart badge on
+//     the card. The heart button under the flow toggles the centre card's. The
+//     "Favourites only" switch beside the search box narrows the flow to hearted
+//     performers. It isn't remembered, so the screen opens on everyone.
 //   - Their videos: hovering a cover shows its details and screenshots under the flow;
 //     clicking the centre cover plays it, through the same Play press (and resume
 //     prompt) as the Play button.
@@ -65,6 +70,16 @@ function PerformerCard({ performer, isSelected }: { performer: VideoActor; isSel
           Showing
         </span>
       )}
+      {/* A mark only: the card is a link and is drawn twice. The heart that toggles is
+          in the caption (ActorFavoriteButton). */}
+      {performer.isFavorite && (
+        <span
+          className="pointer-events-none absolute right-2 top-2 rounded-full bg-black/70 p-1.5 text-white"
+          title="Favourite"
+        >
+          <TreeIcon name="heart-filled" className="h-4 w-4" />
+        </span>
+      )}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-0.5 bg-gradient-to-t from-black/80 via-black/50 to-transparent px-3 pb-3 pt-10 text-white">
         <span className="truncate font-display text-lg font-semibold">{performer.name}</span>
         <span className="text-xs text-white/80">{videoCountText(performer.videoCount)}</span>
@@ -75,10 +90,14 @@ function PerformerCard({ performer, isSelected }: { performer: VideoActor; isSel
 
 function PerformerFlow({ performers, selected }: { performers: VideoActor[]; selected?: string }) {
   const [query, setQuery] = useState("");
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
   const shown = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    return needle === "" ? performers : performers.filter((performer) => performer.name.toLowerCase().includes(needle));
-  }, [performers, query]);
+    return performers.filter(
+      (performer) =>
+        (!favoritesOnly || performer.isFavorite) && (needle === "" || performer.name.toLowerCase().includes(needle)),
+    );
+  }, [performers, query, favoritesOnly]);
   // Open on the picked performer, so coming back to `?actor=` doesn't jump to "A".
   const selectedIndex = Math.max(
     shown.findIndex((performer) => performer.name === selected),
@@ -96,17 +115,24 @@ function PerformerFlow({ performers, selected }: { performers: VideoActor[]; sel
           aria-label="Find a performer"
           className="w-64 rounded-md border border-line bg-paper px-3 py-1.5 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass max-lg:w-full"
         />
+        <ToggleSwitch checked={favoritesOnly} onChange={setFavoritesOnly} label="Favourites only" />
         <span className="text-xs text-muted tabular-nums">
           {shown.length} of {performers.length}
         </span>
       </div>
 
       {shown.length === 0 ? (
-        <p className="text-center text-sm text-muted">No performer matches “{query.trim()}”.</p>
+        <p className="text-center text-sm text-muted">
+          {query.trim() !== ""
+            ? `No ${favoritesOnly ? "favourite " : ""}performer matches “${query.trim()}”.`
+            : "No favourite performers yet. Press the heart under a performer to add one."}
+        </p>
       ) : (
         <CoverFlow
-          // A new search starts the flow again, on the picked performer if they match.
-          key={query.trim().toLowerCase()}
+          // A new search or flipping the switch starts the flow again, on the picked
+          // performer if they're still shown. Un-hearting one while the switch is on
+          // only shrinks the list; CoverFlow keeps its position in range by itself.
+          key={`${query.trim().toLowerCase()}|${favoritesOnly}`}
           label="Performers"
           aspect="portrait"
           items={shown}
@@ -117,6 +143,7 @@ function PerformerFlow({ performers, selected }: { performers: VideoActor[]; sel
           renderCover={(performer) => <PerformerCard performer={performer} isSelected={performer.name === selected} />}
           renderCaption={(performer) => (
             <div className="flex min-h-[3.5rem] flex-col items-center gap-1 text-center">
+              <ActorFavoriteButton actor={performer} />
               {performer.description !== "" && (
                 <p className="line-clamp-2 text-sm text-muted" title={performer.description}>
                   {performer.description}
@@ -254,7 +281,7 @@ export function VideoLibraryPerformersView({
   if (performers.length === 0) {
     return (
       <p className="mt-4 text-sm text-muted">
-        No performers yet. Name one on a video, or add one on Meta Data → Actors.
+        No performers yet. Name one on a video, or add one on Meta Data → Performers.
       </p>
     );
   }

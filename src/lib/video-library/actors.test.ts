@@ -13,9 +13,17 @@ import type { VideoCreateData } from "./ports";
 
 const MIGRATIONS_DIR = path.join(process.cwd(), "migrations");
 const ACTORS_MIGRATION = "0205_video_library_actors.sql";
-/** The module's schema migrations, in order — not its seeds, which touch shared tables. */
+/**
+ * The module's schema migrations, in order — not its seeds, which touch shared tables.
+ * 0208 is the one whose name lacks "video_library", so it's named here.
+ */
 const VIDEO_MIGRATIONS = readdirSync(MIGRATIONS_DIR)
-  .filter((file) => file.endsWith(".sql") && file.includes("video_library") && !file.includes("seed"))
+  .filter(
+    (file) =>
+      file.endsWith(".sql") &&
+      (file.includes("video_library") || file === "0208_video_thumbnail_file.sql") &&
+      !file.includes("seed"),
+  )
   .sort();
 
 function migrate(db: Database.Database, files: string[]) {
@@ -151,6 +159,53 @@ describe("actor profiles (migration 0206)", () => {
     repo.renameActor("aoi sora", "Aoi Sora");
     expect(repo.getVideoById(video.id)?.actors).toEqual(["Aoi Sora"]);
     expect(repo.listActors().map((actor) => actor.name)).toEqual(["Aoi Sora"]);
+  });
+});
+
+describe("favourite performers (migration 0209)", () => {
+  const favorites = () => repo.listActors().filter((actor) => actor.isFavorite).map((actor) => actor.name);
+
+  it("hearts a name that only a video carries, ignoring case, without making a profile", () => {
+    newVideo("One", ["Ken", "Ann"]);
+    repo.setActorFavorite("KEN", true);
+    repo.setActorFavorite("Ken", true); // twice is still one heart
+    expect(favorites()).toEqual(["Ken"]);
+    expect(repo.getActor("Ken")).toMatchObject({ hasProfile: false });
+    expect(db.prepare(`SELECT name FROM vid_favorite_actors`).all()).toEqual([{ name: "Ken" }]);
+
+    repo.setActorFavorite("ken", false);
+    expect(favorites()).toEqual([]);
+  });
+
+  it("keeps the heart when the profile is deleted", () => {
+    newVideo("One", ["Ann"]);
+    repo.saveActorProfile("Ann", "Lead");
+    repo.setActorFavorite("Ann", true);
+    repo.deleteActorProfile("Ann");
+    expect(repo.getActor("Ann")).toMatchObject({ hasProfile: false, isFavorite: true });
+  });
+
+  it("moves the heart on a rename and a re-spelling", () => {
+    newVideo("One", ["aoi sora"]);
+    repo.setActorFavorite("aoi sora", true);
+    repo.renameActor("aoi sora", "Aoi Sora");
+    expect(favorites()).toEqual(["Aoi Sora"]);
+    repo.renameActor("Aoi Sora", "Sora Aoi");
+    expect(favorites()).toEqual(["Sora Aoi"]);
+  });
+
+  it("keeps the heart on a merge when either side had one", () => {
+    newVideo("Old", ["Ann"]);
+    newVideo("Target", ["Anna"]);
+    newVideo("Other", ["Ken"]);
+    repo.setActorFavorite("Ann", true);
+    repo.renameActor("Ann", "Anna");
+    expect(favorites()).toEqual(["Anna"]);
+
+    repo.setActorFavorite("Anna", true);
+    repo.renameActor("Ken", "Anna"); // the target was already a favourite
+    expect(favorites()).toEqual(["Anna"]);
+    expect((db.prepare(`SELECT COUNT(*) AS n FROM vid_favorite_actors`).get() as { n: number }).n).toBe(1);
   });
 });
 

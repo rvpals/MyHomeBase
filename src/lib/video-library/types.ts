@@ -159,6 +159,8 @@ export interface VideoActor {
   videoCount: number;
   /** The profile's `updated_at`, for the headshot URL's cache-buster; `""` without one. */
   updatedAt: string;
+  /** The household's favourite (migration 0209). Independent of the profile. */
+  isFavorite: boolean;
 }
 
 /** A category or a tag. Same shape and meaning as the Document Library's. */

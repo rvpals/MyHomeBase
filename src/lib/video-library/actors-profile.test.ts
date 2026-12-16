@@ -10,6 +10,7 @@ import {
   listActors,
   renameActor,
   saveActor,
+  setActorFavorite,
   setActorHeadshot,
 } from "./actors";
 import { VIDEO_ACTOR_DESCRIPTION_MAX, VIDEO_ACTOR_HEADSHOT_MAX_EDGE } from "./schema";
@@ -96,5 +97,36 @@ describe("actor profiles", () => {
     expect(listActors(repo)).toHaveLength(1);
     expect(() => renameActor(repo, { from: "Ken", to: "Ken" })).toThrow("already the actor's name");
     expect(() => renameActor(repo, { from: "Nobody", to: "X" })).toThrow("No actor named");
+  });
+});
+
+describe("favourite performers (migration 0209)", () => {
+  it("hearts and un-hearts a performer without creating a profile", async () => {
+    const { repo } = await setup();
+    expect(setActorFavorite(repo, { name: "ken", isFavorite: true })).toMatchObject({
+      name: "Ken",
+      isFavorite: true,
+      hasProfile: false,
+    });
+    expect(listActors(repo).filter((actor) => actor.isFavorite).map((actor) => actor.name)).toEqual(["Ken"]);
+    expect(setActorFavorite(repo, { name: "Ken", isFavorite: false }).isFavorite).toBe(false);
+  });
+
+  it("refuses an unknown performer and a blank name", async () => {
+    const { repo } = await setup();
+    expect(() => setActorFavorite(repo, { name: "Nobody", isFavorite: true })).toThrow('No actor named "Nobody".');
+    expect(() => setActorFavorite(repo, { name: "  ", isFavorite: true })).toThrow("Give the actor a name.");
+    expect(listActors(repo).some((actor) => actor.isFavorite)).toBe(false);
+  });
+
+  it("keeps the heart through Delete profile, and moves it on a rename", async () => {
+    const { repo } = await setup();
+    saveActor(repo, { name: "Ann", description: "Lead" });
+    setActorFavorite(repo, { name: "Ann", isFavorite: true });
+    deleteActorProfile(repo, "Ann");
+    expect(listActors(repo).find((actor) => actor.name === "Ann")?.isFavorite).toBe(true);
+
+    renameActor(repo, { from: "Ann", to: "Anna" });
+    expect(listActors(repo).find((actor) => actor.name === "Anna")?.isFavorite).toBe(true);
   });
 });

@@ -55,6 +55,7 @@ import {
   getActorWithVideos,
   renameActor,
   saveActor,
+  setActorFavorite,
   setActorHeadshot,
   type Video,
   type VideoActor,
@@ -718,6 +719,18 @@ export async function clearActorHeadshotAction(name: string): Promise<ActionResu
     return { ok: true };
   } catch (error) {
     return toErrorResult(error, "Could not remove that headshot.");
+  }
+}
+
+/** The heart on the Performers card and cover flow (migration 0209). */
+export async function setActorFavoriteAction(name: string, isFavorite: boolean): Promise<ActionResult> {
+  try {
+    await requireModuleAccess(ACCESS_MODULE_SLUG);
+    setActorFavorite(deps.videoLibraryRepo, { name, isFavorite });
+    refreshModule();
+    return { ok: true };
+  } catch (error) {
+    return toErrorResult(error, "Could not change that favourite.");
   }
 }
 

@@ -10,6 +10,7 @@ import {
   mergeTags,
   renameActor,
   saveActor,
+  setActorFavorite,
   setActorHeadshot,
   describeVideoPrefillFields,
   getVideoAlbum,
@@ -90,6 +91,7 @@ const HEADSHOT_MIME_BY_EXTENSION: Record<string, string> = {
  *   video-library actor-rename --name "Aoi  sora" --to "Aoi Sora"   (on every video; merges onto an existing actor)
  *   video-library actor-headshot --name "Aoi Sora" --file photo.jpg | --clear
  *   video-library actor-delete --name "Aoi Sora"   (the profile only; videos keep the name)
+ *   video-library actor-favorite --name "Aoi Sora" [--off]   (the heart; --off removes it)
  *   video-library merge-tags --from "Funny,LOL" --to "Comedy"   (retag every video, then delete the old tags)
  *   video-library show --id 17
  *   video-library intake
@@ -163,7 +165,9 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
         // Names on videos and saved profiles (migration 0206), as Meta Data's Actors card lists them.
         const actors = listActors(deps.videoLibraryRepo);
         for (const actor of actors) {
-          const marks = [actor.hasHeadshot ? "photo" : "", actor.hasProfile ? "" : "no profile"].filter(Boolean).join(", ");
+          const marks = [actor.isFavorite ? "♥ favourite" : "", actor.hasHeadshot ? "photo" : "", actor.hasProfile ? "" : "no profile"]
+            .filter(Boolean)
+            .join(", ");
           console.log(
             `${actor.name}  (${actor.videoCount} video${actor.videoCount === 1 ? "" : "s"}${marks ? `; ${marks}` : ""})${
               actor.description ? `  ${actor.description}` : ""
@@ -199,6 +203,11 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
           to: flags.to ?? "",
         });
         console.log(`Merged into ${target}; ${videosRetagged} video(s) retagged. The old tags are deleted.`);
+        return;
+      }
+      case "actor-favorite": {
+        const actor = setActorFavorite(deps.videoLibraryRepo, { name: flags.name ?? "", isFavorite: flags.off === undefined });
+        console.log(actor.isFavorite ? `${actor.name} is a favourite.` : `${actor.name} is no longer a favourite.`);
         return;
       }
       case "actor-delete": {
@@ -648,7 +657,7 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
       }
       default:
         console.error(
-          "Usage: video-library list [--actor NAME] | entries [--filter Q | --saved ID] | filters | filter-save --name N --filter Q [--category C] [--description D] [--id ID] | filter-delete --id ID | actors | actor --name N | actor-save --name N [--description T] | actor-rename --name N --to M | actor-headshot --name N --file F|--clear | actor-delete --name N | show --id N | intake | file --name FILE [--title ...] | file-shorts --pick DIR --names A,B|--all [--tags T] [--categories C] | shorts [--tags T] [--search S] | keywords [--word W] | review | relocate-screenshots [--dry-run] | relocate-thumbnails [--dry-run] | templates | favorites | albums [--id N] | positions --user NAME [--clear ID] | resume [on|off] | personal --id N [--rating 0-5] [--note TEXT] | bookmarks [--id N] [--by category|tag [--group NAME]] | bookmark-add --id N --at T [--part P] [--note TEXT] | bookmark-edit --bookmark B [--at T] [--note TEXT] | bookmark-delete --bookmark B | bookmark-note [on|off] | erase-source-folder [on|off]",
+          "Usage: video-library list [--actor NAME] | entries [--filter Q | --saved ID] | filters | filter-save --name N --filter Q [--category C] [--description D] [--id ID] | filter-delete --id ID | actors | actor --name N | actor-save --name N [--description T] | actor-rename --name N --to M | actor-headshot --name N --file F|--clear | actor-delete --name N | actor-favorite --name N [--off] | show --id N | intake | file --name FILE [--title ...] | file-shorts --pick DIR --names A,B|--all [--tags T] [--categories C] | shorts [--tags T] [--search S] | keywords [--word W] | review | relocate-screenshots [--dry-run] | relocate-thumbnails [--dry-run] | templates | favorites | albums [--id N] | positions --user NAME [--clear ID] | resume [on|off] | personal --id N [--rating 0-5] [--note TEXT] | bookmarks [--id N] [--by category|tag [--group NAME]] | bookmark-add --id N --at T [--part P] [--note TEXT] | bookmark-edit --bookmark B [--at T] [--note TEXT] | bookmark-delete --bookmark B | bookmark-note [on|off] | erase-source-folder [on|off]",
         );
         process.exitCode = 1;
     }

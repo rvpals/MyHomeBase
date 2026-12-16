@@ -13,11 +13,13 @@ import {
   actorNameSchema,
   renameVideoActorSchema,
   saveVideoActorSchema,
+  setVideoActorFavoriteSchema,
   VIDEO_ACTOR_HEADSHOT_MAX_EDGE,
   VIDEO_IMAGE_MAX_UPLOAD_BYTES,
   videoFilterSchema,
   type RenameVideoActorInput,
   type SaveVideoActorInput,
+  type SetVideoActorFavoriteInput,
 } from "./schema";
 import type { Video, VideoActor } from "./types";
 
@@ -69,6 +71,17 @@ export function renameActor(repo: VideoLibraryRepository, input: RenameVideoActo
   if (parsed.from === parsed.to) throw new Error("That is already the actor's name.");
   repo.renameActor(parsed.from, parsed.to);
   return requireActor(repo, parsed.to);
+}
+
+/**
+ * The heart (migration 0209): marks a performer as a household favourite, or un-marks
+ * them. Only for a listed performer; it never creates a profile.
+ */
+export function setActorFavorite(repo: VideoLibraryRepository, input: SetVideoActorFavoriteInput): VideoActor {
+  const parsed = setVideoActorFavoriteSchema.parse(input);
+  const actor = requireActor(repo, parsed.name);
+  repo.setActorFavorite(actor.name, parsed.isFavorite);
+  return requireActor(repo, actor.name);
 }
 
 /** Shrinks a picture to 400px on its longest edge and stores it as the actor's headshot. */

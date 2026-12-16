@@ -1,5 +1,21 @@
 # Change History
 
+## 2026-12-15 (late night) — Video Library: favourite performers
+
+Migration **0209** adds `vid_favorite_actors` (run `migrate.cjs` on the NAS). No
+`DEFAULT_MODULES` change, no new dependency, no new icon slot (the heart is a state glyph).
+
+**Video Library — Performers**
+
+- A **heart** marks a favourite performer, one shared set for the household. It sits on
+  each row of Meta Data's Performers card and under the Performers cover flow; a
+  favourite's card in the flow carries a heart badge.
+- A **Favourites only** switch beside the cover flow's name filter (not remembered).
+- The heart needs no profile, survives Delete profile, follows Rename (a merge keeps it if
+  either side had it). The list stays A–Z.
+- Meta Data's **Actors** card is now titled **Performers**.
+- CLI: `video-library actor-favorite --name N [--off]`.
+
 ## 2026-12-15 (night) — Tools: File Center, a file manager for the NAS
 
 No migration, no `DEFAULT_MODULES` change, no new dependency. One new icon slot,

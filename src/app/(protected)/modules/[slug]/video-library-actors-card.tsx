@@ -7,6 +7,8 @@
 //   - Clicking the name opens the works dialog: the profile and every video naming them,
 //     with a link to the Home list filtered to that actor.
 //   - Edit: the description and the headshot (shrunk to 400px on the server).
+//   - The heart marks a household favourite (migration 0209). It's separate from the
+//     profile, so Delete profile keeps it. The list stays A–Z.
 //   - Rename: renames on every video; onto an existing actor, the two merge.
 //   - Delete profile: removes the description and headshot ONLY (Min, 2026-12-09) —
 //     every video keeps the name, so the actor stays listed while one names them.
@@ -14,7 +16,7 @@
 // Narrow: each row's buttons wrap under the name, and the dialogs are the shared
 // `Modal`, which goes full-width below 1024px.
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useOptimistic, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/button";
@@ -23,6 +25,7 @@ import { Modal } from "@/components/modal";
 import { PersonHeadshot } from "@/components/person-headshot";
 import { readFileAsBase64 } from "@/components/read-file";
 import { notifyResult } from "@/components/toast-notify";
+import { TreeIcon } from "@/components/tree-icons";
 import { IMAGE_UPLOAD_MIME_TYPES } from "@/lib/shared/image-upload";
 import { VIDEO_ACTOR_DESCRIPTION_MAX } from "@/lib/video-library/schema";
 import type { Video, VideoActor } from "@/lib/video-library/types";
@@ -34,6 +37,7 @@ import {
   renameActorAction,
   saveActorAction,
   saveActorHeadshotAction,
+  setActorFavoriteAction,
 } from "./video-library-actions";
 import { videoLibraryEditHref, videoLibraryEntriesForName } from "./video-library-sections";
 
@@ -53,6 +57,40 @@ function homeListHref(name: string): string {
 
 function videoCountText(count: number): string {
   return count === 1 ? "1 video" : `${count} videos`;
+}
+
+/**
+ * The heart (migration 0209), on this card's rows and on the Performers cover flow.
+ * Outline vs filled carries the state, as on the video editor's Add to Favorites. A
+ * state glyph, so a bare `TreeIcon`, not an icon slot. The new state shows at once and
+ * snaps back if the save fails.
+ */
+export function ActorFavoriteButton({ actor }: { actor: VideoActor }) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  // Shows the new state while the save runs; afterwards it is the saved `actor.isFavorite`
+  // again: the refreshed one on success, the old one on a failure.
+  const [isFavorite, setOptimisticFavorite] = useOptimistic(actor.isFavorite);
+  const label = isFavorite ? `Remove ${actor.name} from favourites` : `Mark ${actor.name} as a favourite`;
+
+  function toggle() {
+    const next = !isFavorite;
+    startTransition(async () => {
+      setOptimisticFavorite(next);
+      const result = await setActorFavoriteAction(actor.name, next);
+      if (!result.ok) {
+        notifyResult(result, "", "change the favourite");
+        return;
+      }
+      router.refresh();
+    });
+  }
+
+  return (
+    <Button size="sm" variant="secondary" onClick={toggle} disabled={isPending} title={label} ariaLabel={label}>
+      <TreeIcon name={isFavorite ? "heart-filled" : "heart"} className={`h-4 w-4 ${isFavorite ? "text-brass-dark" : ""}`} />
+    </Button>
+  );
 }
 
 export function VideoLibraryActorsCard({ actors }: { actors: VideoActor[] }) {
@@ -170,6 +208,9 @@ export function VideoLibraryActorsCard({ actors }: { actors: VideoActor[] }) {
                   )}
                 </span>
               </button>
+              {/* Beside the name, outside the button group, so it stays put when the
+                  buttons wrap under the row on a phone. */}
+              <ActorFavoriteButton actor={actor} />
               <div className="flex shrink-0 flex-wrap gap-1 max-lg:w-full max-lg:justify-end">
                 {actor.videoCount > 0 && (
                   <Button

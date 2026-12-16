@@ -115,6 +115,10 @@ export type SaveVideoActorInput = z.input<typeof saveVideoActorSchema>;
 export const renameVideoActorSchema = z.object({ from: actorNameSchema, to: actorNameSchema });
 export type RenameVideoActorInput = z.input<typeof renameVideoActorSchema>;
 
+/** The heart on a performer (migration 0209). */
+export const setVideoActorFavoriteSchema = z.object({ name: actorNameSchema, isFavorite: z.boolean() });
+export type SetVideoActorFavoriteInput = z.input<typeof setVideoActorFavoriteSchema>;
+
 /** Longest edge of a stored headshot, in pixels. */
 export const VIDEO_ACTOR_HEADSHOT_MAX_EDGE = 400;
 

@@ -314,6 +314,9 @@ export class FakeVideoLibraryRepository implements VideoLibraryRepository {
   /** Actor profiles (migration 0206), keyed by lower-cased name. */
   actorProfiles = new Map<string, { name: string; description: string; headshot: DecodedImage | null; updatedAt: string }>();
 
+  /** Hearted performers (migration 0209), lower-cased. */
+  favoriteActors = new Set<string>();
+
   listActors(): VideoActor[] {
     const byKey = new Map<string, VideoActor>();
     for (const profile of this.actorProfiles.values()) {
@@ -324,13 +327,23 @@ export class FakeVideoLibraryRepository implements VideoLibraryRepository {
         hasProfile: true,
         videoCount: 0,
         updatedAt: profile.updatedAt,
+        isFavorite: this.favoriteActors.has(lower(profile.name)),
       });
     }
     for (const video of this.videos.values()) {
       for (const name of video.actors) {
         const entry = byKey.get(lower(name));
         if (entry) entry.videoCount += 1;
-        else byKey.set(lower(name), { name, description: "", hasHeadshot: false, hasProfile: false, videoCount: 1, updatedAt: "" });
+        else
+          byKey.set(lower(name), {
+            name,
+            description: "",
+            hasHeadshot: false,
+            hasProfile: false,
+            videoCount: 1,
+            updatedAt: "",
+            isFavorite: this.favoriteActors.has(lower(name)),
+          });
       }
     }
     return [...byKey.values()].sort((a, b) => lower(a.name).localeCompare(lower(b.name)));
@@ -368,6 +381,7 @@ export class FakeVideoLibraryRepository implements VideoLibraryRepository {
         : video.actors.map((name) => (lower(name) === lower(from) ? target : name));
       this.videos.set(id, { ...video, actors });
     }
+    if (this.favoriteActors.delete(lower(from))) this.favoriteActors.add(lower(target));
     const source = this.actorProfiles.get(lower(from));
     if (!source) return;
     this.actorProfiles.delete(lower(from));
@@ -392,6 +406,11 @@ export class FakeVideoLibraryRepository implements VideoLibraryRepository {
       headshot: image,
       updatedAt: NOW,
     });
+  }
+
+  setActorFavorite(name: string, isFavorite: boolean): void {
+    if (isFavorite) this.favoriteActors.add(lower(name));
+    else this.favoriteActors.delete(lower(name));
   }
 
   private upsert(map: FakeVideoLibraryRepository["categories"], name: string, description: string) {

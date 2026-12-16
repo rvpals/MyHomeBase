@@ -141,6 +141,8 @@ export interface VideoLibraryRepository extends TaxonomyComboRepository {
   getActorHeadshot(name: string): DecodedImage | undefined;
   /** Creates the profile when there is none. `null` clears the picture. */
   setActorHeadshot(name: string, image: DecodedImage | null): void;
+  /** Hearts or un-hearts a performer (migration 0209). Never creates a profile. */
+  setActorFavorite(name: string, isFavorite: boolean): void;
   /** Creates it, or returns the existing row. An empty description never wipes one. */
   upsertCategory(name: string, description: string): VideoTaxonomyItem;
   upsertTag(name: string, description: string): VideoTaxonomyItem;

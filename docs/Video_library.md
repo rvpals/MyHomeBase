@@ -370,6 +370,7 @@ repository. Lists name their columns, so picture bytes are never read by a list 
 | 0206 | `vid_actors`: an actor's optional profile, `name` (PK, NOCASE), `description`, `headshot_image` BLOB + type. Delete removes only this row; names on videos stay. |
 | 0207 | `vid_saved_filters`: Library Entries' saved filters, `name` (unique NOCASE), `category_name`, `description`, `filter_json` (the condition tree, matched in memory by `entry-filter.ts`, never by SQL). |
 | 0208 | `thumbnail_relative_path` on `vid_videos` and `vid_recycled_videos`: the thumbnail as a `<ID>.jpg` file beside the video. The old `thumbnail_image` BLOB stays for thumbnails not yet written out (`video-library relocate-thumbnails`). |
+| 0209 | `vid_favorite_actors`: the household's favourite performers, `name` (PK, NOCASE), `created_at`. Separate from `vid_actors` so a heart needs no profile; Delete profile keeps it, Rename moves it. |
 
 Notable constraints:
 - `idx_vid_videos_code`: one live video per ID, ignoring case, blanks excluded.
