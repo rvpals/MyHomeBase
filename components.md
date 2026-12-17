@@ -3182,9 +3182,11 @@ the covers are. Which shape renders is `useIsCompact()`, not a prop.
 | `renderCaption?` | `(item) => ReactNode` | Under the stage, for the centred item (or the hovered one, see `captionFollowsHover`). May hold buttons. `aria-live="polite"`. Give it a `min-height` so the page doesn't bounce as captions change length. |
 | `getHref?` | `(item) => string` | Where a click on the centre cover goes (a real `<Link>`). Give this or `onActivate`. |
 | `onActivate?` | `(item) => void` | Instead of a link: the centre cover becomes a button that calls this inside the click, so it may start playback. Wins over `getHref`. Video Library → Performers plays the video with it. |
+| `activateVerb?` | `string` | First word of the `onActivate` cover's accessible name. Default `Play`; Home's screenshot flow passes `Open`. |
 | `captionFollowsHover?` | `boolean` | The caption shows the cover the **mouse** last rested on (side covers too), and keeps it when the mouse moves down into the caption; moving the selection resets it to the centre. Touch never hovers. Default `false`. |
 | `getLabel` | `(item) => string` | For the covers' accessible names ("Open …" / "Show …"). |
 | `aspect?` | `"video" \| "square" \| "portrait"` | Cover shape. Default `video` (16:9). `portrait` is 3:4 at 300×400 (narrower than the others), for people cards — Video Library → Performers. |
+| `coverWidth?` | `number` | A smaller flow: the full layout's cover width in px and the cap on the compact one. Default 320 (300 for `portrait`). Home's screenshot flow uses 220. |
 | `label` | `string` | The carousel's accessible name. |
 | `initialIndex?` | `number` | Which starts centred. Clamped. Default first. |
 | `className?` | `string` | |
@@ -3202,7 +3204,9 @@ the covers are. Which shape renders is `useIsCompact()`, not a prop.
 ```
 
 **Used by:** Video Library → Home's CoverFlow view —
-[video-library-cover-flow.tsx](src/app/(protected)/modules/[slug]/video-library-cover-flow.tsx).
+[video-library-cover-flow.tsx](src/app/(protected)/modules/[slug]/video-library-cover-flow.tsx),
+twice: the videos, and in the caption under Play a 220px flow of the centred video's
+screenshots (clicking the centre one opens it full size in a new tab).
 `ModuleCarousel` keeps its own simpler coverflow; it was not migrated.
 
 **Only the centre is a link** (a real `<Link>`, so middle- and ⌘-click work). Side covers

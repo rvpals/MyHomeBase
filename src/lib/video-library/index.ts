@@ -179,6 +179,7 @@ export {
   setActorHeadshot,
 } from "./actors";
 export { getPerformerGallery, type PerformerGallery } from "./performer-gallery";
+export { screenshotsByVideo } from "./screenshots-by-video";
 
 export {
   BOOKMARK_NOTE_SECONDS,

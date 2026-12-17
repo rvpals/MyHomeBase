@@ -18,13 +18,15 @@ import { videoFilterQueryForName } from "@/lib/video-library/entry-filter-query"
 export const VIDEO_LIBRARY_ICON_NAMESPACE = slotNamespaceFor("video-library");
 
 /**
- * Fifteen sections in three groups (Min, 2026-12-05 — past the ~6 rows where
+ * Fifteen sections in two groups (Min, 2026-12-05 — past the ~6 rows where
  * `modules.md` says nesting earns its keep, once Favorites and Albums arrived; Library
  * Entries joined Watch on 2026-12-10, Short Videos on 2026-12-11, Performers on 2026-12-14):
  *
  *   Watch  — main, shorts, entries, favorites, albums, performers, bookmarks, tree, keywords   (the ways of finding a video)
- *   File   — intake                                     (getting videos in)
- *   Manage — metadata, templates, review, recycled, configuration  (looking after the library)
+ *   Manage — intake, metadata, templates, review, recycled, configuration  (getting videos in, looking after the library)
+ *
+ * The File group, which held only Intake, was removed (Min, 2026-12-17); Intake moved to
+ * the top of Manage. Its slot `video_library_section_file_group` is kept as retired.
  *
  * `templates` is labelled "Custom View" and sits under Manage (Min, 2026-12-17); the
  * slug stays `templates` so its route and icon slot id don't change.
@@ -58,7 +60,7 @@ export function isVideoLibrarySection(value: string): value is VideoLibrarySecti
 }
 
 /**
- * The three groups, in nav order, each over its own sections. `id` is `<name>-group`
+ * The groups, in nav order, each over its own sections. `id` is `<name>-group`
  * — the shape Household and Journal use — so a group's derived icon slot
  * (`video_library_section_watch_group`) can never collide with a section's.
  */
@@ -71,19 +73,11 @@ export const VIDEO_LIBRARY_GROUPS = [
     sections: ["main", "shorts", "entries", "favorites", "albums", "performers", "bookmarks", "tree", "keywords"],
   },
   {
-    id: "file-group",
-    label: "File",
-    hint: "Bring new videos in from the intake folder.",
-    // Not `upload`: the Intake row under it already wears that.
-    icon: "photo-folder",
-    sections: ["intake"],
-  },
-  {
     id: "manage-group",
     label: "Manage",
-    hint: "Look after the library.",
+    hint: "Bring videos in and look after the library.",
     icon: "sliders",
-    sections: ["metadata", "templates", "review", "recycled", "configuration"],
+    sections: ["intake", "metadata", "templates", "review", "recycled", "configuration"],
   },
 ] as const satisfies readonly {
   id: string;

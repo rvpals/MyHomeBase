@@ -48,6 +48,8 @@ export interface CoverFlowProps<T> {
    * plays the video). Runs inside the click, so it may start playback. Wins over `getHref`.
    */
   onActivate?: (item: T) => void;
+  /** The first word of the `onActivate` cover's accessible label. Default `Play`. */
+  activateVerb?: string;
   /**
    * The caption shows the cover the mouse last rested on, not only the centred one
    * (Performers, 2026-12-14). It sticks once the mouse leaves, so the reader can move down
@@ -58,6 +60,11 @@ export interface CoverFlowProps<T> {
   getLabel: (item: T) => string;
   /** Cover shape: 16:9 or square. Default `video`. */
   aspect?: CoverAspect;
+  /**
+   * A smaller flow (Home's screenshots under Play, 2026-12-17): the full layout's cover
+   * width in px, and the cap on the compact one. Default 320 (300 for `portrait`).
+   */
+  coverWidth?: number;
   /** Accessible name of the whole carousel. */
   label: string;
   /** Which starts centred. Clamped. Defaults to the first. */
@@ -170,9 +177,11 @@ export function CoverFlow<T>({
   renderCaption,
   getHref,
   onActivate,
+  activateVerb = "Play",
   captionFollowsHover = false,
   getLabel,
   aspect = "video",
+  coverWidth: coverWidthOverride,
   label,
   initialIndex = 0,
   className = "",
@@ -202,8 +211,8 @@ export function CoverFlow<T>({
 
   // Portrait covers are a little narrower, so a 3:4 card is 300×400 — the size headshots
   // are stored at — and its height doesn't swamp the page.
-  const fullWidth = aspect === "portrait" ? PORTRAIT_COVER_WIDTH : FULL_COVER_WIDTH;
-  const compactMax = aspect === "portrait" ? PORTRAIT_COVER_WIDTH : COMPACT_MAX_COVER_WIDTH;
+  const fullWidth = coverWidthOverride ?? (aspect === "portrait" ? PORTRAIT_COVER_WIDTH : FULL_COVER_WIDTH);
+  const compactMax = coverWidthOverride ?? (aspect === "portrait" ? PORTRAIT_COVER_WIDTH : COMPACT_MAX_COVER_WIDTH);
   const coverWidth = isCompact ? Math.max(Math.min((stageWidth || 320) - 48, compactMax), 160) : fullWidth;
   const coverHeight =
     aspect === "square"
@@ -394,7 +403,7 @@ export function CoverFlow<T>({
           <button
             type="button"
             className="coverflow-cover"
-            aria-label={`Play ${name}`}
+            aria-label={`${activateVerb} ${name}`}
             onClick={() => onActivate(item)}
           >
             {face}

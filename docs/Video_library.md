@@ -27,9 +27,9 @@ derives an icon slot `video_library_section_<slug>`.
 | | Albums (`albums`) | Named, ordered sets of videos |
 | | Video Tree (`tree`) | Browse by category, narrow by tag |
 | | Keywords (`keywords`) | The words titles and descriptions use, ranked |
-| **File** | Intake (`intake`) | The files waiting in the intake folder, plus upload |
-| **Manage** | Categories & Tags (`metadata`) | The two lists, and the combos |
-| | Custom View (`templates`) | Named field sets a new video can start from (was Prefill Templates, under File) |
+| **Manage** | Intake (`intake`) | The files waiting in the intake folder, plus upload (was the File group's only row; File removed 2026-12-17) |
+| | Categories & Tags (`metadata`) | The two lists, and the combos |
+| | Custom View (`templates`) | Named field sets a new video can start from (was Prefill Templates, under the old File group) |
 | | Video Review (`review`) | Possible duplicates and missing files |
 | | Recycled Videos (`recycled`) | The bin |
 | | Configuration (`configuration`) | The two folders (admin only) |

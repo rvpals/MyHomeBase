@@ -18,7 +18,7 @@ import { formatBytes } from "@/lib/system-info/format-bytes";
 // Pure leaves, not the barrels: `@/lib/video` and `@/lib/video-library` re-export
 // server-only code (the repository, the roots' settings readers).
 import { VIDEO_LANGUAGE_LABELS, formatDuration, type VideoKindFilter } from "@/lib/video-library/schema";
-import type { ResumePoint, Video, VideoAlbumSummary, VideoTaxonomyItem } from "@/lib/video-library/types";
+import type { ResumePoint, Video, VideoAlbumSummary, VideoScreenshot, VideoTaxonomyItem } from "@/lib/video-library/types";
 import type { VideoPrefillTemplate } from "@/lib/video-library/prefill";
 import { PAGE_CONTAINER } from "../../page-container";
 import { deleteVideoAction, setFavoriteAction } from "./video-library-actions";
@@ -106,6 +106,7 @@ function chooseViewMode(next: VideoLibraryViewMode) {
 export function VideoLibraryMainView({
   videos,
   playPaths,
+  screenshots,
   categories,
   tags,
   search,
@@ -124,6 +125,8 @@ export function VideoLibraryMainView({
   videos: Video[];
   /** Each video's full server path, for the player. Built on the server from the setting. */
   playPaths: Record<number, string[]>;
+  /** Each video's screenshots in slot order, for the CoverFlow view's screenshot flow. */
+  screenshots: Record<number, VideoScreenshot[]>;
   /** This reader's saved spots, by video id (migration 0201). */
   resume: Record<number, ResumePoint>;
   categories: VideoTaxonomyItem[];
@@ -546,6 +549,7 @@ export function VideoLibraryMainView({
             <VideoLibraryCoverFlow
               videos={videos}
               playPaths={playPaths}
+              screenshots={screenshots}
               resume={resume}
               isLibraryConfigured={isLibraryConfigured}
             />

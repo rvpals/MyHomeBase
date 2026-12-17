@@ -20,6 +20,7 @@ import {
   listActors,
   getPerformerGallery,
   type PerformerGallery,
+  screenshotsByVideo,
   listTags,
   listVideoActors,
   listVideoComboGroups,
@@ -170,6 +171,9 @@ export async function VideoLibrarySection({
       : [];
   const videos = activeCustomView ? filterVideosByCustomView(homeVideos, activeCustomView) : homeVideos;
   const playPaths = Object.fromEntries(videos.map((video) => [video.id, partPathsOf(video)]));
+  // Home's CoverFlow draws the centred video's screenshots under Play (2026-12-17). The
+  // view mode lives in the browser, so the index rows are read for every Home load — one query.
+  const homeScreenshots = view === "main" ? screenshotsByVideo(deps.videoLibraryRepo, videos) : {};
 
   // Short Videos (2026-12-11): every video in the Short Video category; the screen narrows them.
   const shortVideos =
@@ -375,6 +379,7 @@ export async function VideoLibrarySection({
             <VideoLibraryMainView
               videos={videos}
               playPaths={playPaths}
+              screenshots={homeScreenshots}
               categories={categories}
               tags={tags}
               search={filter.search}

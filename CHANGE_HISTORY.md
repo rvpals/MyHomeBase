@@ -1,5 +1,26 @@
 # Change History
 
+## 2026-12-17 (afternoon) — Video Library: screenshots in CoverFlow, File group folded into Manage
+
+No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.
+
+**Video Library — Home, CoverFlow view**
+
+- Under the Play buttons, a smaller (220px) CoverFlow of the centred video's screenshots.
+  Clicking the centre screenshot opens it full size in a new tab. Nothing is shown for a
+  video without screenshots.
+- The screenshot index rows for the listed videos are read in one query on Home load
+  (`screenshotsByVideo` in `src/lib/video-library/screenshots-by-video.ts`, with its own
+  test); the images load only when drawn.
+- `CoverFlow` gains `coverWidth` (a smaller flow) and `activateVerb` (the clickable
+  cover's accessible name, default "Play").
+
+**Video Library — navigation**
+
+- The **File** group, which held only Intake, is gone; **Intake** now heads the **Manage**
+  group. The `video_library_section_file_group` icon slot is kept, marked retired, so an
+  uploaded icon isn't orphaned.
+
 ## 2026-12-17 (late morning) — Video Library: Custom View, and a Home filter by it
 
 No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot (the slug and

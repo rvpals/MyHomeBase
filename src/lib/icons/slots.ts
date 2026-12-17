@@ -1577,11 +1577,12 @@ export const ICON_SLOTS: IconSlot[] = [
     namespace: "tree",
   },
   {
+    // Retired 2026-12-17: the File group was removed and Intake moved under Manage.
+    // Kept so an uploaded icon isn't orphaned — slot ids are permanent.
     id: "video_library_section_file_group",
-    label: "File",
+    label: "File (retired)",
     group: "Video Library sections",
-    where: "Video Library → section panel → the File group heading.",
-    // `photo-folder`, not `upload`: the Intake row directly under it wears `upload`.
+    where: "No longer drawn — was the File group heading in the Video Library section panel.",
     defaultConcept: "photo-folder",
     wired: true,
     namespace: "tree",
