@@ -161,9 +161,9 @@ export function VideoLibraryInstructions({ section }: { section: VideoLibrarySec
     case "templates":
       return (
         <ul className={LIST_CLASS}>
-          <li>A template is a named set of values — description, categories, tags, language, VR, captions.</li>
+          <li>A custom view is a named set of values — description, categories, tags, language, VR, captions.</li>
           <li>Pick one at the top of the File a video form. It fills empty text and lists without replacing what you typed, and sets the language and the two flags.</li>
-          <li>Disable a template to hide it from the form without deleting it.</li>
+          <li>Disable a custom view to hide it from the form without deleting it.</li>
         </ul>
       );
     case "review":

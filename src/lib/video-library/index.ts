@@ -215,6 +215,8 @@ export {
   setVideoPrefillTemplateEnabled,
 } from "./templates";
 
+export { filterVideosByCustomView, videoMatchesCustomView } from "./custom-view-filter";
+
 // Taxonomy combos (migration 0198): the editor's "Prefill Category/Tags Combo".
 export {
   MAX_VIDEO_COMBO_GROUP_ICON_BYTES,

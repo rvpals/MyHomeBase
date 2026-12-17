@@ -54,7 +54,7 @@ export type VideoPrefillFieldValue = z.output<typeof videoPrefillFieldValueSchem
 export const saveVideoPrefillTemplateSchema = z.object({
   /** Omitted when creating; present when editing. */
   id: z.number().int().positive().optional(),
-  name: z.string().trim().min(1, "Give the template a name.").max(100, "Keep the template name under 100 characters."),
+  name: z.string().trim().min(1, "Give the custom view a name.").max(100, "Keep the custom view name under 100 characters."),
   description: z.string().trim().max(500, "Keep the description under 500 characters.").default(""),
   isEnabled: z.boolean().default(true),
   fields: z

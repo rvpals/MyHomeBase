@@ -21,7 +21,7 @@ import { VIDEO_LANGUAGES, VIDEO_LANGUAGE_LABELS } from "@/lib/video-library/sche
 import { PAGE_CONTAINER } from "../../page-container";
 import { deleteTemplateAction, saveTemplateAction, setTemplateEnabledAction } from "./video-library-actions";
 
-// Video Library → Prefill Templates: named sets of field values the File a video form
+// Video Library → Manage → Custom View (was "Prefill Templates"): named sets of field values the File a video form
 // can start from. The list, plus an editor dialog where each of the eight fields is
 // either left out of the template or given a value. Narrow: the list's compact layout,
 // and the dialog's fields stack.
@@ -111,8 +111,8 @@ export function VideoLibraryTemplatesView({
           isEnabled: draft.isEnabled,
           fields,
         }),
-      "Template saved",
-      "save the template",
+      "Custom view saved",
+      "save the custom view",
       () => setDraft(undefined),
     );
   }
@@ -121,7 +121,7 @@ export function VideoLibraryTemplatesView({
     {
       key: "name",
       compact: "title",
-      header: "Template",
+      header: "Custom view",
       value: (row) => row.name,
       searchValue: (row) => row.description,
       render: (row) => (
@@ -156,8 +156,8 @@ export function VideoLibraryTemplatesView({
             onClick={() =>
               run(
                 () => setTemplateEnabledAction(row.id, !row.isEnabled),
-                row.isEnabled ? "Template disabled" : "Template enabled",
-                "change the template",
+                row.isEnabled ? "Custom view disabled" : "Custom view enabled",
+                "change the custom view",
               )
             }
           >
@@ -168,8 +168,8 @@ export function VideoLibraryTemplatesView({
             variant="danger"
             disabled={isPending}
             onClick={() => {
-              if (window.confirm(`Delete the template “${row.name}”? Videos filed from it are not changed.`)) {
-                run(() => deleteTemplateAction(row.id), "Template deleted", "delete the template");
+              if (window.confirm(`Delete the custom view “${row.name}”? Videos filed from it are not changed.`)) {
+                run(() => deleteTemplateAction(row.id), "Custom view deleted", "delete the custom view");
               }
             }}
           >
@@ -185,7 +185,7 @@ export function VideoLibraryTemplatesView({
       <div className="flex flex-col gap-4">
         <div className="flex justify-end">
           <Button variant="primary" onClick={() => setDraft(draftFrom())}>
-            New template
+            New custom view
           </Button>
         </div>
         {error && !draft && (
@@ -199,14 +199,14 @@ export function VideoLibraryTemplatesView({
           rows={templates}
           getRowKey={(row) => row.id}
           storageKey="video-library-templates"
-          emptyMessage="No templates yet. A template saves retyping the same language, flags and tags for a series."
+          emptyMessage="No custom views yet. A custom view saves retyping the same language, flags and tags for a series."
           exportFileName="video-templates"
         />
       </div>
 
       {draft && (
         <Modal
-          title={draft.id === undefined ? "New template" : `Edit “${draft.name}”`}
+          title={draft.id === undefined ? "New custom view" : `Edit “${draft.name}”`}
           onClose={() => {
             if (!isPending) setDraft(undefined);
           }}
@@ -216,7 +216,7 @@ export function VideoLibraryTemplatesView({
                 Cancel
               </Button>
               <Button variant="primary" disabled={isPending || draft.name.trim() === ""} onClick={save}>
-                {isPending ? "Saving…" : "Save template"}
+                {isPending ? "Saving…" : "Save custom view"}
               </Button>
             </div>
           }
@@ -245,7 +245,7 @@ export function VideoLibraryTemplatesView({
             </label>
 
             <p className="text-xs text-muted">
-              Tick the fields this template fills. Text and lists only fill when empty on the form; language and the two
+              Tick the fields this custom view fills. Text and lists only fill when empty on the form; language and the two
               flags are set.
             </p>
 

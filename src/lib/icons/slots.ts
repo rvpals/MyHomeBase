@@ -1716,9 +1716,9 @@ export const ICON_SLOTS: IconSlot[] = [
   },
   {
     id: "video_library_section_templates",
-    label: "Prefill Templates",
+    label: "Custom View",
     group: "Video Library sections",
-    where: "Video Library → section panel → Prefill Templates (named field sets a new video can start from).",
+    where: "Video Library → section panel → Manage → Custom View (named field sets a new video can start from).",
     defaultConcept: "copy",
     wired: true,
     namespace: "tree",

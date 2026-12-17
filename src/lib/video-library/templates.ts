@@ -25,10 +25,10 @@ export function saveVideoPrefillTemplate(
   const parsed = saveVideoPrefillTemplateSchema.parse(input);
   const clash = repo.getPrefillTemplateByName(parsed.name);
   if (clash && clash.id !== parsed.id) {
-    throw new Error(`A prefill template named "${clash.name}" already exists.`);
+    throw new Error(`A custom view named "${clash.name}" already exists.`);
   }
   if (parsed.id !== undefined && !repo.getPrefillTemplateById(parsed.id)) {
-    throw new Error(`Prefill template ${parsed.id} no longer exists.`);
+    throw new Error(`Custom view ${parsed.id} no longer exists.`);
   }
   return repo.savePrefillTemplate(parsed);
 }
@@ -43,6 +43,6 @@ export function setVideoPrefillTemplateEnabled(
   id: number,
   isEnabled: boolean,
 ): VideoPrefillTemplate {
-  if (!repo.getPrefillTemplateById(id)) throw new Error(`Prefill template ${id} no longer exists.`);
+  if (!repo.getPrefillTemplateById(id)) throw new Error(`Custom view ${id} no longer exists.`);
   return repo.setPrefillTemplateEnabled(id, isEnabled);
 }

@@ -460,7 +460,7 @@ export function VideoLibraryEditorView({
               screen is where they are made. */}
           {!isEditing && prefillTemplates.length > 0 && (
             <label className="flex flex-col gap-1">
-              <span className={LABEL_CLASS}>Prefill template</span>
+              <span className={LABEL_CLASS}>Custom view</span>
               <select className={INPUT_CLASS} value={templateId} onChange={(event) => applyTemplate(event.target.value)}>
                 <option value="">Start from blank</option>
                 {prefillTemplates.map((template) => (
@@ -558,7 +558,7 @@ export function VideoLibraryEditorView({
                 Prefill Category/Tags Combo
               </Button>
               <span className="text-xs text-muted">
-                Replaces both fields with a saved combo. Unlike a prefill template, this overwrites what is there.
+                Replaces both fields with a saved combo. Unlike a custom view, this overwrites what is there.
               </span>
             </div>
           )}

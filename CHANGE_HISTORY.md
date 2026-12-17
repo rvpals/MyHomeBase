@@ -1,5 +1,27 @@
 # Change History
 
+## 2026-12-17 (late morning) — Video Library: Custom View, and a Home filter by it
+
+No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot (the slug and
+slot id stay `templates` / `video_library_section_templates`; only the label changed).
+
+**Video Library — Custom View (was Prefill Templates)**
+
+- The section is renamed **Custom View** and moves from the File group to **Manage**, after
+  Meta Data. File now holds only Intake.
+- Its screen, the File a video picker, the instructions and the error messages say
+  "custom view" instead of "template".
+
+**Video Library — Home screen**
+
+- A **Custom View** dropdown beside Actor narrows the list to the videos holding a view's
+  values: every category and tag it names, the same language, VR and captions, and at least
+  its rating. Description and personal note are ignored. Disabled views are offered too.
+- In the URL as `?customView=<id>`, so it survives a refresh; Clear resets it. Shown only
+  once a custom view exists.
+- The rule is `filterVideosByCustomView` in `src/lib/video-library/custom-view-filter.ts`,
+  with its own test.
+
 ## 2026-12-17 (morning) — Video Library: intake preview, Review preview/delete, Delete on Edit
 
 No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot (▶ and ✕ are

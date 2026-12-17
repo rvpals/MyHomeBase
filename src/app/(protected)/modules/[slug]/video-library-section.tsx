@@ -38,6 +38,7 @@ import {
   videosForKeyword,
   SHORT_VIDEO_CATEGORY,
   filterShortVideos,
+  filterVideosByCustomView,
   withoutShortVideos,
   type IntakeFile,
   type IntakePrefill,
@@ -99,6 +100,7 @@ export async function VideoLibrarySection({
   savedFilterId,
   performer,
   showShortVideos = false,
+  customViewId,
   isAdmin = false,
 }: {
   view: VideoLibraryView;
@@ -132,6 +134,8 @@ export async function VideoLibrarySection({
   performer?: string;
   /** From `?shorts=1` on the Home screen (2026-12-11): short videos are left off it otherwise. */
   showShortVideos?: boolean;
+  /** From `?customView=` on the Home screen (2026-12-17): a custom view's id to filter by. */
+  customViewId?: number;
   isAdmin?: boolean;
 }) {
   const info = view === "new" || view === "edit" ? EDITOR_INFO[view] : VIDEO_LIBRARY_SECTION_INFO[view];
@@ -153,11 +157,18 @@ export async function VideoLibrarySection({
     actors: actor ? [actor] : [],
     kind: kind ?? "all",
   });
+  // Custom View (2026-12-17): every custom view for Home's dropdown — disabled ones too,
+  // since disabling only hides a view from the File a video form. `?customView=` naming
+  // one narrows the list in the lib; an id that no longer exists is ignored.
+  const customViews = view === "main" ? listVideoPrefillTemplates(deps.videoLibraryRepo) : [];
+  const activeCustomView =
+    customViewId === undefined ? undefined : customViews.find((entry) => entry.id === customViewId);
   // Short videos stay off Home unless asked for, or unless the filter names their category.
-  const videos =
+  const homeVideos =
     view === "main"
       ? withoutShortVideos(listVideos(deps.videoLibraryRepo, filter), { showShortVideos, category })
       : [];
+  const videos = activeCustomView ? filterVideosByCustomView(homeVideos, activeCustomView) : homeVideos;
   const playPaths = Object.fromEntries(videos.map((video) => [video.id, partPathsOf(video)]));
 
   // Short Videos (2026-12-11): every video in the Short Video category; the screen narrows them.
@@ -373,6 +384,8 @@ export async function VideoLibrarySection({
               actor={actor ?? ""}
               kind={filter.kind}
               showShortVideos={showShortVideos}
+              customViews={customViews}
+              customViewId={activeCustomView?.id}
               isLibraryConfigured={isLibraryConfigured}
               albums={albums}
               resume={resume}

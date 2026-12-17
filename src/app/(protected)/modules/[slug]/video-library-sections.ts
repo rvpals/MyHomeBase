@@ -23,8 +23,11 @@ export const VIDEO_LIBRARY_ICON_NAMESPACE = slotNamespaceFor("video-library");
  * Entries joined Watch on 2026-12-10, Short Videos on 2026-12-11, Performers on 2026-12-14):
  *
  *   Watch  — main, shorts, entries, favorites, albums, performers, bookmarks, tree, keywords   (the ways of finding a video)
- *   File   — intake, templates                          (getting videos in)
- *   Manage — metadata, review, recycled, configuration  (looking after the library)
+ *   File   — intake                                     (getting videos in)
+ *   Manage — metadata, templates, review, recycled, configuration  (looking after the library)
+ *
+ * `templates` is labelled "Custom View" and sits under Manage (Min, 2026-12-17); the
+ * slug stays `templates` so its route and icon slot id don't change.
  *
  * Group headings are labels, not destinations — on the desktop tree they are labels
  * between rows, on the phone's bar kept headings. The slugs are permanent: each
@@ -41,8 +44,8 @@ export const VIDEO_LIBRARY_SECTIONS = [
   "tree",
   "keywords",
   "intake",
-  "templates",
   "metadata",
+  "templates",
   "review",
   "recycled",
   "configuration",
@@ -73,14 +76,14 @@ export const VIDEO_LIBRARY_GROUPS = [
     hint: "Bring new videos in from the intake folder.",
     // Not `upload`: the Intake row under it already wears that.
     icon: "photo-folder",
-    sections: ["intake", "templates"],
+    sections: ["intake"],
   },
   {
     id: "manage-group",
     label: "Manage",
     hint: "Look after the library.",
     icon: "sliders",
-    sections: ["metadata", "review", "recycled", "configuration"],
+    sections: ["metadata", "templates", "review", "recycled", "configuration"],
   },
 ] as const satisfies readonly {
   id: string;
@@ -155,7 +158,7 @@ export const VIDEO_LIBRARY_SECTION_INFO: Record<VideoLibrarySection, { label: st
     description: "Categories, tags and actors a video is filed under, their icons, and the prefill combos.",
   },
   templates: {
-    label: "Prefill Templates",
+    label: "Custom View",
     description: "Named sets of field values a new video can start from.",
   },
   review: {

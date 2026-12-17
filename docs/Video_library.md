@@ -28,8 +28,8 @@ derives an icon slot `video_library_section_<slug>`.
 | | Video Tree (`tree`) | Browse by category, narrow by tag |
 | | Keywords (`keywords`) | The words titles and descriptions use, ranked |
 | **File** | Intake (`intake`) | The files waiting in the intake folder, plus upload |
-| | Prefill Templates (`templates`) | Named field sets a new video can start from |
 | **Manage** | Categories & Tags (`metadata`) | The two lists, and the combos |
+| | Custom View (`templates`) | Named field sets a new video can start from (was Prefill Templates, under File) |
 | | Video Review (`review`) | Possible duplicates and missing files |
 | | Recycled Videos (`recycled`) | The bin |
 | | Configuration (`configuration`) | The two folders (admin only) |
@@ -257,12 +257,20 @@ each in `vid_video_files`, with play order `part_number` 1..n.
 
 ## 8. Filling the form faster
 
-### Prefill Templates (migration 0193)
+### Custom View (was Prefill Templates; migration 0193)
 
-Named sets of description, categories, tags, language, VR and captions, offered on **File
-a video** only. Applying one **fills blanks**: it never replaces what you typed, but it
-does set the language and the two flags. A template can be disabled without being deleted.
-Names are unique ignoring case. Stored as `vid_prefill_templates.fields_json`.
+Named sets of description, categories, tags, language, VR and captions, managed on
+**Manage → Custom View** (slug `templates`; the code still calls them prefill templates).
+Applying one on **File a video** **fills blanks**: it never replaces what you typed, but it
+does set the language and the two flags. A view can be disabled without being deleted
+(that only hides it from the form). Names are unique ignoring case. Stored as
+`vid_prefill_templates.fields_json`.
+
+**As a filter** (2026-12-17): the Home screen's **Custom View** dropdown (`?customView=<id>`,
+every view, disabled ones too) keeps the videos holding the view's values —
+`custom-view-filter.ts`. Categories and tags: the video has **all** of them (case ignored);
+language, VR, captions: equal; rating: **at least** that many stars; description and
+personal note: ignored. A view naming none of those matches every video.
 
 ### Prefill Category/Tags Combo (migration 0198)
 

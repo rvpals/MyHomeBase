@@ -19,6 +19,7 @@ import { formatBytes } from "@/lib/system-info/format-bytes";
 // server-only code (the repository, the roots' settings readers).
 import { VIDEO_LANGUAGE_LABELS, formatDuration, type VideoKindFilter } from "@/lib/video-library/schema";
 import type { ResumePoint, Video, VideoAlbumSummary, VideoTaxonomyItem } from "@/lib/video-library/types";
+import type { VideoPrefillTemplate } from "@/lib/video-library/prefill";
 import { PAGE_CONTAINER } from "../../page-container";
 import { deleteVideoAction, setFavoriteAction } from "./video-library-actions";
 import { VideoLibraryAlbumDialog } from "./video-library-album-dialog";
@@ -114,6 +115,8 @@ export function VideoLibraryMainView({
   actor,
   kind,
   showShortVideos,
+  customViews,
+  customViewId,
   isLibraryConfigured,
   albums,
   resume,
@@ -135,6 +138,10 @@ export function VideoLibraryMainView({
   kind: VideoKindFilter;
   /** `?shorts=1` (2026-12-11): short videos are left off Home unless this is on. */
   showShortVideos: boolean;
+  /** Every custom view (2026-12-17), for the Custom View filter. */
+  customViews: VideoPrefillTemplate[];
+  /** The `?customView=` filter, when it names a view that exists. */
+  customViewId: number | undefined;
   isLibraryConfigured: boolean;
   /** Every album, for the Add to album dialog. */
   albums: VideoAlbumSummary[];
@@ -162,8 +169,9 @@ export function VideoLibraryMainView({
     actor?: string;
     kind?: VideoKindFilter;
     showShortVideos?: boolean;
+    customViewId?: number | undefined;
   }) {
-    const value = { search: searchText, category, tag, actor, kind, showShortVideos, ...next };
+    const value = { search: searchText, category, tag, actor, kind, showShortVideos, customViewId, ...next };
     const params = new URLSearchParams();
     if (value.search.trim() !== "") params.set("search", value.search.trim());
     if (value.category !== "") params.set("category", value.category);
@@ -171,6 +179,7 @@ export function VideoLibraryMainView({
     if (value.actor !== "") params.set("actor", value.actor);
     if (value.kind !== "all") params.set("kind", value.kind);
     if (value.showShortVideos) params.set("shorts", "1");
+    if (value.customViewId !== undefined) params.set("customView", String(value.customViewId));
     const query = params.toString();
     router.push(query === "" ? BASE_PATH : `${BASE_PATH}?${query}`);
   }
@@ -379,7 +388,7 @@ export function VideoLibraryMainView({
     },
   ];
 
-  const isFiltered = search !== "" || category !== "" || tag !== "" || actor !== "" || kind !== "all";
+  const isFiltered = search !== "" || category !== "" || tag !== "" || actor !== "" || kind !== "all" || customViewId !== undefined;
 
   return (
     <div className={PAGE_CONTAINER}>
@@ -452,6 +461,28 @@ export function VideoLibraryMainView({
                 ))}
               </select>
             </label>
+
+            {/* Custom View (2026-12-17): narrows to the videos holding a view's values — the
+                rule is in the lib (custom-view-filter.ts). Only shown once a view exists. */}
+            {customViews.length > 0 && (
+              <label className="flex flex-col gap-1">
+                <span className="text-xs font-medium uppercase tracking-wide text-muted">Custom View</span>
+                <select
+                  className={INPUT_CLASS}
+                  value={customViewId === undefined ? "" : String(customViewId)}
+                  onChange={(event) =>
+                    applyFilters({ customViewId: event.target.value === "" ? undefined : Number(event.target.value) })
+                  }
+                >
+                  <option value="">All videos</option>
+                  {customViews.map((entry) => (
+                    <option key={entry.id} value={String(entry.id)}>
+                      {entry.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
 
             {/* Short videos stay off Home unless asked for (2026-12-11); they have their own screen. */}
             <label className="flex items-center gap-2 self-center text-sm text-ink max-lg:w-full">
