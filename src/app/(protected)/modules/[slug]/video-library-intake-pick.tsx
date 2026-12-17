@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { Button } from "@/components/button";
 import { ServerFileBrowser } from "@/components/server-file-browser";
+import { VideoIntakePreviewSummary } from "@/components/video-intake-preview-summary";
 import { formatBytes } from "@/lib/system-info/format-bytes";
+import { joinVideoPath } from "@/lib/video/roots";
 import type { IntakeBrowseFile } from "@/lib/video-library/types";
 import { browseIntakeFilesAction } from "./video-library-actions";
 import { VideoLibraryIntakeInstructions } from "./video-library-intake-instructions";
@@ -19,9 +21,19 @@ import { videoLibraryNewPickHref } from "./video-library-sections";
 //
 // Route-local: it knows this module's actions and hrefs.
 //
+// The summary is the shared `VideoIntakePreviewSummary` (2026-12-17); its Video Preview
+// streams the ticked file(s) from the intake folder, which the stream route serves.
+//
 // Narrow: the browser's rows are full width with large tap targets; File it wraps below.
 
-export function VideoLibraryIntakePick({ isLibraryConfigured }: { isLibraryConfigured: boolean }) {
+export function VideoLibraryIntakePick({
+  intakeFolder,
+  isLibraryConfigured,
+}: {
+  /** The intake folder's full path: the browser's paths are relative to it. */
+  intakeFolder: string;
+  isLibraryConfigured: boolean;
+}) {
   const [folder, setFolder] = useState("");
   const [picked, setPicked] = useState<IntakeBrowseFile[]>([]);
 
@@ -56,36 +68,42 @@ export function VideoLibraryIntakePick({ isLibraryConfigured }: { isLibraryConfi
       />
 
       {first && (
-        <div className="flex flex-col gap-2 rounded-md border border-line bg-paper px-3 py-3 text-sm">
-          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 max-lg:grid-cols-1">
-            <dt className="text-muted">{picked.length > 1 ? "Parts" : "Video file"}</dt>
-            <dd className="text-ink">
-              <ol className="flex flex-col gap-0.5">
-                {picked.map((file, index) => (
-                  <li key={file.fileName} className="break-all">
-                    {picked.length > 1 && <span className="mr-1 text-muted">{index + 1}.</span>}
-                    {file.fileName}
-                  </li>
-                ))}
-              </ol>
-            </dd>
-            <dt className="text-muted">Video ID</dt>
-            <dd className="text-ink">{first.videoCode || "— none in the file name"}</dd>
-            <dt className="text-muted">.nfo</dt>
-            <dd className="break-all text-ink">
-              {first.nfoFileName ? `${first.nfoFileName} — moves beside the video` : "— not found (no .nfo lines)"}
-            </dd>
-            <dt className="text-muted">Thumbnail</dt>
-            <dd className="break-all text-ink">
-              {first.thumbnailFileName
+        <VideoIntakePreviewSummary
+          rows={[
+            {
+              label: picked.length > 1 ? "Parts" : "Video file",
+              value: (
+                <ol className="flex flex-col gap-0.5">
+                  {picked.map((file, index) => (
+                    <li key={file.fileName} className="break-all">
+                      {picked.length > 1 && <span className="mr-1 text-muted">{index + 1}.</span>}
+                      {file.fileName}
+                    </li>
+                  ))}
+                </ol>
+              ),
+            },
+            { label: "Video ID", value: first.videoCode || "— none in the file name" },
+            {
+              label: ".nfo",
+              value: first.nfoFileName ? `${first.nfoFileName} — moves beside the video` : "— not found (no .nfo lines)",
+            },
+            {
+              label: "Thumbnail",
+              value: first.thumbnailFileName
                 ? `${first.thumbnailFileName} — deleted once the video is saved`
-                : "— not found (no thumbnail)"}
-            </dd>
-          </dl>
+                : "— not found (no thumbnail)",
+            },
+          ]}
+          previewSources={picked.map((file, index) => ({
+            label: picked.length > 1 ? `Part ${index + 1} — ${file.fileName}` : file.fileName,
+            path: joinVideoPath(intakeFolder, folder === "" ? file.fileName : `${folder}/${file.fileName}`),
+          }))}
+        >
           {picked.length > 1 && (
             <p className="text-xs text-muted">The related files are the first part&apos;s.</p>
           )}
-          <div className="mt-1 flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {canFile ? (
               <Button
                 variant="primary"
@@ -103,7 +121,7 @@ export function VideoLibraryIntakePick({ isLibraryConfigured }: { isLibraryConfi
             )}
             {!isLibraryConfigured && <span className="text-xs text-muted">No library folder is set — see Configuration.</span>}
           </div>
-        </div>
+        </VideoIntakePreviewSummary>
       )}
     </div>
   );

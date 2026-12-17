@@ -675,8 +675,9 @@ filing one **moves** it into the **library folder**.
     drive or share root are never erased. CLI: `erase-source-folder [on|off]`, and
     `file --folder … --erase-folder yes`.
   - Deleting the video for good with its files deletes its `.nfo` too; recycling leaves it.
-  A folder inside the library is refused. No preview or frame
-  grab for these files — the player only reads the configured folders.
+  A folder inside the library is refused. A folder **inside the intake folder** can be
+  previewed in the summary (below); one elsewhere on the NAS can't, and gets no frame
+  grab — the player only reads the configured folders.
 - **Pick files on the NAS** — for a folder holding many releases side by
   side. Browse **inside the intake folder only** (never out of it), filter the list (every
   word must match), and tick a video file — or several, as **one video's parts** in tick
@@ -703,6 +704,10 @@ filing one **moves** it into the **library folder**.
     The related files are found again on the server from the file's name, never taken
     from the browser. A frame can be grabbed from these files — they are inside the
     intake folder, which the player reads.
+- Both pickers show what they found in an **Intake Preview Summary** card (video file(s),
+  ID, `.nfo`, thumbnail) with **File it** underneath. Its nested **Video Preview** card,
+  collapsed by default, plays the source video inline, with a part picker for several
+  parts; nothing streams until it is opened.
 - **Short videos (several at once)** — for many small clips. Browse inside the intake
   folder, filter, tick files (**Tick all shown** ticks every file the filter shows), set
   the batch's **categories** (**Short Video** already chosen) and **tags** (or a
@@ -786,7 +791,7 @@ filing one **moves** it into the **library folder**.
     bulk actions), with its own remembered view and columns.
   - CLI: `video-library entries --filter "…" | --saved ID`, `filters`, `filter-save`,
     `filter-delete`.
-- **Delete** asks whether to also delete the files: unticked sends the entry to
+- **Delete** (a row action, and a button on the Edit form) asks whether to also delete the files: unticked sends the entry to
   **Recycled Videos** with its files left in place; ticked removes entry, every part's file
   and screenshots for good. The bin restores, or deletes for good with the same question.
 - **Favorites** — one list for the household: ♡ a video on the Home screen, the Tree or
@@ -828,7 +833,10 @@ filing one **moves** it into the **library folder**.
   fails, nothing changes. The new tag starts with no icon or description.
   `video-library merge-tags --from "A,B" --to "C"` does the same from the terminal.
 - **Video Review** lists possible duplicates (same file size and length) and entries
-  whose file is missing from the library folder.
+  whose file is missing from the library folder. Each row has **▶** to preview that
+  file from the start (not shown for a missing file, an AVI, or VR on a phone; it doesn't
+  save a resume spot) and **✕** to delete the whole video for good (the entry, every part's
+  file, and its screenshots) after one confirm.
 - **Configuration** sets the two folders (admin only), each with Browse and Check access,
   and has the **Playback** card's *Resume video when playing again* switch (admin only).
 - A `video-library` CLI lists, shows, lists the intake folder, files a video, and prints

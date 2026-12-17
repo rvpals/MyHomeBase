@@ -4,25 +4,40 @@ import { formatBytes } from "@/lib/system-info/format-bytes";
 import { formatDuration } from "@/lib/video-library/schema";
 import type { ReviewedFile } from "@/lib/video-library/review";
 import { PAGE_CONTAINER } from "../../page-container";
+import { VideoLibraryReviewRowActions } from "./video-library-review-row-actions";
 import { videoLibraryEditHref } from "./video-library-sections";
 
-// Video Review: the two library-wide checks, read-only, file by file — a video may have
-// several parts. Each line links to its video's editor, where it can be fixed or
-// deleted; this screen changes nothing itself. A server component: nothing on it is
-// interactive beyond links.
+// Video Review: the two library-wide checks, file by file — a video may have several
+// parts. Each line links to its video's editor, and carries ▶ (preview this file) and
+// ✕ (delete the whole video for good, after a confirm) — see
+// video-library-review-row-actions.tsx. A server component; only those buttons are client.
 //
-// Narrow: the cards stack; each row wraps.
+// Narrow: the cards stack; each row wraps, the buttons staying together at its end.
 
-function FileLine({ entry }: { entry: ReviewedFile }) {
+function FileLine({ entry, playPath }: { entry: ReviewedFile; playPath: string }) {
   const { video, file } = entry;
   return (
-    <li className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 rounded-md border border-line bg-paper px-3 py-1.5 text-sm">
-      <Link href={videoLibraryEditHref(video.id)} className="text-ink hover:text-brass">
-        {video.title}
-        {video.videoCode !== "" && <span className="ml-2 text-xs text-muted">{video.videoCode}</span>}
-        {video.files.length > 1 && <span className="ml-2 text-xs text-muted">part {file.partNumber}</span>}
-      </Link>
-      <code className="break-all text-xs text-muted">{file.relativePath}</code>
+    <li className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-md border border-line bg-paper px-3 py-1.5 text-sm">
+      <div className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+        <Link href={videoLibraryEditHref(video.id)} className="text-ink hover:text-brass">
+          {video.title}
+          {video.videoCode !== "" && <span className="ml-2 text-xs text-muted">{video.videoCode}</span>}
+          {video.files.length > 1 && <span className="ml-2 text-xs text-muted">part {file.partNumber}</span>}
+        </Link>
+        <code className="break-all text-xs text-muted">{file.relativePath}</code>
+      </div>
+      <VideoLibraryReviewRowActions
+        video={{
+          id: video.id,
+          title: video.title,
+          videoCode: video.videoCode,
+          isVr: video.isVr,
+          fileSizeBytes: video.fileSizeBytes,
+          partCount: video.files.length,
+        }}
+        playPath={playPath}
+        originalFileName={file.originalFileName}
+      />
     </li>
   );
 }
@@ -31,10 +46,13 @@ export function VideoLibraryReviewView({
   duplicateGroups,
   missingFiles,
   isLibraryConfigured,
+  playPaths,
 }: {
   duplicateGroups: ReviewedFile[][];
   missingFiles: ReviewedFile[];
   isLibraryConfigured: boolean;
+  /** Full server path by file id, for ▶. Holds only the duplicate rows — a missing file can't play. */
+  playPaths: Record<number, string>;
 }) {
   return (
     <div className={PAGE_CONTAINER}>
@@ -52,7 +70,7 @@ export function VideoLibraryReviewView({
                   </p>
                   <ul className="flex flex-col gap-1">
                     {group.map((entry) => (
-                      <FileLine key={entry.file.id} entry={entry} />
+                      <FileLine key={entry.file.id} entry={entry} playPath={playPaths[entry.file.id] ?? ""} />
                     ))}
                   </ul>
                 </div>
@@ -74,7 +92,7 @@ export function VideoLibraryReviewView({
               </p>
               <ul className="flex flex-col gap-1">
                 {missingFiles.map((entry) => (
-                  <FileLine key={entry.file.id} entry={entry} />
+                  <FileLine key={entry.file.id} entry={entry} playPath="" />
                 ))}
               </ul>
             </div>

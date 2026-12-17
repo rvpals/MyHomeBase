@@ -92,6 +92,7 @@ belongs in `src/components/` as usual.
 | [`ServerFileBrowser`](#serverfilebrowser) | **Ticks files on the server** — inline, inside one root, with a filter; ticks kept in order | [src/components/server-file-browser.tsx](src/components/server-file-browser.tsx) | yes |
 | [`VirtualFileList`](#virtualfilelist) | **A file-manager list for huge folders** — only visible rows are drawn; sortable columns, click/Ctrl/Shift/keyboard selection | [src/components/virtual-file-list.tsx](src/components/virtual-file-list.tsx) | yes |
 | [`VideoPlayer`](#videoplayer) | **THE video player** — plays a server `.mp4`, flat or 180°/360° VR: WebXR headset session, or full-window | [src/components/video-player.tsx](src/components/video-player.tsx) | yes |
+| [`VideoIntakePreviewSummary`](#videointakepreviewsummary) | **"Intake Preview Summary"** — what an intake pick found, with a collapsed inline "Video Preview" player | [src/components/video-intake-preview-summary.tsx](src/components/video-intake-preview-summary.tsx) | yes |
 | [`CustomizableCard`](#customizablecard) | **Redesign sandbox** — a clone of `CollapsibleCard`, free to restyle | [src/components/customizable-card.tsx](src/components/customizable-card.tsx) | yes |
 | [`Tabs`](#tabs) | One-of-N panels in the same space | [src/components/tabs.tsx](src/components/tabs.tsx) | yes |
 | [`StarRating`](#starrating) | A 0–5 star rating: clickable (click the current star to clear) or read-only | [src/components/star-rating.tsx](src/components/star-rating.tsx) | yes |
@@ -2161,7 +2162,9 @@ root plays as a video error (a 404) in the log.
 
 **Call sites:** Administration → Code Tester → VR Video; Video Library → Intake (Preview)
 and Albums (Play album). The Video Library's route-local `VideoLibraryPlayButtons` (Home
-screen, Video Tree, Favorites, each video in an album) uses `useVideoPlayback` instead.
+screen, Video Tree, Favorites, each video in an album) uses `useVideoPlayback` instead, as
+does Video Review's per-row ▶ preview (`video-library-review-row-actions.tsx`: one file, no
+resume save).
 
 ### useVideoPlayback (same file)
 
@@ -2204,6 +2207,49 @@ bitrateMbps })`, which asks the browser what it can decode (`decodingInfo`,
 `judgeVrPlayback` in `src/lib/code-test` for the Code Tester's verdict.
 
 - **Source:** [src/components/vr-video-player.tsx](src/components/vr-video-player.tsx)
+
+## VideoIntakePreviewSummary
+
+The **"Intake Preview Summary"** card (2026-12-17): what an intake pick found, as label /
+value rows, with a nested **"Video Preview"** `CollapsibleCard`, **collapsed by default**,
+holding an inline `<video controls>` of the source file. Several parts get a part picker.
+The outer card is a `CollapsibleCard` with `defaultOpen`.
+
+```tsx
+<VideoIntakePreviewSummary
+  heading={summary.folderName}
+  rows={[{ label: "Video ID", value: "ABP-073" }, { label: ".nfo", value: "ABP-073.nfo" }]}
+  previewSources={[{ label: "ABP-073.mp4", path: "/volume1/intake/ABP-073.mp4" }]}
+  previewUnavailableText="Preview only plays folders inside the intake folder."
+>
+  <Button variant="primary" href={href}>File it</Button>
+</VideoIntakePreviewSummary>
+```
+
+Plays through `/api/video/stream`, so **a path must sit inside a configured video root**
+(`resolveVideoRoots`); the caller filters with `locateVideo` and passes an empty
+`previewSources` plus `previewUnavailableText` otherwise. Nothing streams until Video
+Preview is opened (a closed `CollapsibleCard` unmounts its body), then `preload="metadata"`.
+A container the browser can't decode (`.mkv`, often) shows the browser's own error.
+
+- **Source:** [src/components/video-intake-preview-summary.tsx](src/components/video-intake-preview-summary.tsx)
+- **Import:** `import { VideoIntakePreviewSummary } from "@/components/video-intake-preview-summary";`
+- **Client component:** yes. Imports one value from lib, the pure `videoStreamUrl`.
+- **Narrow screens:** rows stack to one column; the player is full width and `playsInline`.
+
+| Prop | Type | Notes |
+|------|------|-------|
+| `heading?` | `ReactNode` | A line above the rows (the folder name). |
+| `rows` | `{ label; value: ReactNode }[]` | The `<dl>` rows, in order. `label` is the key. |
+| `previewSources` | `{ label; path }[]` | Playable parts as full server paths. Empty → `previewUnavailableText`. |
+| `previewUnavailableText?` | `string` | Default "No video file to preview." |
+| `children?` | `ReactNode` | Footer under the preview (the caller's actions). |
+| `className?` | `string` | Merged last, onto the outer card. |
+
+**Call sites:** Video Library → Intake → Intake from a folder
+([video-library-intake-folder.tsx](src/app/(protected)/modules/[slug]/video-library-intake-folder.tsx))
+and → Pick files on the NAS
+([video-library-intake-pick.tsx](src/app/(protected)/modules/[slug]/video-library-intake-pick.tsx)).
 
 ## DesktopWidgetsConfig
 

@@ -3,7 +3,9 @@
 import { useState, useTransition } from "react";
 import { Button } from "@/components/button";
 import { FolderBrowser } from "@/components/folder-browser";
+import { VideoIntakePreviewSummary, type IntakePreviewSource } from "@/components/video-intake-preview-summary";
 import { formatBytes } from "@/lib/system-info/format-bytes";
+import { joinVideoPath, locateVideo, VIDEO_LIBRARY_ACCESS_SLUG, type VideoRoot } from "@/lib/video/roots";
 import type { IntakeFolderSummary } from "@/lib/video-library/types";
 import { browseIntakeSourceFoldersAction, inspectIntakeFolderAction } from "./video-library-actions";
 import { videoLibraryNewFolderHref } from "./video-library-sections";
@@ -18,7 +20,27 @@ import { videoLibraryNewFolderHref } from "./video-library-sections";
 //
 // Route-local: it knows this module's actions and hrefs.
 //
+// The summary is the shared `VideoIntakePreviewSummary` (2026-12-17); its Video Preview
+// plays only a folder inside the intake folder, the stream route's limit.
+//
 // Narrow: the summary is a stacked list and the buttons wrap; the browser is a dialog.
+
+/**
+ * The folder's parts as full paths, when the stream route will serve them: only inside
+ * the intake folder (`locateVideo`, the route's own rule). A folder elsewhere on the NAS
+ * gets none, so the card says why instead of showing a player that 404s.
+ */
+function previewSourcesOf(summary: IntakeFolderSummary, intakeFolder: string): IntakePreviewSource[] {
+  const roots: VideoRoot[] = [
+    { id: "video-intake", path: intakeFolder, access: { kind: "module", slug: VIDEO_LIBRARY_ACCESS_SLUG } },
+  ];
+  return summary.mp4Files
+    .map((file, index) => ({
+      label: summary.mp4Files.length > 1 ? `Part ${index + 1} — ${file.fileName}` : file.fileName,
+      path: joinVideoPath(summary.folder, file.fileName),
+    }))
+    .filter((source) => locateVideo(source.path, roots) !== undefined);
+}
 
 export function VideoLibraryIntakeFolder({
   startFolder,
@@ -76,36 +98,41 @@ export function VideoLibraryIntakeFolder({
       )}
 
       {summary && !isPending && (
-        <div className="flex flex-col gap-2 rounded-md border border-line bg-paper px-3 py-3 text-sm">
-          <p className="break-all font-medium text-ink">{summary.folderName}</p>
-          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 max-lg:grid-cols-1">
-            <dt className="text-muted">Video ID</dt>
-            <dd className="text-ink">{summary.videoCode || "— none found"}</dd>
-            <dt className="text-muted">Title</dt>
-            <dd className="text-ink">{summary.title || "— none in the folder name (the .nfo's is used)"}</dd>
-            <dt className="text-muted">.nfo</dt>
-            <dd className="text-ink">{summary.nfoFileName ?? "— not found (no description)"}</dd>
-            <dt className="text-muted">Thumbnail</dt>
-            <dd className="text-ink">
-              {summary.thumbnailFileName ?? `— no ${summary.videoCode || "<ID>"}.jpg or fanart.jpg`}
-            </dd>
-            <dt className="text-muted">Video files</dt>
-            <dd className="text-ink">
-              {summary.mp4Files.length === 0 ? (
-                "— no video file at the top of this folder"
-              ) : (
-                <ul className="flex flex-col gap-0.5">
-                  {summary.mp4Files.map((file, index) => (
-                    <li key={file.fileName} className="break-all">
-                      {summary.mp4Files.length > 1 && <span className="mr-1 text-muted">{index + 1}.</span>}
-                      {file.fileName} <span className="text-muted">· {formatBytes(file.byteSize)}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </dd>
-          </dl>
-          <div className="mt-1">
+        <VideoIntakePreviewSummary
+          heading={summary.folderName}
+          rows={[
+            { label: "Video ID", value: summary.videoCode || "— none found" },
+            { label: "Title", value: summary.title || "— none in the folder name (the .nfo's is used)" },
+            { label: ".nfo", value: summary.nfoFileName ?? "— not found (no description)" },
+            {
+              label: "Thumbnail",
+              value: summary.thumbnailFileName ?? `— no ${summary.videoCode || "<ID>"}.jpg or fanart.jpg`,
+            },
+            {
+              label: "Video files",
+              value:
+                summary.mp4Files.length === 0 ? (
+                  "— no video file at the top of this folder"
+                ) : (
+                  <ul className="flex flex-col gap-0.5">
+                    {summary.mp4Files.map((file, index) => (
+                      <li key={file.fileName} className="break-all">
+                        {summary.mp4Files.length > 1 && <span className="mr-1 text-muted">{index + 1}.</span>}
+                        {file.fileName} <span className="text-muted">· {formatBytes(file.byteSize)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ),
+            },
+          ]}
+          previewSources={previewSourcesOf(summary, startFolder)}
+          previewUnavailableText={
+            summary.mp4Files.length === 0
+              ? "No video file at the top of this folder."
+              : "Preview only plays folders inside the intake folder; this one is elsewhere on the NAS."
+          }
+        >
+          <div>
             {canFile ? (
               <Button variant="primary" href={videoLibraryNewFolderHref(summary.folder)}>
                 File it
@@ -119,7 +146,7 @@ export function VideoLibraryIntakeFolder({
               <span className="ml-2 text-xs text-muted">No library folder is set — see Configuration.</span>
             )}
           </div>
-        </div>
+        </VideoIntakePreviewSummary>
       )}
 
       {isBrowsing && (

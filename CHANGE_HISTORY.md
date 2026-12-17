@@ -1,5 +1,30 @@
 # Change History
 
+## 2026-12-17 (morning) — Video Library: intake preview, Review preview/delete, Delete on Edit
+
+No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot (▶ and ✕ are
+row actions).
+
+**Video Library — Intake**
+
+- Both **Intake from a folder** and **Pick files on the NAS** now show what they found in an
+  **Intake Preview Summary** card, with **File it** underneath.
+- Its nested **Video Preview** card, collapsed by default, plays the source video inline (a
+  part picker when there are several parts). Nothing streams until it is opened. A folder
+  outside the intake folder says it can't be previewed instead of showing a broken player.
+- New reusable component `VideoIntakePreviewSummary` (registered in `components.md`).
+
+**Video Library — Video Review**
+
+- Each row gets **▶** to preview that file from the start (no resume spot saved; hidden for a
+  missing file, an AVI, or VR on a phone) and **✕** to delete the whole video for good
+  (entry, every part's file, screenshots) after one confirm.
+
+**Video Library — Edit**
+
+- A **Delete** button on the Edit form, with the same confirm as the list's row action
+  (unticked → Recycled Videos, ticked → for good). Afterwards it returns to the Home screen.
+
 ## 2026-12-15 (late night) — Video Library: favourite performers
 
 Migration **0209** adds `vid_favorite_actors` (run `migrate.cjs` on the NAS). No

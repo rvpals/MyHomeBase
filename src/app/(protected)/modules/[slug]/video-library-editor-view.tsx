@@ -6,6 +6,7 @@ import { BusyOverlay } from "@/components/busy-overlay";
 import { Button } from "@/components/button";
 import { CollapsibleCard } from "@/components/collapsible-card";
 import { FileDropzone } from "@/components/file-dropzone";
+import { Modal } from "@/components/modal";
 import { StarRating } from "@/components/star-rating";
 import { Tabs } from "@/components/tabs";
 import { isPlayableVideoFileName, UNPLAYABLE_VIDEO_NOTE, videoContainerOf } from "@/lib/video/formats";
@@ -43,6 +44,7 @@ import { PAGE_CONTAINER } from "../../page-container";
 import {
   addScreenshotAction,
   clearThumbnailAction,
+  deleteVideoAction,
   eraseIntakeFolderAction,
   fileVideoAction,
   filePickedVideoAction,
@@ -690,6 +692,8 @@ export function VideoLibraryEditorView({
         >
           {isEditing ? "Back to videos" : "Cancel"}
         </Button>
+        {/* Pushed right, away from Save; wraps under the others when narrow. */}
+        {video && <DeleteVideoButton video={video} disabled={isPending} />}
       </div>
     </>
   );
@@ -918,6 +922,117 @@ function EditCollections({
         />
       )}
     </div>
+  );
+}
+
+/**
+ * Edit's Delete, with the same confirmation as the list's row action (Home and Library
+ * Entries): unticked moves the entry to Recycled Videos and leaves the files; ticked
+ * removes the entry, every part and its screenshots for good. Either way the form is
+ * gone afterwards, so it returns to the module's home screen.
+ */
+function DeleteVideoButton({ video, disabled }: { video: Video; disabled: boolean }) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const [isOpen, setIsOpen] = useState(false);
+  const [alsoDeleteFile, setAlsoDeleteFile] = useState(false);
+  const [error, setError] = useState<string>();
+
+  function confirmDelete() {
+    setError(undefined);
+    startTransition(async () => {
+      const result = await deleteVideoAction(video.id, alsoDeleteFile);
+      notifyResult(result, alsoDeleteFile ? "Video deleted" : "Video moved to the bin", "delete the video");
+      if (!result.ok) {
+        setError(result.error ?? "Could not delete that video.");
+        return;
+      }
+      // Files that could not be removed: the entry is gone, so say which stayed behind.
+      if (result.message?.startsWith("Deleted, but")) notifyWarning(result.message);
+      router.push(videoLibrarySectionHref("main"));
+    });
+  }
+
+  return (
+    <>
+      <Button
+        variant="danger"
+        className="ml-auto"
+        disabled={disabled || isPending}
+        onClick={() => {
+          setAlsoDeleteFile(false);
+          setError(undefined);
+          setIsOpen(true);
+        }}
+      >
+        Delete
+      </Button>
+      {isOpen && (
+        <Modal
+          title="Delete this video?"
+          onClose={() => {
+            if (!isPending) setIsOpen(false);
+          }}
+          footer={
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" disabled={isPending} onClick={() => setIsOpen(false)}>
+                Cancel
+              </Button>
+              <Button variant="danger" disabled={isPending} onClick={confirmDelete}>
+                {isPending ? "Deleting…" : alsoDeleteFile ? "Delete for good" : "Move to bin"}
+              </Button>
+            </div>
+          }
+        >
+          <div className="flex flex-col gap-3 text-sm">
+            <p className="text-ink">
+              <strong>{video.title}</strong>
+              {video.videoCode !== "" && ` (${video.videoCode})`}
+            </p>
+
+            <label className="flex items-start gap-2">
+              <input
+                type="checkbox"
+                checked={alsoDeleteFile}
+                disabled={isPending}
+                onChange={(event) => setAlsoDeleteFile(event.target.checked)}
+                className="mt-0.5 size-4 accent-[var(--brass)]"
+              />
+              <span className="text-ink">
+                {video.files.length === 1 ? (
+                  <>
+                    Also delete the file <code className="break-all">{video.files[0].relativePath}</code>
+                  </>
+                ) : (
+                  <>Also delete the {video.files.length} files</>
+                )}
+              </span>
+            </label>
+            {video.files.length > 1 && (
+              <ul className="ml-6 list-disc text-xs text-muted">
+                {video.files.map((file) => (
+                  <li key={file.id}>
+                    <code className="break-all">{file.relativePath}</code>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <p className="text-xs text-muted">
+              {alsoDeleteFile
+                ? `The entry, ${video.files.length === 1 ? "the video file" : `all ${video.files.length} video files`} (${formatBytes(video.fileSizeBytes)}) and its screenshots are removed permanently. This cannot be undone.`
+                : "The entry moves to Recycled Videos and the files stay where they are, so it can be restored."}
+            </p>
+
+            {error && (
+              <p role="alert" className="rounded-md border border-line bg-paper px-3 py-2 text-ink">
+                {error}
+              </p>
+            )}
+          </div>
+        </Modal>
+      )}
+    </>
   );
 }
 

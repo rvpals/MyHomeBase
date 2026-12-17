@@ -100,7 +100,7 @@ export function VideoLibraryIntakeView({
             <VideoLibraryIntakeFolder startFolder={intakeFolder} isLibraryConfigured={isLibraryConfigured} />
           </div>
         )}
-        {source === "pick" && <VideoLibraryIntakePick isLibraryConfigured={isLibraryConfigured} />}
+        {source === "pick" && <VideoLibraryIntakePick intakeFolder={intakeFolder} isLibraryConfigured={isLibraryConfigured} />}
         {source === "shorts" && (
           <VideoLibraryIntakeShorts
             isLibraryConfigured={isLibraryConfigured}

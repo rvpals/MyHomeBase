@@ -305,6 +305,12 @@ export async function VideoLibrarySection({
     view === "review"
       ? await reviewVideoLibrary(listVideos(deps.videoLibraryRepo), files)
       : { duplicateGroups: [], missingFiles: [], isLibraryConfigured };
+  // ▶ on a duplicate row plays that one file; missing rows have nothing to play.
+  const reviewPlayPaths: Record<number, string> = isLibraryConfigured
+    ? Object.fromEntries(
+        review.duplicateGroups.flat().map(({ file }) => [file.id, joinVideoPath(settings.libraryFolder, file.relativePath)]),
+      )
+    : {};
 
   const needsTaxonomy =
     view === "main" ||
@@ -488,6 +494,7 @@ export async function VideoLibrarySection({
               duplicateGroups={review.duplicateGroups}
               missingFiles={review.missingFiles}
               isLibraryConfigured={review.isLibraryConfigured}
+              playPaths={reviewPlayPaths}
             />
           )}
           {view === "recycled" && <VideoLibraryRecycleView videos={recycled} />}
