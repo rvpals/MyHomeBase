@@ -34,6 +34,7 @@ import {
   prefillFromPickedFiles,
   prefillFromIntake,
   rankVideoKeywords,
+  planDuplicateCleanup,
   reviewVideoLibrary,
   videoFilterSchema,
   videosForKeyword,
@@ -327,6 +328,11 @@ export async function VideoLibrarySection({
       )
     : {};
 
+  // The automatic clean-up's plan; it deletes files, so only with a library folder.
+  const reviewRemovals = review.isLibraryConfigured
+    ? planDuplicateCleanup(review.duplicateGroups, new Set(review.missingFiles.map(({ file }) => file.id)))
+    : [];
+
   const needsTaxonomy =
     view === "main" ||
     view === "entries" ||
@@ -513,6 +519,7 @@ export async function VideoLibrarySection({
               missingFiles={review.missingFiles}
               isLibraryConfigured={review.isLibraryConfigured}
               playPaths={reviewPlayPaths}
+              removals={reviewRemovals}
             />
           )}
           {view === "recycled" && <VideoLibraryRecycleView videos={recycled} />}

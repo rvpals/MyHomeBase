@@ -23,7 +23,8 @@ import { videoLibraryEditHref, videoLibraryPerformerHref } from "./video-library
 //     opens that performer (`?actor=`). A favourite (migration 0209) has a heart badge on
 //     the card. The heart button under the flow toggles the centre card's. The
 //     "Favourites only" switch beside the search box narrows the flow to hearted
-//     performers. It isn't remembered, so the screen opens on everyone.
+//     performers, and "Only performers with videos" (2026-12-17) hides any no video names.
+//     Neither is remembered, so the screen opens on everyone.
 //   - Their videos: hovering a cover shows its details and screenshots under the flow;
 //     clicking the centre cover plays it, through the same Play press (and resume
 //     prompt) as the Play button.
@@ -91,13 +92,16 @@ function PerformerCard({ performer, isSelected }: { performer: VideoActor; isSel
 function PerformerFlow({ performers, selected }: { performers: VideoActor[]; selected?: string }) {
   const [query, setQuery] = useState("");
   const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [withVideosOnly, setWithVideosOnly] = useState(false);
   const shown = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return performers.filter(
       (performer) =>
-        (!favoritesOnly || performer.isFavorite) && (needle === "" || performer.name.toLowerCase().includes(needle)),
+        (!favoritesOnly || performer.isFavorite) &&
+        (!withVideosOnly || performer.videoCount > 0) &&
+        (needle === "" || performer.name.toLowerCase().includes(needle)),
     );
-  }, [performers, query, favoritesOnly]);
+  }, [performers, query, favoritesOnly, withVideosOnly]);
   // Open on the picked performer, so coming back to `?actor=` doesn't jump to "A".
   const selectedIndex = Math.max(
     shown.findIndex((performer) => performer.name === selected),
@@ -116,6 +120,7 @@ function PerformerFlow({ performers, selected }: { performers: VideoActor[]; sel
           className="w-64 rounded-md border border-line bg-paper px-3 py-1.5 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass max-lg:w-full"
         />
         <ToggleSwitch checked={favoritesOnly} onChange={setFavoritesOnly} label="Favourites only" />
+        <ToggleSwitch checked={withVideosOnly} onChange={setWithVideosOnly} label="Only performers with videos" />
         <span className="text-xs text-muted tabular-nums">
           {shown.length} of {performers.length}
         </span>
@@ -124,15 +129,19 @@ function PerformerFlow({ performers, selected }: { performers: VideoActor[]; sel
       {shown.length === 0 ? (
         <p className="text-center text-sm text-muted">
           {query.trim() !== ""
-            ? `No ${favoritesOnly ? "favourite " : ""}performer matches “${query.trim()}”.`
-            : "No favourite performers yet. Press the heart under a performer to add one."}
+            ? `No ${favoritesOnly ? "favourite " : ""}performer${withVideosOnly ? " with videos" : ""} matches “${query.trim()}”.`
+            : favoritesOnly && withVideosOnly
+              ? "No favourite performer has a video yet."
+              : favoritesOnly
+                ? "No favourite performers yet. Press the heart under a performer to add one."
+                : "No video names any performer yet."}
         </p>
       ) : (
         <CoverFlow
           // A new search or flipping the switch starts the flow again, on the picked
           // performer if they're still shown. Un-hearting one while the switch is on
           // only shrinks the list; CoverFlow keeps its position in range by itself.
-          key={`${query.trim().toLowerCase()}|${favoritesOnly}`}
+          key={`${query.trim().toLowerCase()}|${favoritesOnly}|${withVideosOnly}`}
           label="Performers"
           aspect="portrait"
           items={shown}

@@ -1,5 +1,29 @@
 # Change History
 
+## 2026-12-17 (mid-afternoon) — Video Library: automatic duplicate clean-up, Performers filter
+
+No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.
+
+**Video Library — Review**
+
+- **Clean up automatically now** deletes the spare copies in one go. After a warning naming
+  how many files (and how much space) will go, it keeps the first-filed video (lowest id) in
+  each possible-duplicate group and deletes every other single-part copy for good, one
+  server call per file, while a **Clean-up log** card shows `removing <file name>...` and a
+  progress bar. The page refreshes once at the end.
+- Multi-part videos are never touched, and a group whose kept copy is missing on disk is
+  skipped, so the last real copy can't be removed. The server re-plans and re-checks the
+  kept copy on disk before each delete, so a stale screen only gets a logged refusal.
+- Logic in `src/lib/video-library/review.ts` (`planDuplicateCleanup`,
+  `cleanUpDuplicateFile`), with tests; the screen is the route-local
+  `video-library-review-cleanup.tsx`.
+- CLI: `video-library clean-duplicates [--dry-run]` does the same.
+
+**Video Library — Performers**
+
+- An **Only performers with videos** switch beside *Favourites only* hides any performer no
+  video names. Like the other switch, it isn't remembered.
+
 ## 2026-12-17 (afternoon) — Video Library: screenshots in CoverFlow, File group folded into Manage
 
 No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.

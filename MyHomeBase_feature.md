@@ -808,9 +808,10 @@ filing one **moves** it into the **library folder**.
   cover to play it (with the usual resume prompt). Cards are 300×400, the size headshots
   are stored at, so they stay sharp. A favourite performer has a heart on their card, and
   the heart under the flow toggles the centre card's. A **Favourites only** switch beside
-  the name filter shows only hearted performers.
-- The nav is grouped: **Watch** (Home, Favorites, Albums, Performers, Bookmarks, Tree, Keywords), **File**
-  (Intake, Templates), **Manage** (Meta Data, Review, Recycled, Configuration).
+  the name filter shows only hearted performers, and **Only performers with videos** hides
+  any performer no video names.
+- The nav is grouped: **Watch** (Home, Favorites, Albums, Performers, Bookmarks, Tree, Keywords), and
+  **Manage** (Intake, Meta Data, Custom View, Review, Recycled, Configuration).
 - **Video Tree** browses by category, narrows by tag, and shows the picked video below the
   list with its pictures and a Play button.
 - **Keywords** ranks the words titles and descriptions use; pick one to list its videos,
@@ -837,6 +838,12 @@ filing one **moves** it into the **library folder**.
   file from the start (not shown for a missing file, an AVI, or VR on a phone; it doesn't
   save a resume spot) and **✕** to delete the whole video for good (the entry, every part's
   file, and its screenshots) after one confirm.
+  **Clean up automatically now** removes the spare copies in one go: after a warning that
+  names how many files will be deleted, it keeps the first-filed video in each group and
+  deletes every other single-part copy for good, one at a time, while a **Clean-up log** card
+  shows `removing <file name>...` for each one with a progress bar. It skips multi-part
+  videos, and any group whose kept copy is missing on disk. The CLI does the same with
+  `video-library clean-duplicates [--dry-run]`.
 - **Configuration** sets the two folders (admin only), each with Browse and Check access,
   and has the **Playback** card's *Resume video when playing again* switch (admin only).
 - A `video-library` CLI lists, shows, lists the intake folder, files a video, and prints

@@ -64,6 +64,7 @@ import {
   deleteCategory,
   deleteTag,
   mergeTags,
+  cleanUpDuplicateFile,
   deleteVideo,
   describeVideoFolderCheck,
   fileVideoFromIntake,
@@ -220,6 +221,31 @@ export async function deleteVideoAction(
   } catch (error) {
     return toErrorResult(error, "Could not delete that video.");
   }
+}
+
+/**
+ * Video Review's automatic clean-up: deletes ONE planned spare copy for good. The screen
+ * calls it file by file so its log can say which one is going. No revalidate here: the
+ * screen refreshes once at the end rather than after every file.
+ */
+export async function cleanUpDuplicateAction(fileId: number): Promise<ActionResult & { message?: string }> {
+  try {
+    await requireModuleAccess(ACCESS_MODULE_SLUG);
+    const { leftBehind } = await cleanUpDuplicateFile(deps.videoLibraryRepo, videoLibraryFiles(), fileId);
+    return {
+      ok: true,
+      message: leftBehind.length === 0 ? "removed" : `removed, but could not delete: ${leftBehind.join(", ")}`,
+    };
+  } catch (error) {
+    return toErrorResult(error, "Could not remove that file.");
+  }
+}
+
+/** Revalidates once, after the clean-up's last file. */
+export async function finishDuplicateCleanupAction(): Promise<ActionResult> {
+  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  refreshModule();
+  return { ok: true };
 }
 
 // ---------------------------------------------------------------------------

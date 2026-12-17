@@ -137,7 +137,15 @@ export {
   type VideoKeywordRanking,
 } from "./keywords";
 
-export { groupPossibleDuplicates, reviewVideoLibrary, type ReviewedFile, type VideoReview } from "./review";
+export {
+  cleanUpDuplicateFile,
+  groupPossibleDuplicates,
+  planDuplicateCleanup,
+  reviewVideoLibrary,
+  type DuplicateRemoval,
+  type ReviewedFile,
+  type VideoReview,
+} from "./review";
 
 export {
   addVideosToAlbum,

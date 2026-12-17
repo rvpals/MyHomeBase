@@ -2,8 +2,9 @@ import Link from "next/link";
 import { CollapsibleCard } from "@/components/collapsible-card";
 import { formatBytes } from "@/lib/system-info/format-bytes";
 import { formatDuration } from "@/lib/video-library/schema";
-import type { ReviewedFile } from "@/lib/video-library/review";
+import type { DuplicateRemoval, ReviewedFile } from "@/lib/video-library/review";
 import { PAGE_CONTAINER } from "../../page-container";
+import { VideoLibraryReviewCleanup } from "./video-library-review-cleanup";
 import { VideoLibraryReviewRowActions } from "./video-library-review-row-actions";
 import { videoLibraryEditHref } from "./video-library-sections";
 
@@ -47,16 +48,20 @@ export function VideoLibraryReviewView({
   missingFiles,
   isLibraryConfigured,
   playPaths,
+  removals,
 }: {
   duplicateGroups: ReviewedFile[][];
   missingFiles: ReviewedFile[];
   isLibraryConfigured: boolean;
   /** Full server path by file id, for ▶. Holds only the duplicate rows — a missing file can't play. */
   playPaths: Record<number, string>;
+  /** The automatic clean-up's plan: the spare copies it would delete. */
+  removals: DuplicateRemoval[];
 }) {
   return (
     <div className={PAGE_CONTAINER}>
       <div className="flex flex-col gap-4">
+        <VideoLibraryReviewCleanup removals={removals} />
         <CollapsibleCard title={`Possible duplicates (${duplicateGroups.length})`} defaultOpen>
           {duplicateGroups.length === 0 ? (
             <p className="text-sm text-muted">No two files share both a size and a length.</p>

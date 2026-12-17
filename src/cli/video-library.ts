@@ -18,6 +18,8 @@ import {
   listVideoAlbums,
   listVideoPrefillTemplates,
   rankVideoKeywords,
+  cleanUpDuplicateFile,
+  planDuplicateCleanup,
   reviewVideoLibrary,
   relocateLegacyScreenshots,
   relocateLegacyThumbnails,
@@ -110,6 +112,8 @@ const HEADSHOT_MIME_BY_EXTENSION: Record<string, string> = {
  *   video-library file-shorts --pick "Shorts" --names "a.mp4,b.mp4" | --all [--tags "Cat,Funny"] [--categories "Short Video"]
  *        (short videos: each file its own video, titled by its file name, no ID; categories default to Short Video)
  *   video-library shorts [--tags "Cat,Funny"] [--search beach]   (the Short Videos list)
+ *   video-library clean-duplicates [--dry-run]   (Review's automatic clean-up: deletes each spare
+ *        single-part copy for good, keeping the first-filed video; multi-part videos skipped)
  *   video-library relocate-screenshots [--dry-run]   (move old images/vid_<id>/screenshot-N.jpg
  *        files beside their video as <ID>-0N.jpg; --dry-run only lists what would move)
  *   video-library relocate-thumbnails [--dry-run]   (write each old BLOB thumbnail out as
@@ -536,6 +540,30 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
             console.log(`  #${entry.video.id} part ${entry.file.partNumber}  ${entry.file.relativePath}`);
           }
         }
+        return;
+      }
+      case "clean-duplicates": {
+        const review = await reviewVideoLibrary(listVideos(deps.videoLibraryRepo), files);
+        if (!review.isLibraryConfigured) throw new Error("No library folder is set.");
+        const plan = planDuplicateCleanup(review.duplicateGroups, new Set(review.missingFiles.map(({ file }) => file.id)));
+        if (flags["dry-run"] !== undefined) {
+          for (const entry of plan) console.log(`Would remove #${entry.videoId}  ${entry.relativePath}  (keeping #${entry.keptVideoId})`);
+          console.log(`${plan.length} file(s) would be deleted.`);
+          return;
+        }
+        let failed = 0;
+        for (const entry of plan) {
+          console.log(`removing ${entry.relativePath}...`);
+          try {
+            const { leftBehind } = await cleanUpDuplicateFile(deps.videoLibraryRepo, files, entry.fileId);
+            if (leftBehind.length > 0) console.log(`  removed, but could not delete: ${leftBehind.join(", ")}`);
+          } catch (error) {
+            failed += 1;
+            console.log(`  failed: ${error instanceof Error ? error.message : String(error)}`);
+          }
+        }
+        console.log(`${plan.length - failed} removed, ${failed} failed.`);
+        if (failed > 0) process.exitCode = 1;
         return;
       }
       case "relocate-screenshots": {

@@ -9,8 +9,17 @@
 // - **Missing files** — parts whose file is no longer where the library says it is
 //   (moved or deleted by hand on the NAS).
 
-import type { VideoLibraryFiles } from "./ports";
+//
+// **Automatic clean-up** (2026-12-17) removes the spare copies for good. In each group the
+// video filed first (lowest id) is kept; every other file whose video has ONE part is
+// deleted with its video, as Review's ✕ does. Multi-part videos are never touched (Min's
+// call): neither as a keeper nor as a removal would a lone part say what the rest are.
+// A group whose kept copy is missing on disk is skipped entirely, so the clean-up can
+// never remove the last copy that actually exists.
+
+import type { VideoLibraryFiles, VideoLibraryRepository } from "./ports";
 import type { Video, VideoFile } from "./types";
+import { deleteVideo, listVideos } from "./video-library";
 
 /** One part, with the video it belongs to — what each review line names. */
 export interface ReviewedFile {
@@ -44,6 +53,73 @@ export function groupPossibleDuplicates(videos: readonly Video[]): ReviewedFile[
   return [...groups.values()]
     .filter((group) => group.length > 1)
     .sort((left, right) => right[0].file.fileSizeBytes - left[0].file.fileSizeBytes);
+}
+
+/** One file the automatic clean-up will delete, with its video, and the copy kept instead. */
+export interface DuplicateRemoval {
+  videoId: number;
+  fileId: number;
+  title: string;
+  relativePath: string;
+  fileSizeBytes: number;
+  durationSeconds: number;
+  /** The video kept in this file's group. */
+  keptVideoId: number;
+}
+
+/**
+ * Which files the automatic clean-up deletes. Pure: `missingFileIds` comes from the
+ * missing-file check, and a group whose kept copy is among them is skipped.
+ */
+export function planDuplicateCleanup(
+  groups: readonly ReviewedFile[][],
+  missingFileIds: ReadonlySet<number> = new Set(),
+): DuplicateRemoval[] {
+  const removals: DuplicateRemoval[] = [];
+  for (const group of groups) {
+    const keeper = group.reduce((best, entry) => (entry.video.id < best.video.id ? entry : best));
+    if (missingFileIds.has(keeper.file.id)) continue;
+    for (const entry of group) {
+      if (entry.video.id === keeper.video.id || entry.video.files.length !== 1) continue;
+      removals.push({
+        videoId: entry.video.id,
+        fileId: entry.file.id,
+        title: entry.video.title,
+        relativePath: entry.file.relativePath,
+        fileSizeBytes: entry.file.fileSizeBytes,
+        durationSeconds: entry.file.durationSeconds,
+        keptVideoId: keeper.video.id,
+      });
+    }
+  }
+  return removals;
+}
+
+/**
+ * Deletes ONE file the clean-up planned, for good, with its video. The plan is worked out
+ * again from the library as it is now, so a stale screen cannot delete a file that is no
+ * longer a spare copy; the kept copy is checked on disk first. One file per call lets a
+ * screen log each removal as it happens.
+ */
+export async function cleanUpDuplicateFile(
+  repo: VideoLibraryRepository,
+  files: VideoLibraryFiles,
+  fileId: number,
+): Promise<{ removal: DuplicateRemoval; leftBehind: string[] }> {
+  if (files.libraryRoot.trim() === "") throw new Error("No library folder is set.");
+  const removal = planDuplicateCleanup(groupPossibleDuplicates(listVideos(repo))).find(
+    (entry) => entry.fileId === fileId,
+  );
+  if (!removal) throw new Error("That file is no longer a spare copy of another video.");
+  const kept = repo.getVideoById(removal.keptVideoId);
+  const keptFile = kept?.files.find(
+    (file) => file.fileSizeBytes === removal.fileSizeBytes && file.durationSeconds === removal.durationSeconds,
+  );
+  const keptOnDisk =
+    keptFile && (await files.store.statFile(files.libraryRoot, keptFile.relativePath).catch(() => undefined));
+  if (!keptOnDisk) throw new Error("The copy that would be kept is missing on disk, so this one was left alone.");
+  const result = await deleteVideo(repo, files, { id: removal.videoId, deleteFile: true });
+  return { removal, leftBehind: result.leftBehind };
 }
 
 /** Runs both checks. The missing-file check stats each part, so it reads the share. */
