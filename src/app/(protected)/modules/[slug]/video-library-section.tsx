@@ -553,6 +553,15 @@ export async function VideoLibrarySection({
           {view === "new" &&
             (prefill ? (
               <VideoLibraryEditorView
+                // Keyed by what it files (2026-12-17): the intake queue's Save pushes the
+                // next item's URL onto this same page, and without a new key React keeps
+                // the previous video's form state, so the screen looked unchanged and a
+                // second Save would file the next folder with the last video's fields.
+                key={
+                  pickFolder !== undefined
+                    ? `pick:${pickFolder}:${intakeFileNames.join("|")}`
+                    : `folder:${intakeFolder ?? ""}`
+                }
                 prefill={prefill}
                 prefillTemplates={templates}
                 eraseSourceFolder={settings.eraseSourceFolder}
