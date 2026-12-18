@@ -1,0 +1,290 @@
+// Video Library → Intake → the queue (Min, 2026-12-17).
+//
+// Folders ("Intake from a folder") and picked files ("Pick files on the NAS") are queued,
+// then filed one after another through the usual New Video form: Save opens the next
+// item's form instead of going Home. Each item is one video.
+//
+// The queue lives in the browser tab (session storage), not the database: it is a
+// to-do list for this sitting, never shared. These are the pure rules — what may be
+// added, where the run stands, what the log says — so the screens only present them.
+// The stored JSON comes back through `parseIntakeQueue`, which validates it like any
+// boundary input and falls back to an empty queue.
+
+import { z } from "zod";
+
+/**
+ * The queue's limit (Min, 2026-12-17): set on Configuration → Intake, stored as the
+ * `intake_queue_limit` module setting (`settings.ts`). Here, not there, so a client
+ * screen can read the range without importing the settings repository.
+ */
+export const DEFAULT_INTAKE_QUEUE_LIMIT = 50;
+export const MIN_INTAKE_QUEUE_LIMIT = 1;
+export const MAX_INTAKE_QUEUE_LIMIT = 500;
+
+export const intakeQueueLimitSchema = z.coerce
+  .number({ message: "The queue limit must be a number." })
+  .int("The queue limit must be a whole number.")
+  .min(MIN_INTAKE_QUEUE_LIMIT, `The queue limit must be at least ${MIN_INTAKE_QUEUE_LIMIT}.`)
+  .max(MAX_INTAKE_QUEUE_LIMIT, `The queue limit can be at most ${MAX_INTAKE_QUEUE_LIMIT}.`);
+
+/** The most log lines kept: the oldest go first, so a long run never grows unbounded. */
+export const INTAKE_QUEUE_LOG_LIMIT = 200;
+
+/**
+ * One queued video.
+ * - `folder`: a release folder anywhere on the NAS, by full path (Intake from a folder).
+ * - `pick`: file(s) inside the intake folder — `pickFolder` relative to it (`""` = the
+ *   intake folder itself), `fileNames` the parts in order (Pick files on the NAS).
+ */
+export type IntakeQueueItem =
+  | { kind: "folder"; folder: string; label: string }
+  | { kind: "pick"; pickFolder: string; fileNames: string[]; label: string };
+
+export type IntakeQueueLogTone = "info" | "success" | "warning";
+
+export interface IntakeQueueLogLine {
+  /** When it was written, ISO 8601. */
+  at: string;
+  tone: IntakeQueueLogTone;
+  text: string;
+}
+
+export interface IntakeQueueState {
+  /** What is still to be filed, in order. While running, the first is the one on screen. */
+  items: IntakeQueueItem[];
+  running: boolean;
+  /** Asked once at Start (Min, 2026-12-17): erase each folder item right after it is filed. */
+  eraseAfterFiling: boolean;
+  /** This run's counts, for "Video 3 of 10" and the closing tally. */
+  filed: number;
+  skipped: number;
+  log: IntakeQueueLogLine[];
+}
+
+const itemSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("folder"), folder: z.string().min(1), label: z.string() }),
+  z.object({
+    kind: z.literal("pick"),
+    pickFolder: z.string(),
+    fileNames: z.array(z.string().min(1)).min(1),
+    label: z.string(),
+  }),
+]);
+
+/** The stored queue's shape: what `parseIntakeQueue` accepts. */
+export const intakeQueueSchema = z.object({
+  items: z.array(itemSchema),
+  running: z.boolean(),
+  eraseAfterFiling: z.boolean(),
+  filed: z.number().int().min(0),
+  skipped: z.number().int().min(0),
+  log: z.array(
+    z.object({ at: z.string(), tone: z.enum(["info", "success", "warning"]), text: z.string() }),
+  ),
+});
+
+export function emptyIntakeQueue(): IntakeQueueState {
+  return { items: [], running: false, eraseAfterFiling: false, filed: 0, skipped: 0, log: [] };
+}
+
+/** The stored JSON back as a queue; anything missing, corrupt or out of shape is an empty one. */
+export function parseIntakeQueue(raw: string | null | undefined): IntakeQueueState {
+  if (!raw) return emptyIntakeQueue();
+  try {
+    const parsed = intakeQueueSchema.safeParse(JSON.parse(raw));
+    return parsed.success ? parsed.data : emptyIntakeQueue();
+  } catch {
+    return emptyIntakeQueue();
+  }
+}
+
+function trimSeparators(path: string): string {
+  return path.replace(/[/\\]+$/, "");
+}
+
+/** A picked file's path relative to the intake folder, for comparing items. */
+function pickedPath(pickFolder: string, fileName: string): string {
+  const folder = trimSeparators(pickFolder);
+  return folder === "" ? fileName : `${folder}/${fileName}`;
+}
+
+function pickedPathsOf(item: IntakeQueueItem): string[] {
+  return item.kind === "pick" ? item.fileNames.map((name) => pickedPath(item.pickFolder, name)) : [];
+}
+
+/** Why an item can't join the queue as it stands, or `undefined` when it can. */
+function refusalOf(items: readonly IntakeQueueItem[], item: IntakeQueueItem): string | undefined {
+  if (item.kind === "folder") {
+    const folder = trimSeparators(item.folder);
+    const taken = items.some((queued) => queued.kind === "folder" && trimSeparators(queued.folder) === folder);
+    return taken ? "already in the queue" : undefined;
+  }
+  const taken = new Set(items.flatMap(pickedPathsOf));
+  const clash = pickedPathsOf(item).find((path) => taken.has(path));
+  return clash === undefined ? undefined : `${clash} is already in the queue`;
+}
+
+export interface AddToIntakeQueueResult {
+  state: IntakeQueueState;
+  added: IntakeQueueItem[];
+  refused: { item: IntakeQueueItem; reason: string }[];
+}
+
+/**
+ * Adds items at the end, in order. One already queued — the same folder, or a picked file
+ * another item holds — is refused with the reason, and the rest still go in. `limit` (the
+ * Configuration screen's queue limit, 2026-12-17) caps how many the queue holds: past it,
+ * each item is refused as "the queue is full".
+ */
+export function addToIntakeQueue(
+  state: IntakeQueueState,
+  items: readonly IntakeQueueItem[],
+  limit: number = Number.POSITIVE_INFINITY,
+): AddToIntakeQueueResult {
+  const next = [...state.items];
+  const added: IntakeQueueItem[] = [];
+  const refused: AddToIntakeQueueResult["refused"] = [];
+  for (const item of items) {
+    const reason = next.length >= limit ? `the queue is full (limit ${limit})` : refusalOf(next, item);
+    if (reason) {
+      refused.push({ item, reason });
+      continue;
+    }
+    next.push(item);
+    added.push(item);
+  }
+  return { state: { ...state, items: next }, added, refused };
+}
+
+/** Whether a folder is queued already — `FolderBrowser` shows those ticked and locked. */
+export function queuedFolderPaths(state: IntakeQueueState): string[] {
+  return state.items.flatMap((item) => (item.kind === "folder" ? [item.folder] : []));
+}
+
+/** Takes one item out, by its place in the list. A bad index changes nothing. */
+export function removeFromIntakeQueue(state: IntakeQueueState, index: number): IntakeQueueState {
+  if (index < 0 || index >= state.items.length) return state;
+  return { ...state, items: state.items.filter((_, at) => at !== index) };
+}
+
+/** Empties the list and stops; the log stays until it is cleared on its own. */
+export function clearIntakeQueueItems(state: IntakeQueueState): IntakeQueueState {
+  return { ...state, items: [], running: false };
+}
+
+export function clearIntakeQueueLog(state: IntakeQueueState): IntakeQueueState {
+  return { ...state, log: [] };
+}
+
+/** Adds one log line, dropping the oldest past `INTAKE_QUEUE_LOG_LIMIT`. */
+export function appendIntakeQueueLog(
+  state: IntakeQueueState,
+  tone: IntakeQueueLogTone,
+  text: string,
+  now: Date = new Date(),
+): IntakeQueueState {
+  const log = [...state.log, { at: now.toISOString(), tone, text }];
+  return { ...state, log: log.slice(Math.max(0, log.length - INTAKE_QUEUE_LOG_LIMIT)) };
+}
+
+function plural(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}
+
+/**
+ * Starts a run: counts reset, the erase answer stored, a log line written. An empty queue
+ * can't start.
+ */
+export function startIntakeQueue(state: IntakeQueueState, eraseAfterFiling: boolean, now?: Date): IntakeQueueState {
+  if (state.items.length === 0) throw new Error("The queue is empty.");
+  const started = { ...state, running: true, eraseAfterFiling, filed: 0, skipped: 0 };
+  const erase = eraseAfterFiling ? " — each folder is erased once its video is filed" : "";
+  return appendIntakeQueueLog(started, "info", `Queue started: ${plural(state.items.length, "video")}${erase}.`, now);
+}
+
+/** The item on screen while running; `undefined` otherwise. */
+export function currentIntakeQueueItem(state: IntakeQueueState): IntakeQueueItem | undefined {
+  return state.running ? state.items[0] : undefined;
+}
+
+/** "Video `position` of `total`" for the run. Items added mid-run count toward the total. */
+export function intakeQueuePosition(state: IntakeQueueState): { position: number; total: number } {
+  const done = state.filed + state.skipped;
+  return { position: done + 1, total: done + state.items.length };
+}
+
+/**
+ * The current item is done — filed or skipped: it leaves the list and the count moves.
+ * When it was the last, the run ends with the tally in the log.
+ */
+export function finishCurrentIntakeQueueItem(
+  state: IntakeQueueState,
+  outcome: "filed" | "skipped",
+  now?: Date,
+): IntakeQueueState {
+  if (!state.running || state.items.length === 0) return state;
+  const advanced: IntakeQueueState = {
+    ...state,
+    items: state.items.slice(1),
+    filed: state.filed + (outcome === "filed" ? 1 : 0),
+    skipped: state.skipped + (outcome === "skipped" ? 1 : 0),
+  };
+  if (advanced.items.length > 0) return advanced;
+  return appendIntakeQueueLog(
+    { ...advanced, running: false },
+    "info",
+    `Queue finished: ${advanced.filed} filed, ${advanced.skipped} skipped.`,
+    now,
+  );
+}
+
+/** Stops the run with what is left still queued, for later. */
+export function stopIntakeQueue(state: IntakeQueueState, now?: Date): IntakeQueueState {
+  if (!state.running) return state;
+  return appendIntakeQueueLog(
+    { ...state, running: false },
+    "info",
+    `Queue stopped: ${state.filed} filed, ${state.skipped} skipped, ${plural(state.items.length, "video")} still queued.`,
+    now,
+  );
+}
+
+/** What the New Video page was opened for, from its URL or its prefill. */
+export type IntakeQueueTarget =
+  | { kind: "folder"; folder: string }
+  | { kind: "pick"; pickFolder: string; fileNames: readonly string[] };
+
+/** Whether a queue item is the one this page shows: same folder, or same picked files in order. */
+export function intakeQueueItemMatches(item: IntakeQueueItem, target: IntakeQueueTarget): boolean {
+  if (item.kind === "folder") {
+    return target.kind === "folder" && trimSeparators(item.folder) === trimSeparators(target.folder);
+  }
+  return (
+    target.kind === "pick" &&
+    trimSeparators(item.pickFolder) === trimSeparators(target.pickFolder) &&
+    item.fileNames.length === target.fileNames.length &&
+    item.fileNames.every((name, index) => name === target.fileNames[index])
+  );
+}
+
+/** The running queue's current item when it is the one this page shows; `undefined` otherwise. */
+export function intakeQueueItemOnPage(
+  state: IntakeQueueState,
+  target: IntakeQueueTarget | undefined,
+): IntakeQueueItem | undefined {
+  const current = currentIntakeQueueItem(state);
+  return current && target && intakeQueueItemMatches(current, target) ? current : undefined;
+}
+
+/** The last segment of a path, for a folder item's label. */
+export function folderLabelOf(folder: string): string {
+  const trimmed = trimSeparators(folder);
+  return trimmed.slice(Math.max(trimmed.lastIndexOf("/"), trimmed.lastIndexOf("\\")) + 1) || trimmed;
+}
+
+/** A path's parent, or the path itself at the top — where to reopen a browser after queueing. */
+export function parentFolderOf(folder: string): string {
+  const trimmed = trimSeparators(folder);
+  const cut = Math.max(trimmed.lastIndexOf("/"), trimmed.lastIndexOf("\\"));
+  return cut <= 0 ? folder : trimmed.slice(0, cut);
+}

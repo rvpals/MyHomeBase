@@ -1,5 +1,39 @@
 # Change History
 
+## 2026-12-17 (evening) — Video Library: intake queue
+
+No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot. One new
+module-settings row, `intake_queue_limit`, written on first save.
+
+**Video Library — Intake**
+
+- An **intake queue** files many videos one after another, each through the usual New
+  Video form. **Add to queue** sits beside File it on both pickers; Intake from a folder
+  also has **Queue several folders…** (the folder browser with tick boxes, ticks kept
+  between levels, already-queued folders locked). A folder or file already queued is
+  refused.
+- **Start queue** opens the first item's form with a **"Queue · video n of N"** bar
+  (**Skip**, **Stop queue**) and a **Queue log**. Saving moves to the next item; after the
+  last, Intake shows the log and the tally. Save, picture, erase and failure messages go
+  to the log instead of toasts.
+- With **Erase source folder after intake** on, Start asks once for the whole queue
+  instead of once per video.
+- The queue lives in the tab's session storage: it survives a reload, not a closed tab,
+  and no other device sees it.
+- Logic in `src/lib/video-library/intake-queue.ts`, with tests; the screens are the
+  route-local `video-library-intake-queue*.tsx`.
+
+**Video Library — Configuration → Intake**
+
+- **Queue limit** (admins only, 1–500, default 50): how many videos the queue holds.
+
+**Shared components**
+
+- `FolderBrowser` gains `multiple` (tick several folders, `onPickMany`, `lockedPaths`,
+  `pickManyLabel`); existing callers are unchanged.
+- New `LogWindow`: a card of timestamped, toned log lines with its own scroll and an
+  optional Clear.
+
 ## 2026-12-17 (mid-afternoon) — Video Library: automatic duplicate clean-up, Performers filter
 
 No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.

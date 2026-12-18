@@ -13,7 +13,13 @@ import {
   checkVideoFolderAction,
   saveVideoFolderAction,
   setVideoLibrarySwitchAction,
+  setVideoIntakeQueueLimitAction,
 } from "./video-library-actions";
+import {
+  DEFAULT_INTAKE_QUEUE_LIMIT,
+  MAX_INTAKE_QUEUE_LIMIT,
+  MIN_INTAKE_QUEUE_LIMIT,
+} from "@/lib/video-library/intake-queue";
 import type { VideoLibrarySwitch } from "@/lib/video-library/settings";
 
 // Video Library → Configuration: the two NAS folders, and the Playback card's "Resume
@@ -34,6 +40,7 @@ export function VideoLibraryConfigurationView({
   resumePlayback,
   showBookmarkNote,
   eraseSourceFolder,
+  intakeQueueLimit,
   canEdit,
 }: {
   intakeFolder: string;
@@ -44,6 +51,8 @@ export function VideoLibraryConfigurationView({
   showBookmarkNote: boolean;
   /** "Erase source folder after intake". */
   eraseSourceFolder: boolean;
+  /** How many videos the Intake queue holds at once. */
+  intakeQueueLimit: number;
   /** Whether this reader is an admin. The actions enforce it; this only hides. */
   canEdit: boolean;
 }) {
@@ -86,7 +95,7 @@ export function VideoLibraryConfigurationView({
           keeps every video playable, and pointing it somewhere empty leaves them unplayable until the files are copied
           across. The two folders cannot be the same folder.
         </p>
-        <IntakeCard eraseSourceFolder={eraseSourceFolder} canEdit={canEdit} />
+        <IntakeCard eraseSourceFolder={eraseSourceFolder} intakeQueueLimit={intakeQueueLimit} canEdit={canEdit} />
         <PlaybackCard resumePlayback={resumePlayback} showBookmarkNote={showBookmarkNote} canEdit={canEdit} />
       </div>
     </div>
@@ -107,26 +116,89 @@ function useSwitchChanger() {
   return { isBusy, change };
 }
 
-/** The Intake switch (Min, 2026-12-15): "Erase source folder after intake". Admins only. */
-function IntakeCard({ eraseSourceFolder, canEdit }: { eraseSourceFolder: boolean; canEdit: boolean }) {
+/**
+ * The Intake settings, admins only: "Erase source folder after intake" (Min, 2026-12-15)
+ * and the queue limit (Min, 2026-12-17).
+ */
+function IntakeCard({
+  eraseSourceFolder,
+  intakeQueueLimit,
+  canEdit,
+}: {
+  eraseSourceFolder: boolean;
+  intakeQueueLimit: number;
+  canEdit: boolean;
+}) {
   const { isBusy, change } = useSwitchChanger();
   return (
     <CollapsibleCard title="Intake" defaultOpen>
-      <ToggleSwitch
-        checked={eraseSourceFolder}
-        onChange={(enabled) => void change("eraseSourceFolder", enabled, "Erase source folder")}
-        disabled={!canEdit || isBusy}
-        label="Erase source folder after intake."
-        description={
-          <>
-            For <strong>Intake from a folder that contains meta data</strong>. On, once a video is filed and saved, you
-            are asked whether to <strong>erase the folder it came from</strong>, with every file and sub-folder still in
-            it. Saying no leaves it as it is. Off, nothing is asked and nothing is erased.
-            {!canEdit && " Only an administrator can change this."}
-          </>
-        }
-      />
+      <div className="flex flex-col gap-4">
+        <QueueLimitField stored={intakeQueueLimit} canEdit={canEdit} />
+        <ToggleSwitch
+          checked={eraseSourceFolder}
+          onChange={(enabled) => void change("eraseSourceFolder", enabled, "Erase source folder")}
+          disabled={!canEdit || isBusy}
+          label="Erase source folder after intake."
+          description={
+            <>
+              For <strong>Intake from a folder that contains meta data</strong>. On, once a video is filed and saved, you
+              are asked whether to <strong>erase the folder it came from</strong>, with every file and sub-folder still
+              in it. Saying no leaves it as it is. Off, nothing is asked and nothing is erased. In a queue, it is asked
+              once, when the queue starts, for every folder in it.
+              {!canEdit && " Only an administrator can change this."}
+            </>
+          }
+        />
+      </div>
     </CollapsibleCard>
+  );
+}
+
+/** "Queue limit": how many videos the Intake queue holds at once. Saved on its own button. */
+function QueueLimitField({ stored, canEdit }: { stored: number; canEdit: boolean }) {
+  const router = useRouter();
+  const [value, setValue] = useState(String(stored));
+  const [isBusy, setIsBusy] = useState(false);
+  const isChanged = value.trim() !== String(stored);
+
+  async function save() {
+    setIsBusy(true);
+    const result = await setVideoIntakeQueueLimitAction(value.trim());
+    setIsBusy(false);
+    notifyResult(result, `Queue limit: ${value.trim()}`, "change the queue limit");
+    if (result.ok) router.refresh();
+  }
+
+  return (
+    <div className="flex flex-col gap-1">
+      <label htmlFor="video-intake-queue-limit" className="text-sm font-medium text-ink">
+        Queue limit
+      </label>
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          id="video-intake-queue-limit"
+          type="number"
+          inputMode="numeric"
+          min={MIN_INTAKE_QUEUE_LIMIT}
+          max={MAX_INTAKE_QUEUE_LIMIT}
+          step={1}
+          value={value}
+          disabled={!canEdit || isBusy}
+          onChange={(event) => setValue(event.target.value)}
+          className={`w-28 ${INPUT_CLASS}`}
+        />
+        {canEdit && (
+          <Button variant="secondary" size="sm" disabled={!isChanged || isBusy} onClick={() => void save()}>
+            Save
+          </Button>
+        )}
+      </div>
+      <p className="text-xs text-muted">
+        How many videos the Intake queue holds at once ({MIN_INTAKE_QUEUE_LIMIT}–{MAX_INTAKE_QUEUE_LIMIT}; {DEFAULT_INTAKE_QUEUE_LIMIT} when
+        never set). Adding past it is refused with a note; a smaller limit leaves a longer queue already built as it is.
+        {!canEdit && " Only an administrator can change this."}
+      </p>
+    </div>
   );
 }
 

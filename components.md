@@ -88,7 +88,8 @@ belongs in `src/components/` as usual.
 | [`CollapsibleCard`](#collapsiblecard) | A titled section that expands/collapses | [src/components/collapsible-card.tsx](src/components/collapsible-card.tsx) | yes |
 | [`CullControls`](#cullcontrols) | **Photo culling controls** — the Cull button, keep-best-N, the keeper/set-aside counts and the dim toggle | [src/components/cull-controls.tsx](src/components/cull-controls.tsx) | yes |
 | [`DesktopWidgetsConfig`](#desktopwidgetsconfig) | **Choosing which cards a screen shows, and their order** — a row per widget with a drag handle and a visibility checkbox | [src/components/desktop-widgets-config.tsx](src/components/desktop-widgets-config.tsx) | yes |
-| [`FolderBrowser`](#folderbrowser) | **Picks a folder on the server** — modal, one level at a time | [src/components/folder-browser.tsx](src/components/folder-browser.tsx) | yes |
+| [`FolderBrowser`](#folderbrowser) | **Picks a folder on the server** — modal, one level at a time; `multiple` ticks several | [src/components/folder-browser.tsx](src/components/folder-browser.tsx) | yes |
+| [`LogWindow`](#logwindow) | **A running job's log** — timestamped lines with a tone, own scroll, optional Clear | [src/components/log-window.tsx](src/components/log-window.tsx) | yes |
 | [`ServerFileBrowser`](#serverfilebrowser) | **Ticks files on the server** — inline, inside one root, with a filter; ticks kept in order | [src/components/server-file-browser.tsx](src/components/server-file-browser.tsx) | yes |
 | [`VirtualFileList`](#virtualfilelist) | **A file-manager list for huge folders** — only visible rows are drawn; sortable columns, click/Ctrl/Shift/keyboard selection | [src/components/virtual-file-list.tsx](src/components/virtual-file-list.tsx) | yes |
 | [`VideoPlayer`](#videoplayer) | **THE video player** — plays a server `.mp4`, flat or 180°/360° VR: WebXR headset session, or full-window | [src/components/video-player.tsx](src/components/video-player.tsx) | yes |
@@ -1986,6 +1987,14 @@ must appear in the name, any case (the same `matchesFilter` as
 | `onPick` | `(path: string) => void` | The chosen folder. The dialog does not close itself; the caller does. |
 | `onCancel` | `() => void` | Dismissed without choosing. |
 | `hint?` | `string` | One line under the list, for a caller that needs to say what *kind* of folder is wanted. Omit when the screen already makes it obvious. |
+| `multiple?` | `true` | **Tick several folders** instead of choosing one (2026-12-17). Each row grows a tick box beside the name (the name still opens the folder); ticks survive walking between levels; "Tick all shown" ticks the filter's matches. Replaces `onPick` with `onPickMany`. |
+| `onPickMany` | `(paths: string[]) => void` | With `multiple`: every ticked full path, in tick order. The dialog does not close itself. |
+| `lockedPaths?` | `readonly string[]` | With `multiple`: full paths shown ticked, disabled and marked "queued" — already chosen elsewhere. Compared without a trailing separator. |
+| `pickManyLabel?` | `(count: number) => string` | With `multiple`: the footer button's text; default "Use N folders". |
+
+The props are a union: without `multiple` it is the one-folder dialog it always was, so
+existing callers are untouched. Narrow: in `multiple` mode the tick box and rows grow
+taller tap targets.
 
 ```tsx
 {isBrowsing && (
@@ -1999,6 +2008,18 @@ must appear in the name, any case (the same `matchesFilter` as
     }}
   />
 )}
+
+{isTicking && (
+  <FolderBrowser
+    multiple
+    startPath={parent}
+    onBrowse={browseIntakeSourceFoldersAction}
+    onCancel={() => setIsTicking(false)}
+    onPickMany={(paths) => queue(paths)}
+    lockedPaths={alreadyQueued}
+    pickManyLabel={(count) => `Add ${count} to queue`}
+  />
+)}
 ```
 
 **Call sites:** Household → Configuration (the HSA receipt root) and Administration →
@@ -2008,6 +2029,39 @@ target — its browse action is confined to that root and returns `parent: null`
 and Administration → Code Tester → VR Video (confined to the VR video folder app setting; its
 action also returns the folder's `.mp4` files, which the dialog ignores and the card lists),
 Documents → Configuration, and Video Library → Configuration and its intake folder picker.
+`multiple`: Video Library → Intake → Intake from a folder → "Queue several folders…".
+
+## LogWindow
+
+**A card of log lines for a running job** — what it did, newest at the bottom, in its own
+scroll that follows the newest line. Each line has an optional time (shown as the local
+time of day) and a tone: `info` (muted), `success` (✓) or `warning` (!). The palette has
+no red or green, so the tone is a mark plus ink weight and reads the same in every theme.
+
+Use it where a batch would otherwise pop a toast per item. Pure presentation: the caller
+owns the lines (and where they persist) and decides when to clear them.
+
+- **Source:** [src/components/log-window.tsx](src/components/log-window.tsx)
+- **Import:** `import { LogWindow } from "@/components/log-window";`
+- **Client component:** yes
+
+| Prop | Type | Notes |
+|------|------|-------|
+| `lines` | `readonly LogWindowLine[]` | `{ at?: string; tone?: "info" \| "success" \| "warning"; text: string }`. `at` is ISO 8601; omit it for no time column. |
+| `title?` | `string` | The heading and the region's accessible name. Default "Log". |
+| `emptyText?` | `string` | Shown with no lines. Default "Nothing logged yet." |
+| `onClear?` | `() => void` | When given, the header grows a **Clear log** button. |
+| `className?` | `string` | Merged last. |
+
+The list is `role="log"` with `aria-live="polite"`. Narrow: full width, a shorter scroll
+box (`max-lg:max-h-48`), long lines wrap rather than scroll sideways.
+
+```tsx
+<LogWindow title="Queue log" lines={queue.log} onClear={() => update(clearIntakeQueueLog)} />
+```
+
+**Call sites:** Video Library → Intake (the queue panel's log) and Video Library → File a
+video while an intake queue runs (under the "Video n of N" bar).
 
 ## VirtualFileList
 

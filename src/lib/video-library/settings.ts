@@ -16,6 +16,12 @@ import {
   type ModuleSettingsRepository,
 } from "@/lib/module-settings";
 import { getModuleBySlug, type ModuleRepository } from "@/lib/modules";
+import {
+  DEFAULT_INTAKE_QUEUE_LIMIT,
+  MAX_INTAKE_QUEUE_LIMIT,
+  MIN_INTAKE_QUEUE_LIMIT,
+  intakeQueueLimitSchema,
+} from "./intake-queue";
 import { normalizeWord, parseWordList, serializeWordList } from "@/lib/shared/word-tokens";
 import type { VideoFolderCheck, VideoLibraryFileStore } from "./ports";
 import { videoFolderSchema } from "./schema";
@@ -46,7 +52,13 @@ export const VIDEO_LIBRARY_SETTING_KEYS = {
    * OFF — unlike the others, it leads to deleting files, so nobody meets it unasked.
    */
   eraseSourceFolder: "erase_source_folder",
+  /**
+   * The intake queue's limit (Min, 2026-12-17): how many videos it holds at once. A whole
+   * number; no row, or one out of range, means `DEFAULT_INTAKE_QUEUE_LIMIT`.
+   */
+  intakeQueueLimit: "intake_queue_limit",
 } as const;
+
 
 /** The two folder settings — what `setVideoLibraryFolder` may write. */
 export type VideoFolderKind = "intakeFolder" | "libraryFolder";
@@ -71,6 +83,8 @@ export interface VideoLibrarySettings {
    * whatever is left in it. Off: no prompt, nothing is erased.
    */
   eraseSourceFolder: boolean;
+  /** How many videos the intake queue holds at once. */
+  intakeQueueLimit: number;
 }
 
 const FOLDER_DESCRIPTIONS: Record<VideoFolderKind, string> = {
@@ -95,7 +109,34 @@ export function resolveVideoLibrarySettings(rows: { key: string; value: string }
     showBookmarkNote: isSwitchOn(byKey.get(VIDEO_LIBRARY_SETTING_KEYS.showBookmarkNote)),
     // Off unless the row says on: it leads to erasing files.
     eraseSourceFolder: isSwitchOn(byKey.get(VIDEO_LIBRARY_SETTING_KEYS.eraseSourceFolder), "off"),
+    intakeQueueLimit: resolveIntakeQueueLimit(byKey.get(VIDEO_LIBRARY_SETTING_KEYS.intakeQueueLimit)),
   };
+}
+
+/** The stored limit, or the default when it is missing or out of range (a hand-edited row). */
+function resolveIntakeQueueLimit(value: string | undefined): number {
+  if (value === undefined || value.trim() === "") return DEFAULT_INTAKE_QUEUE_LIMIT;
+  const parsed = intakeQueueLimitSchema.safeParse(value.trim());
+  return parsed.success ? parsed.data : DEFAULT_INTAKE_QUEUE_LIMIT;
+}
+
+/** Sets the intake queue's limit. Returns the settings as stored. */
+export function setVideoIntakeQueueLimit(
+  moduleRepo: ModuleRepository,
+  settingsRepo: ModuleSettingsRepository,
+  rawLimit: unknown,
+): VideoLibrarySettings {
+  const limit = intakeQueueLimitSchema.parse(rawLimit);
+  const appModule = getModuleBySlug(moduleRepo, VIDEO_LIBRARY_MODULE_SLUG);
+  if (!appModule) throw new Error("The Video Library module is not registered.");
+  saveModuleSettingsPartial(settingsRepo, appModule.id, [
+    {
+      key: VIDEO_LIBRARY_SETTING_KEYS.intakeQueueLimit,
+      value: String(limit),
+      description: `How many videos the Video Library intake queue holds at once (${MIN_INTAKE_QUEUE_LIMIT}-${MAX_INTAKE_QUEUE_LIMIT}; ${DEFAULT_INTAKE_QUEUE_LIMIT} when unset).`,
+    },
+  ]);
+  return getVideoLibrarySettings(moduleRepo, settingsRepo);
 }
 
 /** An on/off row: on unless it says off. A missing row is `whenMissing` (on by default). */

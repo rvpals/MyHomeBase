@@ -708,6 +708,24 @@ filing one **moves** it into the **library folder**.
   ID, `.nfo`, thumbnail) with **File it** underneath. Its nested **Video Preview** card,
   collapsed by default, plays the source video inline, with a part picker for several
   parts; nothing streams until it is opened.
+- **Intake queue** — file many videos one after another, each through the usual New Video
+  form. One queue for both pickers, shown under them:
+  - **Add to queue** sits beside File it on both. Intake from a folder also has **Queue
+    several folders…**: the folder browser with tick boxes (ticks kept between levels,
+    **Tick all shown**, already-queued folders locked), then **Add N to queue**. Picked
+    files queue as one video, parts in tick order, and the ticks clear.
+  - A folder, or a picked file, already queued is refused. The queue holds at most the
+    **Queue limit** (Configuration → Intake, admin-only, 1–500, **50** by default).
+  - **Start queue** opens the first item's form, with a **"Queue · video n of N"** bar
+    (**Skip**, **Stop queue**) and a **Queue log** above it. Saving opens the next item's
+    form instead of Home; after the last, Intake shows the log with the tally ("N filed,
+    M skipped"). An item that can't be read any more shows its error and can be skipped.
+  - While it runs, the save, picture, erase and failure messages go to the log instead of
+    toasts.
+  - With **Erase source folder after intake** on and folders queued, Start asks **once**
+    whether to erase each folder after its video is filed, instead of a prompt per video.
+  - The queue and its log live in the browser tab's session storage: they survive a reload,
+    are gone when the tab closes, and no other device sees them.
 - **Short videos (several at once)** — for many small clips. Browse inside the intake
   folder, filter, tick files (**Tick all shown** ticks every file the filter shows), set
   the batch's **categories** (**Short Video** already chosen) and **tags** (or a

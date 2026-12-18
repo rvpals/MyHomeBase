@@ -1,0 +1,154 @@
+import { describe, expect, it } from "vitest";
+import {
+  INTAKE_QUEUE_LOG_LIMIT,
+  addToIntakeQueue,
+  appendIntakeQueueLog,
+  emptyIntakeQueue,
+  finishCurrentIntakeQueueItem,
+  folderLabelOf,
+  intakeQueueItemOnPage,
+  intakeQueuePosition,
+  parentFolderOf,
+  parseIntakeQueue,
+  queuedFolderPaths,
+  removeFromIntakeQueue,
+  startIntakeQueue,
+  stopIntakeQueue,
+  type IntakeQueueItem,
+} from "./intake-queue";
+
+const NOW = new Date("2026-12-17T10:00:00Z");
+
+function folder(path: string): IntakeQueueItem {
+  return { kind: "folder", folder: path, label: folderLabelOf(path) };
+}
+
+function pick(pickFolder: string, ...fileNames: string[]): IntakeQueueItem {
+  return { kind: "pick", pickFolder, fileNames, label: fileNames[0] ?? "" };
+}
+
+function queueOf(...items: IntakeQueueItem[]) {
+  return addToIntakeQueue(emptyIntakeQueue(), items).state;
+}
+
+describe("addToIntakeQueue", () => {
+  it("adds folders and picks in order", () => {
+    const result = addToIntakeQueue(emptyIntakeQueue(), [folder("/nas/in/ABP-073"), pick("", "ABP-074.mp4")]);
+    expect(result.added).toHaveLength(2);
+    expect(result.refused).toEqual([]);
+    expect(result.state.items.map((item) => item.label)).toEqual(["ABP-073", "ABP-074.mp4"]);
+  });
+
+  it("refuses a folder already queued, trailing separator or not, and keeps the rest", () => {
+    const state = queueOf(folder("/nas/in/ABP-073"));
+    const result = addToIntakeQueue(state, [folder("/nas/in/ABP-073/"), folder("/nas/in/ABP-075")]);
+    expect(result.refused).toEqual([{ item: folder("/nas/in/ABP-073/"), reason: "already in the queue" }]);
+    expect(result.state.items.map((item) => item.label)).toEqual(["ABP-073", "ABP-075"]);
+  });
+
+  it("refuses a pick that shares a file with a queued pick, even within one call", () => {
+    const state = queueOf(pick("sub", "A-1.mp4", "A-2.mp4"));
+    const result = addToIntakeQueue(state, [pick("sub", "A-2.mp4"), pick("other", "A-2.mp4"), pick("other", "A-2.mp4")]);
+    expect(result.refused.map((entry) => entry.reason)).toEqual([
+      "sub/A-2.mp4 is already in the queue",
+      "other/A-2.mp4 is already in the queue",
+    ]);
+    expect(result.added).toEqual([pick("other", "A-2.mp4")]);
+  });
+
+  it("refuses past the limit, keeping the ones that fit", () => {
+    const state = queueOf(folder("/a"));
+    const result = addToIntakeQueue(state, [folder("/b"), folder("/c"), folder("/d")], 3);
+    expect(result.added.map((item) => item.label)).toEqual(["b", "c"]);
+    expect(result.refused).toEqual([{ item: folder("/d"), reason: "the queue is full (limit 3)" }]);
+  });
+
+  it("lists queued folders for the browser to lock", () => {
+    expect(queuedFolderPaths(queueOf(folder("/a"), pick("", "x.mp4"), folder("/b")))).toEqual(["/a", "/b"]);
+  });
+});
+
+describe("removeFromIntakeQueue", () => {
+  it("removes by index and ignores a bad one", () => {
+    const state = queueOf(folder("/a"), folder("/b"));
+    expect(removeFromIntakeQueue(state, 0).items.map((item) => item.label)).toEqual(["b"]);
+    expect(removeFromIntakeQueue(state, 5)).toBe(state);
+  });
+});
+
+describe("a run", () => {
+  it("refuses to start empty", () => {
+    expect(() => startIntakeQueue(emptyIntakeQueue(), false)).toThrow("The queue is empty.");
+  });
+
+  it("counts filed and skipped, then ends with the tally", () => {
+    let state = startIntakeQueue(queueOf(folder("/a"), folder("/b"), folder("/c")), true, NOW);
+    expect(state.running).toBe(true);
+    expect(state.eraseAfterFiling).toBe(true);
+    expect(state.log.at(-1)?.text).toBe("Queue started: 3 videos — each folder is erased once its video is filed.");
+    expect(intakeQueuePosition(state)).toEqual({ position: 1, total: 3 });
+
+    state = finishCurrentIntakeQueueItem(state, "filed", NOW);
+    state = finishCurrentIntakeQueueItem(state, "skipped", NOW);
+    expect(intakeQueuePosition(state)).toEqual({ position: 3, total: 3 });
+    expect(state.running).toBe(true);
+
+    state = finishCurrentIntakeQueueItem(state, "filed", NOW);
+    expect(state.running).toBe(false);
+    expect(state.items).toEqual([]);
+    expect(state.log.at(-1)).toEqual({ at: NOW.toISOString(), tone: "info", text: "Queue finished: 2 filed, 1 skipped." });
+  });
+
+  it("does nothing to finish when not running", () => {
+    const state = queueOf(folder("/a"));
+    expect(finishCurrentIntakeQueueItem(state, "filed")).toBe(state);
+  });
+
+  it("stops with what is left still queued", () => {
+    let state = startIntakeQueue(queueOf(folder("/a"), folder("/b")), false, NOW);
+    state = finishCurrentIntakeQueueItem(state, "filed", NOW);
+    state = stopIntakeQueue(state, NOW);
+    expect(state.running).toBe(false);
+    expect(state.items.map((item) => item.label)).toEqual(["b"]);
+    expect(state.log.at(-1)?.text).toBe("Queue stopped: 1 filed, 0 skipped, 1 video still queued.");
+  });
+
+  it("knows whether the page shows the current item", () => {
+    const state = startIntakeQueue(queueOf(pick("sub", "A-1.mp4", "A-2.mp4"), folder("/b")), false, NOW);
+    expect(intakeQueueItemOnPage(state, { kind: "pick", pickFolder: "sub/", fileNames: ["A-1.mp4", "A-2.mp4"] })).toBeDefined();
+    expect(intakeQueueItemOnPage(state, { kind: "pick", pickFolder: "sub", fileNames: ["A-2.mp4", "A-1.mp4"] })).toBeUndefined();
+    expect(intakeQueueItemOnPage(state, { kind: "folder", folder: "/b" })).toBeUndefined();
+    expect(intakeQueueItemOnPage(stopIntakeQueue(state), { kind: "pick", pickFolder: "sub", fileNames: ["A-1.mp4", "A-2.mp4"] })).toBeUndefined();
+  });
+});
+
+describe("the log", () => {
+  it("keeps only the newest lines", () => {
+    let state = emptyIntakeQueue();
+    for (let index = 0; index < INTAKE_QUEUE_LOG_LIMIT + 5; index += 1) state = appendIntakeQueueLog(state, "info", `line ${index}`, NOW);
+    expect(state.log).toHaveLength(INTAKE_QUEUE_LOG_LIMIT);
+    expect(state.log[0]?.text).toBe("line 5");
+  });
+});
+
+describe("parseIntakeQueue", () => {
+  it("round-trips a stored queue", () => {
+    const state = startIntakeQueue(queueOf(folder("/a"), pick("", "x.mp4")), false, NOW);
+    expect(parseIntakeQueue(JSON.stringify(state))).toEqual(state);
+  });
+
+  it("falls back to empty on nothing, bad JSON or a wrong shape", () => {
+    expect(parseIntakeQueue(null)).toEqual(emptyIntakeQueue());
+    expect(parseIntakeQueue("{not json")).toEqual(emptyIntakeQueue());
+    expect(parseIntakeQueue(JSON.stringify({ items: [{ kind: "pick", pickFolder: "", fileNames: [] }] }))).toEqual(emptyIntakeQueue());
+  });
+});
+
+describe("path helpers", () => {
+  it("labels and climbs both slash kinds", () => {
+    expect(folderLabelOf("//NAS/in/ABP-073 [X]/")).toBe("ABP-073 [X]");
+    expect(folderLabelOf("C:\\in\\ABP-073")).toBe("ABP-073");
+    expect(parentFolderOf("//NAS/in/ABP-073")).toBe("//NAS/in");
+    expect(parentFolderOf("C:\\in\\ABP-073")).toBe("C:\\in");
+  });
+});

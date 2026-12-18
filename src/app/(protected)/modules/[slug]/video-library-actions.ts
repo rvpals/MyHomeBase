@@ -25,6 +25,7 @@ import {
   getVideoLibrarySettings,
   recordWatchPosition,
   setVideoLibrarySwitch,
+  setVideoIntakeQueueLimit,
   setVideoPersonal,
   createVideoBookmark,
   updateVideoBookmark,
@@ -878,6 +879,18 @@ export async function setVideoLibrarySwitchAction(name: VideoLibrarySwitch, enab
     return { ok: true };
   } catch (error) {
     return toErrorResult(error, "Could not change that setting.");
+  }
+}
+
+/** Configuration → Intake → the queue limit (Min, 2026-12-17): household-wide, admins only. */
+export async function setVideoIntakeQueueLimitAction(rawLimit: unknown): Promise<ActionResult> {
+  try {
+    await requireAdmin();
+    setVideoIntakeQueueLimit(deps.moduleRepo, deps.moduleSettingsRepo, rawLimit);
+    refreshModule();
+    return { ok: true };
+  } catch (error) {
+    return toErrorResult(error, "Could not change the queue limit.");
   }
 }
 

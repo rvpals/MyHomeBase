@@ -9,6 +9,7 @@ import { joinVideoPath } from "@/lib/video/roots";
 import type { IntakeBrowseFile } from "@/lib/video-library/types";
 import { browseIntakeFilesAction } from "./video-library-actions";
 import { VideoLibraryIntakeInstructions } from "./video-library-intake-instructions";
+import { addItemsToIntakeQueue } from "./video-library-intake-queue-store";
 import { videoLibraryNewPickHref } from "./video-library-sections";
 
 // Video Library → Intake → "Pick files on the NAS" (Min, 2026-12-10).
@@ -24,18 +25,46 @@ import { videoLibraryNewPickHref } from "./video-library-sections";
 // The summary is the shared `VideoIntakePreviewSummary` (2026-12-17); its Video Preview
 // streams the ticked file(s) from the intake folder, which the stream route serves.
 //
+// The queue (2026-12-17): "Add to queue" beside File it queues the ticked file(s) as one
+// video and clears the ticks for the next.
+//
 // Narrow: the browser's rows are full width with large tap targets; File it wraps below.
 
 export function VideoLibraryIntakePick({
   intakeFolder,
   isLibraryConfigured,
+  queueLimit,
 }: {
   /** The intake folder's full path: the browser's paths are relative to it. */
   intakeFolder: string;
   isLibraryConfigured: boolean;
+  /** Configuration → Intake → Queue limit. */
+  queueLimit: number;
 }) {
   const [folder, setFolder] = useState("");
   const [picked, setPicked] = useState<IntakeBrowseFile[]>([]);
+  // Bumped after Add to queue, so the browser re-reads the folder with its ticks cleared.
+  const [reloadKey, setReloadKey] = useState(0);
+
+  function queuePicked() {
+    const first = picked[0];
+    if (!first) return;
+    const added = addItemsToIntakeQueue(
+      [
+        {
+          kind: "pick",
+          pickFolder: folder,
+          fileNames: picked.map((file) => file.fileName),
+          label: first.videoCode || first.fileName,
+        },
+      ],
+      queueLimit,
+    );
+    if (added > 0) {
+      setPicked([]);
+      setReloadKey((key) => key + 1);
+    }
+  }
 
   const first = picked[0];
   const canFile = isLibraryConfigured && picked.length > 0;
@@ -53,6 +82,7 @@ export function VideoLibraryIntakePick({
           setPicked(files);
         }}
         emptyText="No video files and no sub-folders here."
+        reloadKey={reloadKey}
         renderDetail={(file) => (
           <>
             {formatBytes(file.byteSize)} ·{" "}
@@ -119,6 +149,9 @@ export function VideoLibraryIntakePick({
                 File it
               </Button>
             )}
+            <Button variant="secondary" onClick={queuePicked}>
+              Add to queue
+            </Button>
             {!isLibraryConfigured && <span className="text-xs text-muted">No library folder is set — see Configuration.</span>}
           </div>
         </VideoIntakePreviewSummary>

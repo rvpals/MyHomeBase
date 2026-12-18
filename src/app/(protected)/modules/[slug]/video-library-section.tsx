@@ -52,6 +52,7 @@ import { VideoLibraryConfigurationView } from "./video-library-configuration-vie
 import { VideoLibraryAlbumsView } from "./video-library-albums-view";
 import { VideoLibraryBookmarksView } from "./video-library-bookmarks-view";
 import { VideoLibraryEditorView } from "./video-library-editor-view";
+import { VideoLibraryIntakeQueueBar } from "./video-library-intake-queue-bar";
 import { VideoLibraryEntriesView } from "./video-library-entries-view";
 import { VideoLibraryFavoritesView } from "./video-library-favorites-view";
 import { VideoLibraryFilingGuide, VideoLibraryInstructions } from "./video-library-instructions";
@@ -469,6 +470,8 @@ export async function VideoLibrarySection({
               categories={categories}
               tags={tags}
               combos={combos}
+              eraseSourceFolder={settings.eraseSourceFolder}
+              intakeQueueLimit={settings.intakeQueueLimit}
             />
           )}
           {view === "tree" && (
@@ -530,7 +533,21 @@ export async function VideoLibrarySection({
               resumePlayback={settings.resumePlayback}
               showBookmarkNote={settings.showBookmarkNote}
               eraseSourceFolder={settings.eraseSourceFolder}
+              intakeQueueLimit={settings.intakeQueueLimit}
               canEdit={isAdmin}
+            />
+          )}
+          {view === "new" && (
+            // The intake queue's "Video 3 of 10 · Skip · Stop" and log (2026-12-17): shown
+            // only when the running queue's current item is this page's, error or not.
+            <VideoLibraryIntakeQueueBar
+              target={
+                pickFolder !== undefined
+                  ? { kind: "pick", pickFolder, fileNames: intakeFileNames }
+                  : intakeFolder !== undefined
+                    ? { kind: "folder", folder: intakeFolder }
+                    : undefined
+              }
             />
           )}
           {view === "new" &&

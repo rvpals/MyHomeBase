@@ -7,6 +7,7 @@ import {
   setVideoKeywordIgnored,
   setVideoLibraryFolder,
   setVideoLibrarySwitch,
+  setVideoIntakeQueueLimit,
   setVideoResumePlayback,
   VIDEO_LIBRARY_SETTING_KEYS,
 } from "./settings";
@@ -47,6 +48,7 @@ describe("resolveVideoLibrarySettings", () => {
       resumePlayback: true,
       showBookmarkNote: true,
       eraseSourceFolder: false,
+      intakeQueueLimit: 50,
     });
     expect(resolveVideoLibrarySettings([])).toEqual({
       intakeFolder: "",
@@ -55,6 +57,7 @@ describe("resolveVideoLibrarySettings", () => {
       resumePlayback: true,
       showBookmarkNote: true,
       eraseSourceFolder: false,
+      intakeQueueLimit: 50,
     });
   });
 
@@ -89,6 +92,30 @@ describe("setVideoResumePlayback", () => {
 
     const { moduleRepo } = settingsFakes();
     expect(() => setVideoResumePlayback(moduleRepo, settingsRepo, "off" as unknown as boolean)).toThrow();
+  });
+});
+
+describe("intake queue limit", () => {
+  it("defaults to 50, and falls back to it for a hand-edited row out of range", () => {
+    expect(resolveVideoLibrarySettings([]).intakeQueueLimit).toBe(50);
+    expect(resolveVideoLibrarySettings([{ key: "intake_queue_limit", value: " 12 " }]).intakeQueueLimit).toBe(12);
+    expect(resolveVideoLibrarySettings([{ key: "intake_queue_limit", value: "0" }]).intakeQueueLimit).toBe(50);
+    expect(resolveVideoLibrarySettings([{ key: "intake_queue_limit", value: "lots" }]).intakeQueueLimit).toBe(50);
+  });
+
+  it("saves a whole number in range, keeping the other settings", () => {
+    const { moduleRepo, settingsRepo } = settingsFakes({ intake_folder: "//NAS/INTAKE" });
+    const saved = setVideoIntakeQueueLimit(moduleRepo, settingsRepo, "20");
+    expect(saved.intakeQueueLimit).toBe(20);
+    expect(saved.intakeFolder).toBe("//NAS/INTAKE");
+  });
+
+  it("refuses zero, a fraction, too many and words", () => {
+    const { moduleRepo, settingsRepo } = settingsFakes();
+    expect(() => setVideoIntakeQueueLimit(moduleRepo, settingsRepo, 0)).toThrow("at least 1");
+    expect(() => setVideoIntakeQueueLimit(moduleRepo, settingsRepo, 2.5)).toThrow("whole number");
+    expect(() => setVideoIntakeQueueLimit(moduleRepo, settingsRepo, 501)).toThrow("at most 500");
+    expect(() => setVideoIntakeQueueLimit(moduleRepo, settingsRepo, "lots")).toThrow();
   });
 });
 

@@ -14,6 +14,10 @@
 // `onBrowse` prop, so this file imports no lib and no action. Each caller passes its
 // own action, which is also what keeps each screen's own `requireAdmin()` check at the
 // boundary where it belongs rather than inside a shared component.
+//
+// `multiple` (2026-12-17) ticks several folders instead of choosing one: tick boxes on
+// each row, ticks kept while walking, "Tick all shown" for the filter's matches.
+// Narrow: the tick box and the row grow taller tap targets.
 
 import { useState } from "react";
 import { Button } from "@/components/button";
@@ -44,7 +48,7 @@ export interface FolderBrowserResult {
   error?: string;
 }
 
-export interface FolderBrowserProps {
+interface FolderBrowserCommonProps {
   /** Where the dialog opens. Blank starts at the server's filesystem root. */
   startPath: string;
   /**
@@ -53,7 +57,6 @@ export interface FolderBrowserProps {
    */
   onBrowse: (path: string) => Promise<FolderBrowserResult>;
   onCancel: () => void;
-  onPick: (path: string) => void;
   /**
    * One line under the list, for a caller that needs to say what *kind* of folder
    * is wanted (the HSA screen asks for the parent of the year folders). Omitted
@@ -62,13 +65,43 @@ export interface FolderBrowserProps {
   hint?: string;
 }
 
-export function FolderBrowser({
-  startPath,
-  onBrowse,
-  onCancel,
-  onPick,
-  hint,
-}: FolderBrowserProps) {
+/** The usual mode: walk to one folder and choose it. */
+interface FolderBrowserSingleProps extends FolderBrowserCommonProps {
+  multiple?: false;
+  onPick: (path: string) => void;
+}
+
+/**
+ * Tick several folders (2026-12-17, the Video Library intake queue): each row grows a
+ * tick box, ticks survive moving between levels, and the footer hands back every ticked
+ * full path, in the order ticked.
+ */
+interface FolderBrowserMultipleProps extends FolderBrowserCommonProps {
+  multiple: true;
+  onPickMany: (paths: string[]) => void;
+  /** Full paths shown ticked and locked — already chosen elsewhere (queued). */
+  lockedPaths?: readonly string[];
+  /** The footer button's text for a count; default "Use N folders". */
+  pickManyLabel?: (count: number) => string;
+}
+
+export type FolderBrowserProps = FolderBrowserSingleProps | FolderBrowserMultipleProps;
+
+function childPathOf(parent: string, name: string): string {
+  return `${parent.replace(/[/\\]+$/, "")}/${name}`;
+}
+
+/** Locked paths compare without a trailing separator, so `/a/b/` locks `/a/b`. */
+function samePath(left: string, right: string): boolean {
+  return left.replace(/[/\\]+$/, "") === right.replace(/[/\\]+$/, "");
+}
+
+export function FolderBrowser(props: FolderBrowserProps) {
+  const { startPath, onBrowse, onCancel, hint } = props;
+  const isMultiple = props.multiple === true;
+  const lockedPaths = props.multiple === true ? (props.lockedPaths ?? []) : [];
+  // Multiple mode: the ticked full paths, in tick order, across every level visited.
+  const [ticked, setTicked] = useState<string[]>([]);
   const [listing, setListing] = useState<FolderBrowserListing>();
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string>();
@@ -101,9 +134,17 @@ export function FolderBrowser({
   const folders = allFolders.filter((name) => matchesFilter(name, filter));
   const isFiltering = filter.trim() !== "";
 
+  const isLocked = (path: string) => lockedPaths.some((locked) => samePath(locked, path));
+  function toggle(path: string) {
+    setTicked((current) => (current.includes(path) ? current.filter((entry) => entry !== path) : [...current, path]));
+  }
+  // "Tick all shown": the filter's matches at this level, skipping locked ones.
+  const shownPaths = listing ? folders.map((name) => childPathOf(listing.path, name)).filter((path) => !isLocked(path)) : [];
+  const allShownTicked = shownPaths.length > 0 && shownPaths.every((path) => ticked.includes(path));
+
   return (
     <Modal
-      title="Choose a folder"
+      title={isMultiple ? "Choose folders" : "Choose a folder"}
       description={listing?.path ?? "Loading…"}
       size="lg"
       onClose={onCancel}
@@ -112,13 +153,19 @@ export function FolderBrowser({
           <Button variant="secondary" onClick={onCancel}>
             Cancel
           </Button>
-          <Button
-            variant="primary"
-            disabled={!listing || isLoading}
-            onClick={() => listing && onPick(listing.path)}
-          >
-            Use this folder
-          </Button>
+          {props.multiple === true ? (
+            <Button variant="primary" disabled={ticked.length === 0} onClick={() => props.onPickMany(ticked)}>
+              {props.pickManyLabel ? props.pickManyLabel(ticked.length) : `Use ${ticked.length} folder${ticked.length === 1 ? "" : "s"}`}
+            </Button>
+          ) : (
+            <Button
+              variant="primary"
+              disabled={!listing || isLoading}
+              onClick={() => listing && props.onPick(listing.path)}
+            >
+              Use this folder
+            </Button>
+          )}
         </>
       }
     >
@@ -129,7 +176,7 @@ export function FolderBrowser({
           </p>
         )}
 
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             size="sm"
             variant="secondary"
@@ -138,6 +185,25 @@ export function FolderBrowser({
           >
             ↑ Up one level
           </Button>
+          {isMultiple && (
+            <>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={isLoading || shownPaths.length === 0}
+                onClick={() =>
+                  setTicked((current) =>
+                    allShownTicked
+                      ? current.filter((path) => !shownPaths.includes(path))
+                      : [...current, ...shownPaths.filter((path) => !current.includes(path))],
+                  )
+                }
+              >
+                {allShownTicked ? "Untick all shown" : "Tick all shown"}
+              </Button>
+              <span className="text-xs text-muted">{ticked.length} ticked</span>
+            </>
+          )}
         </div>
 
         <label className="flex flex-col gap-1">
@@ -163,23 +229,43 @@ export function FolderBrowser({
           <ul className="panel-inset flex max-h-80 flex-col overflow-auto rounded-md bg-paper">
             {listing && allFolders.length === 0 && (
               <li className="px-3 py-2 text-sm text-muted">
-                No sub-folders here. &ldquo;Use this folder&rdquo; chooses it as it is.
+                {isMultiple
+                  ? "No sub-folders here."
+                  : <>No sub-folders here. &ldquo;Use this folder&rdquo; chooses it as it is.</>}
               </li>
             )}
             {allFolders.length > 0 && folders.length === 0 && (
               <li className="px-3 py-2 text-sm text-muted">No folder here matches the filter.</li>
             )}
-            {listing && folders.map((name) => (
-              <li key={name}>
-                <button
-                  type="button"
-                  className="w-full px-3 py-2 text-left text-sm text-ink hover:bg-paper-raised"
-                  onClick={() => open(`${listing.path.replace(/[/\\]+$/, "")}/${name}`)}
-                >
-                  {name}
-                </button>
-              </li>
-            ))}
+            {listing && folders.map((name) => {
+              const path = childPathOf(listing.path, name);
+              const locked = isMultiple && isLocked(path);
+              return (
+                <li key={name} className="flex items-center">
+                  {isMultiple && (
+                    // Its own tap target, apart from the name that opens the folder.
+                    <label className="flex shrink-0 cursor-pointer items-center self-stretch pl-3 pr-1 max-lg:pl-4 max-lg:pr-2">
+                      <span className="sr-only">Tick {name}</span>
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 accent-[var(--brass)] max-lg:h-5 max-lg:w-5"
+                        checked={locked || ticked.includes(path)}
+                        disabled={locked}
+                        onChange={() => toggle(path)}
+                      />
+                    </label>
+                  )}
+                  <button
+                    type="button"
+                    className="min-w-0 flex-1 px-3 py-2 text-left text-sm text-ink hover:bg-paper-raised max-lg:py-3"
+                    onClick={() => open(path)}
+                  >
+                    <span className="break-words">{name}</span>
+                    {locked && <span className="ml-2 text-xs text-muted">queued</span>}
+                  </button>
+                </li>
+              );
+            })}
           </ul>
           </>
         )}

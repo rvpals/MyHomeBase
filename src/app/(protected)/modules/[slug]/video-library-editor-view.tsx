@@ -61,6 +61,12 @@ import { VideoBookmarkList } from "./video-library-bookmark-list";
 import { VideoPersonalPanel } from "./video-library-personal-panel";
 import { videoComboGroupIconUrl, videoLibrarySectionHref } from "./video-library-sections";
 import { readFileAsBase64 } from "@/components/read-file";
+import {
+  appendIntakeQueueLog,
+  finishCurrentIntakeQueueItem,
+  intakeQueueItemOnPage,
+} from "@/lib/video-library/intake-queue";
+import { intakeQueueNextHref, useIntakeQueue } from "./video-library-intake-queue-store";
 
 // The Video Library's form, in two modes:
 //
@@ -166,6 +172,20 @@ export function VideoLibraryEditorView({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const isEditing = video !== undefined;
+  // The intake queue (2026-12-17): when this New form is the running queue's current
+  // item, Save logs instead of toasting and opens the next item instead of Home.
+  const [queue, updateQueue] = useIntakeQueue();
+  const queueItem =
+    !isEditing && prefill
+      ? intakeQueueItemOnPage(
+          queue,
+          prefill.pickFolder !== undefined
+            ? { kind: "pick", pickFolder: prefill.pickFolder, fileNames: prefill.parts.map((part) => part.fileName) }
+            : prefill.sourceFolder !== undefined
+              ? { kind: "folder", folder: prefill.sourceFolder }
+              : undefined,
+        )
+      : undefined;
 
   const [videoCode, setVideoCode] = useState(video?.videoCode ?? prefill?.videoCode ?? "");
   const [title, setTitle] = useState(video?.title ?? prefill?.title ?? "");
@@ -349,7 +369,9 @@ export function VideoLibraryEditorView({
             });
       if (!result.ok || result.id === undefined) {
         setBusyMessage(undefined);
-        notifyResult(result, "Video filed", "file the video");
+        // In a queue run the log says it (Min, 2026-12-17); the form keeps its error either way.
+        if (queueItem) updateQueue((state) => appendIntakeQueueLog(state, "warning", `${queueItem.label}: ${result.error ?? "could not be filed"}.`));
+        else notifyResult(result, "Video filed", "file the video");
         setError(result.error ?? "Could not file that video.");
         return;
       }
@@ -368,27 +390,43 @@ export function VideoLibraryEditorView({
         if (!saved.ok) failed.push(`screenshot ${index + 1} (${saved.error ?? "refused"})`);
       }
       setBusyMessage(undefined);
+      // In a queue run every message goes to the queue's log instead of a toast (Min,
+      // 2026-12-17); otherwise the toasts as before.
+      const report = (tone: "success" | "warning", text: string) => {
+        if (queueItem) updateQueue((state) => appendIntakeQueueLog(state, tone, text));
+        else if (tone === "success") notifySuccess(text);
+        else notifyWarning(text);
+      };
       // "<Video ID> - <Title> is saved." then back to the module's home screen (Min, 2026-12-10).
       const savedName = [fields.videoCode.trim(), fields.title.trim()].filter((part) => part !== "").join(" - ");
-      if (failed.length === 0) notifySuccess(`${savedName || "Video"} is saved.`);
-      else notifyWarning(`${savedName || "Video"} is saved, but these pictures were not — add them again in Edit: ${failed.join("; ")}`);
+      if (failed.length === 0) report("success", `${savedName || "Video"} is saved.`);
+      else report("warning", `${savedName || "Video"} is saved, but these pictures were not — add them again in Edit: ${failed.join("; ")}`);
       // A related .jpg that could not be deleted: the filing stands, the file is named.
-      for (const warning of result.warnings ?? []) notifyWarning(warning);
+      for (const warning of result.warnings ?? []) report("warning", warning);
       // Intake from a folder, with "Erase source folder after intake" on (Min,
       // 2026-12-15): the very last step. No leaves the folder as it is; a refused erase
-      // only warns — the video is filed either way.
+      // only warns — the video is filed either way. In a queue run the answer was given
+      // once, at Start (Min, 2026-12-17), so nothing is asked here.
       const sourceFolder = prefill.sourceFolder;
-      if (
+      const shouldErase =
         eraseSourceFolder &&
         prefill.pickFolder === undefined &&
         sourceFolder !== undefined &&
-        window.confirm(`The Video record is filed. Erase the selected folder "${sourceFolder}"?`)
-      ) {
+        (queueItem
+          ? queue.eraseAfterFiling
+          : window.confirm(`The Video record is filed. Erase the selected folder "${sourceFolder}"?`));
+      if (shouldErase && sourceFolder !== undefined) {
         setBusyMessage("Erasing the folder…");
         const erased = await eraseIntakeFolderAction(sourceFolder);
         setBusyMessage(undefined);
-        if (erased.ok) notifySuccess(`Erased ${erased.folder ?? sourceFolder}.`);
-        else notifyWarning(`The folder was not erased: ${erased.error ?? "refused"}`);
+        if (erased.ok) report("success", `Erased ${erased.folder ?? sourceFolder}.`);
+        else report("warning", `The folder was not erased: ${erased.error ?? "refused"}`);
+      }
+      if (queueItem) {
+        // On to the next item's form, or back to Intake with the tally when it was the last.
+        const next = updateQueue((state) => finishCurrentIntakeQueueItem(state, "filed"));
+        router.push(intakeQueueNextHref(next));
+        return;
       }
       router.push(videoLibrarySectionHref("main"));
     });
@@ -443,7 +481,18 @@ export function VideoLibraryEditorView({
                 <p className="text-ink">
                   Filing from <code className="break-all">{prefill.sourceFolder}</code>. Its video file(s) move into the
                   library with the .nfo beside them (named like the video); the pictures and anything else stay in the folder
-                  {eraseSourceFolder ? <>, and once it is saved you are asked whether to <strong>erase</strong> the folder</> : null}.
+                  {eraseSourceFolder ? (
+                    queueItem ? (
+                      queue.eraseAfterFiling ? (
+                        <>, and once it is saved the folder is <strong>erased</strong> (as chosen when the queue started)</>
+                      ) : (
+                        <>; the folder is kept (as chosen when the queue started)</>
+                      )
+                    ) : (
+                      <>, and once it is saved you are asked whether to <strong>erase</strong> the folder</>
+                    )
+                  ) : null}
+                  .
                 </p>
               )}
               {(prefill.notes ?? []).length > 0 && (

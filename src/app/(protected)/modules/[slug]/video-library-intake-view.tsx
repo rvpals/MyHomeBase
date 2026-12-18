@@ -9,6 +9,7 @@ import { VideoLibraryIntakeInstructions } from "./video-library-intake-instructi
 import type { VideoTaxonomyCombo } from "@/lib/video-library/combos";
 import type { VideoTaxonomyItem } from "@/lib/video-library/types";
 import { VideoLibraryIntakePick } from "./video-library-intake-pick";
+import { VideoLibraryIntakeQueue } from "./video-library-intake-queue";
 import { VideoLibraryIntakeShorts } from "./video-library-intake-shorts";
 import { VideoLibraryIntakeUpload } from "./video-library-intake-upload";
 import { videoLibraryNewHref } from "./video-library-sections";
@@ -23,6 +24,9 @@ import { videoLibraryNewHref } from "./video-library-sections";
 //   New Video form for it.
 //
 // Each panel opens with its own Instruction card (Min, 2026-12-10).
+//
+// The intake queue (2026-12-17) shows under "Intake from a folder" and "Pick files on
+// the NAS": one queue for both, filed one after another through the New Video form.
 //
 // The "NAS intake folder" list was removed (Min, 2026-12-09): the folder browser starts
 // in the intake folder, so it covers the same files.
@@ -60,6 +64,8 @@ export function VideoLibraryIntakeView({
   categories,
   tags,
   combos,
+  eraseSourceFolder,
+  intakeQueueLimit,
 }: {
   intakeFolder: string;
   isLibraryConfigured: boolean;
@@ -67,6 +73,9 @@ export function VideoLibraryIntakeView({
   categories: VideoTaxonomyItem[];
   tags: VideoTaxonomyItem[];
   combos: VideoTaxonomyCombo[];
+  /** The intake queue (2026-12-17): whether Start asks about erasing, and its limit. */
+  eraseSourceFolder: boolean;
+  intakeQueueLimit: number;
 }) {
   const router = useRouter();
   const [source, setSource] = useState<IntakeSource>("folder");
@@ -97,10 +106,25 @@ export function VideoLibraryIntakeView({
         {source === "folder" && (
           <div className="flex flex-col gap-3">
             <VideoLibraryIntakeInstructions source="folder" />
-            <VideoLibraryIntakeFolder startFolder={intakeFolder} isLibraryConfigured={isLibraryConfigured} />
+            <VideoLibraryIntakeFolder
+              startFolder={intakeFolder}
+              isLibraryConfigured={isLibraryConfigured}
+              queueLimit={intakeQueueLimit}
+            />
           </div>
         )}
-        {source === "pick" && <VideoLibraryIntakePick intakeFolder={intakeFolder} isLibraryConfigured={isLibraryConfigured} />}
+        {source === "pick" && <VideoLibraryIntakePick
+            intakeFolder={intakeFolder}
+            isLibraryConfigured={isLibraryConfigured}
+            queueLimit={intakeQueueLimit}
+          />}
+        {(source === "folder" || source === "pick") && (
+          <VideoLibraryIntakeQueue
+            eraseSourceFolder={eraseSourceFolder}
+            limit={intakeQueueLimit}
+            isLibraryConfigured={isLibraryConfigured}
+          />
+        )}
         {source === "shorts" && (
           <VideoLibraryIntakeShorts
             isLibraryConfigured={isLibraryConfigured}

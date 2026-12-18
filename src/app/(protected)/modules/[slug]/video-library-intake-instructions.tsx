@@ -92,6 +92,8 @@ function FolderInstructions() {
         <li>If the save fails, every moved file goes back.</li>
       </ul>
 
+      <QueueInstructions source="folder" />
+
       <Heading>Example</Heading>
       <Example>{`/volume1/drop/ABP-073 [Prestige] - Summer story/
     ABP-073.mp4
@@ -110,6 +112,45 @@ function FolderInstructions() {
         One video with two parts: <code>ABP-073-part1.mp4</code>, <code>ABP-073-part2.mp4</code> and one{" "}
         <code>ABP-073.nfo</code>.
       </p>
+    </>
+  );
+}
+
+/** The queue (2026-12-17): the same for both screens it lives on, bar how items are added. */
+function QueueInstructions({ source }: { source: "folder" | "pick" }) {
+  return (
+    <>
+      <Heading>Several videos: the queue</Heading>
+      <ol className={STEPS_CLASS}>
+        {source === "folder" ? (
+          <li>
+            <strong>Queue several folders…</strong>: open the folder holding the release folders, tick each one (the
+            filter and <em>Tick all shown</em> help), then <strong>Add to queue</strong>. Or choose one folder and press{" "}
+            <strong>Add to queue</strong> instead of File it.
+          </li>
+        ) : (
+          <li>
+            Tick a video&apos;s file(s) and press <strong>Add to queue</strong> instead of File it. The ticks clear, ready for
+            the next video.
+          </li>
+        )}
+        <li>
+          The queue below lists everything waiting — folders and picked files together, up to the limit set in
+          Configuration. <strong>Remove</strong> takes one out; a folder or file already queued is refused.
+        </li>
+        <li>
+          <strong>Start queue</strong> opens the File a video form for the first one. Save it and the next one&apos;s form
+          opens straight away; <strong>Skip</strong> leaves one unfiled, <strong>Stop queue</strong> keeps the rest for later.
+        </li>
+        <li>
+          With <em>Erase source folder after intake</em> on, Start asks once whether to erase each folder after its video is
+          filed. Picked files are never erased.
+        </li>
+        <li>
+          While it runs, messages go to the <strong>Queue log</strong> instead of popping up. After the last one you are back
+          here, with the log showing the whole run. The queue lives in this browser tab only.
+        </li>
+      </ol>
     </>
   );
 }
@@ -224,6 +265,8 @@ function PickInstructions() {
         <li>Every other file in the folder — the other videos and their files — is not touched.</li>
         <li>If the save fails, nothing is deleted and every moved file goes back.</li>
       </ul>
+
+      <QueueInstructions source="pick" />
 
       <Heading>Example</Heading>
       <Example>{`Intake folder / Drop /
