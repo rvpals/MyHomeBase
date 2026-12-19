@@ -6237,3 +6237,405 @@ html[data-color-theme="glass"] {
     transform: none !important;
   }
 }
+
+/* ===========================================================================
+   Journal Calendar — glass & reflection (desktop layout only).
+
+   The surfaces of journal-calendar-view.tsx: a frosted toolbar, a glass board
+   that tilts toward the pointer and is mirrored onto the "floor" beneath it, a
+   raised weekday slab, glass day tiles, a glossy orb for today, and glass
+   year-view cards. The phone layout (journal-calendar-view-compact.tsx) does
+   not use any of these.
+
+   Rules this block keeps (design.md → The elevation classes):
+   - Fills mix `--paper-raised`, edges mix `--edge-lit`, so the glass follows
+     every theme — including user-built ones — with no light/dark branch.
+   - The sheen is translucent white, like `.paper-texture`: a highlight on a
+     dark theme, invisible (harmless) on a light one.
+   - The board tilt is a sanctioned 3D transform (design.md), desktop only, and
+     it goes — with every other motion here — under reduced motion.
+   - `-webkit-box-reflect` is progressive: Firefox shows no reflection.
+   =========================================================================== */
+
+/* Ambient light for the glass to refract: soft accent pools behind the screen.
+   The Glass colour theme already paints its own orbs, so this one stands down.
+   No negative z-index and no `isolate` on the screen: an isolating ancestor
+   would trap every dialog the screen raises (`Modal` is `fixed z-50`, rendered
+   inline) beneath the app's navigation. It is the screen's first positioned
+   child instead, so every pane after it paints over it. */
+.jcal-ambient {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  border-radius: 28px;
+}
+.jcal-ambient::before {
+  content: "";
+  position: absolute;
+  inset: -10%;
+  background:
+    radial-gradient(38% 45% at 8% 4%, color-mix(in srgb, var(--brass) 32%, transparent), transparent 70%),
+    radial-gradient(34% 42% at 96% 38%, color-mix(in srgb, var(--brass) 20%, transparent), transparent 70%),
+    radial-gradient(40% 40% at 50% 100%, color-mix(in srgb, var(--brass) 16%, transparent), transparent 70%);
+  animation: jcal-drift 28s ease-in-out infinite alternate;
+}
+@keyframes jcal-drift {
+  to { transform: translate(4%, 3%) scale(1.08); }
+}
+[data-color-theme="glass"] .jcal-ambient {
+  display: none;
+}
+
+/* The glass recipe every pane shares. `backdrop-filter` makes each pane a
+   stacking context, which is what lets the sheen sit at z-index -1: above the
+   pane's own fill, below its content.
+
+   It also makes the pane the containing block for any `position: fixed`
+   descendant — a `Modal` rendered inside one would be squeezed into the pane.
+   So a pane whose content raises a dialog (the toolbar's help, the open day's
+   confirmations) wears this on an empty `.jcal-backplate` behind its content
+   instead of on the content's own box. */
+.jcal-glass {
+  position: relative;
+  background: color-mix(in srgb, var(--paper-raised) 62%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: blur(20px) saturate(160%);
+  border: 1px solid color-mix(in srgb, var(--edge-lit) 16%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--edge-lit) 30%, transparent),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.2),
+    0 18px 40px -18px rgba(0, 0, 0, 0.45),
+    0 2px 6px -2px rgba(0, 0, 0, 0.25);
+}
+.jcal-glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, transparent 38%);
+}
+
+/* The empty frosted layer behind a pane that holds dialogs (see above). The
+   pane is `relative` and its content a `relative` sibling after this, so the
+   content paints on top without either becoming a stacking context. */
+.jcal-backplate {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+/* The month name, mirrored onto the glass beneath it. */
+.jcal-title-reflect {
+  -webkit-box-reflect: below -4px linear-gradient(transparent 45%, rgba(255, 255, 255, 0.28));
+}
+
+/* --- Range switch: a recessed track with a sliding glossy thumb ------------ */
+.jcal-seg {
+  position: relative;
+  display: flex;
+  padding: 3px;
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--paper) 55%, transparent);
+  border: 1px solid color-mix(in srgb, var(--edge-lit) 16%, transparent);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.3);
+}
+.jcal-seg-option {
+  position: relative;
+  z-index: 1;
+  border-radius: 10px;
+  color: var(--muted);
+  transition: color 0.2s;
+}
+.jcal-seg-option:hover {
+  color: var(--ink);
+}
+.jcal-seg-option[aria-pressed="true"] {
+  color: var(--paper);
+}
+.jcal-accent-gloss {
+  background: radial-gradient(
+    120% 160% at 30% 0%,
+    color-mix(in srgb, #fff 45%, var(--brass)) 0%,
+    var(--brass) 50%,
+    color-mix(in srgb, #000 20%, var(--brass)) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    0 4px 14px -4px color-mix(in srgb, var(--brass) 55%, transparent);
+}
+/* Before the thumb is measured it has no width; the pressed option carries the
+   accent itself, so the switch never paints with nothing selected. */
+.jcal-seg:not([data-measured]) .jcal-seg-thumb {
+  display: none;
+}
+.jcal-seg:not([data-measured]) .jcal-seg-option[aria-pressed="true"] {
+  background: var(--brass);
+}
+.jcal-seg-thumb {
+  position: absolute;
+  z-index: 0;
+  top: 3px;
+  bottom: 3px;
+  left: 0;
+  width: 0;
+  border-radius: 10px;
+  transition:
+    left 0.35s cubic-bezier(0.3, 1.4, 0.5, 1),
+    width 0.35s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+/* --- The board: tilts toward the pointer, mirrored onto the floor ---------- */
+.jcal-stage {
+  perspective: 1600px;
+}
+.jcal-board {
+  border-radius: 26px;
+  padding: 14px;
+  margin-bottom: 60px;
+  transform: rotateX(var(--jcal-tilt-x, 0deg)) rotateY(var(--jcal-tilt-y, 0deg));
+  transition: transform 0.4s ease-out;
+  -webkit-box-reflect: below 10px linear-gradient(transparent 82%, rgba(255, 255, 255, 0.16));
+}
+/* A light that follows the pointer across the glass. */
+.jcal-board::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(
+    420px circle at var(--jcal-mx, 50%) var(--jcal-my, 0%),
+    rgba(255, 255, 255, 0.14),
+    transparent 60%
+  );
+  mix-blend-mode: soft-light;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.jcal-board:hover::after {
+  opacity: 1;
+}
+
+/* --- The weekday slab ------------------------------------------------------ */
+/* A thick raised bar: lit bevel on top, a shaded underside giving it depth, a
+   thin accent light line along its foot, and a deep cast onto the tiles. */
+.jcal-weekdays {
+  position: relative;
+  z-index: 2;
+  border-radius: 16px;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--edge-lit) 14%, transparent), transparent 55%),
+    color-mix(in srgb, var(--paper-raised) 80%, transparent);
+  border: 1px solid color-mix(in srgb, var(--edge-lit) 26%, transparent);
+  box-shadow:
+    inset 0 1.5px 0 color-mix(in srgb, var(--edge-lit) 40%, transparent),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.3),
+    inset 0 -4px 0 color-mix(in srgb, var(--brass) 55%, transparent),
+    0 14px 26px -10px rgba(0, 0, 0, 0.45),
+    0 4px 8px -2px rgba(0, 0, 0, 0.3),
+    0 10px 30px -14px color-mix(in srgb, var(--brass) 55%, transparent);
+}
+.jcal-weekday {
+  position: relative;
+  font-family: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+.jcal-weekday + .jcal-weekday::before {
+  content: "";
+  position: absolute;
+  left: -2px;
+  top: 15%;
+  bottom: 15%;
+  width: 1px;
+  background: linear-gradient(transparent, color-mix(in srgb, var(--ink) 20%, transparent), transparent);
+}
+.jcal-weekday[data-weekend] {
+  color: var(--brass);
+}
+
+/* --- Day tiles ------------------------------------------------------------- */
+.jcal-cell {
+  border-radius: 16px;
+  background:
+    linear-gradient(160deg, color-mix(in srgb, var(--edge-lit) 7%, transparent), transparent 60%),
+    color-mix(in srgb, var(--paper-raised) 40%, transparent);
+  border: 1px solid color-mix(in srgb, var(--edge-lit) 12%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--edge-lit) 18%, transparent),
+    0 1px 2px rgba(0, 0, 0, 0.2);
+  transition:
+    transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.2),
+    box-shadow 0.25s,
+    border-color 0.25s,
+    opacity 0.25s;
+}
+.jcal-cell:hover {
+  transform: translateY(-3px);
+  border-color: color-mix(in srgb, var(--brass) 35%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--edge-lit) 30%, transparent),
+    0 16px 28px -14px rgba(0, 0, 0, 0.45),
+    0 0 0 1px color-mix(in srgb, var(--brass) 18%, transparent);
+}
+.jcal-cell[data-out] {
+  opacity: 0.45;
+}
+.jcal-cell[data-out]:hover {
+  opacity: 0.8;
+}
+.jcal-cell[aria-selected="true"] {
+  opacity: 1;
+  transform: translateY(-2px);
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--brass) 26%, transparent),
+    color-mix(in srgb, var(--brass) 8%, transparent)
+  );
+  border-color: color-mix(in srgb, var(--brass) 70%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--edge-lit) 30%, transparent),
+    0 0 0 1px var(--brass),
+    0 0 26px -4px color-mix(in srgb, var(--brass) 55%, transparent),
+    0 18px 30px -16px rgba(0, 0, 0, 0.45);
+}
+.jcal-entry {
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  transition:
+    background 0.15s,
+    transform 0.15s;
+}
+.jcal-entry:hover {
+  transform: translateX(2px);
+}
+
+/* Today: a glossy orb — highlight spot, shaded rim, accent glow, mirrored below. */
+.jcal-today-orb {
+  color: var(--paper);
+  background: radial-gradient(
+    circle at 32% 26%,
+    color-mix(in srgb, #fff 70%, var(--brass)) 0%,
+    var(--brass) 38%,
+    color-mix(in srgb, #000 30%, var(--brass)) 100%
+  );
+  box-shadow:
+    inset 0 -3px 6px rgba(0, 0, 0, 0.35),
+    inset 0 2px 2px rgba(255, 255, 255, 0.5),
+    0 6px 18px -2px color-mix(in srgb, var(--brass) 55%, transparent);
+  -webkit-box-reflect: below 1px linear-gradient(transparent 55%, rgba(255, 255, 255, 0.35));
+  animation: jcal-breathe 4s ease-in-out infinite;
+}
+@keyframes jcal-breathe {
+  50% {
+    box-shadow:
+      inset 0 -3px 6px rgba(0, 0, 0, 0.35),
+      inset 0 2px 2px rgba(255, 255, 255, 0.5),
+      0 6px 28px 2px color-mix(in srgb, var(--brass) 55%, transparent);
+  }
+}
+
+/* The entry count in a tile's corner: a small glossy pill. */
+.jcal-count {
+  color: var(--paper);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, #fff 35%, var(--brass)),
+    var(--brass) 55%,
+    color-mix(in srgb, #000 20%, var(--brass))
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 3px 8px -2px color-mix(in srgb, var(--brass) 55%, transparent);
+}
+
+/* --- Year view ------------------------------------------------------------- */
+.jcal-mini {
+  transition: transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.jcal-mini:hover {
+  transform: translateY(-4px);
+}
+.jcal-bead {
+  border-radius: 5px;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--edge-lit) 18%, transparent);
+  transition: transform 0.15s;
+}
+.jcal-bead:hover {
+  position: relative;
+  z-index: 1;
+  transform: scale(1.35);
+}
+.jcal-bead[data-level="3"] {
+  box-shadow: 0 0 5px -1px color-mix(in srgb, var(--brass) 55%, transparent);
+}
+.jcal-bead[data-level="4"] {
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, #fff 50%, var(--brass)), var(--brass) 60%);
+  box-shadow: 0 0 8px -1px color-mix(in srgb, var(--brass) 55%, transparent);
+}
+
+/* --- The open day's panel -------------------------------------------------- */
+.jcal-rise {
+  animation: jcal-rise 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+}
+@keyframes jcal-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+}
+.jcal-row {
+  border: 1px solid transparent;
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+  transition:
+    background 0.2s,
+    border-color 0.2s,
+    transform 0.2s;
+}
+.jcal-row:hover {
+  background: var(--brass-soft);
+  border-color: color-mix(in srgb, var(--brass) 35%, transparent);
+  transform: translateX(3px);
+}
+
+/* Narrow and reduced-motion: no tilt, no reflection, no movement. */
+@media (max-width: 1023px) {
+  .jcal-board {
+    margin-bottom: 0;
+    padding: 8px;
+    transform: none;
+    -webkit-box-reflect: none;
+  }
+  .jcal-title-reflect,
+  .jcal-today-orb {
+    -webkit-box-reflect: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .jcal-ambient::before,
+  .jcal-today-orb,
+  .jcal-rise {
+    animation: none !important;
+  }
+  .jcal-board {
+    transform: none !important;
+  }
+  .jcal-cell,
+  .jcal-cell:hover,
+  .jcal-cell[aria-selected="true"],
+  .jcal-entry:hover,
+  .jcal-mini:hover,
+  .jcal-bead:hover,
+  .jcal-row:hover {
+    transform: none !important;
+    transition: none !important;
+  }
+  .jcal-seg-thumb {
+    transition: none !important;
+  }
+}

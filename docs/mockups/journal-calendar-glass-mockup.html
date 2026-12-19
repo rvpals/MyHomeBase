@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Journal Calendar — Glass mockup</title>
+<style>
+/* ---------------------------------------------------------------------------
+   Journal Calendar — "glass & reflection" mockup.
+
+   Every colour is derived from the app's six theme tokens (--paper,
+   --paper-raised, --ink, --line, --muted, --brass) via color-mix, so the
+   effect follows whichever theme is active. Use the theme picker (mockup-only)
+   to check it holds on dark AND light themes.
+   --------------------------------------------------------------------------- */
+:root, [data-theme="signal"] {
+  --paper:#12161A; --paper-raised:#1A1F26; --ink:#EEF2F3; --line:#2B323B; --muted:#8B96A1; --brass:#33E2B8;
+  --scheme: dark;
+}
+[data-theme="aurora"]  { --paper:#0D0E14; --paper-raised:#15171F; --ink:#F5F6FA; --line:#262a36; --muted:#8a90a3; --brass:#7C5CFF; }
+[data-theme="ember"]   { --paper:#11131B; --paper-raised:#171A25; --ink:#F4EEE3; --line:#2a2d3a; --muted:#9a948a; --brass:#E79355; }
+[data-theme="midnight"]{ --paper:#0F141C; --paper-raised:#171E28; --ink:#E8EEF5; --line:#283140; --muted:#8996a8; --brass:#5AB3F0; }
+[data-theme="daybreak"]{ --paper:#F4F1F2; --paper-raised:#FFFFFF; --ink:#232830; --line:#E2DCDE; --muted:#6b7280; --brass:#F43F5E; --scheme: light; }
+[data-theme="seaglass"]{ --paper:#F5F7F6; --paper-raised:#FFFFFF; --ink:#17262B; --line:#D6DEDC; --muted:#5f6f72; --brass:#0F766E; --scheme: light; }
+
+:root {
+  /* Derived glass tokens — the only new names this design would add. */
+  --glass:        color-mix(in srgb, var(--paper-raised) 58%, transparent);
+  --glass-strong: color-mix(in srgb, var(--paper-raised) 78%, transparent);
+  --glass-edge:   color-mix(in srgb, var(--ink) 14%, transparent);
+  --glass-hi:     color-mix(in srgb, white 22%, transparent);
+  --glass-shadow: color-mix(in srgb, black 45%, transparent);
+  --brass-soft:   color-mix(in srgb, var(--brass) 18%, transparent);
+  --brass-glow:   color-mix(in srgb, var(--brass) 55%, transparent);
+  --mx: 50%; --my: 0%;
+}
+[data-theme="daybreak"], [data-theme="seaglass"] {
+  --glass:        color-mix(in srgb, white 55%, transparent);
+  --glass-strong: color-mix(in srgb, white 75%, transparent);
+  --glass-edge:   color-mix(in srgb, white 80%, transparent);
+  --glass-hi:     color-mix(in srgb, white 90%, transparent);
+  --glass-shadow: color-mix(in srgb, #3a2a30 18%, transparent);
+}
+
+/* Space Grotesk is one of the fonts the app already bundles (src/app/layout.tsx), so the
+   real screen can use it without adding anything. */
+@font-face { font-family:"Space Grotesk"; src:url("../../src/app/fonts/space-grotesk-variable.woff2") format("woff2"); font-weight:500 700; }
+
+* { box-sizing: border-box; }
+html, body { margin:0; min-height:100%; }
+body {
+  font-family: "Inter", system-ui, -apple-system, Segoe UI, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+  overflow-x: hidden;
+}
+.font-display { font-family: "Fraunces", Georgia, "Times New Roman", serif; }
+
+/* Ambient light the glass refracts: three slow orbs tinted from --brass. */
+.ambient { position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden; }
+.ambient i {
+  position:absolute; border-radius:50%; filter: blur(90px); opacity:.55;
+  animation: drift 26s ease-in-out infinite alternate;
+}
+.ambient i:nth-child(1){ width:46vw; height:46vw; left:-10vw; top:-14vw; background: color-mix(in srgb, var(--brass) 70%, transparent); }
+.ambient i:nth-child(2){ width:38vw; height:38vw; right:-8vw; top:18vh; background: color-mix(in srgb, var(--brass) 40%, #6c5cff); animation-duration:32s; }
+.ambient i:nth-child(3){ width:40vw; height:40vw; left:30vw; bottom:-22vw; background: color-mix(in srgb, var(--brass) 35%, #ff7aa8); animation-duration:38s; opacity:.35; }
+[data-theme="daybreak"] .ambient i, [data-theme="seaglass"] .ambient i { opacity:.35; }
+@keyframes drift { to { transform: translate(6vw, 4vh) scale(1.12); } }
+.grain { position:fixed; inset:0; z-index:0; pointer-events:none; opacity:.05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+
+/* --- The glass recipe ---------------------------------------------------- */
+.glass {
+  position: relative;
+  background: var(--glass);
+  backdrop-filter: blur(22px) saturate(170%);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  border: 1px solid var(--glass-edge);
+  box-shadow:
+    inset 0 1px 0 var(--glass-hi),                 /* lit top edge      */
+    inset 0 -1px 0 color-mix(in srgb, black 25%, transparent), /* shaded bottom */
+    0 18px 40px -18px var(--glass-shadow),           /* cast              */
+    0 2px 6px -2px var(--glass-shadow);
+}
+/* Specular sheen: a diagonal highlight across the top-left of every pane. */
+.glass::before {
+  content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
+  background: linear-gradient(135deg, var(--glass-hi) 0%, transparent 38%);
+  opacity:.45;
+}
+
+.page { position:relative; z-index:1; max-width:1280px; margin:0 auto; padding:28px 28px 80px; display:flex; flex-direction:column; gap:22px; }
+
+/* Mockup-only control strip */
+.mock-bar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between;
+  font-size:12px; color:var(--muted); }
+.mock-bar select { background:var(--glass-strong); color:var(--ink); border:1px solid var(--glass-edge); border-radius:8px; padding:4px 8px; }
+
+/* --- Toolbar -------------------------------------------------------------- */
+.toolbar { border-radius:20px; padding:12px 14px; display:flex; flex-wrap:wrap; align-items:center; gap:12px; }
+.toolbar .spacer { flex:1; }
+.group { display:flex; align-items:center; gap:8px; }
+
+.btn {
+  position:relative; display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  height:34px; min-width:34px; padding:0 12px; border-radius:11px;
+  font: 500 13px/1 inherit; color:var(--ink); cursor:pointer;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ink) 9%, transparent), color-mix(in srgb, var(--ink) 3%, transparent));
+  border:1px solid var(--glass-edge);
+  box-shadow: inset 0 1px 0 var(--glass-hi), 0 4px 10px -6px var(--glass-shadow);
+  transition: transform .15s ease, box-shadow .15s ease, background .15s;
+}
+.btn:hover { transform: translateY(-1px); box-shadow: inset 0 1px 0 var(--glass-hi), 0 8px 16px -8px var(--glass-shadow), 0 0 0 1px var(--brass-soft); }
+.btn:active { transform: translateY(1px); box-shadow: inset 0 2px 4px var(--glass-shadow); }
+.btn.icon { padding:0; font-size:17px; }
+.btn.primary {
+  color: var(--paper); border-color: transparent;
+  background: radial-gradient(120% 140% at 30% 0%, color-mix(in srgb, white 45%, var(--brass)) 0%, var(--brass) 45%, color-mix(in srgb, black 25%, var(--brass)) 100%);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, white 55%, transparent), 0 6px 18px -6px var(--brass-glow);
+}
+
+.period { text-align:center; min-width:0; }
+.period h3 { margin:0; font-size:22px; font-weight:600; letter-spacing:.2px;
+  /* The reflection: the month name mirrored onto the glass below it. */
+  -webkit-box-reflect: below -4px linear-gradient(transparent 45%, color-mix(in srgb, white 28%, transparent));
+}
+.period p { margin:4px 0 0; font-size:11px; color:var(--muted); letter-spacing:.4px; }
+
+/* Segmented scope switch with a sliding glass thumb. */
+.seg { position:relative; display:flex; padding:3px; border-radius:13px;
+  background: color-mix(in srgb, var(--paper) 55%, transparent); border:1px solid var(--glass-edge);
+  box-shadow: inset 0 2px 5px var(--glass-shadow); }
+.seg button { position:relative; z-index:1; border:0; background:none; color:var(--muted); font:500 13px/1 inherit; padding:8px 13px; cursor:pointer; border-radius:10px; transition:color .2s; }
+.seg button[aria-pressed="true"] { color: var(--paper); }
+.seg .thumb { position:absolute; z-index:0; top:3px; bottom:3px; border-radius:10px;
+  background: radial-gradient(120% 160% at 30% 0%, color-mix(in srgb, white 45%, var(--brass)) 0%, var(--brass) 50%, color-mix(in srgb, black 20%, var(--brass)) 100%);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, white 55%, transparent), 0 4px 14px -4px var(--brass-glow);
+  transition: left .35s cubic-bezier(.3,1.4,.5,1), width .35s cubic-bezier(.3,1.4,.5,1); }
+
+/* --- The grid stage ----------------------------------------------------- */
+.stage { perspective: 1600px; }
+.board {
+  border-radius:26px; padding:14px;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+  transition: transform .4s ease-out;
+  /* The floor reflection: the whole board mirrored and faded beneath itself. */
+  -webkit-box-reflect: below 10px linear-gradient(transparent 82%, color-mix(in srgb, white 16%, transparent));
+  margin-bottom: 60px;
+}
+/* A light that follows the pointer across the glass — the "live" reflection. */
+.board::after {
+  content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
+  background: radial-gradient(420px circle at var(--mx) var(--my), color-mix(in srgb, white 14%, transparent), transparent 60%);
+  mix-blend-mode: soft-light; opacity:0; transition:opacity .3s;
+}
+.board:hover::after { opacity:1; }
+
+/* The weekday bar: a thick raised slab that sits forward of the grid. Heavier
+   glass, a bevelled top/bottom edge, a deep cast onto the cells below, and an
+   accent light line along its bottom edge. */
+.weekdays.glass {
+  display:grid; grid-template-columns:repeat(7,1fr); gap:8px; margin-bottom:18px;
+  border-radius:16px; padding:13px 0;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, white 14%, transparent), transparent 55%),
+    var(--glass-strong);
+  border:1px solid color-mix(in srgb, var(--ink) 22%, transparent);
+  box-shadow:
+    inset 0 1.5px 0 color-mix(in srgb, white 35%, transparent),        /* bright bevel */
+    inset 0 -3px 0 color-mix(in srgb, black 30%, transparent),         /* slab thickness */
+    inset 0 -4px 0 color-mix(in srgb, var(--brass) 55%, transparent),  /* accent light line */
+    0 14px 26px -10px var(--glass-shadow),                             /* cast onto grid */
+    0 4px 8px -2px var(--glass-shadow),
+    0 10px 30px -14px var(--brass-glow);                               /* accent bloom */
+  transform: translateZ(40px);
+  position:relative; z-index:2;
+}
+.weekdays.glass::before { opacity:.7; }
+.weekdays > span {
+  position:relative; text-align:center;
+  font-family:"Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  font-size:12.5px; font-weight:600; letter-spacing:1.8px;
+  text-transform:uppercase; color:var(--ink);
+}
+/* Thin dividers between days, so each label reads as its own key. */
+.weekdays > span + span::before {
+  content:""; position:absolute; left:-4px; top:15%; bottom:15%; width:1px;
+  background: linear-gradient(transparent, color-mix(in srgb, var(--ink) 20%, transparent), transparent);
+}
+.weekdays > span.we { color: var(--brass); }
+
+.grid { display:grid; grid-template-columns:repeat(7,1fr); gap:8px; transform-style:preserve-3d; }
+
+.cell {
+  position:relative; min-height:112px; padding:8px; border-radius:16px; cursor:pointer;
+  display:flex; flex-direction:column; gap:4px; min-width:0;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--ink) 7%, transparent), color-mix(in srgb, var(--ink) 2%, transparent) 60%);
+  border:1px solid color-mix(in srgb, var(--ink) 9%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, white 10%, transparent), 0 1px 0 color-mix(in srgb, black 25%, transparent);
+  transition: transform .25s cubic-bezier(.2,.9,.3,1.2), box-shadow .25s, background .25s, border-color .25s;
+  transform: translateZ(0);
+}
+[data-theme="daybreak"] .cell, [data-theme="seaglass"] .cell {
+  background: linear-gradient(160deg, color-mix(in srgb, white 70%, transparent), color-mix(in srgb, white 35%, transparent));
+  border-color: color-mix(in srgb, white 85%, transparent);
+  box-shadow: inset 0 1px 0 white, 0 2px 6px -3px var(--glass-shadow);
+}
+.cell:hover {
+  transform: translateZ(26px) translateY(-3px);
+  border-color: color-mix(in srgb, var(--brass) 35%, transparent);
+  box-shadow: inset 0 1px 0 var(--glass-hi), 0 16px 28px -14px var(--glass-shadow), 0 0 0 1px var(--brass-soft);
+}
+.cell.out { opacity:.42; }
+.cell.out:hover { opacity:.8; }
+.cell.selected {
+  background: linear-gradient(160deg, color-mix(in srgb, var(--brass) 26%, transparent), color-mix(in srgb, var(--brass) 8%, transparent));
+  border-color: color-mix(in srgb, var(--brass) 70%, transparent);
+  box-shadow: inset 0 1px 0 var(--glass-hi), 0 0 0 1px var(--brass), 0 0 26px -4px var(--brass-glow), 0 18px 30px -16px var(--glass-shadow);
+  transform: translateZ(18px);
+}
+
+/* The day number sits centred at the top of the cell; the hover tools float in
+   the top-right corner so they don't push it off centre. */
+.cell-head { display:flex; justify-content:center; align-items:flex-start; margin-bottom:2px; }
+.cell-head .tools { position:absolute; top:6px; right:6px; }
+.cell-head .tools.left { right:auto; left:6px; }
+.num { font-size:20px; font-weight:300; line-height:1; height:32px; min-width:32px; display:inline-flex; align-items:center; justify-content:center; border-radius:50%; }
+/* Today: a glossy 3D orb — highlight spot, inner shade, coloured glow, mirrored below. */
+.cell.today .num {
+  color: var(--paper); font-weight:500;
+  background: radial-gradient(circle at 32% 26%, color-mix(in srgb, white 75%, var(--brass)) 0%, var(--brass) 38%, color-mix(in srgb, black 35%, var(--brass)) 100%);
+  box-shadow: inset 0 -3px 6px color-mix(in srgb, black 35%, transparent), inset 0 2px 2px color-mix(in srgb, white 50%, transparent), 0 6px 18px -2px var(--brass-glow);
+  -webkit-box-reflect: below 1px linear-gradient(transparent 55%, color-mix(in srgb, white 35%, transparent));
+  animation: breathe 4s ease-in-out infinite;
+}
+@keyframes breathe { 50% { box-shadow: inset 0 -3px 6px color-mix(in srgb, black 35%, transparent), inset 0 2px 2px color-mix(in srgb, white 50%, transparent), 0 6px 28px 2px var(--brass-glow); } }
+
+.tools { display:flex; gap:2px; opacity:0; transition:opacity .2s; }
+.cell:hover .tools, .cell.selected .tools { opacity:1; }
+.tool { width:22px; height:22px; border-radius:7px; display:grid; place-items:center; font-size:12px; color:var(--muted);
+  background: color-mix(in srgb, var(--ink) 8%, transparent); border:1px solid var(--glass-edge); }
+.tool:hover { color:var(--brass); background:var(--brass-soft); }
+
+.entry { display:block; width:100%; text-align:left; border:0; cursor:pointer; color:var(--ink);
+  font: 9px/1.35 inherit; padding:2px 5px; border-radius:7px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  transition: background .15s, transform .15s; }
+.entry:hover { background: var(--brass-soft); transform: translateX(2px); }
+.entry .t { color:var(--muted); }
+.dot { display:inline-block; width:7px; height:7px; border-radius:50%; margin-right:5px; vertical-align:1px;
+  background: radial-gradient(circle at 35% 30%, white -30%, var(--c, var(--brass)) 60%);
+  box-shadow: 0 0 6px var(--c, var(--brass)); }
+.more { font-size:10px; color:var(--muted); padding:0 6px; }
+
+.count { position:absolute; right:7px; bottom:7px; min-width:19px; height:19px; padding:0 5px; border-radius:10px;
+  display:grid; place-items:center; font-size:10px; font-weight:700; color:var(--paper);
+  background: linear-gradient(180deg, color-mix(in srgb, white 35%, var(--brass)), var(--brass) 55%, color-mix(in srgb, black 20%, var(--brass)));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, white 60%, transparent), 0 3px 8px -2px var(--brass-glow); }
+
+/* --- Year view ------------------------------------------------------------ */
+.year { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px,1fr)); gap:14px; }
+.mini { border-radius:18px; padding:12px; transition: transform .25s cubic-bezier(.2,.9,.3,1.2); }
+.mini:hover { transform: translateY(-4px) translateZ(20px); }
+.mini header { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px; }
+.mini header b { font-size:14px; cursor:pointer; }
+.mini header b:hover { color:var(--brass); }
+.mini header span { font-size:11px; color:var(--muted); }
+.mini .g { display:grid; grid-template-columns:repeat(7,1fr); gap:3px; }
+.mini .wd { font-size:9px; text-align:center; color:var(--muted); }
+.bead { aspect-ratio:1; border-radius:5px; cursor:pointer;
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, white 8%, transparent);
+  transition: transform .15s; }
+.bead:hover { transform: scale(1.35); z-index:2; position:relative; }
+.bead.l1 { background: color-mix(in srgb, var(--brass) 25%, transparent); }
+.bead.l2 { background: color-mix(in srgb, var(--brass) 45%, transparent); }
+.bead.l3 { background: color-mix(in srgb, var(--brass) 70%, transparent); box-shadow: 0 0 5px -1px var(--brass-glow); }
+.bead.l4 { background: radial-gradient(circle at 35% 30%, color-mix(in srgb, white 55%, var(--brass)), var(--brass) 60%); box-shadow: 0 0 8px -1px var(--brass-glow); }
+.bead.l1, .bead.l2, .bead.l3 { box-shadow: inset 0 1px 0 color-mix(in srgb, white 25%, transparent); }
+.bead.out { opacity:.25; }
+.bead.today { outline:1.5px solid var(--ink); outline-offset:-1.5px; }
+.legend { display:flex; justify-content:flex-end; align-items:center; gap:6px; font-size:11px; color:var(--muted); margin-top:12px; }
+.legend .bead { width:12px; cursor:default; }
+
+/* --- Day panel ------------------------------------------------------------ */
+.day { border-radius:22px; padding:18px; animation: rise .35s cubic-bezier(.2,.9,.3,1.1); }
+@keyframes rise { from { opacity:0; transform: translateY(14px) scale(.985); } }
+.day-head { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:10px; }
+.day-head h3 { margin:0; font-size:20px; font-weight:600; }
+.day-head p { margin:4px 0 0; font-size:12px; color:var(--muted); }
+.rows { list-style:none; margin:14px 0 0; padding:0; display:flex; flex-direction:column; gap:6px; }
+.row { display:flex; align-items:center; gap:12px; padding:10px 12px; border-radius:14px; cursor:pointer;
+  background: color-mix(in srgb, var(--ink) 4%, transparent); border:1px solid transparent;
+  transition: background .2s, border-color .2s, transform .2s; }
+.row:hover { background: var(--brass-soft); border-color: color-mix(in srgb, var(--brass) 35%, transparent); transform: translateX(3px); }
+.row .time { font: 12px ui-monospace, Consolas, monospace; color:var(--muted); width:46px; }
+.row .title { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px; }
+.chip { font-size:11px; padding:3px 8px; border-radius:999px; border:1px solid var(--glass-edge);
+  background: color-mix(in srgb, var(--c, var(--brass)) 16%, transparent); color: var(--ink); }
+.row input { accent-color: var(--brass); width:16px; height:16px; }
+
+/* --- Phone (< 1024px) ----------------------------------------------------- *
+   Same max-lg rule the real screen follows: no 3D tilt (no pointer), no
+   reflections (they cost vertical room a phone doesn't have), tighter cells,
+   one-letter weekdays, always-visible tools.                                  */
+@media (max-width: 1023px) {
+  .page { padding:14px 10px 60px; gap:14px; }
+  .toolbar .spacer, .desk { display:none; }
+  .toolbar { justify-content:center; }
+  .board { -webkit-box-reflect: none; margin-bottom:0; padding:8px; transform:none !important; border-radius:20px; }
+  .period h3 { -webkit-box-reflect: none; font-size:18px; }
+  .grid, .weekdays.glass { gap:4px; }
+  .weekdays.glass { padding:9px 0; margin-bottom:10px; transform:none; }
+  .weekdays > span { font-size:12px; letter-spacing:0; }
+  .cell { min-height:64px; padding:4px; border-radius:11px; }
+  .cell:hover { transform:none; }
+  .num { font-size:15px; height:26px; min-width:26px; }
+  .cell.today .num { -webkit-box-reflect:none; }
+  .tools { display:none; }
+  .entry { font-size:8.5px; padding:1px 3px; }
+  .entry .t, .entry ~ .entry, .more { display:none; }
+  .weekdays .full { display:none; }
+  .count { right:3px; bottom:3px; height:15px; min-width:15px; font-size:9px; }
+  .seg button { padding:9px 10px; }
+}
+@media (min-width: 1024px) { .weekdays .one { display:none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation:none !important; transition:none !important; }
+  .board { transform:none !important; }
+}
+</style>
+</head>
+<body data-theme="signal">
+<div class="ambient"><i></i><i></i><i></i></div>
+<div class="grain"></div>
+
+<main class="page">
+  <div class="mock-bar">
+    <span>Mockup · Journal → Calendar · glass &amp; reflection · today = Fri 18 Dec 2026</span>
+    <label>Theme&nbsp;
+      <select id="theme">
+        <option value="signal">Signal Deck</option>
+        <option value="aurora">Aurora Deck</option>
+        <option value="ember">Ember Ledger</option>
+        <option value="midnight">Midnight Slate</option>
+        <option value="daybreak">Daybreak (light)</option>
+        <option value="seaglass">Sea Glass (light)</option>
+      </select>
+    </label>
+  </div>
+
+  <!-- Toolbar: same three groups as CalendarToolbar -->
+  <section class="toolbar glass">
+    <div class="group">
+      <button class="btn" id="today">Today</button>
+      <button class="btn icon" title="Jump to a date">⇥</button>
+    </div>
+    <div class="spacer"></div>
+    <div class="group">
+      <button class="btn icon" id="prev" title="Previous month">‹</button>
+      <div class="period">
+        <h3 class="font-display" id="title">December 2026</h3>
+        <p id="count">0 entries</p>
+      </div>
+      <button class="btn icon" id="next" title="Next month">›</button>
+      <button class="btn icon" title="Photos of the month">▣</button>
+      <button class="btn icon" title="Jump to previous entry">«</button>
+      <button class="btn icon" title="Jump to next entry">»</button>
+    </div>
+    <div class="spacer"></div>
+    <div class="group">
+      <div class="seg" id="seg" role="group" aria-label="Calendar range">
+        <span class="thumb"></span>
+        <button data-scope="week">Week</button>
+        <button data-scope="weeks">5 Weeks</button>
+        <button data-scope="month" aria-pressed="true">Month</button>
+        <button data-scope="year">Year</button>
+      </div>
+      <button class="btn desk">⛶ Display</button>
+      <button class="btn icon" title="Using the calendar">?</button>
+    </div>
+  </section>
+
+  <section class="stage">
+    <div class="board glass" id="board"></div>
+  </section>
+
+  <section id="dayPanel"></section>
+</main>
+
+<script>
+// ---- Sample data (deterministic) --------------------------------------------
+const TODAY = "2026-12-18";
+const TITLES = ["Morning run along the canal","Swim meet — AG3 relay","Dinner with the Lins","Finished the NAS backup plan",
+  "Rainy Sunday, read all day","Kids' piano recital","Fixed the garage door opener","Coffee with Dana",
+  "Thoughts on next year's goals","Trip planning: Kyoto","Grocery haul + meal prep","Long call with Mom",
+  "First snow of the season","Movie night — Arrival","Budget review","Hike at Sourland Mountain",
+  "Doctor's appointment","Holiday lights on Elm St","Wrapped presents","Bug hunting in MyHomeBase"];
+const COLORS = ["#f472b6","#f59e0b","#84cc16","#38bdf8","#818cf8","#94a3b8",""];
+const CATS = [["Family","#f472b6"],["Health","#84cc16"],["Travel","#38bdf8"],["Work","#818cf8"],["Home","#f59e0b"]];
+function rand(seed){ let x = Math.sin(seed)*10000; return x - Math.floor(x); }
+function iso(d){ return d.toISOString().slice(0,10); }
+function entriesFor(date){
+  const n = +date.replaceAll("-","");
+  const r = rand(n);
+  const count = date > TODAY ? 0 : r < .32 ? 0 : r < .62 ? 1 : r < .84 ? 2 : r < .95 ? 3 : 5;
+  return Array.from({length:count}, (_, i) => {
+    const k = Math.floor(rand(n*7+i)*TITLES.length);
+    const cat = CATS[Math.floor(rand(n*3+i)*CATS.length)];
+    const h = 7 + Math.floor(rand(n+i*13)*14);
+    return { id:n*10+i, title:TITLES[k], time: rand(n+i) < .2 ? "" : `${String(h).padStart(2,"0")}:${rand(n*5+i)<.5?"00":"30"}`,
+      color: COLORS[Math.floor(rand(n*11+i)*COLORS.length)], cat, pinned: rand(n*17+i) < .08, locked: rand(n*19+i) < .1 };
+  }).sort((a,b)=>a.time.localeCompare(b.time));
+}
+
+// ---- State --------------------------------------------------------------------
+let scope = "month", anchor = new Date(Date.UTC(2026,11,1)), selected = TODAY;
+const WD = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const board = document.getElementById("board");
+
+function monthDays(y, m){
+  const first = new Date(Date.UTC(y,m,1));
+  const start = new Date(first); start.setUTCDate(1 - first.getUTCDay());
+  return Array.from({length:42}, (_, i) => { const d = new Date(start); d.setUTCDate(start.getUTCDate()+i); return d; });
+}
+
+function renderMonth(){
+  const y = anchor.getUTCFullYear(), m = anchor.getUTCMonth();
+  let total = 0;
+  const cells = monthDays(y,m).map(d => {
+    const date = iso(d), es = entriesFor(date), out = d.getUTCMonth() !== m;
+    if (!out) total += es.length;
+    const shown = es.slice(0,3);
+    return `<div class="cell ${out?"out":""} ${date===TODAY?"today":""} ${date===selected?"selected":""}" data-date="${date}" tabindex="0" role="gridcell">
+      <div class="cell-head">
+        <span class="tools left"><span class="tool" title="New entry">+</span></span>
+        <span class="num font-display">${d.getUTCDate()}</span>
+        <span class="tools"><span class="tool" title="Today in history">↺</span><span class="tool" title="Photos">▣</span></span>
+      </div>
+      ${shown.map(e => `<button class="entry" title="${e.title}"><span class="dot" style="--c:${e.color||"var(--brass)"}"></span>${e.time?`<span class="t">${e.time} </span>`:""}${e.pinned?"📌":""}${e.locked?"🔒":""}${e.title}</button>`).join("")}
+      ${es.length>3?`<span class="more">+${es.length-3} more</span>`:""}
+      ${es.length?`<span class="count">${es.length}</span>`:""}
+    </div>`;
+  }).join("");
+  board.innerHTML = `<div class="weekdays glass">${WD.map((w,i)=>`<span class="${i===0||i===6?"we":""}"><span class="full">${w}</span><span class="one">${w[0]}</span></span>`).join("")}</div><div class="grid">${cells}</div>`;
+  document.getElementById("title").textContent = `${MONTHS[m]} ${y}`;
+  document.getElementById("count").textContent = `${total} entries`;
+}
+
+function renderYear(){
+  const y = anchor.getUTCFullYear();
+  let total = 0, max = 0;
+  const months = MONTHS.map((name, m) => {
+    const days = monthDays(y,m).map(d => ({ d, n: entriesFor(iso(d)).length, out: d.getUTCMonth()!==m }));
+    days.forEach(x => { if(!x.out){ total += x.n; max = Math.max(max, x.n); } });
+    return { name, m, days };
+  });
+  const lvl = n => n===0?0:Math.min(4, Math.ceil(n/max*4));
+  board.innerHTML = `<div class="year">${months.map(mo => `
+    <div class="mini glass">
+      <header><b class="font-display" data-month="${mo.m}">${mo.name}</b><span>${mo.days.filter(x=>!x.out).reduce((s,x)=>s+x.n,0)}</span></header>
+      <div class="g">${WD.map(w=>`<span class="wd">${w[0]}</span>`).join("")}${mo.days.map(x=>`<span class="bead l${lvl(x.n)} ${x.out?"out":""} ${iso(x.d)===TODAY?"today":""}" data-date="${iso(x.d)}" title="${iso(x.d)} · ${x.n} entries"></span>`).join("")}</div>
+    </div>`).join("")}</div>
+    <div class="legend">Less <span class="bead"></span><span class="bead l1"></span><span class="bead l2"></span><span class="bead l3"></span><span class="bead l4"></span> More · Busiest day: ${max} entries</div>`;
+  document.getElementById("title").textContent = `${y}`;
+  document.getElementById("count").textContent = `${total} entries`;
+}
+
+function renderDay(){
+  const panel = document.getElementById("dayPanel");
+  if (!selected){ panel.innerHTML = ""; return; }
+  const es = entriesFor(selected);
+  const d = new Date(selected+"T00:00:00Z");
+  const heading = d.toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric",year:"numeric",timeZone:"UTC"});
+  panel.innerHTML = `<div class="day glass">
+    <div class="day-head">
+      <div><h3 class="font-display">${heading}</h3><p>${es.length===0?"No entries on this date.":es.length===1?"1 entry":es.length+" entries"}</p></div>
+      <div class="group"><button class="btn primary">New entry</button><button class="btn icon" title="Expenses">$</button><button class="btn icon" title="Today in history">↺</button><button class="btn" id="close">Close</button></div>
+    </div>
+    ${es.length?`<ul class="rows">${es.map(e=>`<li class="row"><input type="checkbox"><span class="time">${e.time||"—"}</span><span class="title">${e.pinned?"📌 ":""}${e.title}</span>${e.locked?`<span class="chip">🔒 Locked</span>`:""}<span class="chip" style="--c:${e.cat[1]}">${e.cat[0]}</span><button class="btn" style="height:28px">Delete</button></li>`).join("")}</ul>`:""}
+  </div>`;
+  document.getElementById("close").onclick = () => { selected = null; render(); };
+}
+
+function render(){ scope === "year" ? renderYear() : renderMonth(); renderDay(); placeThumb(); }
+
+// ---- Interactions ---------------------------------------------------------
+board.addEventListener("click", e => {
+  const mo = e.target.closest("[data-month]");
+  if (mo){ anchor = new Date(Date.UTC(anchor.getUTCFullYear(), +mo.dataset.month, 1)); scope="month"; setScope(); return render(); }
+  const c = e.target.closest("[data-date]");
+  if (!c) return;
+  selected = selected === c.dataset.date ? null : c.dataset.date;
+  render();
+});
+document.getElementById("prev").onclick = () => { scope==="year" ? anchor.setUTCFullYear(anchor.getUTCFullYear()-1) : anchor.setUTCMonth(anchor.getUTCMonth()-1); render(); };
+document.getElementById("next").onclick = () => { scope==="year" ? anchor.setUTCFullYear(anchor.getUTCFullYear()+1) : anchor.setUTCMonth(anchor.getUTCMonth()+1); render(); };
+document.getElementById("today").onclick = () => { anchor = new Date(Date.UTC(2026,11,1)); selected = TODAY; render(); };
+document.getElementById("theme").onchange = e => document.body.dataset.theme = e.target.value;
+
+const seg = document.getElementById("seg");
+function setScope(){ seg.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.scope === scope)); }
+function placeThumb(){
+  const on = seg.querySelector('[aria-pressed="true"]'), t = seg.querySelector(".thumb");
+  t.style.left = on.offsetLeft+"px"; t.style.width = on.offsetWidth+"px";
+}
+seg.addEventListener("click", e => {
+  const b = e.target.closest("button"); if(!b) return;
+  // Week / 5 Weeks reuse the month grid in this mockup — the styling is identical.
+  scope = b.dataset.scope; setScope(); render();
+});
+
+// Pointer-driven tilt + moving specular highlight (desktop only).
+const stage = document.querySelector(".stage");
+stage.addEventListener("pointermove", e => {
+  if (matchMedia("(max-width:1023px)").matches) return;
+  const r = board.getBoundingClientRect();
+  const px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height;
+  board.style.setProperty("--mx", px*100+"%"); board.style.setProperty("--my", py*100+"%");
+  board.style.setProperty("--tilt-y", ((px-.5)*3).toFixed(2)+"deg");
+  board.style.setProperty("--tilt-x", ((.5-py)*2.4).toFixed(2)+"deg");
+});
+stage.addEventListener("pointerleave", () => { board.style.setProperty("--tilt-x","0deg"); board.style.setProperty("--tilt-y","0deg"); });
+addEventListener("resize", placeThumb);
+
+render();
+</script>
+</body>
+</html>

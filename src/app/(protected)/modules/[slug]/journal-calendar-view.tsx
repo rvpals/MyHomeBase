@@ -14,7 +14,7 @@
 
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useDismissable } from "@/components/use-dismissable";
 import Link from "next/link";
 import { Button } from "@/components/button";
@@ -123,7 +123,10 @@ export function JournalCalendarView({
   const cellTitleLimit = isCompact ? CALENDAR_CELL_TITLE_LIMIT_COMPACT : CALENDAR_CELL_TITLE_LIMIT;
 
   return (
-    <div className="flex flex-col gap-6">
+    // `relative` anchors the ambient glow. Deliberately not `isolate`: that would
+    // trap every dialog this screen raises beneath the app's navigation.
+    <div className="relative flex flex-col gap-6">
+      <div aria-hidden="true" className="jcal-ambient" />
       <CalendarToolbar
         scope={scope}
         anchor={anchor}
@@ -155,15 +158,17 @@ export function JournalCalendarView({
       />
 
       {monthOrWeekGrid ? (
-        <MonthGrid
-          weeks={monthOrWeekGrid.weeks}
-          cellTitleLimit={cellTitleLimit}
-          variant={monthOrWeekGrid.scope}
-          onSelectDay={selectDay}
-          onOpenEntry={openEntry}
-          onOpenPhotos={(date) => setPhotoRequest({ kind: "day", date })}
-          onOpenHistory={setHistoryDate}
-        />
+        <TiltBoard>
+          <MonthGrid
+            weeks={monthOrWeekGrid.weeks}
+            cellTitleLimit={cellTitleLimit}
+            variant={monthOrWeekGrid.scope}
+            onSelectDay={selectDay}
+            onOpenEntry={openEntry}
+            onOpenPhotos={(date) => setPhotoRequest({ kind: "day", date })}
+            onOpenHistory={setHistoryDate}
+          />
+        </TiltBoard>
       ) : null}
 
       {isDisplay ? (
@@ -314,7 +319,13 @@ function CalendarToolbar({
     // itself (steppers + title) sits in the middle, the range switch and help
     // close the right. The flex-1 spacers are what keep the middle centred when
     // the two ends are different widths.
-    <div className="flex flex-wrap items-center gap-3">
+    //
+    // A frosted pane — but the frost is on an empty backplate behind the content,
+    // not on the content's own box: the help button renders its `Modal` inline,
+    // and a `backdrop-filter` ancestor would squeeze that dialog into this bar.
+    <div className="relative rounded-2xl">
+      <div aria-hidden="true" className="jcal-glass jcal-backplate" />
+    <div className="relative flex flex-wrap items-center gap-3 px-3.5 py-3">
       <div className="flex items-center gap-2">
         <Button variant="secondary" size="sm" onClick={onToday}>
           Today
@@ -335,7 +346,9 @@ function CalendarToolbar({
           ‹
         </Button>
         <div className="min-w-0">
-          <h3 className="truncate font-display text-lg font-semibold text-ink">{title}</h3>
+          <h3 className="jcal-title-reflect truncate font-display text-lg font-semibold text-ink">
+            {title}
+          </h3>
           <p className="text-xs text-muted">
             {entryCount === 1 ? "1 entry" : `${entryCount} entries`}
           </p>
@@ -462,6 +475,7 @@ function CalendarToolbar({
         />
       </div>
     </div>
+    </div>
   );
 }
 
@@ -478,25 +492,42 @@ function ScopeSwitch({
     { value: "month", label: "Month" },
     { value: "year", label: "Year" },
   ];
+
+  // The glossy thumb slides under whichever option is pressed. The labels are
+  // different widths, so its position is measured from the pressed button rather
+  // than computed — and re-measured on resize, when the toolbar can re-wrap.
+  // Written straight onto the element, not into state: it is pure geometry, and
+  // a state round-trip would cost a second render for every scope change.
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const thumbRef = useRef<HTMLSpanElement | null>(null);
+  useLayoutEffect(() => {
+    const measure = () => {
+      const pressed = trackRef.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
+      const thumb = thumbRef.current;
+      if (!pressed || !thumb || !trackRef.current) return;
+      thumb.style.left = `${pressed.offsetLeft}px`;
+      thumb.style.width = `${pressed.offsetWidth}px`;
+      trackRef.current.dataset.measured = "";
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [scope]);
+
   return (
     // A segmented control rather than a row of Buttons: these are one setting's
     // states, and a row of switch-styled buttons would read as three actions.
-    <div
-      role="group"
-      aria-label="Calendar range"
-      className="flex overflow-hidden rounded-lg border border-line"
-    >
+    // Until the thumb is measured (server HTML, before hydration) the pressed
+    // option carries the accent itself — see `.jcal-seg:not([data-measured])`.
+    <div ref={trackRef} role="group" aria-label="Calendar range" className="jcal-seg">
+      <span ref={thumbRef} aria-hidden="true" className="jcal-seg-thumb jcal-accent-gloss" />
       {options.map((option) => (
         <button
           key={option.value}
           type="button"
           aria-pressed={scope === option.value}
           onClick={() => onScope(option.value)}
-          className={`px-3 py-1.5 text-sm transition-colors max-lg:py-2 ${
-            scope === option.value
-              ? "bg-brass text-paper"
-              : "bg-paper-raised text-muted hover:text-ink"
-          }`}
+          className="jcal-seg-option px-3 py-1.5 text-sm font-medium max-lg:py-2"
         >
           {option.label}
         </button>
@@ -709,6 +740,49 @@ function JumpIcon() {
   );
 }
 
+// --- The glass board ---------------------------------------------------------
+
+/**
+ * The glass pane the month grid sits on. It tilts a few degrees toward a mouse
+ * pointer and carries a light that follows it; `-webkit-box-reflect` (in CSS)
+ * mirrors it onto the floor below. design.md sanctions this tilt for desktop
+ * only, so a touch pointer, a narrow window and reduced motion all leave it flat.
+ *
+ * The pointer position goes straight onto CSS variables rather than into state:
+ * a re-render of 42 day cells per mouse move would be the wrong price for a
+ * lighting effect.
+ */
+function TiltBoard({ children }: { children: ReactNode }) {
+  const boardRef = useRef<HTMLDivElement | null>(null);
+
+  function setTilt(x: string, y: string) {
+    boardRef.current?.style.setProperty("--jcal-tilt-x", x);
+    boardRef.current?.style.setProperty("--jcal-tilt-y", y);
+  }
+
+  return (
+    <div
+      className="jcal-stage"
+      onPointerMove={(event) => {
+        const board = boardRef.current;
+        if (!board || event.pointerType !== "mouse") return;
+        if (!window.matchMedia("(min-width: 1024px) and (prefers-reduced-motion: no-preference)").matches) return;
+        const rect = board.getBoundingClientRect();
+        const px = (event.clientX - rect.left) / rect.width;
+        const py = (event.clientY - rect.top) / rect.height;
+        board.style.setProperty("--jcal-mx", `${px * 100}%`);
+        board.style.setProperty("--jcal-my", `${py * 100}%`);
+        setTilt(`${((0.5 - py) * 2.4).toFixed(2)}deg`, `${((px - 0.5) * 3).toFixed(2)}deg`);
+      }}
+      onPointerLeave={() => setTilt("0deg", "0deg")}
+    >
+      <div ref={boardRef} className="jcal-glass jcal-board">
+        {children}
+      </div>
+    </div>
+  );
+}
+
 // --- Month / week / 5-week grid ----------------------------------------------
 
 /** Which grid shape a MonthGrid is drawing — decides cell height and day labels. */
@@ -736,22 +810,21 @@ function MonthGrid({
   onOpenHistory: (date: string) => void;
 }) {
   return (
-    // Gridlines are back: every cell draws its right and bottom edge and the grid
-    // draws the left and top, so neighbouring cells share one 1px line rather than
-    // doubling it. The fills that mean something stay: the open day, and the dimmed
-    // days a month grid borrows from its neighbours.
+    // Glass tiles with a gap between them rather than shared gridlines. The fills
+    // that mean something stay: the open day, and the dimmed days a month grid
+    // borrows from its neighbours.
     <div className="flex flex-col gap-1">
-      {/* The weekday row pops off the page: a raised bar with a drop shadow, using
-          design.md's registered `.card-raised` lift rather than a hand-rolled
-          shadow. `relative z-10` keeps the cast above the day cells that follow it
-          in the DOM, and the extra bottom margin leaves room for it to read. */}
-      <div className="card-raised relative z-10 mb-2 grid grid-cols-7 gap-1 rounded-lg bg-paper-raised">
-        {WEEKDAY_LABELS.map((label) => (
+      {/* The weekday row is a thick raised slab (`.jcal-weekdays`): lit bevel, a
+          shaded underside, an accent light line along its foot, and a deep cast
+          onto the tiles — the extra bottom margin leaves room for the cast to
+          read. Space Grotesk, one of the faces layout.tsx already loads. */}
+      <div className="jcal-weekdays mb-4 grid grid-cols-7 gap-2 py-3">
+        {WEEKDAY_LABELS.map((label, index) => (
           <div
             key={label}
-            className={`px-2 py-2 text-center font-medium uppercase tracking-wide text-muted ${
-              isDisplay ? "text-lg" : "text-xs"
-            }`}
+            // Sunday and Saturday take the accent.
+            data-weekend={index === 0 || index === WEEKDAY_LABELS.length - 1 ? "" : undefined}
+            className={`jcal-weekday px-2 text-center ${isDisplay ? "text-lg" : "text-[12.5px]"}`}
           >
             {/* One letter narrow: seven three-letter labels don't fit a phone. */}
             <span className="max-lg:hidden">{label}</span>
@@ -759,7 +832,7 @@ function MonthGrid({
           </div>
         ))}
       </div>
-      <div className="grid grid-cols-7 border-l border-t border-line">
+      <div className="grid grid-cols-7 gap-2">
         {weeks.flatMap((week) =>
           week.days.map((day) => (
             <DayCell
@@ -826,6 +899,8 @@ function DayCell({
       tabIndex={0}
       aria-label={`${day.date}, ${day.entries.length} entries`}
       aria-selected={day.isSelected}
+      // Dims the days a month grid borrows from its neighbours (`.jcal-cell[data-out]`).
+      data-out={day.isCurrentPeriod ? undefined : ""}
       onClick={onSelect}
       onKeyDown={(event) => {
         if (event.key === "Enter" || event.key === " ") {
@@ -834,36 +909,35 @@ function DayCell({
         }
       }}
       // `group` is what the hover-revealed controls (the +, the Today in history
-      // button and the photo button) key off on desktop.
-      className={`group relative flex min-w-0 cursor-pointer flex-col gap-1 border-b border-r border-line p-1.5 text-left transition-colors ${cellHeightClass(
+      // button and the photo button) key off on desktop. The glass tile, its hover
+      // lift, the open day's glow and the dimmed neighbours are all `.jcal-cell`.
+      className={`jcal-cell group relative flex min-w-0 cursor-pointer flex-col gap-1 p-1.5 text-left ${cellHeightClass(
         variant,
         isDisplay,
-      )} ${
-        day.isSelected
-          ? "bg-brass-soft ring-2 ring-inset ring-brass"
-          : day.isCurrentPeriod
-            ? "hover:bg-paper-raised"
-            : "bg-paper-raised/20 hover:bg-paper-raised"
-      }`}
+      )}`}
     >
-      <div className="flex items-start justify-between gap-1">
+      {/* The day number sits centred at the top. The hover controls are pinned to
+          the cell's top corners instead of sharing its row — `+` on the left, the
+          history and photo buttons on the right — so they never push it off
+          centre. */}
+      <div className="flex justify-center">
         <span
           className={`inline-flex shrink-0 items-center justify-center rounded-full font-display font-light leading-none ${
-            isDisplay ? "h-14 min-w-14 px-2 text-4xl" : "h-9 min-w-9 px-1 text-2xl max-lg:h-7 max-lg:min-w-7 max-lg:text-base"
+            isDisplay ? "h-12 min-w-12 px-2 text-3xl" : "h-8 min-w-8 px-1 text-xl max-lg:h-7 max-lg:min-w-7 max-lg:text-base"
           } ${
             day.isToday
-              ? // Today is a large filled accent circle — the one thing on the grid
-                // that must be findable without reading any numbers.
-                "bg-brass font-normal text-paper"
+              ? // Today is a glossy accent orb — the one thing on the grid that must
+                // be findable without reading any numbers.
+                "jcal-today-orb font-normal"
               : day.isCurrentPeriod
                 ? "text-ink"
-                : "text-muted opacity-60"
+                : "text-muted"
           }`}
         >
           {dayLabel}
         </span>
         {isDisplay ? null : (
-          <span className="flex shrink-0 items-center gap-1">
+          <span className="absolute left-1.5 top-1.5 flex items-center">
             {/* Start a new entry already dated to this day. Desktop only, revealed on
                 hover/focus like the two buttons beside it: a phone cell has no room for a
                 third control, and the open day's panel already has New entry.
@@ -882,6 +956,10 @@ function DayCell({
             >
               <TreeIcon name="plus" className="h-3.5 w-3.5" />
             </Link>
+          </span>
+        )}
+        {isDisplay ? null : (
+          <span className="absolute right-1.5 top-1.5 flex items-center gap-1">
             {/* "What else did I write on this date, in any year?" — the one control
                 here that is NOT about this cell's own day, so it is on every cell
                 whether or not this year's square has anything in it: an empty
@@ -952,8 +1030,8 @@ function DayCell({
               event.stopPropagation();
               onOpenEntry(entry.id);
             }}
-            className={`truncate rounded px-1 py-0.5 text-left leading-snug text-ink hover:bg-brass-soft hover:text-brass-dark ${
-              isDisplay ? "text-base" : "text-[11px]"
+            className={`jcal-entry truncate rounded-md px-1 py-0.5 text-left leading-snug text-ink hover:bg-brass-soft hover:text-brass-dark ${
+              isDisplay ? "text-base" : "text-[9px]"
             }`}
           >
             {/* The category dot: the entry's first coloured category, or the
@@ -991,12 +1069,12 @@ function DayCell({
       </div>
       {day.entries.length > 0 ? (
         // The entry count, pinned to the cell's lower-right corner (the cell is
-        // `relative`). `bg-brass` + `text-paper`, the pair today's filled circle
-        // uses — proven to carry in all nine themes. Decorative — the cell's
-        // aria-label already counts the entries in words.
+        // `relative`). A glossy `--brass` pill with `--paper` text (`.jcal-count`),
+        // the pair today's orb uses — proven to carry in all nine themes.
+        // Decorative — the cell's aria-label already counts the entries in words.
         <span
           aria-hidden="true"
-          className={`pointer-events-none absolute flex items-center justify-center rounded-full bg-brass font-semibold text-paper ${
+          className={`jcal-count pointer-events-none absolute flex items-center justify-center rounded-full font-semibold ${
             isDisplay
               ? "bottom-1.5 right-1.5 h-7 min-w-7 px-1.5 text-base"
               : "bottom-1 right-1 h-4 min-w-4 px-1 text-[10px] max-lg:bottom-0.5 max-lg:right-0.5 max-lg:h-3.5 max-lg:min-w-3.5 max-lg:px-0.5 max-lg:text-[9px]"
@@ -1018,11 +1096,12 @@ function DayCell({
  */
 function HeatLegend({ maxDayEntryCount }: { maxDayEntryCount: number }) {
   return (
-    <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-xs text-muted">
+    // `relative` lifts the text above the screen's ambient glow.
+    <div className="relative flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-xs text-muted">
       <span className="flex items-center gap-1" aria-hidden="true">
         Less
-        {HEAT_SHADES.map((shade) => (
-          <span key={shade} className={`h-3 w-3 rounded-[3px] border border-line ${shade}`} />
+        {HEAT_SHADES.map((shade, level) => (
+          <span key={shade} data-level={level} className={`jcal-bead h-3 w-3 border border-line ${shade}`} />
         ))}
         More
       </span>
@@ -1056,7 +1135,7 @@ function MiniMonth({
   onOpenMonth: () => void;
 }) {
   return (
-    <div className="rounded-xl border border-line bg-paper-raised p-3">
+    <div className="jcal-glass jcal-mini rounded-[18px] p-3">
       <div className="flex items-baseline justify-between gap-2">
         <button
           type="button"
@@ -1069,7 +1148,7 @@ function MiniMonth({
         <span className="text-xs text-muted">{entryCount}</span>
       </div>
 
-      <div className="mt-2 grid grid-cols-7 gap-px">
+      <div className="mt-2 grid grid-cols-7 gap-[3px]">
         {WEEKDAY_LABELS.map((weekday) => (
           <span key={weekday} className="text-center text-[9px] uppercase text-muted">
             {weekday.slice(0, 1)}
@@ -1102,7 +1181,8 @@ function MiniDay({
   // The level (0–4, scaled to the busiest day) comes from the library, which the
   // legend reads too; only the colour each level maps to lives here.
   const count = day.entries.length;
-  const shade = HEAT_SHADES[calendarHeatLevel(count, maxDayEntryCount)];
+  const level = calendarHeatLevel(count, maxDayEntryCount);
+  const shade = HEAT_SHADES[level];
 
   // The tooltip carries what the cell is too small to print: the date and every
   // title on it, full length, with the same pinned/locked marks the month cells
@@ -1125,7 +1205,9 @@ function MiniDay({
       title={hint}
       onClick={onSelect}
       aria-label={`${day.date}, ${count} entries`}
-      className={`aspect-square rounded-[3px] text-[9px] leading-none transition-colors ${shade} ${
+      // `.jcal-bead`: a glossy square that grows on hover; the two busiest levels glow.
+      data-level={level}
+      className={`jcal-bead aspect-square text-[9px] leading-none ${shade} ${
         day.isCurrentPeriod ? "" : "opacity-30"
       } ${day.isToday ? "ring-1 ring-inset ring-ink" : ""} ${
         day.isSelected ? "ring-2 ring-inset ring-brass" : "hover:ring-1 hover:ring-inset hover:ring-brass"
@@ -1184,7 +1266,13 @@ function DayEntriesPanel({
   } = selection;
 
   return (
-    <div className="rounded-xl border border-line bg-paper-raised p-4">
+    // A glass pane that rises into place when a day opens (it is keyed by the day,
+    // so it rises again for each one). The frost is a backplate behind the
+    // content, as on the toolbar, because the confirmations below render their
+    // `Modal` inline and a `backdrop-filter` ancestor would trap them.
+    <div className="jcal-rise relative rounded-[22px]">
+      <div aria-hidden="true" className="jcal-glass jcal-backplate" />
+      <div className="relative p-[18px]">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
           <h3 className="font-display text-lg font-semibold text-ink">
@@ -1313,23 +1401,15 @@ function DayEntriesPanel({
       ) : null}
 
       {entries.length > 0 ? (
-        <ul className="mt-1 flex flex-col divide-y divide-line border-t border-line">
-          {entries.map((entry, index) => (
+        <ul className="mt-2 flex flex-col gap-1.5">
+          {entries.map((entry) => (
             <li
               key={entry.id}
-              // Zebra striping, and the hover lives here rather than on the
-              // inner button so it covers the whole row — the button is only
-              // the middle of it, and a partial tint over a stripe reads as a
-              // glitch.
-              //
-              // The stripe is `--paper`, NOT a translucent `--paper-raised`:
-              // this panel is itself `bg-paper-raised`, so tinting with that
-              // token over itself composites to the panel colour and stripes
-              // nothing. `--paper` is its sibling in every theme, so the pair
-              // reads in both directions without a light/dark flag.
-              className={`flex items-center gap-2 transition-colors ${
-                index % 2 === 1 ? "bg-paper" : ""
-              } hover:bg-brass-soft`}
+              // Each row is its own faint glass strip (`.jcal-row`) separated by a
+              // gap, in place of zebra stripes and dividers. The hover lives here
+              // rather than on the inner button so it covers the whole row — the
+              // button is only the middle of it.
+              className="jcal-row flex items-center gap-2 rounded-[14px]"
             >
               <label className="flex shrink-0 cursor-pointer items-center px-2 py-2 max-lg:px-3 max-lg:py-3">
                 <input
@@ -1438,6 +1518,7 @@ function DayEntriesPanel({
           ))}
         </ul>
       ) : null}
+      </div>
 
       <JournalDaySelectionDialogs selection={selection} mergeFormOptions={mergeFormOptions} />
     </div>

@@ -1,5 +1,30 @@
 # Change History
 
+## 2026-12-18 (late) — Journal Calendar: glass & reflection desktop look
+
+No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.
+
+**Journal — Calendar (desktop layout)**
+
+- The month/week grid sits on a **frosted glass board** that tilts a few degrees toward
+  the mouse, with a light that follows the pointer and a mirror reflection on the floor
+  below (Chromium/Safari; Firefox shows no reflection). Flat on touch, narrow windows and
+  reduced motion.
+- Day cells are **glass tiles** with gaps instead of shared gridlines; the day number is
+  centred, and the hover controls (`+` left, history/photos right) are pinned to the
+  cell's top corners so they never push it off centre. Borrowed neighbour days dim.
+- **Today** is a glossy accent orb; the entry count is a glossy pill.
+- The weekday row is a thick raised slab in Space Grotesk, weekends in the accent.
+- The toolbar is a frosted pane (frost on a backplate behind it, so the help dialog
+  isn't trapped); the title carries a soft reflection.
+- The **Week / Month / Year switch** gets a glossy thumb that slides to the pressed
+  option.
+- The Year view's mini-months are glass panes, their days glossy beads that grow on
+  hover; the two busiest heat levels glow.
+- A soft accent glow sits behind the screen (off under the Glass theme).
+- All styling is the `.jcal-*` family in `globals.css`, registered in `design.md`; the
+  mockup is `docs/mockups/journal-calendar-glass-mockup.html`.
+
 ## 2026-12-18 (evening) — File Center favorite folders; Journal drafts survive leaving the page
 
 **Migration 0210** adds `tol_file_center_favorites` (prefix `tol_`, Tools). No
