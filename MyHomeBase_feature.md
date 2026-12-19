@@ -183,6 +183,12 @@ The largest module — fifteen sections.
   each of which can carry **its own icon**, so the one reached for daily is found without
   reading a wall of similar names. Applying a template fills only the blanks and never
   overwrites.
+- **Unsaved drafts survive leaving the page.** On the New Entry screen the form keeps a
+  copy of itself in the browser about a second after you stop typing, so clicking another
+  module, closing the tab or a phone dropping the page loses nothing: the next visit fills
+  it back in and says when it was saved. One draft per user per browser, with no expiry;
+  Save, Clear, Discard on Close or a small **Delete Draft** button (with a warning) ends
+  it. Clone and Edit keep no draft.
 - **Prefill Category/Tags Combo** inside the Categories & Tags box, on a new entry and on
   an existing one alike: pick a group's tile, then one of its combos (search spans every
   group; with no groups the list is flat), and both lists are filled in one click. A
@@ -523,8 +529,15 @@ against three bots), **Pac-Man**, **Bridge**, **Pictionary**, **Word Wizard**,
   - **Upload** (button or drag-and-drop, Tools upload cap) and **Download** (one file as
     is, several items or a folder as a streamed zip); double-click opens photos, PDFs, text
     and video in a tab.
+  - Tick boxes appear only after **Select**; without them a click selects one row and a
+    tap on a phone opens it. The action bar stays in place, its buttons disabled until
+    something is selected.
+  - **Favorite folders**, shared by the household. **☆ Favorite** on the selection bar saves
+    the selected folders, each with an optional description. Files in the selection are
+    skipped. The **Favorite folders** card lists each path with its description; a click
+    opens the folder, and ✕ removes it after a confirmation.
   - A `file-center` CLI does the same: `ls`, `find`, `mkdir`, `cp`, `mv`, `rm`, `zip`,
-    `upload`, `download`.
+    `upload`, `download`, `fav-ls`, `fav-add`, `fav-rm`.
 
 ## Household
 

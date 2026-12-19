@@ -53,6 +53,38 @@ export function sourceLabel(source: string): string {
   return source;
 }
 
+/** A stored ISO timestamp as the writer's local date and time, e.g. "Dec 18, 3:42 PM". */
+function draftTime(iso: string): string {
+  const when = new Date(iso);
+  if (Number.isNaN(when.getTime())) return "";
+  return when.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+}
+
+/**
+ * The New Entry screen's draft line: that a draft is being kept in this browser (or
+ * was just restored from it), with a small Delete Draft button. Renders nothing
+ * while no draft is stored, and never on Edit, Clone or the merge dialog — those
+ * pass no `draftKey`. A one-off, drawn by both layouts from here.
+ */
+export function JournalDraftLine({ editor }: { editor: JournalEntryFormState }) {
+  const { draftKey, draftSavedAt, draftRestoredFrom, isBusy, setIsConfirmingDeleteDraft } = editor;
+  if (!draftKey || draftSavedAt === undefined) return null;
+  const message = draftRestoredFrom
+    ? `Restored your unsaved draft from ${draftTime(draftRestoredFrom)}.`
+    : `Draft saved in this browser at ${draftTime(draftSavedAt)}.`;
+  return (
+    <div
+      role="status"
+      className="flex flex-wrap items-center gap-2 rounded-md border border-line bg-paper-raised px-3 py-1.5 text-xs text-muted"
+    >
+      <span className="min-w-0 flex-1">{message}</span>
+      <Button variant="secondary" size="sm" onClick={() => setIsConfirmingDeleteDraft(true)} disabled={isBusy}>
+        Delete Draft
+      </Button>
+    </div>
+  );
+}
+
 /**
  * The dialogs and the fullscreen stage that float over either layout: the combo
  * picker, the discard-changes confirm, the save-encrypted prompt and the
@@ -62,7 +94,6 @@ export function sourceLabel(source: string): string {
 export function JournalEntryEditorOverlays({ editor }: { editor: JournalEntryFormState }) {
   const {
     taxonomyCombos,
-    onClose,
     form,
     update,
     error,
@@ -74,6 +105,10 @@ export function JournalEntryEditorOverlays({ editor }: { editor: JournalEntryFor
     setIsEncryptPromptOpen,
     isConfirmingClose,
     setIsConfirmingClose,
+    discardAndClose,
+    isConfirmingDeleteDraft,
+    setIsConfirmingDeleteDraft,
+    deleteDraft,
     isHandwriting,
     isFullscreen,
     setIsFullscreen,
@@ -109,19 +144,34 @@ export function JournalEntryEditorOverlays({ editor }: { editor: JournalEntryFor
               <Button variant="secondary" onClick={() => setIsConfirmingClose(false)}>
                 Keep editing
               </Button>
-              <Button
-                variant="danger"
-                onClick={() => {
-                  setIsConfirmingClose(false);
-                  onClose();
-                }}
-              >
+              <Button variant="danger" onClick={discardAndClose}>
                 Discard
               </Button>
             </>
           }
         >
           <p className="text-sm text-ink">Anything you attached or removed under Clips is already saved.</p>
+        </Modal>
+      )}
+
+      {isConfirmingDeleteDraft && (
+        <Modal
+          title="Delete this draft?"
+          description="The form is cleared and the draft kept in this browser is removed. This can't be undone."
+          size="sm"
+          onClose={() => setIsConfirmingDeleteDraft(false)}
+          footer={
+            <>
+              <Button variant="secondary" onClick={() => setIsConfirmingDeleteDraft(false)}>
+                Keep draft
+              </Button>
+              <Button variant="danger" onClick={deleteDraft}>
+                Delete Draft
+              </Button>
+            </>
+          }
+        >
+          <p className="text-sm text-ink">To keep writing instead, press Keep draft and Save when you&apos;re done.</p>
         </Modal>
       )}
 

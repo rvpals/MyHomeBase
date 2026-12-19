@@ -36,6 +36,7 @@ import {
 import { listClipsForEntryAction } from "./clips-actions";
 import { JournalEntryClipsField } from "./journal-entry-clips-field";
 import {
+  JournalDraftLine,
   JournalEntryEditorOverlays,
   KeyIcon,
   LockClosedIcon,
@@ -221,6 +222,8 @@ export function JournalEntryEditorCompact(props: JournalEntryEditorProps) {
           </p>
         </div>
       )}
+
+      <JournalDraftLine editor={editor} />
 
       {sheet === null && errorLine}
 

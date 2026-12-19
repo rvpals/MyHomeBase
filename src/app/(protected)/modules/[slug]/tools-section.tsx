@@ -1,7 +1,7 @@
 import { CollapsibleCard } from "@/components/collapsible-card";
 import { cameraRollRuns, getCameraRollRoot, listFavorites } from "@/lib/camera-roll";
 import { ToolsCameraRollView } from "./tools-camera-roll-view";
-import { fileCenterJobs, getFileCenterRoot } from "@/lib/file-center";
+import { fileCenterJobs, getFileCenterRoot, listFavorites as listFileCenterFavorites } from "@/lib/file-center";
 import { ToolsFileCenterView } from "./tools-file-center-view";
 import { listUploadedCsvFiles } from "@/lib/csv-file-browser";
 import { getMaxUploadBytes, listUploadedDatabases } from "@/lib/sqlite-browser";
@@ -91,6 +91,7 @@ export async function ToolsSection({ section }: { section: ToolsSectionName }) {
               root={getFileCenterRoot(deps.moduleRepo, deps.moduleSettingsRepo)}
               maxUploadBytes={maxUploadBytes}
               initialJobs={fileCenterJobs().snapshots()}
+              initialFavorites={listFileCenterFavorites(deps.fileCenterFavoriteRepo)}
             />
           )}
         </div>

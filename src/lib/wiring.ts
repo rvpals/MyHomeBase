@@ -106,6 +106,7 @@ import { SqliteTodoCategoryRepository, SqliteTodoItemRepository } from "./todo/r
 import { NodeCameraRollFileStore } from "./camera-roll/file-store";
 import { SqliteCameraRollFavoriteRepository } from "./camera-roll/favorites-repository";
 import { NodeFileCenterFileStore } from "./file-center/file-store";
+import { SqliteFileCenterFavoriteRepository } from "./file-center/favorites-repository";
 import { SqliteStockAnalyticsRepository } from "./stock-analytics/repository";
 import { SqliteDailySnapshotRepository } from "./stock-daily-snapshot/repository";
 import { SqliteStockPositionRepository } from "./stock-positions/repository";
@@ -570,6 +571,8 @@ export const deps = {
   // path is confined to the admin's `tools_file_center_root` by the use-case, read per
   // call so a changed root applies at once. Jobs live in memory (`fileCenterJobs()`).
   fileCenterFiles: new NodeFileCenterFileStore(),
+  // File Center's favorite folders (migration 0210): shared, like the Camera Roll's.
+  fileCenterFavoriteRepo: new SqliteFileCenterFavoriteRepository(db),
   systemInfoRepo: new RealSystemInfoRepository(),
   changeHistoryRepo: new FileChangeHistoryRepository(),
   // The feature catalogue (MyHomeBase_feature.md) the About screen's Features tab

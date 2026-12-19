@@ -39,6 +39,26 @@ export const createFolderSchema = z.object({
   name: z.string().trim().min(1, "Type a folder name.").max(255, "That name is too long."),
 });
 
+/** The longest description a favorite folder may carry. */
+export const FAVORITE_DESCRIPTION_MAX = 500;
+
+/** Saving favorite folders: each one with its own, optional, description. */
+export const addFavoritesSchema = z.object({
+  folders: z
+    .array(
+      z.object({
+        path: relativePathSchema,
+        description: z.string().trim().max(FAVORITE_DESCRIPTION_MAX, `Keep a description under ${FAVORITE_DESCRIPTION_MAX} characters.`),
+      }),
+    )
+    .min(1, "Select at least one folder.")
+    .max(1000, "Save at most 1,000 folders at a time."),
+});
+
+export type AddFavoritesSchemaInput = z.input<typeof addFavoritesSchema>;
+
+export const removeFavoriteSchema = z.object({ id: z.number().int().positive("That favorite is not valid.") });
+
 export const searchSchema = z.object({
   path: relativePathSchema,
   query: z.string().trim().min(1, "Type something to search for.").max(500, "That search is too long."),

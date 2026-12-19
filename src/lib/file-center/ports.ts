@@ -1,4 +1,5 @@
 import type { Readable, Writable } from "node:stream";
+import type { FileCenterFavorite } from "./types";
 
 // Everything File Center needs from the filesystem. Absolute paths throughout — every
 // path has already been confined to the root by `paths.ts` before it gets here.
@@ -52,4 +53,17 @@ export interface FileCenterFileStore {
   openRead(file: string): Readable;
   /** Creates or truncates. */
   openWrite(file: string): Writable;
+}
+
+/** The household's favorite folders (`tol_file_center_favorites`). */
+export interface FileCenterFavoriteRepository {
+  /** Every favorite, by path A–Z. */
+  list(): FileCenterFavorite[];
+  /**
+   * Saves a folder. One already saved keeps its row; its description is replaced only
+   * when `description` is given, so re-saving with a blank box never wipes one.
+   */
+  save(path: string, description: string | undefined, createdBy?: number): FileCenterFavorite;
+  /** `false` when no favorite has that id. */
+  remove(id: number): boolean;
 }

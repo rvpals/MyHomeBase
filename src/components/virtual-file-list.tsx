@@ -11,7 +11,8 @@
 // and raises the new selection as a set of ids.
 //
 // Narrow (below 1024px): rows grow to 48px for touch, the Modified and Type columns
-// drop out, and tapping a name opens it — there is no double-click on a phone.
+// drop out, and a tap opens the row — there is no double-click on a phone. With
+// `showCheckboxes` on, a tap ticks the row instead and only a tap on the name opens it.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { useIsCompact } from "@/components/viewport-context";
@@ -50,6 +51,12 @@ export interface VirtualFileListProps {
   emptyText?: ReactNode;
   /** Accessible name for the list. */
   ariaLabel: string;
+  /**
+   * Shows the tick-box column (default off, 2026-12-18). Off: a click selects one row
+   * (Ctrl/Shift and the keyboard still pick several), a double-click opens, and on a
+   * phone a tap opens. On: tick boxes appear and a phone tap ticks the row.
+   */
+  showCheckboxes?: boolean;
   className?: string;
 }
 
@@ -58,7 +65,8 @@ const COMPACT_ROW_HEIGHT = 48;
 /** Rows rendered above and below the visible window, so a fast scroll doesn't flash blank. */
 const OVERSCAN = 12;
 
-const COLUMNS = "grid-cols-[2.25rem_minmax(12rem,1fr)_7rem_10rem_6rem] max-lg:grid-cols-[2.25rem_minmax(0,1fr)_5.5rem]";
+const COLUMNS_WITH_TICKS = "grid-cols-[2.25rem_minmax(12rem,1fr)_7rem_10rem_6rem] max-lg:grid-cols-[2.25rem_minmax(0,1fr)_5.5rem]";
+const COLUMNS_NO_TICKS = "grid-cols-[minmax(12rem,1fr)_7rem_10rem_6rem] max-lg:grid-cols-[minmax(0,1fr)_5.5rem]";
 
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -97,9 +105,11 @@ export function VirtualFileList({
   highlight = [],
   emptyText = "Nothing here.",
   ariaLabel,
+  showCheckboxes = false,
   className = "",
 }: VirtualFileListProps) {
   const isCompact = useIsCompact();
+  const COLUMNS = showCheckboxes ? COLUMNS_WITH_TICKS : COLUMNS_NO_TICKS;
   const rowHeight = isCompact ? COMPACT_ROW_HEIGHT : ROW_HEIGHT;
   const viewportRef = useRef<HTMLDivElement>(null);
   const [scrollTop, setScrollTop] = useState(0);
@@ -159,6 +169,11 @@ export function VirtualFileList({
 
   function handleRowClick(event: MouseEvent, index: number) {
     const item = items[index];
+    if (isCompact && !showCheckboxes) {
+      // A phone without tick boxes: a tap opens, like the folder picker.
+      onOpen(item);
+      return;
+    }
     if (event.shiftKey && anchor >= 0) {
       onSelectionChange(rangeIds(anchor, index));
     } else if (event.ctrlKey || event.metaKey || isCompact) {
@@ -220,13 +235,15 @@ export function VirtualFileList({
   return (
     <div className={`flex min-h-0 flex-col rounded-lg border border-line bg-paper-raised ${className}`}>
       <div className={`grid ${COLUMNS} items-center gap-2 border-b border-line px-3 py-2 text-xs text-muted`}>
-        <input
-          type="checkbox"
-          aria-label={allSelected ? "Untick all" : "Tick all shown"}
-          checked={allSelected}
-          onChange={() => onSelectionChange(allSelected ? new Set() : new Set(items.map((item) => item.id)))}
-          className="h-4 w-4 accent-brass"
-        />
+        {showCheckboxes && (
+          <input
+            type="checkbox"
+            aria-label={allSelected ? "Untick all" : "Tick all shown"}
+            checked={allSelected}
+            onChange={() => onSelectionChange(allSelected ? new Set() : new Set(items.map((item) => item.id)))}
+            className="h-4 w-4 accent-brass"
+          />
+        )}
         {header("name", "Name")}
         {header("size", "Size", "text-right")}
         {header("modified", "Modified", "max-lg:hidden")}
@@ -262,17 +279,21 @@ export function VirtualFileList({
                     selected ? "bg-brass-soft" : "hover:bg-paper"
                   } ${index === cursor ? "ring-1 ring-inset ring-brass/60" : ""} ${item.muted ? "opacity-60" : ""}`}
                 >
-                  <input
-                    type="checkbox"
-                    aria-label={`Tick ${item.name}`}
-                    checked={selected}
-                    onClick={(event) => event.stopPropagation()}
-                    onChange={() => {
-                      toggle(item.id);
-                      setAnchor(index);
-                    }}
-                    className="h-4 w-4 accent-brass max-lg:h-5 max-lg:w-5"
-                  />
+                  {showCheckboxes && (
+                    <input
+                      type="checkbox"
+                      aria-label={`Tick ${item.name}`}
+                      checked={selected}
+                      onClick={(event) => event.stopPropagation()}
+                      // A fast double tick must not also open the row.
+                      onDoubleClick={(event) => event.stopPropagation()}
+                      onChange={() => {
+                        toggle(item.id);
+                        setAnchor(index);
+                      }}
+                      className="h-4 w-4 accent-brass max-lg:h-5 max-lg:w-5"
+                    />
+                  )}
                   <span className="flex min-w-0 items-center gap-2">
                     <span className="flex shrink-0 text-muted" aria-hidden="true">
                       {item.icon}
@@ -281,7 +302,7 @@ export function VirtualFileList({
                       className={`truncate text-ink ${isCompact ? "underline-offset-2 active:underline" : ""}`}
                       title={item.name}
                       onClick={
-                        isCompact
+                        isCompact && showCheckboxes
                           ? (event) => {
                               event.stopPropagation();
                               onOpen(item);

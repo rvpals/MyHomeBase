@@ -12,7 +12,7 @@
 //
 // A .tsx because `contentTextureLayer` returns the texture underlay element.
 
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import { canGoFullscreen } from "@/components/fullscreen-stage";
 import type { IconSelectOption } from "@/components/icon-select";
@@ -22,11 +22,14 @@ import type { DashboardTextureItem } from "@/lib/dashboard-texture";
 import {
   applyPrefillTemplate,
   applyTaxonomyCombo,
+  buildJournalDraft,
   contentFontFamily,
+  isJournalDraftEmpty,
   contentSizeClass,
   handwritingSizeClass,
   nextContentSizeUp,
   resolveJournalContentTexture,
+  type JournalDraftFields,
   type JournalEntry,
   type JournalPerson,
   type JournalHandwritingSize,
@@ -45,6 +48,12 @@ import {
   type EntryWeatherInput,
   type JournalLocationInput,
 } from "./journal-actions";
+import {
+  clearJournalDraft,
+  flushPendingJournalDraft,
+  readJournalDraft,
+  type PendingJournalDraft,
+} from "./journal-draft-store";
 import { listPersonsForEntryAction } from "./journal-person-actions";
 import { journalPrefillTemplateIconUrl } from "./journal-shared";
 
@@ -175,6 +184,23 @@ function locationsFromEntry(entry: JournalEntry): JournalLocationInput[] {
   }));
 }
 
+/**
+ * Everything Save would write, as one comparable string — the unsaved-changes check.
+ * People are compared apart (`personIdsKey`); clips are left out because they are
+ * written the moment they change, so there is nothing to lose.
+ */
+function snapshotOf(
+  form: FormFields,
+  locations: JournalLocationInput[],
+  weatherTemp: string,
+  weatherUnit: string,
+  weatherDescription: string,
+  isPinned: boolean,
+  saveLocked: boolean,
+): string {
+  return JSON.stringify([form, locations, weatherTemp, weatherUnit, weatherDescription, isPinned, saveLocked]);
+}
+
 /** An order-free key for a set of people, for the unsaved-changes check. */
 function personIdsKey(persons: JournalPerson[]): string {
   return persons
@@ -246,6 +272,13 @@ export interface JournalEntryEditorNewProps extends CommonProps {
    * merged entry is written locked.
    */
   initialSaveLocked?: boolean;
+  /**
+   * Where this form keeps its unsaved draft in browser storage
+   * (`journalDraftStorageKey(userId)`). Only the plain New Entry screen passes it:
+   * a clone or merge draft arrives with its own values, which a leftover draft must
+   * never overwrite. Without it the form keeps no draft at all.
+   */
+  draftKey?: string;
 }
 
 export interface JournalEntryEditorEditProps extends CommonProps {
@@ -287,6 +320,7 @@ export function useJournalEntryForm(props: JournalEntryEditorProps, options: Jou
   const newProps = props.mode === "new" ? props : undefined;
   const prefillTemplates = newProps?.prefillTemplates ?? [];
   const allowSealing = newProps ? (newProps.allowSealing ?? true) : false;
+  const draftKey = newProps?.draftKey;
 
   const router = useRouter();
 
@@ -348,6 +382,13 @@ export function useJournalEntryForm(props: JournalEntryEditorProps, options: Jou
   const [isComboPickerOpen, setIsComboPickerOpen] = useState(false);
   const [isEncryptPromptOpen, setIsEncryptPromptOpen] = useState(false);
   const [isConfirmingClose, setIsConfirmingClose] = useState(false);
+  const [isConfirmingDeleteDraft, setIsConfirmingDeleteDraft] = useState(false);
+  // The kept draft (New Entry only): when it was last written to this browser, and
+  // when the draft this sitting restored had been saved. Undefined while none.
+  const [draftSavedAt, setDraftSavedAt] = useState<string | undefined>(undefined);
+  const [draftRestoredFrom, setDraftRestoredFrom] = useState<string | undefined>(undefined);
+  // What is queued for storage but not yet written — see the draft effects below.
+  const pendingDraftRef = useRef<PendingJournalDraft>(null);
   // Transient view state for this sitting, not stored preferences.
   const [isHandwriting, setIsHandwriting] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -361,29 +402,52 @@ export function useJournalEntryForm(props: JournalEntryEditorProps, options: Jou
     setCanFullscreen(canGoFullscreen());
   }, []);
 
+  // The unsaved-changes starting point: the snapshot as it stood once the form was
+  // ready — after the date stamp on a new entry, which would otherwise count as an
+  // edit the writer never made. Declared here because the restore below sets it.
+  const [baseline, setBaseline] = useState<string | undefined>(undefined);
+
   // New: stamp the blank date with the writer's clock once, after mount — only
-  // if nothing seeded or typed it first.
+  // if nothing seeded or typed it first. On the New Entry screen a kept draft
+  // comes back here instead, and wins over a `?date=` seed (Min, 2026-12-18).
   useEffect(() => {
     if (isEdit) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the writer's clock is browser-only; seeding it during render would make the server's date and the client's disagree and break hydration. Runs once on mount.
-    setForm((current) => (current.date !== "" ? current : { ...current, date: todayIso() }));
-  }, [isEdit]);
+    const draft = draftKey ? readJournalDraft(draftKey) : undefined;
+    if (!draft) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- the writer's clock is browser-only; seeding it during render would make the server's date and the client's disagree and break hydration. Runs once on mount.
+      setForm((current) => (current.date !== "" ? current : { ...current, date: todayIso() }));
+      return;
+    }
+    // Browser storage, like the clock, is unreadable during render.
+    const restoredForm: FormFields = {
+      date: draft.date !== "" ? draft.date : todayIso(),
+      time: draft.time,
+      title: draft.title,
+      placeName: draft.placeName,
+      categories: draft.categories,
+      tags: draft.tags,
+      content: draft.content,
+    };
+    setForm(restoredForm);
+    setLocations(draft.locations);
+    setPersons(draft.persons);
+    setWeatherTemp(draft.weatherTemp);
+    setWeatherUnit(draft.weatherUnit);
+    setWeatherDescription(draft.weatherDescription);
+    setIsPinned(draft.isPinned);
+    setSaveLocked(draft.saveLocked);
+    // The starting point is the blank form, not the draft: a restored draft is
+    // still unsaved work, so Close asks before throwing it away.
+    setBaseline(snapshotOf(seededForm(newProps?.initialValues, true), [], "", "", "", false, false));
+    setDraftSavedAt(draft.savedAt);
+    setDraftRestoredFrom(draft.savedAt);
+    // Mount only: `draftKey` is fixed for the screen and `initialValues` is the
+    // seed the form was built from, read once like the lazy initialisers above.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isEdit, draftKey]);
 
   // --- unsaved-changes tracking ------------------------------------------------
-  // Everything Save would write, as one comparable string. Clips are left out:
-  // they are written the moment they change, so there is nothing to lose.
-  const snapshot = JSON.stringify([
-    form,
-    locations,
-    weatherTemp,
-    weatherUnit,
-    weatherDescription,
-    isPinned,
-    saveLocked,
-  ]);
-  // The snapshot as it stood once the form was ready — after the date stamp on a
-  // new entry, which would otherwise count as an edit the writer never made.
-  const [baseline, setBaseline] = useState<string | undefined>(undefined);
+  const snapshot = snapshotOf(form, locations, weatherTemp, weatherUnit, weatherDescription, isPinned, saveLocked);
   useEffect(() => {
     if (baseline !== undefined || form.date === "") return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- records the post-stamp starting point once; guarded so it cannot loop.
@@ -391,6 +455,70 @@ export function useJournalEntryForm(props: JournalEntryEditorProps, options: Jou
   }, [baseline, form.date, snapshot]);
   const isDirty =
     (baseline !== undefined && snapshot !== baseline) || personIdsKey(persons) !== personsBaseline;
+
+  // --- the kept draft (New Entry only) ------------------------------------------
+  // About a second after the writer stops, the form's unsaved state is queued and
+  // written to this browser; a form back at its blank start queues a clear instead.
+  // The queue is a ref so `pagehide` and unmount (a click into another module) can
+  // write the last second of typing that the timer never got to.
+  useEffect(() => {
+    if (!draftKey || baseline === undefined) return;
+    const fields: JournalDraftFields = {
+      ...form,
+      locations,
+      persons,
+      weatherTemp,
+      weatherUnit,
+      weatherDescription,
+      isPinned,
+      saveLocked,
+    };
+    pendingDraftRef.current = !isDirty || isJournalDraftEmpty(fields) ? "clear" : buildJournalDraft(fields, new Date());
+    const timer = window.setTimeout(() => {
+      const written = flushPendingJournalDraft(draftKey, pendingDraftRef);
+      if (written === undefined) return;
+      setDraftSavedAt(written ?? undefined);
+      if (written === null) setDraftRestoredFrom(undefined);
+    }, 1000);
+    return () => window.clearTimeout(timer);
+    // `snapshot` stands for form, locations, weather and the toggles.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftKey, baseline, isDirty, snapshot, persons]);
+
+  useEffect(() => {
+    if (!draftKey) return;
+    const pending = pendingDraftRef;
+    const flush = () => {
+      flushPendingJournalDraft(draftKey, pending);
+    };
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+  }, [draftKey]);
+
+  /** Drops the kept draft now, and anything queued, so no timer or unmount writes it back. */
+  function forgetDraft() {
+    if (!draftKey) return;
+    pendingDraftRef.current = null;
+    clearJournalDraft(draftKey);
+    setDraftSavedAt(undefined);
+    setDraftRestoredFrom(undefined);
+  }
+
+  /** Close's "Discard" — the writer chose to throw the work away, draft included. */
+  function discardAndClose() {
+    setIsConfirmingClose(false);
+    forgetDraft();
+    onClose();
+  }
+
+  /** Delete Draft, after its warning: the draft and the form's contents both go. */
+  function deleteDraft() {
+    setIsConfirmingDeleteDraft(false);
+    reset();
+  }
 
   function handleClose() {
     if (isDirty) {
@@ -434,6 +562,8 @@ export function useJournalEntryForm(props: JournalEntryEditorProps, options: Jou
     setIsPinned(false);
     setError(undefined);
     setBaseline(undefined);
+    // Clear and a successful save both end the draft.
+    forgetDraft();
   }
 
   // Fills the blank fields from a template. The merge itself is lib's
@@ -735,6 +865,8 @@ export function useJournalEntryForm(props: JournalEntryEditorProps, options: Jou
     error, setError, isBusy, isFetchingWeather, isLocatingAndFetching,
     isComboPickerOpen, setIsComboPickerOpen, isEncryptPromptOpen, setIsEncryptPromptOpen,
     isConfirmingClose, setIsConfirmingClose, isHandwriting, setIsHandwriting,
+    draftKey, draftSavedAt, draftRestoredFrom, isConfirmingDeleteDraft, setIsConfirmingDeleteDraft,
+    discardAndClose, deleteDraft,
     isFullscreen, setIsFullscreen, canFullscreen,
     isDirty, handleClose, reset, handlePickCombo, handleFetchWeather, handleGpsAndWeather,
     isTempValid, handleSave, handleSaveEncrypted,

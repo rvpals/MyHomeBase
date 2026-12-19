@@ -641,6 +641,17 @@ export {
 } from "./entry-summary";
 
 // The Pinned Entries card's read.
+// The New Entry form's unsaved draft, kept in the browser — see draft.ts.
+export {
+  JOURNAL_DRAFT_VERSION,
+  buildJournalDraft,
+  isJournalDraftEmpty,
+  journalDraftStorageKey,
+  parseJournalDraft,
+  type JournalDraft,
+  type JournalDraftFields,
+  type JournalDraftLocation,
+} from "./draft";
 export { PINNED_ENTRY_LIMIT, listPinnedEntries } from "./pinned-entries";
 export {
   RECENTLY_EDITED_ENTRY_LIMIT,

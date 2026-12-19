@@ -10,18 +10,26 @@
 import {
   FILE_CENTER_MODULE_SLUG,
   FileCenterError,
+  addFavoritesSchema,
   browseFolders,
   createFolder,
   createFolderSchema,
   fileCenterJobSchema,
   fileCenterJobs,
   getFileCenterRoot,
+  listFavorites,
   listFolder,
+  removeFavorite,
+  removeFavoriteSchema,
+  saveFavorites,
   searchFolder,
   searchSchema,
   startFileCenterJob,
+  type AddFavoritesSchemaInput,
+  type FileCenterFavorite,
   type FileCenterJobSchemaInput,
   type FolderListing,
+  type JobFailure,
   type JobSnapshot,
   type SearchResult,
 } from "@/lib/file-center";
@@ -136,4 +144,40 @@ export async function cancelFileCenterJobAction(jobId: number): Promise<ActionRe
   await requireModuleAccess(FILE_CENTER_MODULE_SLUG);
   if (!Number.isInteger(jobId)) return { ok: false, error: "That job is not valid." };
   return fileCenterJobs().cancel(jobId) ? { ok: true } : { ok: false, error: "That job has already finished." };
+}
+
+export interface FavoritesActionResult extends ActionResult {
+  /** The whole list after the change, so the screen just replaces its copy. */
+  favorites?: FileCenterFavorite[];
+  /** Folders refused one by one, when some were saved and some weren't. */
+  failures?: JobFailure[];
+}
+
+/** Saves folders as favorites, each with its own optional description. Shared by the household. */
+export async function addFileCenterFavoritesAction(input: AddFavoritesSchemaInput): Promise<FavoritesActionResult> {
+  try {
+    const user = await requireModuleAccess(FILE_CENTER_MODULE_SLUG);
+    const parsed = addFavoritesSchema.safeParse(input);
+    if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the folders." };
+    const outcome = await saveFavorites(deps.fileCenterFavoriteRepo, currentRoot(), parsed.data.folders, deps.fileCenterFiles, user.id);
+    const favorites = listFavorites(deps.fileCenterFavoriteRepo);
+    if (outcome.saved.length === 0) {
+      return { ok: false, error: outcome.failures[0]?.message ?? "Nothing was saved.", favorites, failures: outcome.failures };
+    }
+    return { ok: true, favorites, failures: outcome.failures };
+  } catch (error) {
+    return toErrorResult(error, "Could not save the favorites.");
+  }
+}
+
+export async function removeFileCenterFavoriteAction(id: number): Promise<FavoritesActionResult> {
+  try {
+    await requireModuleAccess(FILE_CENTER_MODULE_SLUG);
+    const parsed = removeFavoriteSchema.safeParse({ id });
+    if (!parsed.success) return { ok: false, error: "That favorite is not valid." };
+    removeFavorite(deps.fileCenterFavoriteRepo, parsed.data.id);
+    return { ok: true, favorites: listFavorites(deps.fileCenterFavoriteRepo) };
+  } catch (error) {
+    return toErrorResult(error, "Could not remove that favorite.");
+  }
 }

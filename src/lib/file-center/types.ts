@@ -111,3 +111,18 @@ export interface JobReporter {
   itemsDone(count: number): void;
   failure(path: string, message: string): void;
 }
+
+/**
+ * A saved folder (migration 0210). Shared by the household: everyone granted Tools sees
+ * the same list and can remove from it.
+ */
+export interface FileCenterFavorite {
+  id: number;
+  /** Relative to the root, like every other path here; `""` is the root itself. */
+  path: string;
+  /** What the folder is for, in the saver's words. `""` when none was given. */
+  description: string;
+  /** Who saved it. Attribution only — nothing filters on it. */
+  createdBy?: number;
+  createdAt: string;
+}

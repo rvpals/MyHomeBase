@@ -3,25 +3,30 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
 import { BulkConfirm } from "@/components/bulk-confirm";
 import { Button } from "@/components/button";
+import { CollapsibleCard } from "@/components/collapsible-card";
 import { EmptyState } from "@/components/empty-state";
 import { FolderBrowser } from "@/components/folder-browser";
 import { Modal } from "@/components/modal";
 import { Progress3D } from "@/components/progress-3d";
 import { notifyError, notifyResult, notifySuccess, notifyWarning } from "@/components/toast-notify";
 import { TreeIcon } from "@/components/tree-icons";
+import { useIsCompact } from "@/components/viewport-context";
 import { VirtualFileList, type VirtualFileListItem, type VirtualFileListSortKey } from "@/components/virtual-file-list";
 // Pure leaves only — the `@/lib/file-center` barrel pulls in `node:fs`.
 import { isEmptyQuery, matchesQuery, parseFileQuery, sortEntries, type SortKey } from "@/lib/file-center/filter";
 import { inlineContentType } from "@/lib/file-center/kinds";
 import { validateEntryName } from "@/lib/file-center/names";
-import { ENTRY_KINDS, type ConflictPolicy, type EntryKind, type FileCenterEntry, type FolderListing, type JobSnapshot, type SearchResult, type ZipCompression } from "@/lib/file-center/types";
+import { FAVORITE_DESCRIPTION_MAX } from "@/lib/file-center/schema";
+import { ENTRY_KINDS, type ConflictPolicy, type EntryKind, type FileCenterEntry, type FileCenterFavorite, type FolderListing, type JobSnapshot, type SearchResult, type ZipCompression } from "@/lib/file-center/types";
 import { formatBytes } from "@/lib/system-info/format-bytes";
 import {
+  addFileCenterFavoritesAction,
   browseFileCenterFoldersAction,
   cancelFileCenterJobAction,
   createFileCenterFolderAction,
   listFileCenterFolderAction,
   listFileCenterJobsAction,
+  removeFileCenterFavoriteAction,
   searchFileCenterAction,
   startFileCenterJobAction,
 } from "./tools-file-center-actions";
@@ -108,18 +113,22 @@ function sendFile(folder: string, file: File, onProgress: (sent: number) => void
   });
 }
 
-type Dialog = { kind: "copy" | "move" } | { kind: "zip" } | { kind: "delete" } | { kind: "new-folder" } | undefined;
+type Dialog = { kind: "copy" | "move" } | { kind: "zip" } | { kind: "delete" } | { kind: "new-folder" } | { kind: "favorite" } | undefined;
 
 export function ToolsFileCenterView({
   root,
   maxUploadBytes,
   initialJobs,
+  initialFavorites,
 }: {
   /** The admin's root folder; blank = File Center is off. */
   root: string;
   maxUploadBytes: number;
   initialJobs: JobSnapshot[];
+  /** The household's favorite folders, shared by everyone with Tools. */
+  initialFavorites: FileCenterFavorite[];
 }) {
+  const [favorites, setFavorites] = useState<FileCenterFavorite[]>(initialFavorites);
   const [listing, setListing] = useState<FolderListing>();
   const [loadError, setLoadError] = useState<string>();
   const [isLoading, setIsLoading] = useState(root !== "");
@@ -135,11 +144,14 @@ export function ToolsFileCenterView({
   const [sortKey, setSortKey] = useState<VirtualFileListSortKey>("name");
   const [sortAscending, setSortAscending] = useState(true);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  // Tick boxes only when asked for; a click still selects one row without them.
+  const [selectMode, setSelectMode] = useState(false);
 
   const [jobs, setJobs] = useState<JobSnapshot[]>(initialJobs);
   const [uploads, setUploads] = useState<UploadRow[]>([]);
   const [dialog, setDialog] = useState<Dialog>();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const isCompact = useIsCompact();
 
   const path = listing?.path ?? "";
   // The folder shown NOW, for work that finishes later (an upload, a job): refreshing
@@ -164,10 +176,15 @@ export function ToolsFileCenterView({
     setSearch(undefined);
   }, []);
 
+  // The latest folder asked for wins: a slow folder answering after a quicker, later
+  // one must not drag the reader back to it.
+  const openTicket = useRef(0);
   const openFolder = useCallback(
     async (relative: string) => {
+      const ticket = ++openTicket.current;
       setIsLoading(true);
-      showOpenedFolder(await listFileCenterFolderAction(relative));
+      const result = await listFileCenterFolderAction(relative);
+      if (ticket === openTicket.current) showOpenedFolder(result);
     },
     [showOpenedFolder],
   );
@@ -265,9 +282,19 @@ export function ToolsFileCenterView({
 
   const entriesById = useMemo(() => new Map(visibleEntries.map((entry) => [entry.path, entry])), [visibleEntries]);
   const selectedEntries = useMemo(() => [...selected].map((id) => entriesById.get(id)).filter((entry): entry is FileCenterEntry => entry !== undefined), [selected, entriesById]);
+  const nothingSelected = selected.size === 0;
   const selectedBytes = selectedEntries.reduce((total, entry) => total + (entry.size ?? 0), 0);
   const shownBytes = visibleEntries.reduce((total, entry) => total + (entry.size ?? 0), 0);
   const inRecycle = path.split("/")[0]?.toLowerCase() === "#recycle";
+  const selectedFolders = selectedEntries.filter((entry) => entry.isFolder);
+
+  async function removeFavoriteFolder(favorite: FileCenterFavorite) {
+    const what = favorite.description ? `${displayPath(favorite.path)} (${favorite.description})` : displayPath(favorite.path);
+    if (!window.confirm(`Remove ${what} from the favorite folders? The folder itself is not touched.`)) return;
+    const result = await removeFileCenterFavoriteAction(favorite.id);
+    if (result.favorites) setFavorites(result.favorites);
+    notifyResult(result, `Removed ${displayPath(favorite.path)} from the favorites`, "remove the favorite");
+  }
 
   function openItem(item: VirtualFileListItem) {
     const entry = entriesById.get(item.id);
@@ -365,6 +392,7 @@ export function ToolsFileCenterView({
     <div className="flex flex-col gap-3" onKeyDown={handleKeyDown}>
       <JobsPanel jobs={jobs} onOpenFolder={(folder) => void openFolder(folder)} />
       <UploadsPanel uploads={uploads} onClear={() => setUploads((current) => current.filter((row) => row.status === "sending" || row.status === "waiting"))} />
+      <FavoritesCard favorites={favorites} currentPath={path} onOpen={(folder) => void openFolder(folder)} onRemove={(favorite) => void removeFavoriteFolder(favorite)} />
 
       {/* Where you are, and what you can add here. */}
       <div className="flex flex-wrap items-center gap-2">
@@ -397,6 +425,9 @@ export function ToolsFileCenterView({
           </Button>
           <Button size="sm" variant="secondary" onClick={() => void refresh()}>
             Refresh
+          </Button>
+          <Button size="sm" variant={selectMode ? "primary" : "secondary"} ariaPressed={selectMode} onClick={() => setSelectMode((on) => !on)}>
+            Select
           </Button>
           <Button size="sm" variant="secondary" onClick={() => setDialog({ kind: "new-folder" })} disabled={!listing}>
             New folder
@@ -458,20 +489,33 @@ export function ToolsFileCenterView({
       {includeSubfolders && query.trim() === "" && <p className="text-xs text-muted">Type a filter to search every folder below this one.</p>}
       {searchError && searching && <p className="text-sm text-red-400">{searchError}</p>}
 
-      {/* What to do with the ticked items. */}
-      {selected.size > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-paper-raised px-3 py-2">
-          <span className="mr-auto text-sm font-medium text-ink max-lg:w-full">
-            {selected.size.toLocaleString()} selected{selectedBytes > 0 ? ` · ${formatBytes(selectedBytes)}` : ""}
-          </span>
-          <Button size="sm" variant="secondary" onClick={() => setDialog({ kind: "copy" })}>Copy to…</Button>
-          <Button size="sm" variant="secondary" onClick={() => setDialog({ kind: "move" })}>Move to…</Button>
-          <Button size="sm" variant="secondary" onClick={() => setDialog({ kind: "zip" })}>Zip</Button>
-          <Button size="sm" variant="secondary" onClick={downloadSelected}>Download</Button>
-          <Button size="sm" variant="danger" onClick={() => setDialog({ kind: "delete" })}>Delete</Button>
-          <Button size="sm" variant="secondary" onClick={() => setSelected(new Set())} ariaLabel="Clear the selection">✕</Button>
-        </div>
-      )}
+      {/* What to do with the selected items. Always shown, never toggled in and out: a bar
+          appearing on the first click pushed the list down, so the second click of a
+          double-click landed on the row above and opened the wrong folder. */}
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-paper-raised px-3 py-2">
+        <span className={`mr-auto text-sm max-lg:w-full ${nothingSelected ? "text-muted" : "font-medium text-ink"}`}>
+          {nothingSelected
+            ? isCompact
+              ? selectMode ? "Tap items to tick them." : "Tap a folder to open it."
+              : "Double-click a folder to open it."
+            : `${selected.size.toLocaleString()} selected${selectedBytes > 0 ? ` · ${formatBytes(selectedBytes)}` : ""}`}
+        </span>
+        <Button size="sm" variant="secondary" disabled={nothingSelected} onClick={() => setDialog({ kind: "copy" })}>Copy to…</Button>
+        <Button size="sm" variant="secondary" disabled={nothingSelected} onClick={() => setDialog({ kind: "move" })}>Move to…</Button>
+        <Button size="sm" variant="secondary" disabled={nothingSelected} onClick={() => setDialog({ kind: "zip" })}>Zip</Button>
+        <Button size="sm" variant="secondary" disabled={nothingSelected} onClick={downloadSelected}>Download</Button>
+        <Button
+          size="sm"
+          variant="secondary"
+          disabled={selectedFolders.length === 0}
+          onClick={() => setDialog({ kind: "favorite" })}
+          title={nothingSelected || selectedFolders.length > 0 ? "Save the selected folders as favorites" : "Only folders can be favorites"}
+        >
+          ☆ Favorite
+        </Button>
+        <Button size="sm" variant="danger" disabled={nothingSelected} onClick={() => setDialog({ kind: "delete" })}>Delete</Button>
+        <Button size="sm" variant="secondary" disabled={nothingSelected} onClick={() => setSelected(new Set())} ariaLabel="Clear the selection">✕</Button>
+      </div>
 
       <div onDragOver={(event) => event.preventDefault()} onDrop={handleDrop}>
         <VirtualFileList
@@ -483,6 +527,7 @@ export function ToolsFileCenterView({
           sortAscending={sortAscending}
           onSortChange={changeSort}
           highlight={parsedQuery.words}
+          showCheckboxes={selectMode}
           ariaLabel="Files and folders"
           emptyText={!listing ? "Loading…" : searching && isSearching ? "Searching…" : query || kinds.length ? "Nothing matches the filter." : "This folder is empty. Drop files here to upload them."}
         />
@@ -524,6 +569,26 @@ export function ToolsFileCenterView({
           onCancel={() => setDialog(undefined)}
           onConfirm={async (permanent) => {
             if (await startJob({ kind: "delete", sources: [...selected], permanent })) setDialog(undefined);
+          }}
+        />
+      )}
+      {dialog?.kind === "favorite" && (
+        <FavoriteDialog
+          folders={selectedFolders.map((entry) => entry.path)}
+          skippedFiles={selectedEntries.length - selectedFolders.length}
+          existing={favorites}
+          onCancel={() => setDialog(undefined)}
+          onSave={async (folders) => {
+            const result = await addFileCenterFavoritesAction({ folders });
+            if (result.favorites) setFavorites(result.favorites);
+            if (!result.ok) {
+              notifyError("save the favorites", result.error);
+              return;
+            }
+            const refused = result.failures ?? [];
+            if (refused.length === 0) notifySuccess(`Saved ${folders.length} favorite folder(s)`);
+            else notifyWarning(`Saved ${folders.length - refused.length} of ${folders.length} — ${refused.map((failure) => failure.message).join(" ")}`);
+            setDialog(undefined);
           }}
         />
       )}
@@ -854,6 +919,134 @@ function DeleteDialog({
         setIsBusy(false);
       }}
     />
+  );
+}
+
+/**
+ * The household's favorite folders. Always rendered (even empty) so CollapsibleCard's
+ * position-keyed remembered state never shifts onto a neighbour.
+ *
+ * Narrow: each row stacks the description under the path, and ✕ keeps a full tap target.
+ */
+function FavoritesCard({
+  favorites,
+  currentPath,
+  onOpen,
+  onRemove,
+}: {
+  favorites: FileCenterFavorite[];
+  currentPath: string;
+  onOpen: (folder: string) => void;
+  onRemove: (favorite: FileCenterFavorite) => void;
+}) {
+  return (
+    <CollapsibleCard title={`Favorite folders${favorites.length > 0 ? ` (${favorites.length})` : ""}`} defaultOpen>
+      {favorites.length === 0 ? (
+        <p className="text-sm text-muted">No favorite folders yet. Select folders below and press ☆ Favorite.</p>
+      ) : (
+        <ul className="flex max-h-64 flex-col overflow-auto">
+          {favorites.map((favorite) => {
+            const isHere = favorite.path === currentPath;
+            return (
+              <li key={favorite.id} className="flex items-center gap-2 border-b border-line last:border-b-0">
+                <button
+                  type="button"
+                  onClick={() => onOpen(favorite.path)}
+                  aria-current={isHere ? "location" : undefined}
+                  title={`Open ${displayPath(favorite.path)}`}
+                  className="flex min-w-0 flex-1 items-center gap-3 rounded px-1 py-1.5 text-left text-sm hover:bg-paper max-lg:flex-col max-lg:items-start max-lg:gap-0.5 max-lg:py-2"
+                >
+                  <span className="flex min-w-0 items-center gap-2 lg:max-w-[50%] lg:shrink-0">
+                    <TreeIcon name="folder" className="h-4 w-4 shrink-0" />
+                    <span className={`truncate font-mono ${isHere ? "text-brass" : "text-ink"}`}>{displayPath(favorite.path)}</span>
+                  </span>
+                  {favorite.description && <span className="min-w-0 truncate text-muted max-lg:whitespace-normal max-lg:pl-6">{favorite.description}</span>}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onRemove(favorite)}
+                  aria-label={`Remove ${displayPath(favorite.path)} from the favorites`}
+                  title="Remove from the favorites"
+                  className="shrink-0 rounded px-2 py-1 text-muted hover:text-red-400 max-lg:min-h-11 max-lg:min-w-11"
+                >
+                  ✕
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </CollapsibleCard>
+  );
+}
+
+/** Saving the selected folders as favorites, each with its own optional description. */
+function FavoriteDialog({
+  folders,
+  skippedFiles,
+  existing,
+  onCancel,
+  onSave,
+}: {
+  folders: string[];
+  /** Files in the selection, which can't be favorites. */
+  skippedFiles: number;
+  existing: FileCenterFavorite[];
+  onCancel: () => void;
+  onSave: (folders: { path: string; description: string }[]) => Promise<void>;
+}) {
+  const saved = useMemo(() => new Map(existing.map((favorite) => [favorite.path, favorite])), [existing]);
+  const [descriptions, setDescriptions] = useState<Record<string, string>>({});
+  const [isBusy, setIsBusy] = useState(false);
+  const tooLong = folders.some((folder) => (descriptions[folder] ?? "").trim().length > FAVORITE_DESCRIPTION_MAX);
+
+  return (
+    <Modal
+      title={`Favorite ${folders.length.toLocaleString()} folder(s)`}
+      description="Shared with everyone who uses Tools. A description is optional."
+      onClose={onCancel}
+      isBusy={isBusy}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onCancel} disabled={isBusy}>Cancel</Button>
+          <Button
+            disabled={isBusy || tooLong}
+            onClick={async () => {
+              setIsBusy(true);
+              await onSave(folders.map((path) => ({ path, description: (descriptions[path] ?? "").trim() })));
+              setIsBusy(false);
+            }}
+          >
+            Save
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3">
+        {skippedFiles > 0 && <p className="text-xs text-muted">{skippedFiles.toLocaleString()} selected file(s) skipped — only folders can be favorites.</p>}
+        {folders.map((folder, index) => {
+          const already = saved.get(folder);
+          const value = descriptions[folder] ?? "";
+          return (
+            <label key={folder} className="flex flex-col gap-1 text-sm">
+              <span className="flex flex-wrap items-baseline gap-2">
+                <span className="truncate font-mono text-ink">{displayPath(folder)}</span>
+                {already && <span className="text-xs text-muted">★ already a favorite{already.description ? " — leave blank to keep its description" : ""}</span>}
+              </span>
+              <input
+                autoFocus={index === 0}
+                value={value}
+                maxLength={FAVORITE_DESCRIPTION_MAX + 50}
+                placeholder={already?.description || "Description (optional)"}
+                onChange={(event) => setDescriptions((current) => ({ ...current, [folder]: event.target.value }))}
+                className="w-full rounded-md border border-line bg-paper px-3 py-1.5 text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass"
+              />
+              {value.trim().length > FAVORITE_DESCRIPTION_MAX && <span className="text-xs text-red-400">Keep it under {FAVORITE_DESCRIPTION_MAX} characters.</span>}
+            </label>
+          );
+        })}
+      </div>
+    </Modal>
   );
 }
 

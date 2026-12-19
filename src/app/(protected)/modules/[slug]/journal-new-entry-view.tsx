@@ -15,12 +15,13 @@
 import { useRouter } from "next/navigation";
 import { CollapsibleCard } from "@/components/collapsible-card";
 import type { DashboardTextureItem } from "@/lib/dashboard-texture";
-import type {
-  JournalEntryCloneSeed,
-  JournalPerson,
-  JournalPreferences,
-  JournalPrefillTemplate,
-  JournalTaxonomyCombo,
+import {
+  journalDraftStorageKey,
+  type JournalEntryCloneSeed,
+  type JournalPerson,
+  type JournalPreferences,
+  type JournalPrefillTemplate,
+  type JournalTaxonomyCombo,
 } from "@/lib/journal";
 import { JournalEntryEditor } from "./journal-entry-editor";
 
@@ -33,6 +34,7 @@ const JOURNAL_HOME_PATH = "/modules/journal";
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function JournalNewEntryView({
+  userId,
   categoryOptions,
   tagOptions,
   preferences,
@@ -45,6 +47,8 @@ export function JournalNewEntryView({
   clonePersons = [],
   selectedDate,
 }: {
+  /** The signed-in user, so the kept draft is theirs alone on a shared browser. */
+  userId: number;
   categoryOptions: string[];
   tagOptions: string[];
   preferences: JournalPreferences;
@@ -128,6 +132,11 @@ export function JournalNewEntryView({
               }
             : undefined
         }
+        // The unsaved draft is kept only on the plain form: a clone arrives with
+        // its own values, and a leftover draft must not overwrite them. A
+        // `?date=` seed does keep one — the draft wins over the day (Min,
+        // 2026-12-18).
+        draftKey={cloneSeed ? undefined : journalDraftStorageKey(userId)}
         initialLocations={cloneSeed?.locations}
         initialPersons={clonePersons}
         // Only while cloning. The form's own post-save behaviour is to clear

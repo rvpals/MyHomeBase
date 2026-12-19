@@ -2084,7 +2084,8 @@ boxes toggle, and the keyboard does ↑/↓ (Shift extends), Space, Enter (open)
 | `items` | `VirtualFileListItem[]` | `{ id, name, isFolder, icon, sizeLabel, modifiedLabel, typeLabel, muted? }`, already sorted and formatted. **Memoise it**: a new array is treated as a new list (scroll and cursor reset). |
 | `selectedIds` | `ReadonlySet<string>` | Selection, by `id`. |
 | `onSelectionChange` | `(next: Set<string>) => void` | Raised with the whole new selection. |
-| `onOpen` | `(item) => void` | Double-click, Enter, or (narrow) a tap on the name. |
+| `onOpen` | `(item) => void` | Double-click, Enter, or (narrow) a tap — on the row, or only on the name when tick boxes show. |
+| `showCheckboxes?` | `boolean` | Default `false`: no tick-box column. Turn it on for a "Select" mode. |
 | `sortKey` / `sortAscending` | `"name" \| "size" \| "modified" \| "type"` / `boolean` | Which header shows the arrow. |
 | `onSortChange` | `(key) => void` | A header was clicked; the caller re-sorts. |
 | `highlight?` | `string[]` | Words marked in names (the filter's words). |
@@ -2092,9 +2093,15 @@ boxes toggle, and the keyboard does ↑/↓ (Shift extends), Space, Enter (open)
 | `ariaLabel` | `string` | The listbox's name. |
 | `className?` | `string` | Merged last. |
 
-**Narrow:** rows grow from 36px to 48px, the Modified and Type columns drop out, a tap on
-the row toggles its tick (no Ctrl key on a phone), and a tap on the name opens it. The
-list scrolls inside `65vh` (`60vh` narrow).
+**Narrow:** rows grow from 36px to 48px and the Modified and Type columns drop out. Without
+tick boxes a tap on the row opens it; with `showCheckboxes` a tap on the row toggles its
+tick (no Ctrl key on a phone) and a tap on the name opens it. The list scrolls inside
+`65vh` (`60vh` narrow).
+
+**Keep the layout above it still.** Nothing above the list may appear or resize when the
+selection changes: the first click of a double-click selects, and a bar popping in pushes
+the rows down so the second click opens the row above. File Center keeps its action bar
+always shown, disabled when empty.
 
 **Call sites:** Tools → File Center
 ([tools-file-center-view.tsx](src/app/(protected)/modules/[slug]/tools-file-center-view.tsx)).

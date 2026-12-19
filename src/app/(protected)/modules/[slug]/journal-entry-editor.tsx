@@ -39,6 +39,7 @@ import { getIconSlot } from "@/lib/icons";
 import { JournalEntryClipsField } from "./journal-entry-clips-field";
 import { JournalEntryEditorCompact } from "./journal-entry-editor-compact";
 import {
+  JournalDraftLine,
   JournalEntryEditorOverlays,
   KeyIcon,
   LockClosedIcon,
@@ -480,6 +481,8 @@ function JournalEntryEditorFull(props: JournalEntryEditorProps) {
           )}
         </div>
       </div>
+
+      <JournalDraftLine editor={editor} />
 
       {error && <p className="text-sm text-red-400">{error}</p>}
 

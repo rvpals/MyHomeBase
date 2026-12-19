@@ -3,6 +3,7 @@ import path from "node:path";
 import { finished } from "node:stream/promises";
 import {
   FileCenterError,
+  addFavoritesSchema,
   checkFileCenterJob,
   createFolder,
   createFolderSchema,
@@ -11,11 +12,15 @@ import {
   fileCenterJobSchema,
   getFileCenterRoot,
   isEmptyQuery,
+  listFavorites,
   listFolder,
   matchesQuery,
   parseFileQuery,
   planDownload,
+  removeFavorite,
+  removeFavoriteSchema,
   runFileCenterJob,
+  saveFavorites,
   saveUpload,
   searchFolder,
   searchSchema,
@@ -40,6 +45,9 @@ Paths are relative to the File Center folder set at Administration → Configura
   zip      --to <folder> --name <archive> [--store] <paths…>
   upload   --to <folder> <local files…>
   download --out <local file> <paths…>            (several items, or a folder, make a zip)
+  fav-ls                                           (the household's favorite folders)
+  fav-add  [--description "<text>"] <folders…>     (re-adding with a description replaces it)
+  fav-rm   --id <n>
 
 Queries use the screen's filter: words, *.mkv, size:>1gb, mod:<30d, type:video.`;
 
@@ -192,6 +200,31 @@ export async function fileCenterCommand(args: string[]): Promise<void> {
           await finished(output);
         }
         console.log(`Saved ${flags.out}${plan.kind === "zip" ? ` (${plan.archiveName})` : ""}`);
+        return;
+      }
+      case "fav-ls": {
+        const favorites = listFavorites(deps.fileCenterFavoriteRepo);
+        for (const favorite of favorites) {
+          console.log(`${String(favorite.id).padStart(5)}  /${favorite.path}${favorite.description ? `  — ${favorite.description}` : ""}`);
+        }
+        console.log(`${favorites.length} favorite folder(s)`);
+        return;
+      }
+      case "fav-add": {
+        // One --description for every folder named; the screen gives each its own.
+        const parsed = addFavoritesSchema.safeParse({ folders: positional.map((folder) => ({ path: folder, description: flags.description ?? "" })) });
+        if (!parsed.success) throw new FileCenterError(parsed.error.issues[0]?.message ?? USAGE);
+        const outcome = await saveFavorites(deps.fileCenterFavoriteRepo, root, parsed.data.folders, store);
+        for (const failure of outcome.failures) console.error(`  ${failure.path}: ${failure.message}`);
+        console.log(`Saved ${outcome.saved.length} of ${parsed.data.folders.length} folder(s)`);
+        if (outcome.failures.length > 0) process.exitCode = 1;
+        return;
+      }
+      case "fav-rm": {
+        const parsed = removeFavoriteSchema.safeParse({ id: Number(flags.id) });
+        if (!parsed.success) throw new FileCenterError("Usage: file-center fav-rm --id <n>   (ids from fav-ls)");
+        if (!removeFavorite(deps.fileCenterFavoriteRepo, parsed.data.id)) throw new FileCenterError(`No favorite has id ${parsed.data.id}.`);
+        console.log(`Removed favorite ${parsed.data.id}`);
         return;
       }
       default:

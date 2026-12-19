@@ -9,6 +9,7 @@ export type {
   ConflictPolicy,
   EntryKind,
   FileCenterEntry,
+  FileCenterFavorite,
   FileCenterJobInput,
   FolderListing,
   JobFailure,
@@ -20,7 +21,7 @@ export type {
   ZipCompression,
 } from "./types";
 export { ENTRY_KINDS } from "./types";
-export type { CopyOptions, FileCenterFileStore, FileFacts, FolderItem } from "./ports";
+export type { CopyOptions, FileCenterFavoriteRepository, FileCenterFileStore, FileFacts, FolderItem } from "./ports";
 export { FILE_CENTER_MODULE_SLUG, FILE_CENTER_SETTING_KEYS, resolveFileCenterRoot } from "./settings";
 export { getFileCenterRoot } from "./root";
 export { FileCenterError, describeFileError } from "./errors";
@@ -53,5 +54,16 @@ export {
 export { contentDisposition, planDownload, writeDownloadZip, type DownloadPlan } from "./download";
 export { FileCenterJobRegistry, fileCenterJobs } from "./job-registry";
 export { startFileCenterJob, type StartJobResult } from "./jobs";
-export { createFolderSchema, fileCenterJobSchema, searchSchema, type FileCenterJobSchemaInput } from "./schema";
+export {
+  FAVORITE_DESCRIPTION_MAX,
+  addFavoritesSchema,
+  createFolderSchema,
+  fileCenterJobSchema,
+  removeFavoriteSchema,
+  searchSchema,
+  type AddFavoritesSchemaInput,
+  type FileCenterJobSchemaInput,
+} from "./schema";
+export { listFavorites, removeFavorite, saveFavorites, type FavoriteRequest, type SaveFavoritesOutcome } from "./favorites";
+export { SqliteFileCenterFavoriteRepository } from "./favorites-repository";
 export { NodeFileCenterFileStore } from "./file-store";

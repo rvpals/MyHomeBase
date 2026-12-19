@@ -203,13 +203,14 @@ const GROUPS: TableReferenceGroup[] = [
     prefix: "tol_",
     module: "Tools",
     summary:
-      "The household TODO lists, camera-roll favourites, and the files uploaded to the module's two browsers. Uploads are metadata only — the files themselves live in upload roots on disk, not in this database.",
+      "The household TODO lists, camera-roll and File Center favourites, and the files uploaded to the module's two browsers. Uploads are metadata only — the files themselves live in upload roots on disk, not in this database.",
     tables: [
       ["tol_uploaded_databases", "One uploaded SQLite file: its original name, the generated name it was stored under, its size and who brought it. The file is opened over its own connection, never this one."],
       ["tol_uploaded_csv_files", "One uploaded CSV or text file: its original name, the two generated names it is stored under (the text as uploaded, and the SQLite sidecar its rows were loaded into), how it is read (delimiter, header row, column names as JSON), its row count and size, and who brought it. The sidecar is opened over its own connection, never this one."],
       ["tol_todo_categories", "The TODO lists. Shared by everyone granted Tools — there is no private list."],
       ["tol_todo_items", "One TODO item on one list — title, notes, done flag and when it was done, and who added it."],
       ["tol_camera_roll_favorites", "Saved camera-roll folder paths, shared by the household. Each must sit inside the camera-roll root when saved."],
+      ["tol_file_center_favorites", "File Center's favorite folders, shared by the household: a path relative to the File Center root, and an optional description."],
     ],
   },
   {

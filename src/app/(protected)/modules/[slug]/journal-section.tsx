@@ -263,6 +263,7 @@ function SectionBody({
       }
       return (
         <JournalNewEntryView
+          userId={userId}
           cloneSeed={cloneSeed}
           clonePersons={clonePersons}
           // ?date= — set by the Calendar day panel's "New entry" button, so the

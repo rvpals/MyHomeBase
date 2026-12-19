@@ -1,5 +1,39 @@
 # Change History
 
+## 2026-12-18 (evening) — File Center favorite folders; Journal drafts survive leaving the page
+
+**Migration 0210** adds `tol_file_center_favorites` (prefix `tol_`, Tools). No
+`DEFAULT_MODULES` change, no new dependency, no new icon slot.
+
+**Tools — File Center**
+
+- **Favorite folders**, shared by the household. **☆ Favorite** on the selection bar saves
+  the selected folders, each with an optional description (files in the selection are
+  skipped; re-saving a folder with a blank description keeps the old one). A **Favorite
+  folders** card lists them: a click opens the folder, ✕ removes it after a confirmation.
+- Tick boxes now appear only after **Select**; without them a click selects one row and a
+  tap on a phone opens it.
+- The selection bar is always shown, its buttons disabled until something is selected.
+  It used to pop in on the first click, pushing the rows down so a double-click's second
+  click landed on the row above.
+- The `file-center` CLI gains `fav-ls`, `fav-add [--description]` and `fav-rm --id`.
+- Logic in `src/lib/file-center/favorites.ts`, with tests.
+
+**Journal — New Entry**
+
+- The form keeps an **unsaved draft** in the browser about a second after typing stops,
+  so clicking another module, closing the tab or a phone dropping the page loses nothing.
+  The next visit fills it back in and says when it was saved.
+- One draft per user per browser, no expiry; Save, Clear, Discard on Close or a new
+  **Delete Draft** button (with a warning) ends it. Edit and Clone keep no draft.
+- Rules in `src/lib/journal/draft.ts`, with tests; browser storage in the route-local
+  `journal-draft-store.ts`.
+
+**Shared components**
+
+- `VirtualFileList` gains `showCheckboxes` (default off). `components.md` notes that
+  nothing above the list may appear or resize when the selection changes.
+
 ## 2026-12-17 (evening) — Video Library: intake queue
 
 No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot. One new
