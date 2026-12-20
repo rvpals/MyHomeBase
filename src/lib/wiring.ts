@@ -53,6 +53,7 @@ import {
 } from "./games/repository";
 import { SqliteHouseholdRepository } from "./household/repository";
 import { SqliteHsaRepository } from "./household/hsa-repository";
+import { SqliteProductRepository } from "./household/product-repository";
 import { NodeBackupFileStore } from "./backup/file-store";
 import { SqliteDatabaseSnapshotter } from "./backup/sqlite-snapshotter";
 import { NodeReceiptFileStore } from "./household/receipt-store";
@@ -457,6 +458,8 @@ export const deps = {
   // The Household module's HSA Tracker (migrations/0128). Its own repository: the
   // two halves share the `hsh_` prefix, not behaviour.
   hsaRepo: new SqliteHsaRepository(db),
+  // The Household module's Home Products (migrations/0211). Its own repository too.
+  productRepo: new SqliteProductRepository(db),
   // The folder HSA receipts are filed into (migrations/0129). Takes the folder per
   // call rather than at construction: it is a setting, so correcting it takes effect on
   // the next save with no restart — the same reason photoFileStoreFor is a factory.

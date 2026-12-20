@@ -377,7 +377,8 @@ Credit-card spending by category.
   or Make − — for a statement imported with the opposite convention.
 - **Transaction Rules** grouped by type, re-runnable over transactions already imported,
   each saying *why* it matched (the wildcard is `%`). A rule is created and edited in a
-  dialog.
+  dialog. A **search box** finds rules by name, pattern, type or any value they set, and
+  **Order by** sorts the list by priority, vendor or category.
 - **Analysis** — plain-English **findings** ranked as alert, warning or info, each linking
   to the transactions behind it: a category spiking against its own last twelve months, a
   steady rise over six, **recurring charges and subscriptions** (and a price increase on
@@ -544,6 +545,15 @@ against three bots), **Pac-Man**, **Bridge**, **Pictionary**, **Word Wizard**,
 - **Recipes** — tabs, record view, picture resize, and an import.
 - **Receipts** — multi-file HSA receipts.
 - **HSA Tracker**.
+- **Home Products** — what the household has bought, each with a four-tab editor: **Main**
+  (brand, suggested from brands already entered; product name; model and serial numbers;
+  type; a link that opens the product page; tags), **Product information** (a picture,
+  dropped or browsed, plus description, features and specification), **Purchase Info**
+  (where from, when, and for how much) and **Personal** (a note and a 1-10 star rating).
+  Types, vendors and tags are lists of their own on **Types, Vendors & Tags**; a new one
+  typed in the editor joins its list. **Import** brings products in from a CSV with saved
+  column mappings, matching an existing product on its serial number, or on brand, name
+  and model.
 
 ## Clips
 

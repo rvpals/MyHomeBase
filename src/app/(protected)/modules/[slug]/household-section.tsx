@@ -6,6 +6,9 @@ import {
   listHsaExpenses,
   listHsaPayees,
   listHsaProductServices,
+  listProductBrands,
+  listProductPickLists,
+  listProducts,
   listRecipeCategories,
   listRecipeTags,
   listRecipes,
@@ -16,6 +19,9 @@ import { HouseholdHsaView } from "./household-hsa-view";
 import { HouseholdImportView } from "./household-import-view";
 import { HouseholdInstructions } from "./household-instructions";
 import { HouseholdMainView } from "./household-main-view";
+import { HouseholdProductsImportView } from "./household-products-import-view";
+import { HouseholdProductsMetadataView } from "./household-products-metadata-view";
+import { HouseholdProductsView } from "./household-products-view";
 import { HouseholdRecipesView } from "./household-recipes-view";
 import { configuredHsaReceiptRoot } from "./household-receipt-root";
 import { HouseholdShell } from "./household-shell";
@@ -92,6 +98,7 @@ export async function HouseholdSection({
           {section === "main" && <HouseholdMainView
               recipeCount={recipes.length}
               hsaCount={listHsaExpenses(deps.hsaRepo).length}
+              productCount={listProducts(deps.productRepo).length}
             />}
           {section === "recipes" && (
             <HouseholdRecipesView
@@ -113,6 +120,22 @@ export async function HouseholdSection({
               payees={listHsaPayees(deps.hsaRepo)}
               receiptRootSet={configuredHsaReceiptRoot() !== ""}
             />
+          )}
+          {section === "products" && (
+            <HouseholdProductsView
+              products={listProducts(deps.productRepo)}
+              brands={listProductBrands(deps.productRepo)}
+              lists={listProductPickLists(deps.productRepo)}
+            />
+          )}
+          {section === "products-import" && (
+            // "HomeProduct" separates this importer's saved mappings in the shared table.
+            <HouseholdProductsImportView
+              namedMappings={listNamedMappings(deps.csvImportMappingRepo, "HomeProduct")}
+            />
+          )}
+          {section === "products-metadata" && (
+            <HouseholdProductsMetadataView lists={listProductPickLists(deps.productRepo)} />
           )}
           {section === "configuration" && (
             <HouseholdConfigurationView

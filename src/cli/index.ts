@@ -30,6 +30,7 @@ import { favoriteQuotesCommand } from "./favorite-quotes";
 import { importCsvFilesCommand } from "./import-csv-files";
 import { importJournalCsvCommand } from "./import-journal-csv";
 import { importRecipesCsvCommand } from "./import-recipes-csv";
+import { importProductsCsvCommand } from "./import-products-csv";
 import { importJournalIcsCommand } from "./import-journal-ics";
 import { journalCalendarCommand } from "./journal-calendar";
 import { journalCombosCommand } from "./journal-combos";
@@ -72,6 +73,7 @@ import { toolbarsCommand } from "./toolbars";
 import { tableUsageCommand } from "./table-usage";
 import { hsaCommand } from "./hsa";
 import { recipesCommand } from "./recipes";
+import { productsCommand } from "./products";
 import { examsCommand } from "./exams";
 import { takeAttendanceCommand } from "./take-attendance";
 import { clipsCommand } from "./clips";
@@ -120,6 +122,7 @@ const commands: Record<string, Command> = {
   "csv-source-stats": csvSourceStatsCommand,
   "import-journal-csv": importJournalCsvCommand,
   "import-recipes-csv": importRecipesCsvCommand,
+  "import-products-csv": importProductsCsvCommand,
   "import-journal-ics": importJournalIcsCommand,
   "journal-bulk-edit": journalBulkEditCommand,
   "journal-calendar": journalCalendarCommand,
@@ -158,6 +161,7 @@ const commands: Record<string, Command> = {
   calculator: calculatorCommand,
   scratchpad: scratchpadCommand,
   recipes: recipesCommand,
+  products: productsCommand,
   hsa: hsaCommand,
   clips: clipsCommand,
   "code-library": codeLibraryCommand,

@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   ALL_RULE_TYPES_FILTER,
   UNTYPED_RULE_FILTER,
+  filterRulesByText,
   filterRulesByType,
   ruleTypeFilterOptions,
   ruleTypeNamesUsedBy,
+  sortRules,
 } from "./rule-types";
-import type { ExpenseRuleType, PostImportRule } from "./types";
+import type { ExpenseRuleType, PostImportRule, RuleActionField } from "./types";
 
 const now = "2026-09-23T00:00:00.000Z";
 
@@ -142,5 +144,72 @@ describe("ruleTypeNamesUsedBy", () => {
 
   it("returns an empty list for no rules", () => {
     expect(ruleTypeNamesUsedBy([])).toEqual([]);
+  });
+});
+
+/** A rule that sets the given fields, in order. */
+function ruleSetting(id: number, sets: Partial<Record<RuleActionField, string>>, typeName = ""): PostImportRule {
+  return {
+    ...rule(id, typeName),
+    actions: Object.entries(sets).map(([fieldName, fieldValue], index) => ({
+      id: id * 10 + index,
+      ruleId: id,
+      fieldName: fieldName as RuleActionField,
+      fieldValue: fieldValue as string,
+      sortOrder: index,
+    })),
+  };
+}
+
+const ids = (rules: PostImportRule[]) => rules.map((r) => r.id);
+
+describe("filterRulesByText", () => {
+  const rules = [
+    { ...ruleSetting(1, { vendor: "TGI Friday", categoryName: "Restaurant" }), name: "Fridays" },
+    { ...ruleSetting(2, { vendor: "Netflix" }, "Subscriptions"), pattern: "%NETFLIX%" },
+    ruleSetting(3, { note: "gym fee" }),
+  ];
+
+  it("shows every rule for a blank or whitespace query", () => {
+    expect(filterRulesByText(rules, "")).toBe(rules);
+    expect(filterRulesByText(rules, "   ")).toBe(rules);
+  });
+
+  it("matches the name, pattern, type and set values, ignoring case", () => {
+    expect(ids(filterRulesByText(rules, "fridays"))).toEqual([1]);
+    expect(ids(filterRulesByText(rules, "%netflix%"))).toEqual([2]);
+    expect(ids(filterRulesByText(rules, "subscr"))).toEqual([2]);
+    expect(ids(filterRulesByText(rules, "RESTAURANT"))).toEqual([1]);
+    expect(ids(filterRulesByText(rules, " gym "))).toEqual([3]);
+  });
+
+  it("returns nothing when no rule contains the query", () => {
+    expect(filterRulesByText(rules, "costco")).toEqual([]);
+  });
+});
+
+describe("sortRules", () => {
+  const rules = [
+    ruleSetting(1, { vendor: "walmart", categoryName: "Groceries" }),
+    ruleSetting(2, { categoryName: "Auto" }),
+    ruleSetting(3, { vendor: "Amazon" }),
+    ruleSetting(4, { vendor: "Walmart", categoryName: "Auto" }),
+  ];
+
+  it("keeps the incoming (priority) order for priority", () => {
+    expect(sortRules(rules, "priority")).toBe(rules);
+  });
+
+  it("sorts by vendor A→Z, case-insensitively, rules without a vendor last, ties stable", () => {
+    expect(ids(sortRules(rules, "vendor"))).toEqual([3, 1, 4, 2]);
+  });
+
+  it("sorts by category, rules without a category last", () => {
+    expect(ids(sortRules(rules, "category"))).toEqual([2, 4, 1, 3]);
+  });
+
+  it("does not mutate the input", () => {
+    sortRules(rules, "vendor");
+    expect(ids(rules)).toEqual([1, 2, 3, 4]);
   });
 });

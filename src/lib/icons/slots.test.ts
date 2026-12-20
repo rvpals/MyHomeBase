@@ -164,9 +164,13 @@ describe("sectionSlotId", () => {
       music: ["main", "magic", "player", "queue", "scan", "configuration"],
       gallery: ["main", "favorites", "albums", "magic-list"],
       tools: ["main", "todo", "sqlite-browser", "csv-browser", "file-center"],
-      // The two `-group` ids are the tree's group headings (Recipes, HSA Tracker),
-      // which `SectionPanel` derives a slot for exactly as it does for a real row.
-      household: ["main", "recipes", "recipes-import", "hsa", "configuration", "recipes-group", "hsa-group"],
+      // The three `-group` ids are the tree's group headings (Recipes, HSA Tracker,
+      // Home Products), which `SectionPanel` derives a slot for exactly as it does for
+      // a real row.
+      household: [
+        "main", "recipes", "recipes-import", "hsa", "products", "products-import",
+        "products-metadata", "configuration", "recipes-group", "hsa-group", "products-group",
+      ],
       // `clips_linked_badge` is deliberately absent: it is not a section, so
       // `sectionSlotId` does not derive it. It is asserted on its own below.
       clips: ["main", "metadata", "recycled", "configuration"],

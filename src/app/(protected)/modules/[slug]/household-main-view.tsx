@@ -16,6 +16,7 @@ import { PAGE_CONTAINER } from "../../page-container";
 // asserted — an icon that fails to resolve should cost a glyph, not the screen.
 const RECIPES_SLOT = getIconSlot("household_section_recipes_group");
 const HSA_SLOT = getIconSlot("household_section_hsa_group");
+const PRODUCTS_SLOT = getIconSlot("household_section_products_group");
 
 /**
  * One card per submodule.
@@ -56,15 +57,17 @@ function HalfCard({
 export function HouseholdMainView({
   recipeCount,
   hsaCount,
+  productCount,
 }: {
   recipeCount: number;
   hsaCount: number;
+  productCount: number;
 }) {
   return (
     <div className={PAGE_CONTAINER}>
-      {/* Two across on a wide screen, stacked on a phone. `max-lg:` first, so the
+      {/* Three across on a wide screen, stacked on a phone. `max-lg:` first, so the
           desktop classes are untouched and a wide screen provably can't regress. */}
-      <div className="grid grid-cols-2 gap-4 max-lg:grid-cols-1">
+      <div className="grid grid-cols-3 gap-4 max-lg:grid-cols-1">
         <HalfCard
           href="/modules/household/recipes"
           slot={RECIPES_SLOT}
@@ -78,6 +81,13 @@ export function HouseholdMainView({
           title="HSA Tracker"
           blurb="HSA expenses and their receipts — what was paid, with which card, and what is still to reimburse."
           detail={`${hsaCount} ${hsaCount === 1 ? "expense" : "expenses"}`}
+        />
+        <HalfCard
+          href="/modules/household/products"
+          slot={PRODUCTS_SLOT}
+          title="Home Products"
+          blurb="What the household has bought: model and serial numbers, where from, for how much, and how it has held up."
+          detail={`${productCount} ${productCount === 1 ? "product" : "products"}`}
         />
       </div>
     </div>

@@ -39,7 +39,7 @@ are the `snake_case` equivalents.
 | `games` | Games | Games & Puzzles | Play a quick game and keep a high-score board. | 8 | `game` | `gam_` |
 | `picture-gallery` | Picture Gallery | My Picture Gallery | Browse the photo archive and the pictures you have kept. | 9 | `photo` | `pho_` |
 | `tools` | Tools | Tools & Utilities | This module list all the utilities and tools | 10 | `tool` | `tol_` |
-| `household` | Household | Household | Recipes, receipts and the HSA — the household's paperwork. | 11 | `household` | `hsh_` |
+| `household` | Household | Household | Recipes, receipts, the HSA and home products — the household's paperwork. | 11 | `household` | `hsh_` |
 | `clips` | Clips | Clips | Rich-text notes with tags and pasted images, linkable to a journal entry. | 12 | `folder` | `clp_` |
 | `documents` | Documents | Document Library | Filed documents with categories, tags and their attachment files. | 13 | `folder` | `doc_` |
 | `code-library` | Code Library | Code Library | Reusable code snippets, filed by language and kept as plain text. | 14 | `book` | `cod_` |
@@ -2689,11 +2689,13 @@ since a touch screen has no hover and they would otherwise be unreachable. No
 `useIsCompact()` anywhere — nothing needed a genuinely different component.
 
 **Household** (`household`) — the household's own paperwork, as against any one
-person's. Two halves: **Recipes** (built, with its own CSV importer) and
-**HSA Tracker** (built, migrations 0128 and 0129).
+person's. Three halves: **Recipes** (built, with its own CSV importer),
+**HSA Tracker** (built, migrations 0128 and 0129) and **Home Products** (built,
+migration 0211, with its own CSV importer).
 Migrations 0118 (tables) and 0119 (the module row); library module
-`src/lib/household`; tables `hsh_recipes`, `hsh_recipe_tags`, `hsh_hsa_expenses` and
-`hsh_hsa_cards`.
+`src/lib/household`; tables `hsh_recipes`, `hsh_recipe_tags`, `hsh_hsa_expenses`,
+`hsh_hsa_cards`, `hsh_products`, `hsh_product_types`, `hsh_product_vendors`,
+`hsh_product_tags` and `hsh_product_tag_links`.
 
 **The HSA Tracker is a ledger of receipts, not an account balance.** One section under
 the HSA Tracker heading — **Receipts** (slug `hsa`) — plus a module-level
@@ -2939,6 +2941,46 @@ Narrow: sections in the shared bottom bar, nothing custom. The filter row stacks
 editor's one remaining two-column grid (Category/Rating/Source/Tags) collapses to one
 (`max-lg:grid-cols-1`), and the grid goes compact at 1024px carrying selection and both
 bulk actions with it.
+
+**Home Products** (migration 0211) is Household's third group heading: what the
+household has bought. Three sections under it: **Products** (slug `products`),
+**Import** (`products-import`) and **Types, Vendors & Tags** (`products-metadata`).
+Its own repository and port (`ProductRepository`, `SqliteProductRepository`, wired as
+`deps.productRepo`), for the same reason the HSA has one. Choices worth knowing:
+
+- **One editor with four tabs**: Main (Brand, Product Name, Model Number, Serial
+  Number, Type, Link, Tags), Product information (picture, Description, Features,
+  Specification), Purchase Info (Purchased From, Purchase Date, Purchase Price) and
+  Personal (Note, My Rating). Only Product Name is required. A row click opens it,
+  after fetching the whole product (`getProductAction`): a grid row is a summary with
+  none of the long text.
+- **Type, Purchased From and Tags are stored as text, not ids** (Min, 2026-12-19), like
+  HSA's "Paid with". The three pick lists (`hsh_product_types`, `hsh_product_vendors`,
+  `hsh_product_tags`) only say what is offered. Deleting a name there doesn't change
+  any product, which is why the screen passes `TaxonomyManager` no usage counts: its
+  delete warning would say the products "will lose it", and they don't.
+- **A new name typed in the editor or found in a CSV joins its list on save**, and a
+  name typed in a different case takes the listed spelling (`prepareWrite` in
+  `products.ts`). Tags are lower-cased, like a recipe's.
+- **Brand has no list.** It suggests brands already entered (`SELECT DISTINCT`), the
+  same pattern as a recipe's Category.
+- **Purchase Price is nullable integer cents**, and zero is allowed (a free product is a
+  real price). Purchase Date and My Rating (1-10) are nullable too: blank means not
+  recorded, never 0.
+- **The picture is a BLOB**, sent as a `File` in `FormData` (not base64), capped at
+  4 MB on the way in and shrunk to 800px WebP by the recipe picture's resizer. Served by
+  `/api/household/products/[id]/image`.
+- **The importer is the shared `CsvImportPanel`**, import type `HomeProduct`. A row
+  matches a stored product on Serial Number when it has one, otherwise on Brand +
+  Product Name + Model Number, ignoring case. Rows that fail validation (a bad price or
+  rating) show as skips in the plan, not as creates that later fail.
+
+Reachable from the CLI as `npm run cli -- products` (list, `--show`, `--add`,
+`--delete`, `--lists`, `--add-to-list`, `--remove-from-list`) and
+`npm run cli -- import-products-csv --file <path>`.
+
+Narrow: the grid is the compact list, the editor's tab strip wraps and its two-column
+grids stack (`max-lg:grid-cols-1`), and the home screen's three cards stack.
 
 **Document Library** (`documents`) — the household's filed paperwork: a lease, a
 warranty, an insurance policy, a manual. Eight sections (Home screen, Document Tree,

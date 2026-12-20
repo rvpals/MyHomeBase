@@ -9,7 +9,16 @@
 // `configuration` is last on purpose: the shell draws Home first, then the two group
 // headings, then Configuration — the usual "settings at the bottom" place. It is
 // admin-only; see household-section.tsx.
-export const HOUSEHOLD_SECTIONS = ["main", "recipes", "recipes-import", "hsa", "configuration"] as const;
+export const HOUSEHOLD_SECTIONS = [
+  "main",
+  "recipes",
+  "recipes-import",
+  "hsa",
+  "products",
+  "products-import",
+  "products-metadata",
+  "configuration",
+] as const;
 
 export type HouseholdSection = (typeof HOUSEHOLD_SECTIONS)[number];
 
@@ -35,6 +44,16 @@ export const HOUSEHOLD_RECIPE_SECTIONS = [
 ] as const satisfies readonly HouseholdSection[];
 
 export const HOUSEHOLD_HSA_SECTIONS = ["hsa"] as const satisfies readonly HouseholdSection[];
+
+/**
+ * Home Products (migration 0211): the list, its importer, and the three pick lists.
+ * The slugs are permanent: `SectionPanel` derives each icon slot id from them.
+ */
+export const HOUSEHOLD_PRODUCT_SECTIONS = [
+  "products",
+  "products-import",
+  "products-metadata",
+] as const satisfies readonly HouseholdSection[];
 
 export function isHouseholdSection(value: string): value is HouseholdSection {
   return (HOUSEHOLD_SECTIONS as readonly string[]).includes(value);
@@ -63,6 +82,18 @@ export const HOUSEHOLD_SECTION_INFO: Record<
     label: "Receipts",
     description: "Every HSA expense, its receipt, and whether it has been reimbursed.",
   },
+  products: {
+    label: "Products",
+    description: "What the household has bought: brand, model, serial number, where from and for how much.",
+  },
+  "products-import": {
+    label: "Import",
+    description: "Bring products in from a CSV, mapping its columns onto the product fields.",
+  },
+  "products-metadata": {
+    label: "Types, Vendors & Tags",
+    description: "The names offered in a product's Type, Purchased From and Tags.",
+  },
   configuration: {
     label: "Configuration",
     description: "Where HSA receipts are filed, and the cards offered in Paid with.",
@@ -87,6 +118,10 @@ export const HOUSEHOLD_SECTION_ICONS: Record<HouseholdSection, string> = {
   // `clipboard` rather than a second `receipt`: the group heading above wears the
   // till slip, and a row repeating its parent's glyph obscures the nesting.
   hsa: "clipboard",
+  // Home Products: the same pattern as Recipes under its heading.
+  products: "list",
+  "products-import": "upload",
+  "products-metadata": "sliders",
   // `gear`, the configuration glyph.
   configuration: "gear",
 };
@@ -111,6 +146,14 @@ export const HOUSEHOLD_GROUPS = {
     // name (Expense's), and nothing in this record resolves against that table —
     // an unknown tree key renders nothing rather than falling back.
     icon: "receipt",
+  },
+  products: {
+    // `products-group`, not `products`: the child section owns that slug (see recipes).
+    id: "products-group",
+    label: "Home Products",
+    hint: "What the household has bought.",
+    // `box`, a TREE concept added with this group.
+    icon: "box",
   },
 } as const;
 

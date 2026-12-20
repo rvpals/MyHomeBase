@@ -24,6 +24,7 @@ import { MessageQueueHost } from "../../message-queue-host";
 import {
   HOUSEHOLD_GROUPS,
   HOUSEHOLD_HSA_SECTIONS,
+  HOUSEHOLD_PRODUCT_SECTIONS,
   HOUSEHOLD_RECIPE_SECTIONS,
   HOUSEHOLD_SECTIONS,
   HOUSEHOLD_SECTION_ICONS,
@@ -93,7 +94,11 @@ export async function HouseholdShell({ children }: { children: ReactNode }) {
   // 404 from `household-section.tsx`. Filtering it out of both would mean threading the
   // reader through the shared `SectionSource` port, which every module would feel; the
   // page check is the real guard either way.
-  const grouped = new Set<string>([...HOUSEHOLD_RECIPE_SECTIONS, ...HOUSEHOLD_HSA_SECTIONS]);
+  const grouped = new Set<string>([
+    ...HOUSEHOLD_RECIPE_SECTIONS,
+    ...HOUSEHOLD_HSA_SECTIONS,
+    ...HOUSEHOLD_PRODUCT_SECTIONS,
+  ]);
   const isConfiguration = (section: HouseholdSection) => section === "configuration";
   const sections: SectionNode[] = [
     ...HOUSEHOLD_SECTIONS.filter(
@@ -101,6 +106,7 @@ export async function HouseholdShell({ children }: { children: ReactNode }) {
     ).map(toNode),
     { ...HOUSEHOLD_GROUPS.recipes, children: HOUSEHOLD_RECIPE_SECTIONS.map(toNode) },
     { ...HOUSEHOLD_GROUPS.hsa, children: HOUSEHOLD_HSA_SECTIONS.map(toNode) },
+    { ...HOUSEHOLD_GROUPS.products, children: HOUSEHOLD_PRODUCT_SECTIONS.map(toNode) },
     ...(isAdmin(currentUser) ? HOUSEHOLD_SECTIONS.filter(isConfiguration).map(toNode) : []),
   ];
 

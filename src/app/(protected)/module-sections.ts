@@ -49,6 +49,7 @@ import {
 } from "./modules/[slug]/games-sections";
 import {
   HOUSEHOLD_HSA_SECTIONS,
+  HOUSEHOLD_PRODUCT_SECTIONS,
   HOUSEHOLD_RECIPE_SECTIONS,
   HOUSEHOLD_SECTIONS,
   HOUSEHOLD_SECTION_ICONS,
@@ -153,6 +154,7 @@ const JOURNAL_GROUPS: Partial<Record<(typeof JOURNAL_SECTIONS)[number], string>>
 const HOUSEHOLD_GROUP_LABELS: Partial<Record<(typeof HOUSEHOLD_SECTIONS)[number], string>> = {
   ...Object.fromEntries(HOUSEHOLD_RECIPE_SECTIONS.map((slug) => [slug, "Recipes"])),
   ...Object.fromEntries(HOUSEHOLD_HSA_SECTIONS.map((slug) => [slug, "HSA Tracker"])),
+  ...Object.fromEntries(HOUSEHOLD_PRODUCT_SECTIONS.map((slug) => [slug, "Home Products"])),
 };
 
 /**

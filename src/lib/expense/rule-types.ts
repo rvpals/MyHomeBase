@@ -16,7 +16,7 @@
 //  2. Untyped is a real choice, not a hidden state. It appears in the strip
 //     whenever any rule is untyped.
 
-import type { ExpenseRuleType, PostImportRule } from "./types";
+import type { ExpenseRuleType, PostImportRule, RuleActionField } from "./types";
 
 /**
  * The filter meaning "don't filter". Not a valid type name — a type name is
@@ -106,6 +106,58 @@ export function ruleTypeFilterOptions(
 export function filterRulesByType(rules: PostImportRule[], filter: string): PostImportRule[] {
   if (filter === ALL_RULE_TYPES_FILTER) return rules;
   return rules.filter((rule) => rule.typeName === filter);
+}
+
+/**
+ * The rules whose text contains `query`, for the rules list's search box.
+ *
+ * Searches what the row shows: the name, the pattern, the type, and every value
+ * the rule sets (so "Restaurant" finds the rules that assign that category).
+ * Case-insensitive, a plain substring — `%` in the query is literal, not a
+ * glob. A blank query shows every rule.
+ */
+export function filterRulesByText(rules: PostImportRule[], query: string): PostImportRule[] {
+  const needle = query.trim().toLowerCase();
+  if (needle === "") return rules;
+  return rules.filter((rule) =>
+    [rule.name, rule.pattern, rule.typeName, ...rule.actions.map((action) => action.fieldValue)].some(
+      (text) => text.toLowerCase().includes(needle),
+    ),
+  );
+}
+
+/** The orders the rules list's "Order by" box offers. */
+export const RULE_SORT_ORDERS = ["priority", "vendor", "category"] as const;
+
+export type RuleSortOrder = (typeof RULE_SORT_ORDERS)[number];
+
+export const RULE_SORT_ORDER_LABELS: Record<RuleSortOrder, string> = {
+  priority: "Priority",
+  vendor: "Vendor",
+  category: "Category",
+};
+
+/** The value a rule sets for one field — its first such action — or `''` if it sets none. */
+function actionValue(rule: PostImportRule, fieldName: RuleActionField): string {
+  return rule.actions.find((action) => action.fieldName === fieldName)?.fieldValue.trim() ?? "";
+}
+
+/**
+ * The rules reordered for the list. `priority` keeps the order they arrive in
+ * (the repository returns them by priority). `vendor` / `category` sort A→Z by
+ * the value the rule sets, case-insensitively; rules that don't set that field
+ * go last. Ties keep their incoming (priority) order — the sort is stable.
+ * Never mutates the input.
+ */
+export function sortRules(rules: PostImportRule[], order: RuleSortOrder): PostImportRule[] {
+  if (order === "priority") return rules;
+  const fieldName: RuleActionField = order === "vendor" ? "vendor" : "categoryName";
+  return [...rules].sort((a, b) => {
+    const left = actionValue(a, fieldName);
+    const right = actionValue(b, fieldName);
+    if (left === "" || right === "") return left === right ? 0 : left === "" ? 1 : -1;
+    return left.localeCompare(right, undefined, { sensitivity: "base" });
+  });
 }
 
 /**

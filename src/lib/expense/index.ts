@@ -127,7 +127,12 @@ export {
   UNTYPED_RULE_LABEL,
   ruleTypeFilterOptions,
   filterRulesByType,
+  filterRulesByText,
+  sortRules,
+  RULE_SORT_ORDERS,
+  RULE_SORT_ORDER_LABELS,
   ruleTypeNamesUsedBy,
+  type RuleSortOrder,
   type RuleTypeFilterOption,
 } from "./rule-types";
 export {

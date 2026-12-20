@@ -31,6 +31,10 @@ function MainInstructions() {
             <strong className="text-ink">HSA Tracker</strong> — every HSA expense and its
             receipt, with what is still to reimburse.
           </li>
+          <li>
+            <strong className="text-ink">Home Products</strong> — what the household has
+            bought: model and serial numbers, where from, for how much, and how it has held up.
+          </li>
         </ul>
       </Section>
     </>
@@ -299,6 +303,94 @@ function ConfigurationInstructions() {
   );
 }
 
+function ProductsInstructions() {
+  return (
+    <>
+      <p className="text-sm text-muted">
+        Everything the household has bought and wants to keep track of: what it is, its
+        model and serial numbers, where it came from, what it cost, and what you think of it.
+      </p>
+      <Section title="Working with one product">
+        <ul className="flex list-disc flex-col gap-1 pl-5">
+          <li>
+            <strong className="text-ink">Click a row</strong> or{" "}
+            <strong className="text-ink">Edit</strong> to open the product. The editor has
+            four tabs: Main, Product information, Purchase Info and Personal. Only Product
+            Name is required.
+          </li>
+          <li>
+            <strong className="text-ink">Brand</strong> suggests brands you have entered
+            before. <strong className="text-ink">Type</strong>,{" "}
+            <strong className="text-ink">Purchased From</strong> and{" "}
+            <strong className="text-ink">Tags</strong> pick from your lists, and a new
+            name typed there is added to its list when you save.
+          </li>
+          <li>
+            The picture is dropped or browsed on the Product information tab and is shrunk
+            to 800px when saved.
+          </li>
+          <li>
+            <strong className="text-ink">My Rating</strong> is 1 to 10 stars. Click the lit
+            star again to clear it.
+          </li>
+        </ul>
+      </Section>
+      <Section title="Working with several at once">
+        <p>
+          Tick the checkboxes, then use <strong className="text-ink">Delete</strong> in the
+          toolbar. The footer totals the Purchase Price of the rows shown.
+        </p>
+      </Section>
+    </>
+  );
+}
+
+function ProductsImportInstructions() {
+  return (
+    <>
+      <p className="text-sm text-muted">
+        Bring products in from a spreadsheet. Drop a CSV, map its columns onto the product
+        fields, and import. A mapping can be saved and picked again next time.
+      </p>
+      <Section title="What counts as a product you already have">
+        <p>
+          A row with a serial number matches the product with that serial number. A row
+          without one matches on brand, product name and model number together. Case is
+          ignored. Matching rows are skipped, unless you choose to overwrite them, which
+          asks first and shows what will change.
+        </p>
+      </Section>
+      <Section title="Good to know">
+        <ul className="flex list-disc flex-col gap-1 pl-5">
+          <li>Set the purchase date&apos;s format (for example M/D/YYYY) to match the file.</li>
+          <li>Tags are split on the delimiter you pick for that column.</li>
+          <li>A Type, vendor or tag not yet in your lists is added to them.</li>
+          <li>Pictures cannot come from a CSV. Add them in the editor afterwards.</li>
+        </ul>
+      </Section>
+    </>
+  );
+}
+
+function ProductsMetadataInstructions() {
+  return (
+    <>
+      <p className="text-sm text-muted">
+        The names a product&apos;s <strong className="text-ink">Type</strong>,{" "}
+        <strong className="text-ink">Purchased From</strong> and{" "}
+        <strong className="text-ink">Tags</strong> offer. Add names here, or type a new
+        one in a product&apos;s editor.
+      </p>
+      <Section title="Deleting a name">
+        <p>
+          A product keeps the name it was given, so deleting a name here only stops it being
+          offered. Products that already carry it are not changed.
+        </p>
+      </Section>
+    </>
+  );
+}
+
 export function HouseholdInstructions({ section }: { section: HouseholdSection }) {
   return (
     <div className="flex flex-col gap-4">
@@ -306,6 +398,9 @@ export function HouseholdInstructions({ section }: { section: HouseholdSection }
       {section === "recipes" && <RecipesInstructions />}
       {section === "recipes-import" && <ImportInstructions />}
       {section === "hsa" && <HsaInstructions />}
+      {section === "products" && <ProductsInstructions />}
+      {section === "products-import" && <ProductsImportInstructions />}
+      {section === "products-metadata" && <ProductsMetadataInstructions />}
       {section === "configuration" && <ConfigurationInstructions />}
     </div>
   );

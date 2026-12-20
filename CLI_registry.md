@@ -49,6 +49,7 @@ alongside its row here.
 | [`csv-source-stats`](#csv-source-stats) | read | no |
 | [`import-journal-csv`](#import-journal-csv) | write | no |
 | [`import-recipes-csv`](#import-recipes-csv) | write | no |
+| [`import-products-csv`](#import-products-csv) | write | no |
 | [`import-journal-ics`](#import-journal-ics) | write (read with `--dry-run`/`--review`) | no |
 | [`journal-bulk-edit`](#journal-bulk-edit) | write (read with `--dry-run`) | no |
 | [`journal-calendar`](#journal-calendar) | read | no |
@@ -115,6 +116,7 @@ alongside its row here.
 | [`scan-music`](#scan-music) | write | no (reads the music share) |
 | [`music-library`](#music-library) | read | no |
 | [`recipes`](#recipes) | read (writes with `--add`/`--made`/`--delete`) | no |
+| [`products`](#products) | read (writes with `--add`/`--delete`/the list flags) | no |
 | [`hsa`](#hsa) | read (writes with `--add`/`--reimburse`/`--delete`/the card flags) | no |
 | [`todo`](#todo) | read (writes with `--add`/`--done`/`--delete`/the list flags) | no |
 | [`clips`](#clips) | read (writes with `add`/`pin`/`colour`/`items`/`tick`/`link`/`delete`/`restore`; destroys with `delete --forever`/`purge`/`empty-bin`) | no |
@@ -4738,6 +4740,70 @@ hex/`rgb()`/`hsl()` value, when an edge is not one of the four, when a `--screen
 names no menu item, or when `add-item` is given none of
 `--screen`/`--separator`/`--space`.
 Source: [src/cli/toolbars.ts](src/cli/toolbars.ts)
+
+---
+
+## `products`
+
+Household → Home Products from a terminal: the same use-cases the Products screen drives.
+
+```
+npm run cli -- products
+npm run cli -- products --show 3
+npm run cli -- products --add "Dishwasher" --brand Bosch --model SHX878 --serial FD9901 --type Appliance --vendor "Home Depot" --date 2026-03-14 --price 899.00 --rating 8 --tags "kitchen, warranty"
+npm run cli -- products --delete 3
+npm run cli -- products --lists
+npm run cli -- products --add-to-list vendor --name "Costco"
+npm run cli -- products --remove-from-list vendor --name "Costco"
+```
+
+**Input**
+
+| Flag | Type | Notes |
+|---|---|---|
+| `--show` | id | prints one product in full |
+| `--add` | string | the product name; with `--brand`, `--model`, `--serial`, `--type`, `--link`, `--vendor`, `--date` (YYYY-MM-DD), `--price` (dollars), `--rating` (1-10), `--tags` (comma-separated), `--description`, `--features`, `--specification`, `--note` (`\n` for line breaks) |
+| `--delete` | id | |
+| `--lists` | boolean | prints the Types, Vendors and Tags lists |
+| `--add-to-list` / `--remove-from-list` | `type`, `vendor` or `tag` | with `--name` (and `--description` when adding). Removing a name doesn't change products that carry it |
+
+**Calls** — `listProducts`, `getProduct`, `createProduct`, `deleteProducts`,
+`listProductPickLists`, `saveProductListEntry`, `deleteProductListEntry` on
+`deps.productRepo`.
+
+The picture is web-only: the use-case takes validated image bytes, not a file path.
+
+**Exit** — 0; 1 on an unknown id, an unknown list, or a validation error.
+Source: [src/cli/products.ts](src/cli/products.ts)
+
+---
+
+## `import-products-csv`
+
+Imports home products from a CSV, using either a saved mapping or auto-mapped headers.
+Same flags and mapping store as `import-recipes-csv`; saved mappings are the
+`HomeProduct` import type, so one built on the web screen works here by name.
+
+```
+npm run cli -- import-products-csv --file ./products.csv
+npm run cli -- import-products-csv --file ./products.csv --mapping "Amazon orders"
+npm run cli -- import-products-csv --file ./products.csv --overwrite
+```
+
+| Flag | Type | Required | Notes |
+|---|---|---|---|
+| `--file` | path | yes | |
+| `--mapping` | string | no | name of a saved `HomeProduct` mapping; auto-maps from headers when omitted |
+| `--allow-duplicates` | boolean | no | import rows matching a stored product; **off** by default |
+| `--overwrite` | boolean | no | replace the matched product (not its picture) instead of skipping it |
+
+**Idempotent by default.** A row matches a stored product on Serial Number when it has
+one, otherwise on Brand + Product Name + Model Number, ignoring case. Only Product Name
+must be mapped. A bad price, rating or date skips the row with a reason. Type, vendor and
+tag names not yet listed are added to their lists.
+
+**Exit** — 0; 1 on missing `--file`, an unknown mapping name, or a read failure.
+Source: [src/cli/import-products-csv.ts](src/cli/import-products-csv.ts)
 
 ---
 

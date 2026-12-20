@@ -1014,6 +1014,24 @@ const Cloud: IconComponent = (props) => (
   </svg>
 );
 
+/* A cardboard box, three-quarter on: the top face as a rhombus, two side faces below
+   it, the front edge, and a strip of tape across the lid. Household's Home Products
+   group heading.
+
+   Three-quarter rather than a flat square with a lid line: at 16px a front-on box is a
+   rectangle, which half the glyphs in the tree already are. The visible top face is
+   what makes it read as a solid thing rather than a page. */
+const Box: IconComponent = (props) => (
+  <svg {...shared} {...props}>
+    {/* Outline: the top rhombus and both side faces in one path. */}
+    <path d="M12 3.5 19.5 7.25v9.5L12 20.5l-7.5-3.75v-9.5L12 3.5Z" />
+    {/* The near edges meeting at the front corner. */}
+    <path d="M4.5 7.25 12 11l7.5-3.75M12 11v9.5" />
+    {/* The tape across the lid. */}
+    <path d="m8.25 5.4 7.5 3.75" />
+  </svg>
+);
+
 const TREE_ICONS = {
   flash: Flash,
   note: Note,
@@ -1086,6 +1104,7 @@ const TREE_ICONS = {
   copy: Copy,
   face: Face,
   cloud: Cloud,
+  box: Box,
 } as const satisfies Record<TreeIconConcept, IconComponent>;
 
 /**

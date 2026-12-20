@@ -16,7 +16,9 @@ export type ImportType =
   // renaming it orphans the reader's saved mappings exactly the way an icon slot
   // id does. It must stay in step with `importTypeSchema` in ./schema.ts: one
   // without the other typechecks green and fails zod at runtime.
-  | "TBill";
+  | "TBill"
+  // Household's Home Products (migration 0211). Permanent, like every value here.
+  | "HomeProduct";
 
 /** CSV column index (as a string key) -> target field name. Columns absent from the map are ignored. */
 export type ColumnMapping = Record<string, string>;

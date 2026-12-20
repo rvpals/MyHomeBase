@@ -2665,6 +2665,8 @@ slot, coloured `text-brass`.
 
 **Used by:** Video Library: the Personal tab on Edit and the Video Tree's picked-video panel
 (editable), Home cards and list rows (read-only); see `video-library-personal-panel.tsx`.
+Household → Home Products: the editor's Personal tab, with `max={10}`
+([household-product-editor.tsx](src/app/(protected)/modules/[slug]/household-product-editor.tsx)).
 
 ## Tabs
 
@@ -2931,7 +2933,11 @@ pulling its weight.
 
 **Used by:** Expense — the Transactions screen's All / Account / Billing cycle / Vendor /
 Category switcher
-[expense-transactions-view.tsx](src/app/(protected)/modules/[slug]/expense-transactions-view.tsx).
+[expense-transactions-view.tsx](src/app/(protected)/modules/[slug]/expense-transactions-view.tsx),
+and Transaction Rules → Transaction Rules List's **Order by Priority / Vendor / Category**
+switch
+[expense-rules-view.tsx](src/app/(protected)/modules/[slug]/expense-rules-view.tsx)
+(`compact="segments"`, not persisted).
 Admin → Locations → Location Manager — **twice on one screen**
 [manager/view.tsx](src/app/(protected)/admin/locations/manager/view.tsx): a **Map**
 switcher (Compact / Tall / Hidden) and a **View** switcher (List / Card), each persisted
@@ -4444,7 +4450,9 @@ Drag-and-drop file picker with a click-to-browse fallback.
 
 **Used by:** CSV Analysis
 [csv-analytics-view.tsx](src/app/(protected)/modules/[slug]/csv-analytics-view.tsx),
-MyJournal import [journal-import-view.tsx](src/app/(protected)/modules/[slug]/journal-import-view.tsx).
+MyJournal import [journal-import-view.tsx](src/app/(protected)/modules/[slug]/journal-import-view.tsx),
+the Home Products editor's picture
+([household-product-editor.tsx](src/app/(protected)/modules/[slug]/household-product-editor.tsx)).
 
 **Notes:** hands you a raw `File` and never reads it. The caller decides how; usually
 [`readFileAsText` / `readFileAsBase64`](#readfileastext--readfileasbase64).
@@ -4651,7 +4659,9 @@ server call arrives as a prop.
 ```
 
 **Used by:** Household → Recipes → Import
-[household-import-view.tsx](src/app/(protected)/modules/[slug]/household-import-view.tsx).
+[household-import-view.tsx](src/app/(protected)/modules/[slug]/household-import-view.tsx);
+Household → Home Products → Import
+[household-products-import-view.tsx](src/app/(protected)/modules/[slug]/household-products-import-view.tsx).
 
 **Not yet used by** MyJournal's importer
 [journal-import-view.tsx](src/app/(protected)/modules/[slug]/journal-import-view.tsx), which
@@ -4971,7 +4981,9 @@ value lives in the chips.
 />
 ```
 
-**Used by:** the journal's Categories and Tags fields, in the one entry form for creating and editing,
+**Used by:** Household → Home Products, the editor's Tags on its Main tab
+([household-product-editor.tsx](src/app/(protected)/modules/[slug]/household-product-editor.tsx)).
+The journal's Categories and Tags fields, in the one entry form for creating and editing,
 [journal-entry-editor.tsx](src/app/(protected)/modules/[slug]/journal-entry-editor.tsx)
 (both now inside a *Categories & Tags* group box) and in the combo editor those
 two fields' saved pairings are built in, [`TaxonomyComboManager`](#taxonomycombomanager)
@@ -5453,7 +5465,9 @@ drew one too until they became [`TaxonomyIcon`](#taxonomyicon) tile grids.
 ## TaxonomyManager
 
 **Source:** [src/components/taxonomy-manager.tsx](src/components/taxonomy-manager.tsx)
-· **Used by:** Documents, Video Library, Clips and Code Library → Categories & Tags.
+· **Used by:** Documents, Video Library, Clips and Code Library → Categories & Tags;
+Household → Home Products → Types, Vendors & Tags (three lists, no usage counts, since a
+product keeps its text when a name is deleted).
 
 One managed list of names — a module's categories, or its tags. An add row (name +
 optional description), then one row per name with Delete, and three features switched on

@@ -7,6 +7,7 @@ import { CollapsibleCard } from "@/components/collapsible-card";
 import { IconSelect } from "@/components/icon-select";
 import { Modal } from "@/components/modal";
 import { Progress3D } from "@/components/progress-3d";
+import { ViewModeSwitch } from "@/components/view-mode-switch";
 import {
   ALL_RULE_TYPES_FILTER,
   DEFAULT_CLEANUP_BATCH_SIZE,
@@ -14,8 +15,13 @@ import {
   RULE_ACTION_FIELD_LABELS,
   TRANSACTION_STATUSES,
   UNTYPED_RULE_LABEL,
+  filterRulesByText,
   filterRulesByType,
   ruleTypeFilterOptions,
+  sortRules,
+  RULE_SORT_ORDERS,
+  RULE_SORT_ORDER_LABELS,
+  type RuleSortOrder,
   type CleanupLogEntry,
   type ExpenseCategory,
   type ExpenseRuleType,
@@ -40,6 +46,12 @@ import {
   vendorIconSelectOptions,
   categoryIconUrlsByName,
 } from "./expense-shared";
+
+/** The rules list's "Order by" choices, straight from the lib's list. */
+const SORT_ORDER_OPTIONS = RULE_SORT_ORDERS.map((key) => ({
+  key,
+  label: RULE_SORT_ORDER_LABELS[key],
+}));
 
 const INPUT_CLASS =
   "w-full rounded-md border border-line bg-paper px-3 py-1.5 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass";
@@ -623,6 +635,8 @@ function RulesList({
   onEdit: (rule: PostImportRule) => void;
 }) {
   const [filter, setFilter] = useState<string>(ALL_RULE_TYPES_FILTER);
+  const [search, setSearch] = useState("");
+  const [sortOrder, setSortOrder] = useState<RuleSortOrder>("priority");
 
   const options = ruleTypeFilterOptions(rules, ruleTypes);
   // A filter can go stale under you — deleting the last rule of a type, or the
@@ -631,10 +645,45 @@ function RulesList({
   const activeFilter = options.some((option) => option.value === filter)
     ? filter
     : ALL_RULE_TYPES_FILTER;
-  const visible = filterRulesByType(rules, activeFilter);
+  const ofType = filterRulesByType(rules, activeFilter);
+  const visible = sortRules(filterRulesByText(ofType, search), sortOrder);
+  const isSearching = search.trim() !== "";
 
   return (
     <div className="flex flex-col gap-3">
+      {rules.length > 0 && (
+        // Wraps on a phone: the search takes the full width and Order by drops
+        // beneath it, rather than squeezing both onto one 390px line.
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex min-w-0 flex-1 items-center gap-2 max-lg:basis-full">
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search name, pattern, vendor, category…"
+              aria-label="Search rules"
+              className={INPUT_CLASS}
+            />
+            {isSearching && (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                className="shrink-0 text-xs font-medium text-brass-dark hover:underline"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+          <ViewModeSwitch
+            options={SORT_ORDER_OPTIONS}
+            value={sortOrder}
+            onChange={setSortOrder}
+            label="Order by"
+            compact="segments"
+          />
+        </div>
+      )}
+
       {/* flex-wrap, not a scroller: on a phone the pills stack onto a second
           line instead of hiding choices off the right edge. */}
       {options.length > 1 && (
@@ -652,10 +701,18 @@ function RulesList({
         </div>
       )}
 
+      {isSearching && rules.length > 0 && visible.length > 0 && (
+        <p className="text-xs text-muted">
+          Showing {visible.length} of {ofType.length}
+        </p>
+      )}
+
       {rules.length === 0 ? (
         <p className="text-sm text-muted">No rules yet.</p>
       ) : visible.length === 0 ? (
-        <p className="text-sm text-muted">No rules of this type.</p>
+        <p className="text-sm text-muted">
+          {isSearching ? `No rules match "${search.trim()}".` : "No rules of this type."}
+        </p>
       ) : (
         <ul className="flex flex-col gap-1">
           {visible.map((rule) => (

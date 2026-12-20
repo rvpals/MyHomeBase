@@ -1,5 +1,37 @@
 # Change History
 
+## 2026-12-19 — Household Home Products; Expense rules search and sort
+
+**Migration 0211** adds `hsh_products`, `hsh_product_types`, `hsh_product_vendors`,
+`hsh_product_tags` and `hsh_product_tag_links` (prefix `hsh_`, Household), and updates
+Household's description in `sys_modules` (`DEFAULT_MODULES` carries the same text). No new
+dependency. Four new icon slots: `household_section_products_group`,
+`household_section_products`, `household_section_products_import`,
+`household_section_products_metadata`.
+
+**Household — Home Products** (new group: Products, Import, Types, Vendors & Tags)
+
+- **Products** lists what the household has bought. A row opens a four-tab editor:
+  **Main** (brand, suggested from brands already entered; product name, the only required
+  field; model and serial numbers; type; link; tags), **Product information** (a picture,
+  dropped or browsed, shrunk to 800px WebP; description, features, specification),
+  **Purchase Info** (where from, date, price) and **Personal** (note, 1-10 star rating).
+- **Types, Vendors & Tags** manages the three pick lists. Products store the names as
+  text, so deleting a name from a list leaves existing products alone; a new name typed
+  in the editor joins its list on save.
+- **Import** brings products in from a CSV through the shared importer with saved column
+  mappings. A row matches an existing product on serial number, otherwise on brand +
+  name + model, ignoring case; rows with a bad price or rating show as skips.
+- CLI: `npm run cli -- products` and `npm run cli -- import-products-csv --file <path>`.
+- Narrow: the grid is the compact list, the editor's tabs wrap and its grids stack.
+
+**Expense — Transaction Rules**
+
+- A **search box** filters the rules by name, pattern, type or any value a rule sets
+  (so "Restaurant" finds the rules assigning that category), with a "Showing n of m" line.
+- **Order by** sorts by Priority (as before), Vendor or Category; rules that don't set
+  the field go last.
+
 ## 2026-12-18 (late) — Journal Calendar: glass & reflection desktop look
 
 No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.

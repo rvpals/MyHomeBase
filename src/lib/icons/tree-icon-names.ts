@@ -178,6 +178,11 @@ export const TREE_ICON_NAMES = [
   // read as "light mode", a raindrop as "water". Hand-drawn; no themed set ships it,
   // so every set falls back to this drawing.
   "cloud",
+  // Household's Home Products group heading. A cardboard box seen three-quarter on,
+  // the one shape that says "a thing that was bought" rather than a document. Not
+  // `shapes` (Admin's), not `receipt` (the HSA's paperwork) and not `clipboard`.
+  // Hand-drawn only, like `cloud`: themed sets fall back to this drawing.
+  "box",
 ] as const;
 
 /** One concept `TreeIcon` can draw. */

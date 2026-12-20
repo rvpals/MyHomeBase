@@ -22,7 +22,8 @@ import type { ModuleSeed } from "./types";
 // migrations/0156_seed_clips_module.sql, and
 // migrations/0160_seed_documents_module.sql, and
 // migrations/0179_seed_code_library_module.sql, and
-// migrations/0194_seed_video_library_module.sql.
+// migrations/0194_seed_video_library_module.sql, and
+// migrations/0211_create_household_products.sql (Household's description).
 // "Reset to Default" restores the table to exactly this list — keep both in sync.
 export const DEFAULT_MODULES: ModuleSeed[] = [
   {
@@ -114,7 +115,7 @@ export const DEFAULT_MODULES: ModuleSeed[] = [
     slug: "household",
     shortName: "Household",
     longName: "Household",
-    description: "Recipes, receipts and the HSA — the household's paperwork.",
+    description: "Recipes, receipts, the HSA and home products — the household's paperwork.",
     sequence: 11,
     isVisible: true,
     icon: "household",

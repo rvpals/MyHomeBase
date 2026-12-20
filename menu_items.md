@@ -227,7 +227,7 @@ The lists the TODO section works from are administered at Administration → TOD
 
 ## Household — `/modules/household`
 
-Recipes, receipts and the HSA — the household's paperwork. Icon `household`, sequence 11.
+Recipes, receipts, the HSA and home products — the household's paperwork. Icon `household`, sequence 11.
 
 Household is the other grouped module: `HOUSEHOLD_GROUP_LABELS` flattens two halves the
 same way Journal's three are flattened.

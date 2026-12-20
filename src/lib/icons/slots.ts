@@ -1455,6 +1455,46 @@ export const ICON_SLOTS: IconSlot[] = [
     namespace: "tree",
   },
   {
+    // Home Products (migration 0211): its heading and three rows. Ids confirmed by Min,
+    // 2026-12-19. Same `_group` suffix as the two headings above.
+    id: "household_section_products_group",
+    label: "Home Products",
+    group: "Household sections",
+    where: "Household → section panel → the Home Products group heading.",
+    // `box`, a concept added with this group: a cardboard box, "a thing that was bought".
+    defaultConcept: "box",
+    wired: true,
+    namespace: "tree",
+  },
+  {
+    id: "household_section_products",
+    label: "Products",
+    group: "Household sections",
+    where: "Household → section panel → Home Products → Products.",
+    // `list`, as Recipes' own list row is under its heading.
+    defaultConcept: "list",
+    wired: true,
+    namespace: "tree",
+  },
+  {
+    id: "household_section_products_import",
+    label: "Import",
+    group: "Household sections",
+    where: "Household → section panel → Home Products → Import.",
+    defaultConcept: "upload",
+    wired: true,
+    namespace: "tree",
+  },
+  {
+    id: "household_section_products_metadata",
+    label: "Types, Vendors & Tags",
+    group: "Household sections",
+    where: "Household → section panel → Home Products → Types, Vendors & Tags.",
+    defaultConcept: "sliders",
+    wired: true,
+    namespace: "tree",
+  },
+  {
     // Replaced `household_section_hsa_cards`, which never shipped: Cards moved onto
     // this screen before any icon was uploaded for it, so retiring that id orphaned
     // nothing.

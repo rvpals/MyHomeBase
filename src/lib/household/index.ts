@@ -148,3 +148,53 @@ export {
   type HsaYearGroup,
 } from "./hsa-grouping";
 export { SqliteHsaRepository } from "./hsa-repository";
+// Home Products (migration 0211).
+export {
+  PRODUCT_LIST_KINDS,
+  PRODUCT_RATING_MAX,
+  PRODUCT_RATING_MIN,
+  type Product,
+  type ProductListItem,
+  type ProductListKind,
+  type ProductPickLists,
+  type ProductSummary,
+} from "./product-types";
+export {
+  MAX_PRODUCT_IMAGE_BYTES,
+  productSchema,
+  type ProductInput,
+  type ProductListEntryInput,
+  type ProductWriteData,
+} from "./product-schema";
+export type { ProductRepository } from "./product-ports";
+export {
+  clearProductImage,
+  createProduct,
+  deleteProductListEntry,
+  deleteProducts,
+  getProduct,
+  getProductImage,
+  listProductBrands,
+  listProductPickLists,
+  listProducts,
+  saveProductListEntry,
+  setProductImage,
+  updateProduct,
+} from "./products";
+export {
+  PRODUCT_DATE_FIELDS,
+  PRODUCT_IMPORT_FIELDS,
+  PRODUCT_LIST_FIELDS,
+  autoMapProductHeaders,
+  defaultProductFieldOptions,
+  importProductsCsv,
+  planProductImport,
+  testProductImport,
+  type ProductImportAction,
+  type ProductImportOptions,
+  type ProductImportPlan,
+  type ProductImportPlanRow,
+  type ProductTestField,
+  type ProductTestRow,
+} from "./product-csv-import";
+export { SqliteProductRepository } from "./product-repository";

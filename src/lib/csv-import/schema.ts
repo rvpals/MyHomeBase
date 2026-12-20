@@ -10,6 +10,7 @@ export const importTypeSchema = z.enum([
   "Recipe",
   // Keep in step with `ImportType` in ./types.ts — see the note there.
   "TBill",
+  "HomeProduct",
 ]);
 
 // Keys are CSV column indices, serialized as strings by JS object semantics.
