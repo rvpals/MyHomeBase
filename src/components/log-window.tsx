@@ -30,6 +30,12 @@ export interface LogWindowProps {
   emptyText?: string;
   /** When given, the header grows a Clear button. */
   onClear?: () => void;
+  /**
+   * Drop the card chrome and the heading — for a log placed inside a card the caller
+   * already draws, such as a tab of the intake Queue card (2026-12-20). The line count
+   * and Clear stay. Default `false`.
+   */
+  bare?: boolean;
   /** Caller-supplied classes, merged last so they win. */
   className?: string;
 }
@@ -55,7 +61,14 @@ function timeOf(at: string): string {
     : date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
 
-export function LogWindow({ lines, title = "Log", emptyText = "Nothing logged yet.", onClear, className = "" }: LogWindowProps) {
+export function LogWindow({
+  lines,
+  title = "Log",
+  emptyText = "Nothing logged yet.",
+  onClear,
+  bare = false,
+  className = "",
+}: LogWindowProps) {
   const scrollRef = useRef<HTMLOListElement>(null);
 
   // Follow the newest line, as a terminal does.
@@ -67,10 +80,10 @@ export function LogWindow({ lines, title = "Log", emptyText = "Nothing logged ye
   return (
     <section
       aria-label={title}
-      className={`card-raised flex flex-col gap-2 rounded-xl border border-line bg-paper-raised px-4 py-3 ${className}`}
+      className={`${bare ? "" : "card-raised rounded-xl border border-line bg-paper-raised px-4 py-3"} flex flex-col gap-2 ${className}`}
     >
       <div className="flex items-center gap-2">
-        <h3 className="text-sm font-medium text-ink">{title}</h3>
+        {!bare && <h3 className="text-sm font-medium text-ink">{title}</h3>}
         <span className="text-xs text-muted">{lines.length > 0 ? `${lines.length} line${lines.length === 1 ? "" : "s"}` : ""}</span>
         {onClear && (
           <Button size="sm" variant="secondary" className="ml-auto" disabled={lines.length === 0} onClick={onClear}>

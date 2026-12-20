@@ -2051,6 +2051,7 @@ owns the lines (and where they persist) and decides when to clear them.
 | `title?` | `string` | The heading and the region's accessible name. Default "Log". |
 | `emptyText?` | `string` | Shown with no lines. Default "Nothing logged yet." |
 | `onClear?` | `() => void` | When given, the header grows a **Clear log** button. |
+| `bare?` | `boolean` | Drops the card chrome and heading (count and Clear stay) — for a log inside a card the caller draws, e.g. the intake Queue card's Log tab. Default `false`. |
 | `className?` | `string` | Merged last. |
 
 The list is `role="log"` with `aria-live="polite"`. Narrow: full width, a shorter scroll

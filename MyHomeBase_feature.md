@@ -553,7 +553,8 @@ against three bots), **Pac-Man**, **Bridge**, **Pictionary**, **Word Wizard**,
   Types, vendors and tags are lists of their own on **Types, Vendors & Tags**; a new one
   typed in the editor joins its list. **Import** brings products in from a CSV with saved
   column mappings, matching an existing product on its serial number, or on brand, name
-  and model.
+  and model. A **View** switch, remembered per device, shows the products as a **List**,
+  as picture **Cards** (desktop only) or as a **CoverFlow** of their pictures.
 
 ## Clips
 
@@ -733,10 +734,13 @@ filing one **moves** it into the **library folder**.
   parts; nothing streams until it is opened.
 - **Intake queue** — file many videos one after another, each through the usual New Video
   form. One queue for both pickers, shown under them:
-  - **Add to queue** sits beside File it on both. Intake from a folder also has **Queue
-    several folders…**: the folder browser with tick boxes (ticks kept between levels,
-    **Tick all shown**, already-queued folders locked), then **Add N to queue**. Picked
-    files queue as one video, parts in tick order, and the ticks clear.
+  - Intake from a folder has **Add to queue** beside File it, and **Queue several
+    folders…**: the folder browser with tick boxes (ticks kept between levels, **Tick all
+    shown**, already-queued folders locked), then **Add N to queue**. Pick files on the NAS
+    starts with a choice: **Choose files for single entry** (File it, no queue) or **Queue
+    several files**, where each ticked file is queued as its own video and the ticks clear.
+  - The queue sits in one **Queue** card with two tabs, **Queue Items** (each marked
+    "#1 of N"; adding brings it forward) and **Log**.
   - A folder, or a picked file, already queued is refused. The queue holds at most the
     **Queue limit** (Configuration → Intake, admin-only, 1–500, **50** by default).
   - **Start queue** opens the first item's form, with a **"Queue · video n of N"** bar

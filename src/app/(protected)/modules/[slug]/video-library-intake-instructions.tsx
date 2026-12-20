@@ -130,13 +130,15 @@ function QueueInstructions({ source }: { source: "folder" | "pick" }) {
           </li>
         ) : (
           <li>
-            Tick a video&apos;s file(s) and press <strong>Add to queue</strong> instead of File it. The ticks clear, ready for
-            the next video.
+            Press <strong>Queue several files</strong>, tick the video files (<em>Tick all shown</em> helps), then{" "}
+            <strong>Add to queue</strong> — each ticked file goes in as its own video. The ticks clear, ready for the next.
+            A video in parts is filed on its own with <strong>Choose files for single entry</strong>.
           </li>
         )}
         <li>
-          The queue below lists everything waiting — folders and picked files together, up to the limit set in
-          Configuration. <strong>Remove</strong> takes one out; a folder or file already queued is refused.
+          The <strong>Queue</strong> card below lists everything waiting on its <strong>Queue Items</strong> tab, each
+          marked #1 of N — folders and picked files together, up to the limit set in Configuration.{" "}
+          <strong>Remove</strong> takes one out; a folder or file already queued is refused.
         </li>
         <li>
           <strong>Start queue</strong> opens the File a video form for the first one. Save it and the next one&apos;s form
@@ -147,8 +149,8 @@ function QueueInstructions({ source }: { source: "folder" | "pick" }) {
           filed. Picked files are never erased.
         </li>
         <li>
-          While it runs, messages go to the <strong>Queue log</strong> instead of popping up. After the last one you are back
-          here, with the log showing the whole run. The queue lives in this browser tab only.
+          While it runs, messages go to the Queue card&apos;s <strong>Log</strong> tab instead of popping up. After the last
+          one you are back here, with the Log tab showing the whole run. The queue lives in this browser tab only.
         </li>
       </ol>
     </>
@@ -218,8 +220,8 @@ function PickInstructions() {
           Type in the filter to narrow a long list — every word must appear in the name: <code>abp 4444</code>.
         </li>
         <li>
-          Tick the video file. Tick several only when they are the <strong>parts of one video</strong> — they play in the
-          order ticked (1., 2., …).
+          Press <strong>Choose files for single entry</strong> and tick the video file. Tick several only when they are
+          the <strong>parts of one video</strong> — they play in the order ticked (1., 2., …).
         </li>
         <li>Check the .nfo and picture found for it, then <strong>File it</strong>. Check the form, pick a category, save.</li>
       </ol>

@@ -1,5 +1,33 @@
 # Change History
 
+## 2026-12-20 — Home Products views; Video Library intake pick modes and Queue card
+
+No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.
+
+**Household — Products**
+
+- A **View** switch (remembered per device) redraws the products as a **List** (the grid,
+  as before), **Cards** (a picture card per product with brand, name, rating, price, Edit
+  and Delete) or **CoverFlow** (flip through the product pictures; the caption shows brand,
+  name and rating, and clicking the centred cover opens the editor).
+- Narrow: Cards isn't offered — a stored Cards choice shows the List on a phone; List and
+  CoverFlow remain.
+
+**Video Library — Intake → Pick files on the NAS**
+
+- Two modes, chosen first: **Choose files for single entry** (tick one file, or several
+  parts of one video in order, then File it) and **Queue several files** (every ticked
+  file goes into the queue as its own video, with **Tick all shown**). The Add to queue
+  button moved out of the single-entry summary into the queue mode.
+
+**Video Library — Intake queue**
+
+- The queue and its log are now one **Queue** card with two tabs, **Queue Items (n)** and
+  **Log (n)**. Each item is marked **#1 of N**; adding anything brings Queue Items forward.
+- The in-page instructions describe the new modes and tabs.
+- `LogWindow` gains a `bare` prop, dropping its card chrome and heading when it sits inside
+  a card the caller draws.
+
 ## 2026-12-19 — Household Home Products; Expense rules search and sort
 
 **Migration 0211** adds `hsh_products`, `hsh_product_types`, `hsh_product_vendors`,

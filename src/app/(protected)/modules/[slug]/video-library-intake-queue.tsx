@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/button";
 import { LogWindow } from "@/components/log-window";
 import { Modal } from "@/components/modal";
+import { Tabs } from "@/components/tabs";
 import {
   clearIntakeQueueItems,
   clearIntakeQueueLog,
@@ -20,12 +21,17 @@ import { intakeQueueItemHref, intakeQueueNextHref, useIntakeQueue } from "./vide
 // and "Pick files on the NAS". Lists what is queued, starts the run — which opens the
 // first item's New Video form — and shows the run's log.
 //
+// One "Queue" card with two tabs (Min, 2026-12-20): "Queue Items" (each item marked
+// "#1 of N") and "Log". Adding to the queue brings Queue Items forward.
+//
 // "Erase source folder after intake" on, and folders queued: Start asks once whether to
 // erase each folder after its video is filed (Min's call), instead of a prompt per video.
 //
 // Route-local: it knows this module's hrefs and the queue store.
 //
 // Narrow: rows stack the name over the detail, and the buttons wrap.
+
+type QueueTab = "items" | "log";
 
 function detailOf(item: IntakeQueueItem): string {
   if (item.kind === "folder") return item.folder;
@@ -47,6 +53,16 @@ export function VideoLibraryIntakeQueue({
   const router = useRouter();
   const [queue, update] = useIntakeQueue();
   const [isAskingErase, setIsAskingErase] = useState(false);
+  // The tab the reader chose; unset means "Queue Items" when anything is queued, else Log.
+  const [chosenTab, setChosenTab] = useState<QueueTab>();
+  // Anything added to the queue brings "Queue Items" forward (Min, 2026-12-20). Tracked
+  // during render, not in an effect, so the switch lands in the same paint.
+  const [seenCount, setSeenCount] = useState(queue.items.length);
+  if (queue.items.length !== seenCount) {
+    if (queue.items.length > seenCount) setChosenTab("items");
+    setSeenCount(queue.items.length);
+  }
+  const activeTab: QueueTab = chosenTab ?? (queue.items.length > 0 ? "items" : "log");
 
   const hasFolders = queue.items.some((item) => item.kind === "folder");
   const { position, total } = intakeQueuePosition(queue);
@@ -71,19 +87,18 @@ export function VideoLibraryIntakeQueue({
     );
   }
 
-  return (
-    <div className="flex flex-col gap-3">
-      {queue.items.length > 0 && (
-        <section
-          aria-label="Intake queue"
-          className="card-raised flex flex-col gap-2 rounded-xl border border-line bg-paper-raised px-4 py-3"
-        >
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-sm font-medium text-ink">Queue</h3>
-            <span className="text-xs text-muted">
-              {queue.items.length} of {limit}
-            </span>
-          </div>
+  const itemCount = queue.items.length;
+
+  const itemsPanel =
+    itemCount === 0 ? (
+      <p className="text-xs text-muted">
+        Nothing queued. Use <strong>Add to queue</strong> to line up several videos (up to {limit}).
+      </p>
+    ) : (
+      <div className="flex flex-col gap-2">
+          <p className="text-xs text-muted">
+            {itemCount} item{itemCount === 1 ? "" : "s"} queued · limit {limit}
+          </p>
 
           {queue.running && (
             <p className="rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink">
@@ -97,7 +112,9 @@ export function VideoLibraryIntakeQueue({
                 key={item.kind === "folder" ? item.folder : `${item.pickFolder}|${item.fileNames.join("|")}`}
                 className="flex items-start gap-2 border-b border-line px-3 py-2 last:border-b-0"
               >
-                <span className="w-6 shrink-0 text-right text-xs text-muted">{index + 1}.</span>
+                <span className="shrink-0 rounded-md border border-line bg-paper-raised px-1.5 py-0.5 text-xs font-medium whitespace-nowrap text-ink">
+                  #{index + 1} <span className="font-normal text-muted">of {itemCount}</span>
+                </span>
                 <div className="min-w-0 flex-1">
                   <p className="text-sm text-ink break-words">
                     {item.label}
@@ -140,12 +157,31 @@ export function VideoLibraryIntakeQueue({
             )}
             {!isLibraryConfigured && <span className="text-xs text-muted">No library folder is set — see Configuration.</span>}
           </div>
-        </section>
-      )}
+      </div>
+    );
 
-      {queue.log.length > 0 && (
-        <LogWindow title="Queue log" lines={queue.log} onClear={() => update(clearIntakeQueueLog)} />
-      )}
+  return (
+    <div className="flex flex-col gap-3">
+      <section
+        aria-label="Queue"
+        className="card-raised flex flex-col gap-2 rounded-xl border border-line bg-paper-raised px-4 py-3"
+      >
+        <h3 className="text-sm font-medium text-ink">Queue</h3>
+        <Tabs
+          activeKey={activeTab}
+          onActiveKeyChange={(key) => setChosenTab(key as QueueTab)}
+          items={[
+            { key: "items", label: `Queue Items (${itemCount})`, content: itemsPanel },
+            {
+              key: "log",
+              label: `Log (${queue.log.length})`,
+              content: (
+                <LogWindow bare title="Queue log" lines={queue.log} onClear={() => update(clearIntakeQueueLog)} />
+              ),
+            },
+          ]}
+        />
+      </section>
 
       {isAskingErase && (
         <Modal

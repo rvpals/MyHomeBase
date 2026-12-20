@@ -3,8 +3,13 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/button";
+import { CoverFlow } from "@/components/cover-flow";
 import { DataGrid, type DataGridColumn } from "@/components/data-grid";
 import { Modal } from "@/components/modal";
+import { StarRating } from "@/components/star-rating";
+import { useStoredValue, writeStoredValue } from "@/components/use-stored-value";
+import { ViewModeSwitch, type ViewModeOption } from "@/components/view-mode-switch";
+import { useIsCompact } from "@/components/viewport-context";
 // Leaf modules, not the `@/lib/household` barrel: the barrel re-exports the SQLite
 // repositories, which would drag better-sqlite3 into this client bundle.
 import {
@@ -29,6 +34,42 @@ import { ProductEditor, type ProductForm, type ProductImageChoice } from "./hous
 //
 // Narrow: the grid switches to the compact list at 1024px, carrying selection and bulk
 // delete with it; the Add button goes full-width; the editor's own grids stack.
+//
+// A View switch (per device, as Video Library → Home's) redraws the same products:
+//   - List: the grid above.
+//   - Cards: a picture card per product, with Edit / Delete. Desktop only — a stored
+//     "cards" choice shows List on a phone, where a full-width card is a worse list.
+//   - CoverFlow: the shared `CoverFlow` on the product pictures; the caption under the
+//     centred cover is brand, product name and rating. Clicking it opens the editor.
+
+type ProductsViewMode = "list" | "cards" | "coverflow";
+
+const VIEW_MODE_KEY = "household-products:view-mode";
+
+const LIST_OPTION: ViewModeOption<ProductsViewMode> = {
+  key: "list",
+  label: "List",
+  hint: "One product per row, with sortable columns",
+};
+const COVERFLOW_OPTION: ViewModeOption<ProductsViewMode> = {
+  key: "coverflow",
+  label: "CoverFlow",
+  hint: "Flip through the product pictures in 3D",
+};
+const VIEW_MODE_OPTIONS: readonly ViewModeOption<ProductsViewMode>[] = [
+  LIST_OPTION,
+  { key: "cards", label: "Cards", hint: "A picture card per product" },
+  COVERFLOW_OPTION,
+];
+const COMPACT_VIEW_MODE_OPTIONS: readonly ViewModeOption<ProductsViewMode>[] = [LIST_OPTION, COVERFLOW_OPTION];
+
+function readViewMode(stored: string | null): ProductsViewMode {
+  return stored === "cards" || stored === "coverflow" ? stored : "list";
+}
+
+function chooseViewMode(next: ProductsViewMode) {
+  writeStoredValue(VIEW_MODE_KEY, next);
+}
 
 function emptyForm(): ProductForm {
   return {
@@ -86,6 +127,18 @@ function imageUrl(row: ProductSummary): string {
   return `/api/household/products/${row.id}/image?v=${encodeURIComponent(row.updatedAt)}`;
 }
 
+/** A product's picture filling its box, or its name on a quiet panel when it has none. */
+function ProductPicture({ row }: { row: ProductSummary }) {
+  return row.hasImage ? (
+    // eslint-disable-next-line @next/next/no-img-element -- picture bytes are served from our own DB-backed route, not a static asset next/image can optimize.
+    <img src={imageUrl(row)} alt="" loading="lazy" draggable={false} className="h-full w-full bg-paper object-contain" />
+  ) : (
+    <div className="flex h-full w-full items-center justify-center bg-paper p-4 text-center font-display text-lg text-muted">
+      {row.productName}
+    </div>
+  );
+}
+
 type Dialog =
   | { kind: "closed" }
   | {
@@ -109,6 +162,9 @@ export function HouseholdProductsView({
   lists: ProductPickLists;
 }) {
   const router = useRouter();
+  const isCompact = useIsCompact();
+  const storedViewMode = readViewMode(useStoredValue(VIEW_MODE_KEY));
+  const viewMode: ProductsViewMode = isCompact && storedViewMode === "cards" ? "list" : storedViewMode;
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [dialog, setDialog] = useState<Dialog>({ kind: "closed" });
@@ -351,7 +407,13 @@ export function HouseholdProductsView({
         </p>
       )}
 
-      <div className="mb-4 flex gap-2 max-lg:flex-col">
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-2 max-lg:flex-col max-lg:items-stretch">
+        <ViewModeSwitch
+          options={isCompact ? COMPACT_VIEW_MODE_OPTIONS : VIEW_MODE_OPTIONS}
+          value={viewMode}
+          onChange={chooseViewMode}
+          label="View"
+        />
         <Button
           variant="primary"
           disabled={isBusy}
@@ -369,6 +431,86 @@ export function HouseholdProductsView({
         </Button>
       </div>
 
+      {viewMode !== "list" && products.length === 0 ? (
+        <p className="rounded-md border border-line bg-paper px-3 py-6 text-center text-sm text-muted">
+          No products yet. Add the first one, or import a CSV.
+        </p>
+      ) : viewMode === "coverflow" ? (
+        <CoverFlow
+          label="Home products"
+          items={products}
+          getKey={(row) => row.id}
+          getLabel={(row) => row.productName}
+          aspect="square"
+          activateVerb="Edit"
+          onActivate={(row) => void openEditor(row.id)}
+          renderCover={(row) => <ProductPicture row={row} />}
+          renderCaption={(row) => (
+            // Fixed min-height so captions with and without a brand don't bounce the page.
+            <div className="flex min-h-[4.5rem] flex-col items-center gap-1 text-center">
+              {row.brand !== "" && (
+                <p className="text-xs font-medium uppercase tracking-wide text-muted">{row.brand}</p>
+              )}
+              <h3 className="font-display text-lg font-semibold text-ink">{row.productName}</h3>
+              {row.myRating !== null ? (
+                <StarRating value={row.myRating} max={PRODUCT_RATING_MAX} size="sm" label="My rating" />
+              ) : (
+                <p className="text-xs text-muted">Unrated</p>
+              )}
+            </div>
+          )}
+        />
+      ) : viewMode === "cards" ? (
+        // No tick-boxes here, as Video Library's cards: bulk delete stays on the List.
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4">
+          {products.map((row) => (
+            <li key={row.id} className="flex">
+              <div className="card-raised flex w-full flex-col overflow-hidden rounded-xl border border-line transition-colors hover:border-brass">
+                <button
+                  type="button"
+                  className="flex flex-1 flex-col text-left"
+                  disabled={isBusy}
+                  aria-label={`Edit ${row.productName}`}
+                  onClick={() => void openEditor(row.id)}
+                >
+                  <div className="aspect-square w-full border-b border-line">
+                    <ProductPicture row={row} />
+                  </div>
+                  <div className="flex flex-col gap-1 p-3">
+                    {row.brand !== "" && (
+                      <span className="text-xs font-medium uppercase tracking-wide text-muted">{row.brand}</span>
+                    )}
+                    <span className="font-display text-ink">{row.productName}</span>
+                    <span className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+                      {row.myRating !== null ? (
+                        <StarRating value={row.myRating} max={PRODUCT_RATING_MAX} size="sm" label="My rating" />
+                      ) : (
+                        <span>Unrated</span>
+                      )}
+                      {row.purchasePriceCents !== null && (
+                        <span className="tabular-nums">{formatCents(row.purchasePriceCents)}</span>
+                      )}
+                    </span>
+                  </div>
+                </button>
+                <div className="flex justify-end gap-1 px-3 pb-3">
+                  <Button size="sm" variant="secondary" disabled={isBusy} onClick={() => void openEditor(row.id)}>
+                    Edit
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    disabled={isBusy}
+                    onClick={() => setDialog({ kind: "delete", rows: [row] })}
+                  >
+                    Delete
+                  </Button>
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : (
       <DataGrid
         compactLayout="list"
         columns={columns}
@@ -392,6 +534,7 @@ export function HouseholdProductsView({
         exportFileName="home-products"
         storageKey="household-products"
       />
+      )}
 
       {dialog.kind === "edit" && (
         <ProductEditor
