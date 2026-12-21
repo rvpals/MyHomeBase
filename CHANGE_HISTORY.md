@@ -1,5 +1,19 @@
 # Change History
 
+## 2026-12-20 — CSV import flags the rows that failed
+
+No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.
+
+**Household — Home Products and Recipes import**
+
+- After an import, every skipped row is marked with a small red **⚑** in the row table;
+  hovering it (or tapping it on a phone) shows why the row was not imported.
+- Row numbers in the skipped-row log, the Test dialog and the overwrite confirmation now
+  match the table's **Row** column (they used to count the header as row 1). A failed row
+  the table never showed, such as a too-short line, reads "File row N".
+- `CsvMappingTable` gains `rowFlags`; `CsvPreview` gains `rowNumbers`, each table row's
+  record number in the file.
+
 ## 2026-12-20 — Home Products brands, status and second picture; Pictionary words don't repeat
 
 **Migrations 0212–0214.** 0212 adds `hsh_product_brands` (seeded from the brands already

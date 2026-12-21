@@ -89,6 +89,12 @@ export interface CsvPreview {
    * Index here is the row's identity: it's what `excludedRowIndexes` refers to.
    */
   rows: string[][];
+  /**
+   * For each entry of `rows`, the row number an import summary uses for it
+   * (`ImportRowResult.rowNumber`: the file's record number, header = 1). Blank and
+   * too-short rows are left out of `rows`, so this is not always index + 2.
+   */
+  rowNumbers: number[];
   autoMapping: ColumnMapping;
 }
 

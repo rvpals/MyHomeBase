@@ -53,6 +53,32 @@ describe("previewCsv", () => {
     expect(preview.totalRows).toBe(2);
     expect(preview.autoMapping).toEqual({ "0": "ticker", "1": "currentPrice" });
   });
+
+  it("numbers each row as an import summary does: header is row 1", () => {
+    const preview = previewCsv("Symbol,Price\nAAPL,150.00\nMSFT,300.00");
+    expect(preview.rowNumbers).toEqual([2, 3]);
+  });
+
+  it("keeps the file's numbering across dropped blank and too-short rows", () => {
+    const preview = previewCsv("A,B,C,D\n1,2,3,4\n\n5,6,7,8\nx\n9,10,11,12");
+    expect(preview.rows).toEqual([
+      ["1", "2", "3", "4"],
+      ["5", "6", "7", "8"],
+      ["9", "10", "11", "12"],
+    ]);
+    expect(preview.rowNumbers).toEqual([2, 4, 6]);
+  });
+
+  it("counts a multi-line quoted cell as one row", () => {
+    const preview = previewCsv('Name,Note\nA,"line one\nline two"\nB,ok');
+    expect(preview.rowNumbers).toEqual([2, 3]);
+  });
+
+  it("returns no rows and no numbers for an empty file", () => {
+    const preview = previewCsv("");
+    expect(preview.rows).toEqual([]);
+    expect(preview.rowNumbers).toEqual([]);
+  });
 });
 
 describe("current mapping", () => {

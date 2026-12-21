@@ -73,7 +73,38 @@ export interface CsvMappingTableProps {
     renderHeaderControl?: () => ReactNode;
     renderCell: (rowIndex: number, row: string[]) => ReactNode;
   };
+  /**
+   * Row index (into `sampleRows`) → why that row was not imported. Each such row gets
+   * a small flag in its row-number cell; hovering it (or tapping it on a phone, which
+   * focuses it) shows the reason. Shown only with exclusion on, which owns that cell.
+   * Omit for no flags.
+   */
+  rowFlags?: ReadonlyMap<number, string>;
   className?: string;
+}
+
+/**
+ * The flag on a row that failed to import, with its reason in a bubble. A button so it
+ * takes focus: a tap on a touch screen focuses it, which shows the bubble without hover.
+ */
+function RowFlag({ rowIndex, reason }: { rowIndex: number; reason: string }) {
+  return (
+    <span className="group relative inline-flex">
+      <button
+        type="button"
+        aria-label={`Row ${rowIndex + 1} was not imported: ${reason}`}
+        className="text-xs leading-none text-red-400 focus:outline-none focus-visible:ring-1 focus-visible:ring-red-400 max-lg:p-1"
+      >
+        ⚑
+      </button>
+      <span
+        role="tooltip"
+        className="pointer-events-none absolute left-full top-0 z-10 ml-1 hidden w-max max-w-64 whitespace-normal rounded-md border border-line bg-paper-raised px-2 py-1 text-xs text-ink shadow-md group-hover:block group-focus-within:block"
+      >
+        {reason}
+      </span>
+    </span>
+  );
 }
 
 export function CsvMappingTable({
@@ -89,6 +120,7 @@ export function CsvMappingTable({
   extraColumn,
   selectionStyle = "remove-button",
   onToggleAllRows,
+  rowFlags,
   className = "",
 }: CsvMappingTableProps) {
   // Both halves are needed for a working control, so one missing turns the feature
@@ -179,6 +211,7 @@ export function CsvMappingTable({
         <tbody>
           {sampleRows.map((row, rowIndex) => {
             const isExcluded = Boolean(excludedRowIndexes?.has(rowIndex));
+            const flagReason = rowFlags?.get(rowIndex);
             return (
               <tr
                 key={rowIndex}
@@ -188,7 +221,7 @@ export function CsvMappingTable({
               >
                 {canExclude && useCheckboxes && (
                   <td className="whitespace-nowrap px-3 py-2">
-                    <label className="flex items-center gap-1.5">
+                    <label className="inline-flex items-center gap-1.5 align-middle">
                       <input
                         type="checkbox"
                         // Ticked means "import this row" — the inverse of the
@@ -201,6 +234,12 @@ export function CsvMappingTable({
                       />
                       <span className="font-mono text-xs text-muted">{rowIndex + 1}</span>
                     </label>
+                    {/* Outside the label: tapping the flag must not toggle the row. */}
+                    {flagReason !== undefined && (
+                      <span className="ml-1.5 align-middle">
+                        <RowFlag rowIndex={rowIndex} reason={flagReason} />
+                      </span>
+                    )}
                   </td>
                 )}
                 {canExclude && !useCheckboxes && (
@@ -220,6 +259,11 @@ export function CsvMappingTable({
                     >
                       {isExcluded ? "Undo" : "×"}
                     </button>
+                    {flagReason !== undefined && (
+                      <span className="ml-1.5 align-middle">
+                        <RowFlag rowIndex={rowIndex} reason={flagReason} />
+                      </span>
+                    )}
                   </td>
                 )}
                 {extraColumn && (

@@ -267,6 +267,27 @@ export function CsvImportPanel({
   const canOverwrite = onPlan !== undefined;
   const selectedCount = (preview?.rows.length ?? 0) - excludedRows.size;
 
+  // The importers number rows by file record (header = 1); the table numbers its own
+  // rows from 1. `rowNumbers` links the two, so every row number this panel shows is
+  // the one the reader sees in the table's Row column.
+  const tableIndexByRowNumber = new Map<number, number>(
+    (preview?.rowNumbers ?? []).map((rowNumber, index) => [rowNumber, index]),
+  );
+
+  /** "Row 4" as the table labels it; a row the table never showed keeps its file number. */
+  function rowLabel(rowNumber: number): string {
+    const index = tableIndexByRowNumber.get(rowNumber);
+    return index === undefined ? `File row ${rowNumber}` : `Row ${index + 1}`;
+  }
+
+  // After an import, each skipped row's reason, keyed by table row: drawn as a flag.
+  const rowFlags = new Map<number, string>();
+  for (const result of summary?.results ?? []) {
+    if (result.status !== "skipped") continue;
+    const index = tableIndexByRowNumber.get(result.rowNumber);
+    if (index !== undefined) rowFlags.set(index, result.reason ?? "Not imported");
+  }
+
   async function handleFile(file: File) {
     setIsBusy(true);
     setError(undefined);
@@ -524,6 +545,7 @@ export function CsvImportPanel({
             onToggleAllRows={toggleAllRows}
             selectionStyle="checkbox"
             rowNumberHeader="Row"
+            rowFlags={rowFlags}
             fields={fields}
             mapping={mapping}
             onMappingChange={updateMapping}
@@ -712,7 +734,7 @@ export function CsvImportPanel({
                     .filter((result) => result.status === "skipped")
                     .map((result) => (
                       <li key={result.rowNumber}>
-                        Row {result.rowNumber}: {result.reason}
+                        {rowLabel(result.rowNumber)}: {result.reason}
                       </li>
                     ))}
                 </ul>
@@ -742,9 +764,9 @@ export function CsvImportPanel({
               <div key={row.rowNumber} className="rounded-md border border-line">
                 <div className="flex flex-wrap items-baseline gap-2 border-b border-line bg-paper-raised px-3 py-2">
                   <span className="text-sm font-medium text-ink">
-                    {row.label || `(row ${row.rowNumber})`}
+                    {row.label || `(${rowLabel(row.rowNumber).toLowerCase()})`}
                   </span>
-                  <span className="text-xs text-muted">row {row.rowNumber}</span>
+                  <span className="text-xs text-muted">{rowLabel(row.rowNumber).toLowerCase()}</span>
                 </div>
 
                 {row.error ? (
@@ -819,7 +841,8 @@ export function CsvImportPanel({
                   <li key={row.rowNumber} className="flex flex-col gap-0.5 px-3 py-2 text-sm">
                     <span className="text-ink">{row.label || `(untitled ${recordNoun})`}</span>
                     <span className="text-xs text-muted">
-                      {row.detail ? `${row.detail} · ` : ""}row {row.rowNumber}
+                      {row.detail ? `${row.detail} · ` : ""}
+                      {rowLabel(row.rowNumber).toLowerCase()}
                     </span>
                   </li>
                 ))}
@@ -842,7 +865,7 @@ export function CsvImportPanel({
                     .filter((row) => row.action === "skip")
                     .map((row) => (
                       <li key={row.rowNumber}>
-                        Row {row.rowNumber}
+                        {rowLabel(row.rowNumber)}
                         {row.label ? ` — ${row.label}` : ""}: {row.blockedReason}
                       </li>
                     ))}

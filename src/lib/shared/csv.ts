@@ -96,14 +96,39 @@ export function parseCsvRecords(text: string): string[][] {
   return records;
 }
 
+/** `ParsedCsv` plus where each kept row sits in the file. */
+export interface NumberedCsv extends ParsedCsv {
+  /**
+   * For each entry of `rows`, its 1-based record number in the file, counting the
+   * first record as 1 (the header, when the file has no leading blank line). This is
+   * the numbering the importers' summaries use (`parseCsvRecords(text).slice(1)`, index
+   * + 2), so a summary row can be found among `rows` even after blank or short rows
+   * were dropped from them.
+   */
+  rowNumbers: number[];
+}
+
+/** Like `parseCsv`, also reporting each kept row's record number in the file. */
+export function parseCsvNumbered(text: string): NumberedCsv {
+  const isBlank = (fields: string[]) => !fields.some((cell) => cell.trim().length > 0);
+  const records = parseCsvRecords(text);
+  const headerIndex = records.findIndex((fields) => !isBlank(fields));
+  if (headerIndex === -1) return { headers: [], rows: [], rowNumbers: [] };
+
+  const headers = records[headerIndex];
+  const rows: string[][] = [];
+  const rowNumbers: number[] = [];
+  for (let index = headerIndex + 1; index < records.length; index++) {
+    const fields = records[index];
+    if (isBlank(fields) || fields.length < headers.length / 2) continue;
+    rows.push(fields);
+    rowNumbers.push(index + 1);
+  }
+  return { headers, rows, rowNumbers };
+}
+
 /** Splits CSV text into headers + data rows, dropping blank lines and rows too short to be real data. */
 export function parseCsv(text: string): ParsedCsv {
-  const records = parseCsvRecords(text).filter((fields) =>
-    fields.some((cell) => cell.trim().length > 0),
-  );
-  if (records.length === 0) return { headers: [], rows: [] };
-
-  const headers = records[0];
-  const rows = records.slice(1).filter((fields) => fields.length >= headers.length / 2);
+  const { headers, rows } = parseCsvNumbered(text);
   return { headers, rows };
 }

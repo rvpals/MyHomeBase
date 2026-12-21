@@ -1,4 +1,5 @@
-import { autoMapHeaders, parseCsv } from "./csv-parser";
+import { parseCsvNumbered } from "@/lib/shared/csv";
+import { autoMapHeaders } from "./csv-parser";
 import { sampleRows } from "./mapping";
 import type { CsvImportMappingRepository } from "./ports";
 import {
@@ -18,13 +19,14 @@ const SAMPLE_ROW_COUNT = 10;
 
 /** Parses a CSV and guesses a column mapping — pure, no persistence. */
 export function previewCsv(fileText: string): CsvPreview {
-  const { headers, rows } = parseCsv(fileText);
+  const { headers, rows, rowNumbers } = parseCsvNumbered(fileText);
   return {
     headers,
     totalRows: rows.length,
     previewRows: rows.slice(0, PREVIEW_ROW_COUNT),
     sampleRows: sampleRows(rows, SAMPLE_ROW_COUNT),
     rows,
+    rowNumbers,
     autoMapping: autoMapHeaders(headers),
   };
 }

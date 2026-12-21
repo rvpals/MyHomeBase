@@ -4549,6 +4549,7 @@ this — don't hand-roll a second header/select/sample table.
 | `selectionStyle?` | `"remove-button" \| "checkbox"` | How the exclusion control looks. Default `"remove-button"` (×/Undo). `"checkbox"` renders a ticked-means-import box per row. **Same state either way.** |
 | `onToggleAllRows?` | `(include: boolean) => void` | Ticks/clears every row from the header box. Only used with `selectionStyle="checkbox"`. |
 | `extraColumn?` | `{ header, renderHeaderControl?, renderCell }` | One importer-owned column before the CSV's own — for a per-row decision made at import time rather than read from the file. `renderCell(rowIndex, row)`. |
+| `rowFlags?` | `ReadonlyMap<number, string>` | Row index → why it was not imported. Each gets a red ⚑ in the row-number cell; hover (or tap, which focuses it) shows the reason. Needs exclusion on, which owns that cell. `CsvImportPanel` fills it from the import summary, mapping file row numbers to table rows through `CsvPreview.rowNumbers`. |
 | `className?` | `string` | Merged last. Use it to cap height (`max-h-[32rem]`) when passing every row. |
 
 ```tsx
@@ -4680,6 +4681,13 @@ you cannot untick a row you cannot see. State is held as the **excluded** set, s
 also the `excludedRowIndexes` shape every importer already takes. Dropping a file
 clears the selection, because the old indexes referred to a different file's rows.
 The Import button is disabled, and counts, from the selection.
+
+**Failed-row flags and row numbers.** After an import, each skipped row gets a ⚑ in the
+table (`CsvMappingTable`'s `rowFlags`) whose hover/tap shows the reason. Importers number
+rows by file record (header = 1); the panel translates every number it shows — the
+summary log, the Test dialog, the overwrite dialog — to the table's own Row number through
+`CsvPreview.rowNumbers`, which stays right when blank or short rows were dropped from the
+table. A row the table never showed reads "File row N" and gets no flag.
 
 **The Test button.** Sits next to Import and shows what the ticked rows would
 actually store, field by field, **writing nothing**. It exists because a mis-set
