@@ -87,7 +87,7 @@ export function HouseholdMainView({
           slot={PRODUCTS_SLOT}
           title="Home Products"
           blurb="What the household has bought: model and serial numbers, where from, for how much, and how it has held up."
-          detail={`${productCount} ${productCount === 1 ? "product" : "products"}`}
+          detail={`${productCount} ${productCount === 1 ? "product" : "products"} in use`}
         />
       </div>
     </div>

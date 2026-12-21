@@ -425,9 +425,13 @@ against three bots), **Pac-Man**, **Bridge**, **Pictionary**, **Word Wizard**,
   drawing canvas, a turn timer and a standings screen. Nothing is saved to the scoreboard.
   The drawer can **hide the word** (Start guessing / Peek) before turning the screen round,
   and **New word** swaps it for another while keeping the turn and the clock.
+  **Words don't repeat across games:** every word dealt (swaps included) is remembered for
+  the household, and new games draw unseen words first; once a tier's words have all come
+  up, that tier starts a new cycle.
 - **Configuration** imports a household's own Pictionary words (pasted or from a text/CSV
   file, with an optional tier per row); a session can use the built-in bank, the custom list
-  or both. A `pictionary-words` CLI lists, adds and clears them.
+  or both. A `pictionary-words` CLI lists, adds and clears them. **Pictionary word history**
+  shows "x of y used" per tier, with Reset per tier and Reset all.
 - **Word Wizard** plays from the ENABLE word list against a bot or pass-and-play. Every
   word in the move list is tappable and shows up to three English meanings, looked up
   from Wiktionary -- the bot's obscure but legal words (QI, ZA, AALII) stop looking made
@@ -550,8 +554,15 @@ against three bots), **Pac-Man**, **Bridge**, **Pictionary**, **Word Wizard**,
   type; a link that opens the product page; tags), **Product information** (a picture,
   dropped or browsed, plus description, features and specification), **Purchase Info**
   (where from, when, and for how much) and **Personal** (a note and a 1-10 star rating).
-  Types, vendors and tags are lists of their own on **Types, Vendors & Tags**; a new one
-  typed in the editor joins its list. **Import** brings products in from a CSV with saved
+  Types, brands, vendors and tags are lists of their own on **Types, Brands, Vendors &
+  Tags**; a new one typed in the editor joins its list. Each brand can carry a **logo**
+  (PNG/JPEG/WebP/GIF, up to 256 KB), shown with the brand name as a badge in the list, in
+  the top-left corner of each card and on each CoverFlow cover; a brand without a logo
+  shows a name-only pill. Each product has a **Status**, In use or Not in use; a **Show**
+  switch (In use by default, remembered per device) filters the List, Cards and CoverFlow,
+  the List's selection bar can **Mark in use / Mark not in use**, and the Household Home
+  tile counts in-use products. A second picture, **Product Image 2**, is swapped in on
+  hover on the cards and the CoverFlow cover. The CSV import takes a Status column. **Import** brings products in from a CSV with saved
   column mappings, matching an existing product on its serial number, or on brand, name
   and model. A **View** switch, remembered per device, shows the products as a **List**,
   as picture **Cards** (desktop only) or as a **CoverFlow** of their pictures.

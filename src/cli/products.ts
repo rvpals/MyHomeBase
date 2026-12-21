@@ -1,11 +1,13 @@
 import {
   PRODUCT_LIST_KINDS,
+  PRODUCT_STATUS_LABELS,
   createProduct,
   deleteProductListEntry,
   deleteProducts,
   getProduct,
   listProductPickLists,
   listProducts,
+  parseProductStatus,
   saveProductListEntry,
   type ProductListKind,
 } from "@/lib/household";
@@ -20,9 +22,9 @@ import { parseFlags } from "./parse-flags";
  *   products --show 3                          print one product in full
  *   products --add "Dishwasher" --brand Bosch --model SHX878 --serial FD9901 \
  *            --type Appliance --vendor "Home Depot" --date 2026-03-14 --price 899.00 \
- *            --rating 8 --tags "kitchen, warranty" --link https://…
+ *            --rating 8 --tags "kitchen, warranty" --link https://… [--status "not in use"]
  *   products --delete 3
- *   products --lists                           print the Types, Vendors and Tags lists
+ *   products --lists                           print the Types, Brands, Vendors and Tags lists
  *   products --add-to-list vendor --name "Costco"
  *   products --remove-from-list vendor --name "Costco"
  *
@@ -39,6 +41,7 @@ export async function productsCommand(args: string[]): Promise<void> {
       const lists = listProductPickLists(repo);
       for (const [title, items] of [
         ["Types", lists.types],
+        ["Brands", lists.brands],
         ["Vendors", lists.vendors],
         ["Tags", lists.tags],
       ] as const) {
@@ -85,7 +88,9 @@ export async function productsCommand(args: string[]): Promise<void> {
       line("Purchase Date", product.purchaseDate ?? "");
       line("Purchase Price", product.purchasePriceCents === null ? "" : formatCents(product.purchasePriceCents));
       line("My Rating", product.myRating === null ? "" : `${product.myRating}/10`);
+      line("Status", PRODUCT_STATUS_LABELS[product.status]);
       line("Picture", product.hasImage ? "yes" : "");
+      line("Picture 2", product.hasImage2 ? "yes" : "");
       for (const [label, text] of [
         ["Description", product.description],
         ["Features", product.features],
@@ -115,6 +120,8 @@ export async function productsCommand(args: string[]): Promise<void> {
         specification: unescape(flags.specification),
         personalNote: unescape(flags.note),
         tags: (flags.tags ?? "").split(",").map((tag) => tag.trim()).filter((tag) => tag !== ""),
+        // "In use" / "not in use" / "no"… as a CSV cell takes it; absent means in use.
+        status: parseProductStatus(flags.status ?? ""),
       });
       console.log(`Added #${product.id}: ${product.productName}.`);
       return;
@@ -134,7 +141,7 @@ export async function productsCommand(args: string[]): Promise<void> {
     for (const product of products) {
       const price = product.purchasePriceCents === null ? "" : formatCents(product.purchasePriceCents);
       console.log(
-        [`#${product.id}`, product.brand, product.productName, product.modelNumber, product.purchaseDate ?? "", price]
+        [`#${product.id}`, product.brand, product.productName, product.modelNumber, product.purchaseDate ?? "", price, product.status === "not-in-use" ? "(not in use)" : ""]
           .filter((part) => part !== "")
           .join("\t"),
       );

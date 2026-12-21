@@ -134,6 +134,12 @@ export interface CsvImportPanelProps {
   /** Fields that hold a date, so they get a date-format box. */
   dateFields?: readonly string[];
   /**
+   * Numeric fields where 0 is not a real value, so they get a "0 is blank" checkbox
+   * (writes `zeroIsBlank`; the module's importer decides what blank means). Off by
+   * default. Home Products' My Rating, 1-10, is the first.
+   */
+  zeroBlankFields?: readonly string[];
+  /**
    * The options a freshly-picked field starts with.
    *
    * These are WRITTEN into the field options, not merely displayed: a
@@ -211,6 +217,7 @@ export function CsvImportPanel({
   fields,
   listFields = [],
   dateFields = [],
+  zeroBlankFields = [],
   defaultFieldOptions,
   namedMappings: initialNamedMappings,
   onPreview,
@@ -256,6 +263,7 @@ export function CsvImportPanel({
 
   const listFieldSet = new Set(listFields);
   const dateFieldSet = new Set(dateFields);
+  const zeroBlankFieldSet = new Set(zeroBlankFields);
   const canOverwrite = onPlan !== undefined;
   const selectedCount = (preview?.rows.length ?? 0) - excludedRows.size;
 
@@ -551,6 +559,19 @@ export function CsvImportPanel({
                       </option>
                     ))}
                   </select>
+                );
+              }
+              if (zeroBlankFieldSet.has(field)) {
+                return (
+                  <label className="flex items-center gap-2 text-xs text-ink">
+                    <input
+                      type="checkbox"
+                      checked={options.zeroIsBlank === true}
+                      onChange={(event) => updateOption(index, { zeroIsBlank: event.target.checked })}
+                      className="accent-brass"
+                    />
+                    0 is blank
+                  </label>
                 );
               }
               return null;

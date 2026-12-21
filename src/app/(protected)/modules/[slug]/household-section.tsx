@@ -13,6 +13,7 @@ import {
   listRecipeTags,
   listRecipes,
 } from "@/lib/household";
+import { filterProductsByStatus } from "@/lib/household/product-status";
 import { deps } from "@/lib/wiring";
 import { HouseholdConfigurationView } from "./household-configuration-view";
 import { HouseholdHsaView } from "./household-hsa-view";
@@ -98,7 +99,8 @@ export async function HouseholdSection({
           {section === "main" && <HouseholdMainView
               recipeCount={recipes.length}
               hsaCount={listHsaExpenses(deps.hsaRepo).length}
-              productCount={listProducts(deps.productRepo).length}
+              // In-use products only (Min, 2026-12-20), matching the Products screen's default.
+              productCount={filterProductsByStatus(listProducts(deps.productRepo), "in-use").length}
             />}
           {section === "recipes" && (
             <HouseholdRecipesView

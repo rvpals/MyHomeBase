@@ -11,7 +11,13 @@ import { TokenPicker } from "@/components/token-picker";
 // Leaf modules, not the `@/lib/household` barrel: the barrel re-exports the SQLite
 // repositories, which would drag better-sqlite3 into this client bundle.
 import { MAX_PRODUCT_IMAGE_BYTES } from "@/lib/household/product-schema";
-import { PRODUCT_RATING_MAX } from "@/lib/household/product-types";
+import {
+  PRODUCT_RATING_MAX,
+  PRODUCT_STATUSES,
+  PRODUCT_STATUS_LABELS,
+  type ProductImageSlot,
+  type ProductStatus,
+} from "@/lib/household/product-types";
 import { IMAGE_UPLOAD_MIME_TYPES } from "@/lib/shared/image-upload";
 import { todayIsoLocal } from "@/lib/shared/date";
 
@@ -41,6 +47,7 @@ export interface ProductForm {
   personalNote: string;
   /** 0 means unrated: `StarRating` clears to 0 when the lit star is clicked again. */
   myRating: number;
+  status: ProductStatus;
 }
 
 /**
@@ -79,53 +86,37 @@ function isOpenableLink(value: string): boolean {
   return /^https?:\/\/\S+$/i.test(value.trim());
 }
 
-export function ProductEditor({
-  form,
+/**
+ * One picture's field: the current or held picture, a drop zone, and Discard / Remove /
+ * Keep it. Drawn twice, for Product Image and Product Image 2 (migration 0213), each with
+ * its own choice, so replacing one never touches the other.
+ */
+function ProductImageField({
+  label,
+  slot,
   productId,
-  hasStoredImage,
-  imageVersion,
-  image,
-  brands,
-  types,
-  vendors,
-  tags,
-  isNew,
+  hasStored,
+  version,
+  choice,
   isBusy,
-  error,
-  onChange,
-  onImage,
-  onCancel,
-  onSave,
+  onChoice,
 }: {
-  form: ProductForm;
-  /** Set when editing, so the stored picture can be shown. */
+  label: string;
+  slot: ProductImageSlot;
   productId?: number;
-  hasStoredImage: boolean;
-  /** A cache-buster for the stored picture's URL. */
-  imageVersion: string;
-  image: ProductImageChoice;
-  /** Every brand already entered, for the Brand suggestions. */
-  brands: string[];
-  /** The three pick lists' names. */
-  types: string[];
-  vendors: string[];
-  tags: string[];
-  isNew: boolean;
+  hasStored: boolean;
+  version: string;
+  choice: ProductImageChoice;
   isBusy: boolean;
-  error?: string;
-  onChange: (form: ProductForm) => void;
-  onImage: (choice: ProductImageChoice) => void;
-  onCancel: () => void;
-  onSave: () => void;
+  onChoice: (choice: ProductImageChoice) => void;
 }) {
-  const set = (patch: Partial<ProductForm>) => onChange({ ...form, ...patch });
   const [fileError, setFileError] = useState<string>();
 
   // Releases the last preview URL when the dialog goes away. A ref, so the cleanup does
   // not re-run (and revoke a URL still on screen) every time the held picture changes.
   const previewUrlRef = useRef<string | undefined>(undefined);
   // eslint-disable-next-line react-hooks/refs -- a deliberate render-phase ref write; it schedules no render, which is why a ref was chosen over state.
-  previewUrlRef.current = image.kind === "new" ? image.previewUrl : undefined;
+  previewUrlRef.current = choice.kind === "new" ? choice.previewUrl : undefined;
   useEffect(() => {
     return () => {
       if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
@@ -145,21 +136,135 @@ export function ProductEditor({
       );
       return;
     }
-    if (image.kind === "new") URL.revokeObjectURL(image.previewUrl);
-    onImage({ kind: "new", file, previewUrl: URL.createObjectURL(file) });
+    if (choice.kind === "new") URL.revokeObjectURL(choice.previewUrl);
+    onChoice({ kind: "new", file, previewUrl: URL.createObjectURL(file) });
   }
+
+  const shownUrl =
+    choice.kind === "new"
+      ? choice.previewUrl
+      : choice.kind === "keep" && hasStored && productId !== undefined
+        ? productImageUrl(productId, version, slot)
+        : undefined;
+
+  return (
+    <Field label={label}>
+      <div className="flex flex-col gap-2">
+        {shownUrl && (
+          // A blob or same-origin URL with no known dimensions; next/image would need
+          // a loader for bytes that never touch the network.
+          // eslint-disable-next-line @next/next/no-img-element -- a blob URL or our own DB-backed route, not a static asset next/image can optimize.
+          <img src={shownUrl} alt="" className="h-40 w-40 rounded-md border border-line object-contain" />
+        )}
+        <FileDropzone
+          accept={IMAGE_ACCEPT}
+          label={
+            shownUrl
+              ? "Drag a replacement picture here, or click to browse"
+              : "Drag a picture here, or click to browse"
+          }
+          disabled={isBusy}
+          onFile={handleFile}
+        />
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+          {choice.kind === "new" && (
+            <>
+              <span>{choice.file.name}: saved when you press Save Product.</span>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={isBusy}
+                onClick={() => {
+                  URL.revokeObjectURL(choice.previewUrl);
+                  onChoice({ kind: "keep" });
+                }}
+              >
+                Discard
+              </Button>
+            </>
+          )}
+          {choice.kind === "keep" && hasStored && (
+            <Button size="sm" variant="danger" disabled={isBusy} onClick={() => onChoice({ kind: "remove" })}>
+              Remove picture
+            </Button>
+          )}
+          {choice.kind === "remove" && (
+            <>
+              <span>The picture is removed when you save.</span>
+              <Button size="sm" variant="secondary" disabled={isBusy} onClick={() => onChoice({ kind: "keep" })}>
+                Keep it
+              </Button>
+            </>
+          )}
+        </div>
+        {fileError && (
+          <span role="alert" className="text-xs text-ink">
+            {fileError}
+          </span>
+        )}
+      </div>
+    </Field>
+  );
+}
+
+/** Where a stored picture is served from. `?v=` busts the cache when it is replaced. */
+export function productImageUrl(productId: number, version: string, slot: ProductImageSlot = 1): string {
+  const slotParam = slot === 2 ? "&slot=2" : "";
+  return `/api/household/products/${productId}/image?v=${encodeURIComponent(version)}${slotParam}`;
+}
+
+export function ProductEditor({
+  form,
+  productId,
+  hasStoredImage,
+  hasStoredImage2,
+  imageVersion,
+  image,
+  image2,
+  brands,
+  types,
+  vendors,
+  tags,
+  isNew,
+  isBusy,
+  error,
+  onChange,
+  onImage,
+  onImage2,
+  onCancel,
+  onSave,
+}: {
+  form: ProductForm;
+  /** Set when editing, so the stored pictures can be shown. */
+  productId?: number;
+  hasStoredImage: boolean;
+  hasStoredImage2: boolean;
+  /** A cache-buster for the stored pictures' URLs. */
+  imageVersion: string;
+  image: ProductImageChoice;
+  /** Product Image 2's choice, independent of the first. */
+  image2: ProductImageChoice;
+  onImage2: (choice: ProductImageChoice) => void;
+  /** Every brand already entered, for the Brand suggestions. */
+  brands: string[];
+  /** The three pick lists' names. */
+  types: string[];
+  vendors: string[];
+  tags: string[];
+  isNew: boolean;
+  isBusy: boolean;
+  error?: string;
+  onChange: (form: ProductForm) => void;
+  onImage: (choice: ProductImageChoice) => void;
+  onCancel: () => void;
+  onSave: () => void;
+}) {
+  const set = (patch: Partial<ProductForm>) => onChange({ ...form, ...patch });
 
   // A Type or vendor picked before it was deleted from its list still shows as the
   // selected value: the product stores the name, so it is still the product's.
   const typeOptions = toOptions(types);
   const vendorOptions = toOptions(vendors);
-
-  const shownImageUrl =
-    image.kind === "new"
-      ? image.previewUrl
-      : image.kind === "keep" && hasStoredImage && productId !== undefined
-        ? `/api/household/products/${productId}/image?v=${encodeURIComponent(imageVersion)}`
-        : undefined;
 
   const mainTab = (
     <div className="flex flex-col gap-3">
@@ -207,6 +312,20 @@ export function ProductEditor({
             ariaLabel="Type"
           />
         </Field>
+        <Field label="Status">
+          {/* Not in use hides the product from the Products screen's default view. */}
+          <select
+            className={INPUT_CLASS}
+            value={form.status}
+            onChange={(event) => set({ status: event.target.value as ProductStatus })}
+          >
+            {PRODUCT_STATUSES.map((status) => (
+              <option key={status} value={status}>
+                {PRODUCT_STATUS_LABELS[status]}
+              </option>
+            ))}
+          </select>
+        </Field>
       </div>
 
       <Field label="Link">
@@ -251,70 +370,33 @@ export function ProductEditor({
 
   const informationTab = (
     <div className="flex flex-col gap-3">
-      <Field label="Product Image">
-        <div className="flex flex-col gap-2">
-          {shownImageUrl && (
-            // A blob or same-origin URL with no known dimensions; next/image would need
-            // a loader for bytes that never touch the network.
-            // eslint-disable-next-line @next/next/no-img-element -- a blob URL or our own DB-backed route, not a static asset next/image can optimize.
-            <img
-              src={shownImageUrl}
-              alt=""
-              className="h-40 w-40 rounded-md border border-line object-contain"
-            />
-          )}
-          <FileDropzone
-            accept={IMAGE_ACCEPT}
-            label={
-              shownImageUrl
-                ? "Drag a replacement picture here, or click to browse"
-                : "Drag a picture here, or click to browse"
-            }
-            disabled={isBusy}
-            onFile={handleFile}
-          />
-          <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-            {image.kind === "new" && (
-              <>
-                <span>{image.file.name}: saved when you press Save Product.</span>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={isBusy}
-                  onClick={() => {
-                    URL.revokeObjectURL(image.previewUrl);
-                    onImage({ kind: "keep" });
-                  }}
-                >
-                  Discard
-                </Button>
-              </>
-            )}
-            {image.kind === "keep" && hasStoredImage && (
-              <Button size="sm" variant="danger" disabled={isBusy} onClick={() => onImage({ kind: "remove" })}>
-                Remove picture
-              </Button>
-            )}
-            {image.kind === "remove" && (
-              <>
-                <span>The picture is removed when you save.</span>
-                <Button size="sm" variant="secondary" disabled={isBusy} onClick={() => onImage({ kind: "keep" })}>
-                  Keep it
-                </Button>
-              </>
-            )}
-          </div>
-          <span className="text-xs text-muted">
-            PNG, JPEG, WebP or GIF, up to {Math.round(MAX_PRODUCT_IMAGE_BYTES / (1024 * 1024))} MB.
-            It is shrunk to 800px when saved.
-          </span>
-          {fileError && (
-            <span role="alert" className="text-xs text-ink">
-              {fileError}
-            </span>
-          )}
-        </div>
-      </Field>
+      {/* Side by side on a desktop, stacked on a phone. */}
+      <div className="grid grid-cols-2 gap-3 max-lg:grid-cols-1">
+        <ProductImageField
+          label="Product Image"
+          slot={1}
+          productId={productId}
+          hasStored={hasStoredImage}
+          version={imageVersion}
+          choice={image}
+          isBusy={isBusy}
+          onChoice={onImage}
+        />
+        <ProductImageField
+          label="Product Image 2"
+          slot={2}
+          productId={productId}
+          hasStored={hasStoredImage2}
+          version={imageVersion}
+          choice={image2}
+          isBusy={isBusy}
+          onChoice={onImage2}
+        />
+      </div>
+      <span className="text-xs text-muted">
+        PNG, JPEG, WebP or GIF, up to {Math.round(MAX_PRODUCT_IMAGE_BYTES / (1024 * 1024))} MB each.
+        Each is shrunk to 800px when saved. Image 2 shows when you hover a card or cover.
+      </span>
       <Field label="Description">
         <textarea
           className={`${INPUT_CLASS} min-h-20`}

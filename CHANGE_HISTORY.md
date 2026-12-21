@@ -1,5 +1,36 @@
 # Change History
 
+## 2026-12-20 — Home Products brands, status and second picture; Pictionary words don't repeat
+
+**Migrations 0212–0214.** 0212 adds `hsh_product_brands` (seeded from the brands already
+on products); 0213 adds `status`, `product_image2` and `product_image2_mime_type` to
+`hsh_products`; 0214 adds `gam_pictionary_seen`. No `DEFAULT_MODULES` change, no new
+dependency, no new icon slot (`household_section_products_metadata` relabelled).
+
+**Household — Home Products**
+
+- **Brands** join Types, Vendors & Tags as a fourth list (the section is now **Types,
+  Brands, Vendors & Tags**). Each brand can carry a logo (PNG/JPEG/WebP/GIF, up to
+  256 KB), shown with the name as a badge in the List's Brand column, the top-left corner
+  of each card and each CoverFlow cover; a brand without a logo shows a name-only pill.
+  A brand typed in the editor joins the list.
+- **Status**, In use or Not in use. A **Show** switch (In use by default, remembered per
+  device) filters the List, Cards and CoverFlow; the List's selection bar gains **Mark in
+  use / Mark not in use**; the Household Home tile counts in-use products.
+- **Product Image 2**, swapped in on hover on the cards and the CoverFlow cover.
+- **CSV import** takes a Status column (an update without one keeps the product's
+  status), and My Rating offers a **0 is blank** option.
+- The `products` CLI shows status and the second picture, lists brands, and takes
+  `--status`.
+- New reusable component `BrandBadge`; `CsvImportPanel` gains `zeroBlankFields`.
+
+**Games — Pictionary**
+
+- Every word dealt (swaps included) is remembered for the household, and new games draw
+  unseen words first; when a tier's words have all come up, that tier starts a new cycle.
+- **Configuration → Pictionary word history** shows "x of y used" per tier, with Reset per
+  tier and Reset all.
+
 ## 2026-12-20 — Home Products views; Video Library intake pick modes and Queue card
 
 No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.

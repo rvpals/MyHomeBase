@@ -2,9 +2,11 @@ import { CollapsibleCard } from "@/components/collapsible-card";
 import {
   arrowBestScores,
   countCustomWords,
+  countSeenWords,
   listCustomWords,
   listGames,
   listPlayableWords,
+  listSeenWords,
   listTopScores,
   PICTIONARY_TIERS,
   type PictionaryTier,
@@ -50,6 +52,14 @@ export async function GamesSection({ section }: { section: GamesSectionName }) {
         ) as Record<PictionaryTier, readonly PictionaryWord[]>)
       : ({} as Record<PictionaryTier, readonly PictionaryWord[]>);
 
+  // Which words the household has already been dealt, per tier, so a new session deals
+  // unseen ones first. Read for every tier for the same reason the pool is.
+  const seenWords: Record<PictionaryTier, readonly string[]> = { easy: [], medium: [], hard: [] };
+  if (section === "main") {
+    for (const tier of PICTIONARY_TIERS) {
+      seenWords[tier] = listSeenWords(deps.pictionarySeenRepo, tier);
+    }
+  }
 
   return (
     // The two-tier shell: a module rail, a section panel and a utility header, all
@@ -73,6 +83,7 @@ export async function GamesSection({ section }: { section: GamesSectionName }) {
               games={listGames(deps.gamesRepo)}
               arrowBests={arrowBestScores(deps.gamesRepo)}
               wordPool={wordPool}
+              seenWords={seenWords}
             />
           )}
           {section === "scores" && (
@@ -84,6 +95,7 @@ export async function GamesSection({ section }: { section: GamesSectionName }) {
             <GamesConfigurationView
               words={listCustomWords(deps.pictionaryWordsRepo)}
               wordCounts={countCustomWords(deps.pictionaryWordsRepo)}
+              seenCounts={countSeenWords(deps.pictionarySeenRepo, deps.pictionaryWordsRepo)}
             />
           )}
         </div>

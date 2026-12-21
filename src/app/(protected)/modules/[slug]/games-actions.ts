@@ -16,7 +16,9 @@ import {
   loadChessAutosave,
   loadChessGame,
   lookupWordWizardDefinition,
+  recordDealtWord,
   recordScore,
+  resetSeenWords,
   saveArrowRun,
   recordChessResult,
   saveChessGame,
@@ -163,6 +165,49 @@ export async function clearWordsAction(tier?: string): Promise<ClearWordsResult>
     return { ok: true, removed };
   } catch {
     return { ok: false, error: "Could not clear those words." };
+  }
+}
+
+export type RecordDealtWordResult =
+  | { ok: true; seen: string[]; cycleRestarted: boolean }
+  | { ok: false; error: string };
+
+/**
+ * Remembers that a Pictionary word was just dealt, household-wide.
+ *
+ * Called by the game as each word reaches the screen. Returns the tier's seen list as it
+ * now stands, so the open game screen can keep its copy in step for the next session
+ * without a reload. No `revalidatePath` for that reason — and refreshing the Arcade on
+ * every word would re-render the page mid-turn.
+ */
+export async function recordDealtWordAction(
+  word: string,
+  tier: string,
+): Promise<RecordDealtWordResult> {
+  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  try {
+    const result = recordDealtWord(deps.pictionarySeenRepo, deps.pictionaryWordsRepo, {
+      word,
+      tier,
+    });
+    return { ok: true, ...result };
+  } catch (error) {
+    return { ok: false, error: errorText(error, "Could not record that word.") };
+  }
+}
+
+/** Forgets which words have been dealt, for one tier or all of them. */
+export async function resetSeenWordsAction(
+  tier?: string,
+): Promise<{ ok: true; removed: number } | { ok: false; error: string }> {
+  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  try {
+    const removed = resetSeenWords(deps.pictionarySeenRepo, tier);
+    revalidatePath(`${GAMES_MODULE_PATH}/configuration`);
+    revalidatePath(GAMES_MODULE_PATH);
+    return { ok: true, removed };
+  } catch (error) {
+    return { ok: false, error: errorText(error, "Could not reset the word history.") };
   }
 }
 

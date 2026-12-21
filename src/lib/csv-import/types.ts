@@ -41,6 +41,12 @@ export interface FieldOptions {
    * column that says so. Blank or absent means "read the cells" as normal.
    */
   constantValue?: string;
+  /**
+   * For numeric fields where 0 is not a real value (Home Products' My Rating, 1-10):
+   * a whole-number 0 cell is read as blank. Off or absent means 0 is passed through
+   * and the field's own validation decides.
+   */
+  zeroIsBlank?: boolean;
 }
 
 /** CSV column index (as a string key) -> options for that column. */

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { BrandBadge } from "@/components/brand-badge";
 import { Button } from "@/components/button";
 import { CoverFlow } from "@/components/cover-flow";
 import { DataGrid, type DataGridColumn } from "@/components/data-grid";
@@ -14,10 +15,18 @@ import { useIsCompact } from "@/components/viewport-context";
 // repositories, which would drag better-sqlite3 into this client bundle.
 import {
   PRODUCT_RATING_MAX,
+  PRODUCT_STATUS_LABELS,
   type Product,
   type ProductPickLists,
+  type ProductStatus,
   type ProductSummary,
 } from "@/lib/household/product-types";
+import { indexProductBrands } from "@/lib/household/product-brand-lookup";
+import {
+  filterProductsByStatus,
+  readProductStatusFilter,
+  type ProductStatusFilter,
+} from "@/lib/household/product-status";
 import { centsToDollars, formatCents } from "@/lib/shared/money";
 import { PAGE_CONTAINER } from "../../page-container";
 import {
@@ -26,9 +35,16 @@ import {
   deleteProductsAction,
   getProductAction,
   setProductImageAction,
+  setProductsStatusAction,
   updateProductAction,
 } from "./household-products-actions";
-import { ProductEditor, type ProductForm, type ProductImageChoice } from "./household-product-editor";
+import { productBrandLogoUrl } from "./household-product-brand";
+import {
+  ProductEditor,
+  productImageUrl,
+  type ProductForm,
+  type ProductImageChoice,
+} from "./household-product-editor";
 
 // Home Products → Products: one grid of everything bought, and the four-tab editor.
 //
@@ -40,7 +56,11 @@ import { ProductEditor, type ProductForm, type ProductImageChoice } from "./hous
 //   - Cards: a picture card per product, with Edit / Delete. Desktop only — a stored
 //     "cards" choice shows List on a phone, where a full-width card is a worse list.
 //   - CoverFlow: the shared `CoverFlow` on the product pictures; the caption under the
-//     centred cover is brand, product name and rating. Clicking it opens the editor.
+//     centred cover is product name and rating. Clicking it opens the editor.
+//
+// The brand is a `BrandBadge` (logo + name, migration 0212) in all three: the List's
+// Brand column (the meta line on a phone), and the top-left corner of each card's and
+// each cover's picture.
 
 type ProductsViewMode = "list" | "cards" | "coverflow";
 
@@ -71,6 +91,36 @@ function chooseViewMode(next: ProductsViewMode) {
   writeStoredValue(VIEW_MODE_KEY, next);
 }
 
+// The Show filter (migration 0213): In use by default, remembered per device like the
+// View switch (Min, 2026-12-20). It filters all three views.
+const STATUS_FILTER_KEY = "household-products:status-filter";
+const STATUS_FILTER_OPTIONS: readonly ViewModeOption<ProductStatusFilter>[] = [
+  { key: "in-use", label: "In use", hint: "Products still in use" },
+  { key: "not-in-use", label: "Not in use", hint: "Products no longer in use" },
+  { key: "all", label: "All", hint: "Every product" },
+];
+
+function chooseStatusFilter(next: ProductStatusFilter) {
+  writeStoredValue(STATUS_FILTER_KEY, next);
+}
+
+/** What the empty views say, so a filter hiding everything isn't read as "no products". */
+function emptyMessage(total: number, filter: ProductStatusFilter): string {
+  if (total === 0) return "No products yet. Add the first one, or import a CSV.";
+  return filter === "in-use"
+    ? "No products in use. Change Show to see the others."
+    : "No products that are not in use.";
+}
+
+/** The muted tag a not-in-use product carries on a card or caption. */
+function NotInUseTag() {
+  return (
+    <span className="rounded-full border border-line px-2 py-0.5 text-xs text-muted">
+      {PRODUCT_STATUS_LABELS["not-in-use"]}
+    </span>
+  );
+}
+
 function emptyForm(): ProductForm {
   return {
     brand: "",
@@ -88,6 +138,7 @@ function emptyForm(): ProductForm {
     purchasePrice: "",
     personalNote: "",
     myRating: 0,
+    status: "in-use",
   };
 }
 
@@ -109,6 +160,7 @@ function toForm(product: Product): ProductForm {
       product.purchasePriceCents === null ? "" : (product.purchasePriceCents / 100).toFixed(2),
     personalNote: product.personalNote,
     myRating: product.myRating ?? 0,
+    status: product.status,
   };
 }
 
@@ -124,17 +176,46 @@ function toInput(form: ProductForm) {
 
 function imageUrl(row: ProductSummary): string {
   // `?v=` from updatedAt, so a replaced picture shows without waiting out the cache.
-  return `/api/household/products/${row.id}/image?v=${encodeURIComponent(row.updatedAt)}`;
+  return productImageUrl(row.id, row.updatedAt);
 }
 
-/** A product's picture filling its box, or its name on a quiet panel when it has none. */
-function ProductPicture({ row }: { row: ProductSummary }) {
-  return row.hasImage ? (
-    // eslint-disable-next-line @next/next/no-img-element -- picture bytes are served from our own DB-backed route, not a static asset next/image can optimize.
-    <img src={imageUrl(row)} alt="" loading="lazy" draggable={false} className="h-full w-full bg-paper object-contain" />
-  ) : (
-    <div className="flex h-full w-full items-center justify-center bg-paper p-4 text-center font-display text-lg text-muted">
-      {row.productName}
+/**
+ * A product's picture filling its box, or its name on a quiet panel when it has none.
+ *
+ * With `swapOnHover`, Product Image 2 (migration 0213) is laid over the first and fades
+ * in while the pointer is over the nearest `group` ancestor (the card, or the cover).
+ * A touch screen has no hover, so there it simply shows the first picture. When only
+ * Image 2 exists it is shown as the picture.
+ */
+function ProductPicture({ row, swapOnHover = false }: { row: ProductSummary; swapOnHover?: boolean }) {
+  const img = "h-full w-full bg-paper object-contain";
+  if (!row.hasImage && !row.hasImage2) {
+    return (
+      <div className="flex h-full w-full items-center justify-center bg-paper p-4 text-center font-display text-lg text-muted">
+        {row.productName}
+      </div>
+    );
+  }
+  if (!row.hasImage) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- picture bytes are served from our own DB-backed route, not a static asset next/image can optimize.
+      <img src={productImageUrl(row.id, row.updatedAt, 2)} alt="" loading="lazy" draggable={false} className={img} />
+    );
+  }
+  return (
+    <div className="relative h-full w-full">
+      {/* eslint-disable-next-line @next/next/no-img-element -- picture bytes are served from our own DB-backed route, not a static asset next/image can optimize. */}
+      <img src={imageUrl(row)} alt="" loading="lazy" draggable={false} className={img} />
+      {swapOnHover && row.hasImage2 && (
+        // eslint-disable-next-line @next/next/no-img-element -- picture bytes are served from our own DB-backed route, not a static asset next/image can optimize.
+        <img
+          src={productImageUrl(row.id, row.updatedAt, 2)}
+          alt=""
+          loading="lazy"
+          draggable={false}
+          className={`${img} absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100`}
+        />
+      )}
     </div>
   );
 }
@@ -146,7 +227,9 @@ type Dialog =
       id?: number;
       form: ProductForm;
       image: ProductImageChoice;
+      image2: ProductImageChoice;
       hasStoredImage: boolean;
+      hasStoredImage2: boolean;
       imageVersion: string;
       error?: string;
     }
@@ -168,6 +251,27 @@ export function HouseholdProductsView({
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [dialog, setDialog] = useState<Dialog>({ kind: "closed" });
+  const statusFilter = readProductStatusFilter(useStoredValue(STATUS_FILTER_KEY));
+  const shown = filterProductsByStatus(products, statusFilter);
+  const emptyText = emptyMessage(products.length, statusFilter);
+
+  // The brand badge (migration 0212): a product stores its brand as text, so its logo
+  // is found on the Brands list by name. No logo, or a brand not on the list, is a
+  // name-only pill (Min, 2026-12-20).
+  const findBrand = indexProductBrands(lists.brands);
+  function brandBadge(row: ProductSummary, variant: "inline" | "overlay", size: "sm" | "md" = "sm") {
+    if (row.brand === "") return null;
+    const listed = findBrand(row.brand);
+    return (
+      <BrandBadge
+        name={row.brand}
+        logoUrl={listed ? productBrandLogoUrl(listed) : undefined}
+        variant={variant}
+        size={size}
+        className={variant === "overlay" ? "pointer-events-none absolute left-2 top-2 max-w-[calc(100%-1rem)]" : ""}
+      />
+    );
+  }
 
   /**
    * Opens the editor on the WHOLE product. A grid row is a summary with none of the long
@@ -188,7 +292,9 @@ export function HouseholdProductsView({
       id,
       form: toForm(result.product),
       image: { kind: "keep" },
+      image2: { kind: "keep" },
       hasStoredImage: result.product.hasImage,
+      hasStoredImage2: result.product.hasImage2,
       imageVersion: result.product.updatedAt,
     });
   }
@@ -214,22 +320,29 @@ export function HouseholdProductsView({
       return;
     }
 
-    if (current.image.kind !== "keep") {
+    // Each picture's choice in turn; the first failure stops and says which picture.
+    const pictures = [
+      { slot: 1 as const, choice: current.image, name: "its picture" },
+      { slot: 2 as const, choice: current.image2, name: "Product Image 2" },
+    ];
+    for (const { slot, choice, name } of pictures) {
+      if (choice.kind === "keep") continue;
       let result;
-      if (current.image.kind === "new") {
+      if (choice.kind === "new") {
         const formData = new FormData();
         formData.set("id", String(saved.id));
-        formData.set("image", current.image.file);
+        formData.set("slot", String(slot));
+        formData.set("image", choice.file);
         result = await setProductImageAction(formData);
       } else {
-        result = await clearProductImageAction(saved.id);
+        result = await clearProductImageAction(saved.id, slot);
       }
       if (!result.ok) {
         setIsBusy(false);
         setDialog({ kind: "closed" });
         setError(
-          `The product was saved, but its picture could not be ${
-            current.image.kind === "new" ? "attached" : "removed"
+          `The product was saved, but ${name} could not be ${
+            choice.kind === "new" ? "attached" : "removed"
           }: ${result.error ?? "something went wrong."} Open it and try again.`,
         );
         router.refresh();
@@ -239,6 +352,23 @@ export function HouseholdProductsView({
 
     setIsBusy(false);
     setDialog({ kind: "closed" });
+    router.refresh();
+  }
+
+  /** The selection bar's Mark in use / Mark not in use. */
+  async function markStatus(rows: ProductSummary[], status: ProductStatus, clear: () => void) {
+    setIsBusy(true);
+    setError(undefined);
+    const result = await setProductsStatusAction(
+      rows.map((row) => row.id),
+      status,
+    );
+    setIsBusy(false);
+    if (!result.ok) {
+      setError(result.error ?? "Could not change the status.");
+      return;
+    }
+    clear();
     router.refresh();
   }
 
@@ -288,8 +418,20 @@ export function HouseholdProductsView({
       key: "brand",
       compact: "meta",
       header: "Brand",
-      render: (row) => row.brand || dash,
+      render: (row) => brandBadge(row, "inline") ?? dash,
       value: (row) => row.brand,
+    },
+    {
+      key: "status",
+      compact: "meta",
+      header: "Status",
+      render: (row) =>
+        row.status === "in-use" ? (
+          <span className="whitespace-nowrap text-ink">{PRODUCT_STATUS_LABELS["in-use"]}</span>
+        ) : (
+          <NotInUseTag />
+        ),
+      value: (row) => PRODUCT_STATUS_LABELS[row.status],
     },
     {
       key: "modelNumber",
@@ -408,12 +550,20 @@ export function HouseholdProductsView({
       )}
 
       <div className="mb-4 flex flex-wrap items-end justify-between gap-2 max-lg:flex-col max-lg:items-stretch">
-        <ViewModeSwitch
-          options={isCompact ? COMPACT_VIEW_MODE_OPTIONS : VIEW_MODE_OPTIONS}
-          value={viewMode}
-          onChange={chooseViewMode}
-          label="View"
-        />
+        <div className="flex flex-wrap items-end gap-4 max-lg:flex-col max-lg:items-stretch">
+          <ViewModeSwitch
+            options={isCompact ? COMPACT_VIEW_MODE_OPTIONS : VIEW_MODE_OPTIONS}
+            value={viewMode}
+            onChange={chooseViewMode}
+            label="View"
+          />
+          <ViewModeSwitch
+            options={STATUS_FILTER_OPTIONS}
+            value={statusFilter}
+            onChange={chooseStatusFilter}
+            label="Show"
+          />
+        </div>
         <Button
           variant="primary"
           disabled={isBusy}
@@ -422,7 +572,9 @@ export function HouseholdProductsView({
               kind: "edit",
               form: emptyForm(),
               image: { kind: "keep" },
+              image2: { kind: "keep" },
               hasStoredImage: false,
+              hasStoredImage2: false,
               imageVersion: "",
             })
           }
@@ -431,27 +583,33 @@ export function HouseholdProductsView({
         </Button>
       </div>
 
-      {viewMode !== "list" && products.length === 0 ? (
+      {viewMode !== "list" && shown.length === 0 ? (
         <p className="rounded-md border border-line bg-paper px-3 py-6 text-center text-sm text-muted">
-          No products yet. Add the first one, or import a CSV.
+          {emptyText}
         </p>
       ) : viewMode === "coverflow" ? (
         <CoverFlow
           label="Home products"
-          items={products}
+          items={shown}
           getKey={(row) => row.id}
           getLabel={(row) => row.productName}
           aspect="square"
           activateVerb="Edit"
           onActivate={(row) => void openEditor(row.id)}
-          renderCover={(row) => <ProductPicture row={row} />}
+          renderCover={(row) => (
+            // The brand badge sits in the cover's top-left corner, as on the cards;
+            // `group` lets Product Image 2 fade in while the pointer is over the cover.
+            <div className="group relative h-full w-full">
+              <ProductPicture row={row} swapOnHover />
+              {brandBadge(row, "overlay", "md")}
+            </div>
+          )}
           renderCaption={(row) => (
-            // Fixed min-height so captions with and without a brand don't bounce the page.
-            <div className="flex min-h-[4.5rem] flex-col items-center gap-1 text-center">
-              {row.brand !== "" && (
-                <p className="text-xs font-medium uppercase tracking-wide text-muted">{row.brand}</p>
-              )}
+            // Fixed min-height so ratings and "Unrated" don't bounce the page. The brand
+            // is on the cover's badge now, so the caption no longer repeats it.
+            <div className="flex min-h-[3.5rem] flex-col items-center gap-1 text-center">
               <h3 className="font-display text-lg font-semibold text-ink">{row.productName}</h3>
+              {row.status === "not-in-use" && <NotInUseTag />}
               {row.myRating !== null ? (
                 <StarRating value={row.myRating} max={PRODUCT_RATING_MAX} size="sm" label="My rating" />
               ) : (
@@ -463,9 +621,10 @@ export function HouseholdProductsView({
       ) : viewMode === "cards" ? (
         // No tick-boxes here, as Video Library's cards: bulk delete stays on the List.
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4">
-          {products.map((row) => (
+          {shown.map((row) => (
             <li key={row.id} className="flex">
-              <div className="card-raised flex w-full flex-col overflow-hidden rounded-xl border border-line transition-colors hover:border-brass">
+              {/* `group`: Product Image 2 fades in while the pointer is over the card. */}
+              <div className="card-raised group flex w-full flex-col overflow-hidden rounded-xl border border-line transition-colors hover:border-brass">
                 <button
                   type="button"
                   className="flex flex-1 flex-col text-left"
@@ -473,14 +632,15 @@ export function HouseholdProductsView({
                   aria-label={`Edit ${row.productName}`}
                   onClick={() => void openEditor(row.id)}
                 >
-                  <div className="aspect-square w-full border-b border-line">
-                    <ProductPicture row={row} />
+                  <div className="relative aspect-square w-full border-b border-line">
+                    <ProductPicture row={row} swapOnHover />
+                    {brandBadge(row, "overlay")}
                   </div>
                   <div className="flex flex-col gap-1 p-3">
-                    {row.brand !== "" && (
-                      <span className="text-xs font-medium uppercase tracking-wide text-muted">{row.brand}</span>
-                    )}
-                    <span className="font-display text-ink">{row.productName}</span>
+                    <span className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-display text-ink">{row.productName}</span>
+                      {row.status === "not-in-use" && <NotInUseTag />}
+                    </span>
                     <span className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
                       {row.myRating !== null ? (
                         <StarRating value={row.myRating} max={PRODUCT_RATING_MAX} size="sm" label="My rating" />
@@ -514,23 +674,41 @@ export function HouseholdProductsView({
       <DataGrid
         compactLayout="list"
         columns={columns}
-        rows={products}
+        rows={shown}
         getRowKey={(row) => row.id}
         enableSelection
         renderSelectionActions={(selectedRows, clearSelection) => (
-          <Button
-            size="sm"
-            variant="danger"
-            disabled={isBusy}
-            onClick={() => setDialog({ kind: "delete", rows: selectedRows, clear: clearSelection })}
-          >
-            Delete {selectedRows.length}
-          </Button>
+          <>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={isBusy}
+              onClick={() => void markStatus(selectedRows, "in-use", clearSelection)}
+            >
+              Mark in use
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={isBusy}
+              onClick={() => void markStatus(selectedRows, "not-in-use", clearSelection)}
+            >
+              Mark not in use
+            </Button>
+            <Button
+              size="sm"
+              variant="danger"
+              disabled={isBusy}
+              onClick={() => setDialog({ kind: "delete", rows: selectedRows, clear: clearSelection })}
+            >
+              Delete {selectedRows.length}
+            </Button>
+          </>
         )}
         onRowClick={(row) => void openEditor(row.id)}
         // The editor is the record view here; a second, generic one would be confusing.
         enableRecordView={false}
-        emptyMessage="No products yet. Add the first one, or import a CSV."
+        emptyMessage={emptyText}
         exportFileName="home-products"
         storageKey="household-products"
       />
@@ -541,8 +719,11 @@ export function HouseholdProductsView({
           form={dialog.form}
           productId={dialog.id}
           hasStoredImage={dialog.hasStoredImage}
+          hasStoredImage2={dialog.hasStoredImage2}
           imageVersion={dialog.imageVersion}
           image={dialog.image}
+          image2={dialog.image2}
+          onImage2={(image2) => setDialog({ ...dialog, image2 })}
           brands={brands}
           types={lists.types.map((item) => item.name)}
           vendors={lists.vendors.map((item) => item.name)}

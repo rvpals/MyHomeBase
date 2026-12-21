@@ -1487,9 +1487,9 @@ export const ICON_SLOTS: IconSlot[] = [
   },
   {
     id: "household_section_products_metadata",
-    label: "Types, Vendors & Tags",
+    label: "Types, Brands, Vendors & Tags",
     group: "Household sections",
-    where: "Household → section panel → Home Products → Types, Vendors & Tags.",
+    where: "Household → section panel → Home Products → Types, Brands, Vendors & Tags.",
     defaultConcept: "sliders",
     wired: true,
     namespace: "tree",

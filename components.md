@@ -159,6 +159,7 @@ belongs in `src/components/` as usual.
 | [`RangeBar`](#rangebar) | **Where a value sits between a low and a high** — day range, 52-week range | [src/components/range-bar.tsx](src/components/range-bar.tsx) | no |
 | [`HeatGrid`](#heatgrid) | **A rows × columns heat map** — pinned labels, grouped headers, shaded cells, tap to read | [src/components/heat-grid.tsx](src/components/heat-grid.tsx) | yes |
 | [`InsightCard`](#insightcard) | **One ranked plain-English finding** — info / warning / alert, with a drill-down link | [src/components/insight-card.tsx](src/components/insight-card.tsx) | yes |
+| [`BrandBadge`](#brandbadge) | **A brand's logo + name in a pill** — inline in a list, or overlaid on a picture's corner; name-only when there is no logo | [src/components/brand-badge.tsx](src/components/brand-badge.tsx) | no |
 | [`TaxonomyIcon`](#taxonomyicon) | **A tag/category/vendor's uploaded icon** — plus `TaxonomyChip` and `TaxonomyChipRow` for the labelled forms | [src/components/taxonomy-icon.tsx](src/components/taxonomy-icon.tsx) | no |
 | [`TaxonomyManager`](#taxonomymanager) | **A module's managed category or tag list** — add, delete, and optionally rename, per-row icons and usage counts | [src/components/taxonomy-manager.tsx](src/components/taxonomy-manager.tsx) | yes |
 | [`TaxonomyComboManager`](#taxonomycombomanager) | **A module's saved category + tag combos** — groups with icons, the combo list, edit and add | [src/components/taxonomy-combo-manager.tsx](src/components/taxonomy-combo-manager.tsx) | yes |
@@ -4625,6 +4626,7 @@ server call arrives as a prop.
 | `fields` | `readonly CsvImportField[]` | The selectable target fields. Comes from the **lib**, not the view. |
 | `listFields?` | `readonly string[]` | Fields whose cell holds several values — these get the "Split on" dropdown. |
 | `dateFields?` | `readonly string[]` | Fields holding a date — these get the date-format box. |
+| `zeroBlankFields?` | `readonly string[]` | Numeric fields where 0 isn't a real value — these get a **0 is blank** checkbox (writes `FieldOptions.zeroIsBlank`, off by default, saved with a named mapping). The module's importer decides what blank means; Home Products reads a whole-number 0 My Rating as unrated. |
 | `defaultFieldOptions?` | `(field: string) => FieldOptions \| undefined` | The options a freshly-picked field starts with. **Written into state, not just displayed** — see the note below. |
 | `namedMappings` | `NamedMapping[]` | Saved mappings for this import type, read on the server. |
 | `onPreview` | `(fileText) => Promise<CsvImportPreviewResult>` | Returns the preview, the auto-mapping and the saved mappings. |
@@ -5462,6 +5464,38 @@ Explorer → **Table Usage**, where it ranks each table's size on disk against t
 drew one too until they became [`TaxonomyIcon`](#taxonomyicon) tile grids.
 
 ---
+
+## BrandBadge
+
+**A brand shown as a badge: its logo beside its name, in a pill.** First used by
+Household → Home Products (migration 0212) in the list's Brand column, the top-left corner
+of each card's picture, and each CoverFlow cover.
+
+**Not `TaxonomyChip`:** that chip follows the module's category/tag chip theme and assumes
+the page's own background. This badge is also laid over photographs, so its `overlay`
+variant is a solid, shadowed `bg-paper` pill that stays readable against any picture.
+
+- **Source:** [src/components/brand-badge.tsx](src/components/brand-badge.tsx)
+- **Import:** `import { BrandBadge } from "@/components/brand-badge";`
+- **Client component:** no
+
+| Prop | Type | Notes |
+|------|------|-------|
+| `name` | `string` | Always shown; also the hover hint. Truncates rather than wraps. |
+| `logoUrl?` | `string` | Absent = a **name-only pill** (Min, 2026-12-20). The logo is drawn round, `object-contain`. |
+| `variant?` | `"inline" \| "overlay"` | `inline` (default): paper surface + hairline border, for a cell or caption. `overlay`: solid, shadowed, for a picture's corner — the caller positions it via `className`. |
+| `size?` | `"sm" \| "md"` | `sm` (default, 20px logo) for list rows and card corners; `md` (24px) for a CoverFlow cover. |
+| `className?` | `string` | Merged last — e.g. `absolute left-2 top-2`. |
+
+```tsx
+<div className="relative aspect-square">
+  <ProductPicture row={row} />
+  <BrandBadge name={row.brand} logoUrl={logoUrl} variant="overlay"
+    className="pointer-events-none absolute left-2 top-2 max-w-[calc(100%-1rem)]" />
+</div>
+```
+
+Narrow: identical; size is a prop, not a viewport read.
 
 ## TaxonomyManager
 

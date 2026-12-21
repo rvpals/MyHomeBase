@@ -100,6 +100,20 @@ export const deleteWordSchema = z.object({
   id: z.number().int().positive(),
 });
 
+/**
+ * A word the game just dealt, to be remembered as seen (migration 0214).
+ *
+ * Capped at the import's word length plus slack rather than imported from
+ * `pictionary-import.ts`: a built-in word is not bound by the import rules, and this
+ * only has to stop a request from writing an essay into the table.
+ */
+export const dealtWordSchema = z.object({
+  word: z.string().trim().min(1, "No word to record.").max(80, "That word is too long."),
+  tier: z.enum(PICTIONARY_TIERS),
+});
+
+export type DealtWordInput = z.infer<typeof dealtWordSchema>;
+
 /* ---------------------------------------------------------------------------------
    Saved runs (gam_saved_runs, migration 0171).
 --------------------------------------------------------------------------------- */

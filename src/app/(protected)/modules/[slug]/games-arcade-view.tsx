@@ -75,6 +75,7 @@ export function GamesArcadeView({
   games,
   arrowBests,
   wordPool,
+  seenWords,
 }: {
   games: GameSummary[];
   /** Best score per Arrow Clearing tier. One card, three scoreboards — see below. */
@@ -84,6 +85,8 @@ export function GamesArcadeView({
    * on the Configuration screen. Read on the server; see `games-section.tsx`.
    */
   wordPool: Record<PictionaryTier, readonly PictionaryWord[]>;
+  /** Words the household has already been dealt, per tier. See `listSeenWords`. */
+  seenWords: Record<PictionaryTier, readonly string[]>;
 }) {
   const [openKey, setOpenKey] = useState<string | undefined>(undefined);
   // Whether the Bridge board is showing its rules. Owned here rather than in
@@ -337,7 +340,7 @@ export function GamesArcadeView({
               {/* The only pass-and-play game: several people round one device, playing
                   under typed names. It takes no `bestScore` because it posts nothing to
                   the shared board — see the catalogue entry for why. */}
-              {open.game.key === "pictionary" && <GamePictionaryView wordPool={wordPool} />}
+              {open.game.key === "pictionary" && <GamePictionaryView wordPool={wordPool} seenWords={seenWords} />}
               {/* The crossword tile game: against a bot (a win posts a score) or
                   pass-and-play (posts nothing, like Pictionary). The mode is picked
                   inside the game. */}

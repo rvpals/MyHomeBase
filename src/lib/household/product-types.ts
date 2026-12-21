@@ -10,6 +10,18 @@
 export const PRODUCT_RATING_MIN = 1;
 export const PRODUCT_RATING_MAX = 10;
 
+/** A product's status (migration 0213). Every product starts `in-use`. */
+export const PRODUCT_STATUSES = ["in-use", "not-in-use"] as const;
+export type ProductStatus = (typeof PRODUCT_STATUSES)[number];
+
+export const PRODUCT_STATUS_LABELS: Record<ProductStatus, string> = {
+  "in-use": "In use",
+  "not-in-use": "Not in use",
+};
+
+/** Which picture of a product: the first (0211) or Product Image 2 (0213). */
+export type ProductImageSlot = 1 | 2;
+
 /** A product as a list row. */
 export interface ProductSummary {
   id: number;
@@ -28,8 +40,12 @@ export interface ProductSummary {
   purchasePriceCents: number | null;
   /** 1-10, or `null` when unrated. */
   myRating: number | null;
+  /** In use or not. */
+  status: ProductStatus;
   /** Whether a picture exists, derived in SQL so no bytes are read. */
   hasImage: boolean;
+  /** Whether Product Image 2 exists, derived the same way. */
+  hasImage2: boolean;
   /** Tag names, ascending. */
   tags: string[];
   createdAt: string;
@@ -44,8 +60,11 @@ export interface Product extends ProductSummary {
   personalNote: string;
 }
 
-/** Which of the three pick lists a name belongs to. */
-export const PRODUCT_LIST_KINDS = ["type", "vendor", "tag"] as const;
+/**
+ * Which of the four pick lists a name belongs to. `brand` (migration 0212) is the one
+ * whose rows carry a picture: the brand's logo.
+ */
+export const PRODUCT_LIST_KINDS = ["type", "brand", "vendor", "tag"] as const;
 export type ProductListKind = (typeof PRODUCT_LIST_KINDS)[number];
 
 /** One name in a pick list, as `TaxonomyManager` renders it. */
@@ -53,11 +72,19 @@ export interface ProductListItem {
   id: number;
   name: string;
   description: string;
+  /** Brands only: whether a logo has been uploaded. Derived in SQL, no bytes read. */
+  hasIcon?: boolean;
+  /** Brands only: when the row last changed, the logo URL's cache-buster. */
+  updatedAt?: string;
 }
 
-/** The three pick lists together, as the editor and the list screen use them. */
+/** The four pick lists together, as the editor and the list screen use them. */
 export interface ProductPickLists {
   types: ProductListItem[];
+  brands: ProductListItem[];
   vendors: ProductListItem[];
   tags: ProductListItem[];
 }
+
+/** The most a brand logo may weigh. Stored as uploaded, so the cap is the stored size. */
+export const MAX_PRODUCT_BRAND_LOGO_BYTES = 256 * 1024;

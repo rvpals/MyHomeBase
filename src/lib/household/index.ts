@@ -150,15 +150,27 @@ export {
 export { SqliteHsaRepository } from "./hsa-repository";
 // Home Products (migration 0211).
 export {
+  MAX_PRODUCT_BRAND_LOGO_BYTES,
   PRODUCT_LIST_KINDS,
+  PRODUCT_STATUSES,
+  PRODUCT_STATUS_LABELS,
   PRODUCT_RATING_MAX,
   PRODUCT_RATING_MIN,
   type Product,
   type ProductListItem,
+  type ProductImageSlot,
   type ProductListKind,
+  type ProductStatus,
   type ProductPickLists,
   type ProductSummary,
 } from "./product-types";
+export {
+  PRODUCT_STATUS_FILTERS,
+  filterProductsByStatus,
+  parseProductStatus,
+  readProductStatusFilter,
+  type ProductStatusFilter,
+} from "./product-status";
 export {
   MAX_PRODUCT_IMAGE_BYTES,
   productSchema,
@@ -168,23 +180,28 @@ export {
 } from "./product-schema";
 export type { ProductRepository } from "./product-ports";
 export {
+  clearProductBrandLogo,
   clearProductImage,
   createProduct,
   deleteProductListEntry,
   deleteProducts,
   getProduct,
+  getProductBrandLogo,
   getProductImage,
   listProductBrands,
   listProductPickLists,
   listProducts,
   saveProductListEntry,
+  setProductBrandLogo,
   setProductImage,
+  setProductsStatus,
   updateProduct,
 } from "./products";
 export {
   PRODUCT_DATE_FIELDS,
   PRODUCT_IMPORT_FIELDS,
   PRODUCT_LIST_FIELDS,
+  PRODUCT_ZERO_BLANK_FIELDS,
   autoMapProductHeaders,
   defaultProductFieldOptions,
   importProductsCsv,

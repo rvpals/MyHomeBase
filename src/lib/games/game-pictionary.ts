@@ -1,4 +1,4 @@
-import { pickWord } from "./pictionary-words";
+import { pickWord, wordsInTier } from "./pictionary-words";
 import {
   PICTIONARY_BASE_POINTS,
   PICTIONARY_GUESSER_SHARE,
@@ -53,22 +53,34 @@ export interface PictionaryEntrant {
  * imported, per `listPlayableWords`), so nothing here knows or cares which words were
  * imported.
  *
- * The exclusion and the recycling rule are `pickWord`'s for the built-in path; they are
- * repeated here for the pool path rather than generalised into `pickWord`, because that
- * function's contract is "a word from this tier of the bank" and a pool is not the bank.
+ * Three preferences, first non-empty wins:
+ *
+ * 1. words outside both `used` (this session) and `seen` (earlier sessions) — so a new
+ *    session works through what the household has never been shown;
+ * 2. words outside `used` — every word has been seen, but this session still must not
+ *    repeat itself;
+ * 3. the whole pool — a session longer than the pool recycles rather than running out.
+ *
+ * `seen` is compared case-insensitively, as the table's primary key is. With no `seen`
+ * and no pool this is exactly `pickWord`, which is kept as the path for that case.
  */
 function drawFrom(
   pool: readonly PictionaryWord[] | undefined,
   tier: PictionaryTier,
   used: readonly string[],
   random: Random,
+  seen: readonly string[] = [],
 ): PictionaryWord {
-  if (!pool || pool.length === 0) return pickWord(tier, used, random);
+  if ((!pool || pool.length === 0) && seen.length === 0) return pickWord(tier, used, random);
 
-  const unused = pool.filter((entry) => !used.includes(entry.word));
-  const from = unused.length > 0 ? unused : pool;
-  const index = Math.min(from.length - 1, Math.floor(random() * from.length));
-  return from[index];
+  const from = pool && pool.length > 0 ? pool : wordsInTier(tier);
+  const seenSet = new Set(seen.map((word) => word.toLowerCase()));
+
+  const unused = from.filter((entry) => !used.includes(entry.word));
+  const fresh = unused.filter((entry) => !seenSet.has(entry.word.toLowerCase()));
+  const choice = fresh.length > 0 ? fresh : unused.length > 0 ? unused : from;
+  const index = Math.min(choice.length - 1, Math.floor(random() * choice.length));
+  return choice[index];
 }
 
 /**
@@ -88,6 +100,9 @@ function drawFrom(
  * and whatever the household imported (`listPlayableWords` does that joining). Omitting
  * it plays from the built-in bank alone, which is what a test or the CLI wants — see
  * `drawFrom`.
+ *
+ * `seen` is what the household was dealt in earlier sessions (`listSeenWords`). The
+ * session prefers words outside it until there are none left; see `drawFrom`.
  */
 export function startGame(
   entrants: readonly PictionaryEntrant[],
@@ -95,6 +110,7 @@ export function startGame(
   totalRounds: number,
   random: Random,
   pool?: readonly PictionaryWord[],
+  seen?: readonly string[],
 ): PictionaryState {
   const named = entrants
     .map((entrant) => ({ name: entrant.name.trim().replace(/\s+/g, " ") }))
@@ -118,7 +134,7 @@ export function startGame(
     throw new Error("Each player needs a different name.");
   }
 
-  const first = drawFrom(pool, tier, [], random);
+  const first = drawFrom(pool, tier, [], random, seen);
 
   return {
     phase: "handoff",
@@ -131,6 +147,7 @@ export function startGame(
     rounds: [],
     totalRounds,
     pool,
+    seen,
   };
 }
 
@@ -235,7 +252,7 @@ function endRound(
   }
 
   const drawerIndex = (state.drawerIndex + 1) % state.players.length;
-  const next = drawFrom(state.pool, state.tier, state.used, random);
+  const next = drawFrom(state.pool, state.tier, state.used, random, state.seen);
 
   return {
     ...state,
@@ -358,7 +375,7 @@ export function swapWord(state: PictionaryState, random: Random): PictionaryStat
   if (state.phase !== "handoff" && state.phase !== "drawing") return state;
   if (!state.current) return state;
 
-  const next = drawFrom(state.pool, state.tier, state.used, random);
+  const next = drawFrom(state.pool, state.tier, state.used, random, state.seen);
 
   return { ...state, current: next, used: [...state.used, next.word] };
 }

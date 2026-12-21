@@ -2,9 +2,11 @@
 
 import {
   GAME_CATALOGUE,
+  type PictionarySeenCount,
   type PictionaryTier,
   type StoredPictionaryWord,
 } from "@/lib/games";
+import { GamesSeenWordsView } from "./games-seen-words-view";
 import { GamesWordsView } from "./games-words-view";
 
 // The Games module's Configuration screen.
@@ -20,9 +22,11 @@ import { GamesWordsView } from "./games-words-view";
 export function GamesConfigurationView({
   words,
   wordCounts,
+  seenCounts,
 }: {
   words: readonly StoredPictionaryWord[];
   wordCounts: Record<PictionaryTier, number>;
+  seenCounts: Record<PictionaryTier, PictionarySeenCount>;
 }) {
   return (
     <div className="flex flex-col gap-6">
@@ -50,6 +54,8 @@ export function GamesConfigurationView({
       </section>
 
       <GamesWordsView words={words} counts={wordCounts} />
+
+      <GamesSeenWordsView counts={seenCounts} />
 
       <section className="rounded-xl border border-line bg-paper-raised p-5">
         <h2 className="font-display text-base text-ink">Scores</h2>

@@ -20,6 +20,7 @@ export const fieldOptionsSchema = z.object({
   delimiter: z.string().optional(),
   dateFormat: z.string().optional(),
   constantValue: z.string().optional(),
+  zeroIsBlank: z.boolean().optional(),
 });
 
 // Per-column options, keyed by the same column index as columnMappingSchema.

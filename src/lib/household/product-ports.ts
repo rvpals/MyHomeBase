@@ -1,6 +1,13 @@
 import type { DecodedImage } from "@/lib/shared/image-upload";
 import type { ProductWriteData } from "./product-schema";
-import type { Product, ProductListItem, ProductListKind, ProductSummary } from "./product-types";
+import type {
+  Product,
+  ProductImageSlot,
+  ProductListItem,
+  ProductListKind,
+  ProductStatus,
+  ProductSummary,
+} from "./product-types";
 
 /**
  * What Home Products' use-cases need from storage.
@@ -24,16 +31,28 @@ export interface ProductRepository {
   /** Deletes the rows and their tag links in one transaction; returns how many went. */
   deleteProducts(ids: number[]): number;
 
-  /** The bytes, read only by the route that serves them. */
-  getProductImage(id: number): DecodedImage | undefined;
-  setProductImage(id: number, image: DecodedImage): void;
-  clearProductImage(id: number): void;
+  /** Sets the status of several products; returns how many rows changed. */
+  setProductsStatus(ids: number[], status: ProductStatus): number;
+
+  /** The bytes of picture 1 or 2, read only by the route that serves them. */
+  getProductImage(id: number, slot: ProductImageSlot): DecodedImage | undefined;
+  setProductImage(id: number, slot: ProductImageSlot, image: DecodedImage): void;
+  clearProductImage(id: number, slot: ProductImageSlot): void;
 
   /**
-   * Every brand already entered, one spelling each, for the editor's suggestions.
-   * `SELECT DISTINCT` over the products, with no catalog table.
+   * Every brand, one spelling each, for the editor's suggestions: the Brands list
+   * (0212) together with any brand text on a product that the list doesn't hold.
    */
   listBrands(): string[];
+
+  /** A brand's logo bytes, by the brand row's id. Read only by the serving route. */
+  getBrandLogo(id: number): DecodedImage | undefined;
+
+  /** Stores a brand's logo, matched by name (case-insensitive). `false` when unlisted. */
+  setBrandLogo(name: string, image: DecodedImage): boolean;
+
+  /** Removes a brand's logo, matched by name. `false` when unlisted. */
+  clearBrandLogo(name: string): boolean;
 
   /**
    * Ids of the stored products a CSV row would duplicate, ordered by id.

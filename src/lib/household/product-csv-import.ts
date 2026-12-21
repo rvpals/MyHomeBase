@@ -25,6 +25,8 @@ import { ZodError } from "zod";
 import type { ProductRepository } from "./product-ports";
 import { productSchema, type ProductInput } from "./product-schema";
 import { createProduct, updateProduct } from "./products";
+import { parseProductStatus } from "./product-status";
+import { PRODUCT_STATUS_LABELS, type ProductStatus } from "./product-types";
 
 /**
  * The product fields a CSV column can be mapped to.
@@ -47,6 +49,7 @@ export const PRODUCT_IMPORT_FIELDS = [
   { value: "purchasePrice", label: "Purchase Price" },
   { value: "personalNote", label: "Note" },
   { value: "myRating", label: "My Rating (1-10)" },
+  { value: "status", label: "Status (In use / Not in use)" },
 ] as const;
 
 /** Fields whose cell holds several values, so they get a delimiter control. */
@@ -54,6 +57,12 @@ export const PRODUCT_LIST_FIELDS = ["tags"] as const;
 
 /** Fields that hold a date, so they get a date-format box. */
 export const PRODUCT_DATE_FIELDS = ["purchaseDate"] as const;
+
+/** Fields whose column offers the "0 is blank" checkbox: My Rating runs 1-10. */
+export const PRODUCT_ZERO_BLANK_FIELDS = ["myRating"] as const;
+
+/** A whole-number zero, after trimming: "0", "00". Not "0.0" (Min, 2026-12-20). */
+const WHOLE_ZERO = /^0+$/;
 
 const DEFAULT_TAG_DELIMITER = ",";
 const DEFAULT_DATE_FORMAT = "M/D/YYYY";
@@ -157,6 +166,9 @@ function recordToProductInput(
   const scalars: Record<string, string> = {};
   const blocks: Record<string, string[]> = { description: [], features: [], specification: [], personalNote: [] };
   const tags: string[] = [];
+  // Left undefined when no Status cell is filled: a new product is then in use, and an
+  // overwritten one keeps its stored status (resolved in updateProduct).
+  let status: ProductStatus | undefined;
 
   for (const cell of applyMapping(record, columnMapping, fieldOptions)) {
     const value = cell.rawValue.trim();
@@ -176,6 +188,10 @@ function recordToProductInput(
       case "purchaseDate":
         scalars.purchaseDate = parseDateWithFormat(value, cell.options.dateFormat ?? DEFAULT_DATE_FORMAT);
         break;
+      case "status":
+        // Throws on an unknown word, which names the row in the summary.
+        status = parseProductStatus(value) ?? status;
+        break;
       case "brand":
       case "productName":
       case "modelNumber":
@@ -184,8 +200,14 @@ function recordToProductInput(
       case "linkUrl":
       case "purchasedFrom":
       case "purchasePrice":
-      case "myRating":
         scalars[cell.field] = value;
+        break;
+      case "myRating":
+        // "0 is blank" (the mapping's checkbox): a whole-number 0 means unrated, so it
+        // is dropped like an empty cell. Anything else, "0.0" included, goes to the
+        // 1-10 check as typed.
+        if (cell.options.zeroIsBlank && WHOLE_ZERO.test(value)) delete scalars.myRating;
+        else scalars.myRating = value;
         break;
       default:
         break; // unknown field name: ignore
@@ -210,6 +232,7 @@ function recordToProductInput(
     personalNote: blocks.personalNote.join("\n"),
     myRating: scalars.myRating ?? null,
     tags,
+    status,
   };
 }
 
@@ -406,6 +429,7 @@ const FIELD_LABELS = new Map<string, string>(
 function displayValue(input: ProductInput, field: string): string {
   const value = (input as unknown as Record<string, unknown>)[field];
   if (field === "tags") return (input.tags ?? []).join(", ");
+  if (field === "status") return input.status ? PRODUCT_STATUS_LABELS[input.status] : "(unchanged / In use)";
   if (value === null || value === undefined || value === "") {
     if (field === "myRating") return "(unrated)";
     return "";

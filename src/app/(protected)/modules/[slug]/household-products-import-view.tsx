@@ -9,6 +9,7 @@ import {
   PRODUCT_DATE_FIELDS,
   PRODUCT_IMPORT_FIELDS,
   PRODUCT_LIST_FIELDS,
+  PRODUCT_ZERO_BLANK_FIELDS,
   defaultProductFieldOptions,
   type ProductImportPlan,
 } from "@/lib/household/product-csv-import";
@@ -52,6 +53,7 @@ export function HouseholdProductsImportView({ namedMappings }: { namedMappings: 
         fields={PRODUCT_IMPORT_FIELDS}
         listFields={PRODUCT_LIST_FIELDS}
         dateFields={PRODUCT_DATE_FIELDS}
+        zeroBlankFields={PRODUCT_ZERO_BLANK_FIELDS}
         defaultFieldOptions={defaultProductFieldOptions}
         namedMappings={namedMappings}
         onPreview={previewProductCsvAction}

@@ -326,8 +326,14 @@ function ProductsInstructions() {
             name typed there is added to its list when you save.
           </li>
           <li>
-            The picture is dropped or browsed on the Product information tab and is shrunk
-            to 800px when saved.
+            <strong className="text-ink">Status</strong> on the Main tab is In use or Not in
+            use. New products start In use.
+          </li>
+          <li>
+            Two pictures, <strong className="text-ink">Product Image</strong> and{" "}
+            <strong className="text-ink">Product Image 2</strong>, are dropped or browsed on
+            the Product information tab and shrunk to 800px when saved. On the cards and the
+            CoverFlow, hovering a product swaps in Image 2.
           </li>
           <li>
             <strong className="text-ink">My Rating</strong> is 1 to 10 stars. Click the lit
@@ -335,10 +341,19 @@ function ProductsInstructions() {
           </li>
         </ul>
       </Section>
+      <Section title="Showing what's in use">
+        <p>
+          <strong className="text-ink">Show</strong> picks In use (the default), Not in use
+          or All, for the List, the Cards and the CoverFlow alike. Your choice is remembered
+          on this device. The Household Home tile counts in-use products.
+        </p>
+      </Section>
       <Section title="Working with several at once">
         <p>
-          Tick the checkboxes, then use <strong className="text-ink">Delete</strong> in the
-          toolbar. The footer totals the Purchase Price of the rows shown.
+          Tick the checkboxes, then use <strong className="text-ink">Mark in use</strong>,{" "}
+          <strong className="text-ink">Mark not in use</strong> or{" "}
+          <strong className="text-ink">Delete</strong> in the toolbar. The footer totals the
+          Purchase Price of the rows shown.
         </p>
       </Section>
     </>
@@ -377,10 +392,18 @@ function ProductsMetadataInstructions() {
     <>
       <p className="text-sm text-muted">
         The names a product&apos;s <strong className="text-ink">Type</strong>,{" "}
+        <strong className="text-ink">Brand</strong>,{" "}
         <strong className="text-ink">Purchased From</strong> and{" "}
         <strong className="text-ink">Tags</strong> offer. Add names here, or type a new
         one in a product&apos;s editor.
       </p>
+      <Section title="Brand logos">
+        <p>
+          Each brand can carry a logo: PNG, JPEG, WebP or GIF, up to 256 KB. It shows beside
+          the brand&apos;s name as a badge in the product list, in the top-left corner of each
+          card and on the CoverFlow cover. A brand with no logo shows its name alone.
+        </p>
+      </Section>
       <Section title="Deleting a name">
         <p>
           A product keeps the name it was given, so deleting a name here only stops it being

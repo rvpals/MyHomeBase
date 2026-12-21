@@ -1,6 +1,12 @@
 import { z } from "zod";
 import { isRealIsoDate } from "@/lib/shared/date";
-import { PRODUCT_LIST_KINDS, PRODUCT_RATING_MAX, PRODUCT_RATING_MIN } from "./product-types";
+import {
+  PRODUCT_LIST_KINDS,
+  PRODUCT_RATING_MAX,
+  PRODUCT_RATING_MIN,
+  PRODUCT_STATUSES,
+  type ProductStatus,
+} from "./product-types";
 
 /**
  * The largest product picture accepted, measured on the incoming file.
@@ -119,16 +125,31 @@ export const productSchema = z.object({
   personalNote: z.string().trim().default(""),
   myRating: ratingSchema,
   tags: tagListSchema,
+  /**
+   * Optional on purpose: a create without one is `in-use`, and an update without one
+   * keeps the stored status (so a CSV with no Status column can't reset it). Resolved in
+   * the use-case.
+   */
+  status: z.enum(PRODUCT_STATUSES).optional(),
 });
 
 export type ProductInput = z.input<typeof productSchema>;
 
-/** What the repository writes: `purchasePrice` has become `purchasePriceCents`. */
-export type ProductWriteData = Omit<z.output<typeof productSchema>, "purchasePrice"> & {
+/** What the repository writes: `purchasePrice` has become `purchasePriceCents`, and the status is settled. */
+export type ProductWriteData = Omit<z.output<typeof productSchema>, "purchasePrice" | "status"> & {
   purchasePriceCents: number | null;
+  status: ProductStatus;
 };
 
 export const bulkDeleteProductsSchema = z.object({ ids: productIdsSchema });
+
+/** Marking several products In use or Not in use from the List's selection bar. */
+export const bulkSetProductStatusSchema = z.object({
+  ids: productIdsSchema,
+  status: z.enum(PRODUCT_STATUSES, { message: "Pick In use or Not in use." }),
+});
+
+export const productImageSlotSchema = z.union([z.literal(1), z.literal(2)]);
 
 export const productListKindSchema = z.enum(PRODUCT_LIST_KINDS);
 

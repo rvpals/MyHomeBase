@@ -2,7 +2,14 @@ import type Database from "better-sqlite3";
 import type { DecodedImage } from "@/lib/shared/image-upload";
 import type { ProductRepository } from "./product-ports";
 import type { ProductWriteData } from "./product-schema";
-import type { Product, ProductListItem, ProductListKind, ProductSummary } from "./product-types";
+import type {
+  Product,
+  ProductImageSlot,
+  ProductListItem,
+  ProductListKind,
+  ProductStatus,
+  ProductSummary,
+} from "./product-types";
 
 interface ProductSummaryRow {
   id: number;
@@ -16,7 +23,9 @@ interface ProductSummaryRow {
   purchase_date: string | null;
   purchase_price_cents: number | null;
   my_rating: number | null;
+  status: string;
   has_image: number;
+  has_image2: number;
   tags: string | null;
   created_at: string;
   updated_at: string;
@@ -32,6 +41,7 @@ interface ProductRow extends ProductSummaryRow {
 /** Each pick list's table. A closed map, so no caller-supplied text reaches the SQL. */
 const PICK_LIST_TABLES: Record<ProductListKind, string> = {
   type: "hsh_product_types",
+  brand: "hsh_product_brands",
   vendor: "hsh_product_vendors",
   tag: "hsh_product_tags",
 };
@@ -57,7 +67,9 @@ const SUMMARY_COLUMNS = `
   p.purchase_date,
   p.purchase_price_cents,
   p.my_rating,
+  p.status,
   p.product_image IS NOT NULL AS has_image,
+  p.product_image2 IS NOT NULL AS has_image2,
   (SELECT group_concat(t.tag_name, char(31))
      FROM (SELECT tag_name FROM hsh_product_tag_links
             WHERE product_id = p.id ORDER BY tag_name) AS t) AS tags,
@@ -80,7 +92,10 @@ function toSummary(row: ProductSummaryRow): ProductSummary {
     purchaseDate: row.purchase_date,
     purchasePriceCents: row.purchase_price_cents,
     myRating: row.my_rating,
+    // Anything but the one other value reads as in use, the column's default.
+    status: row.status === "not-in-use" ? "not-in-use" : "in-use",
     hasImage: row.has_image === 1,
+    hasImage2: row.has_image2 === 1,
     tags: row.tags ? row.tags.split(TAG_SEPARATOR).filter((tag) => tag.length > 0) : [],
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -114,8 +129,17 @@ function writeValues(data: ProductWriteData): (string | number | null)[] {
     data.purchasePriceCents,
     data.personalNote,
     data.myRating,
+    data.status,
   ];
 }
+
+/**
+ * Each picture's two columns. A closed map, so no caller-supplied text reaches the SQL.
+ */
+const IMAGE_COLUMNS: Record<ProductImageSlot, { data: string; mime: string }> = {
+  1: { data: "product_image", mime: "product_image_mime_type" },
+  2: { data: "product_image2", mime: "product_image2_mime_type" },
+};
 
 export class SqliteProductRepository implements ProductRepository {
   constructor(private readonly db: Database.Database) {}
@@ -147,8 +171,8 @@ export class SqliteProductRepository implements ProductRepository {
           `INSERT INTO hsh_products
              (brand, product_name, model_number, serial_number, product_type, link_url,
               description, features, specification, purchased_from, purchase_date,
-              purchase_price_cents, personal_note, my_rating)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              purchase_price_cents, personal_note, my_rating, status)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(...writeValues(data));
       const id = Number(result.lastInsertRowid);
@@ -169,7 +193,7 @@ export class SqliteProductRepository implements ProductRepository {
               SET brand = ?, product_name = ?, model_number = ?, serial_number = ?,
                   product_type = ?, link_url = ?, description = ?, features = ?,
                   specification = ?, purchased_from = ?, purchase_date = ?,
-                  purchase_price_cents = ?, personal_note = ?, my_rating = ?
+                  purchase_price_cents = ?, personal_note = ?, my_rating = ?, status = ?
             WHERE id = ?`,
         )
         .run(...writeValues(data), id);
@@ -201,39 +225,86 @@ export class SqliteProductRepository implements ProductRepository {
     return removeMany(ids);
   }
 
-  getProductImage(id: number): DecodedImage | undefined {
-    const row = this.db
-      .prepare(`SELECT product_image, product_image_mime_type FROM hsh_products WHERE id = ?`)
-      .get(id) as { product_image: Buffer | null; product_image_mime_type: string | null } | undefined;
-    if (!row?.product_image || !row.product_image_mime_type) return undefined;
-    return { data: row.product_image, mimeType: row.product_image_mime_type };
+  setProductsStatus(ids: number[], status: ProductStatus): number {
+    const setMany = this.db.transaction((productIds: number[]): number => {
+      const update = this.db.prepare(`UPDATE hsh_products SET status = ? WHERE id = ?`);
+      let changed = 0;
+      for (const productId of productIds) changed += update.run(status, productId).changes;
+      return changed;
+    });
+    return setMany(ids);
   }
 
-  setProductImage(id: number, image: DecodedImage): void {
+  getProductImage(id: number, slot: ProductImageSlot): DecodedImage | undefined {
+    const column = IMAGE_COLUMNS[slot];
+    const row = this.db
+      .prepare(`SELECT ${column.data} AS data, ${column.mime} AS mime FROM hsh_products WHERE id = ?`)
+      .get(id) as { data: Buffer | null; mime: string | null } | undefined;
+    if (!row?.data || !row.mime) return undefined;
+    return { data: row.data, mimeType: row.mime };
+  }
+
+  setProductImage(id: number, slot: ProductImageSlot, image: DecodedImage): void {
+    const column = IMAGE_COLUMNS[slot];
     this.db
-      .prepare(`UPDATE hsh_products SET product_image = ?, product_image_mime_type = ? WHERE id = ?`)
+      .prepare(`UPDATE hsh_products SET ${column.data} = ?, ${column.mime} = ? WHERE id = ?`)
       .run(image.data, image.mimeType, id);
   }
 
-  clearProductImage(id: number): void {
+  clearProductImage(id: number, slot: ProductImageSlot): void {
+    const column = IMAGE_COLUMNS[slot];
     this.db
-      .prepare(
-        `UPDATE hsh_products SET product_image = NULL, product_image_mime_type = NULL WHERE id = ?`,
-      )
+      .prepare(`UPDATE hsh_products SET ${column.data} = NULL, ${column.mime} = NULL WHERE id = ?`)
       .run(id);
   }
 
   listBrands(): string[] {
-    // `MIN(brand)` picks one spelling per case-insensitive group deterministically.
+    // The Brands list's spelling wins; a product brand the list lacks (one entered before
+    // 0212 and since deleted from the list) is still suggested. `MIN(brand)` picks one
+    // spelling per case-insensitive group deterministically.
     const rows = this.db
       .prepare(
-        `SELECT MIN(brand) AS brand FROM hsh_products
-          WHERE brand <> ''
-          GROUP BY brand COLLATE NOCASE
-          ORDER BY brand COLLATE NOCASE`,
+        `SELECT name AS brand FROM hsh_product_brands
+         UNION ALL
+         SELECT MIN(p.brand) FROM hsh_products AS p
+          WHERE p.brand <> ''
+            AND NOT EXISTS (SELECT 1 FROM hsh_product_brands AS b
+                             WHERE b.name = p.brand COLLATE NOCASE)
+          GROUP BY p.brand COLLATE NOCASE
+         ORDER BY brand COLLATE NOCASE`,
       )
       .all() as { brand: string }[];
     return rows.map((row) => row.brand);
+  }
+
+  getBrandLogo(id: number): DecodedImage | undefined {
+    const row = this.db
+      .prepare(`SELECT logo_image, logo_image_mime_type FROM hsh_product_brands WHERE id = ?`)
+      .get(id) as { logo_image: Buffer | null; logo_image_mime_type: string | null } | undefined;
+    if (!row?.logo_image || !row.logo_image_mime_type) return undefined;
+    return { data: row.logo_image, mimeType: row.logo_image_mime_type };
+  }
+
+  setBrandLogo(name: string, image: DecodedImage): boolean {
+    return (
+      this.db
+        .prepare(
+          `UPDATE hsh_product_brands SET logo_image = ?, logo_image_mime_type = ?
+            WHERE name = ? COLLATE NOCASE`,
+        )
+        .run(image.data, image.mimeType, name).changes > 0
+    );
+  }
+
+  clearBrandLogo(name: string): boolean {
+    return (
+      this.db
+        .prepare(
+          `UPDATE hsh_product_brands SET logo_image = NULL, logo_image_mime_type = NULL
+            WHERE name = ? COLLATE NOCASE`,
+        )
+        .run(name).changes > 0
+    );
   }
 
   findProductIdsByMatchKey(key: {
@@ -263,6 +334,22 @@ export class SqliteProductRepository implements ProductRepository {
   }
 
   listPickList(kind: ProductListKind): ProductListItem[] {
+    if (kind === "brand") {
+      // The one list with a picture: presence and a cache-buster, never the bytes.
+      const rows = this.db
+        .prepare(
+          `SELECT id, name, description, logo_image IS NOT NULL AS has_logo, updated_at
+             FROM hsh_product_brands ORDER BY name COLLATE NOCASE`,
+        )
+        .all() as { id: number; name: string; description: string; has_logo: number; updated_at: string }[];
+      return rows.map((row) => ({
+        id: row.id,
+        name: row.name,
+        description: row.description,
+        hasIcon: row.has_logo === 1,
+        updatedAt: row.updated_at,
+      }));
+    }
     return this.db
       .prepare(
         `SELECT id, name, description FROM ${PICK_LIST_TABLES[kind]} ORDER BY name COLLATE NOCASE`,

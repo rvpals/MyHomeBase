@@ -11,7 +11,9 @@ import type { ProductRepository } from "./product-ports";
 import {
   MAX_PRODUCT_IMAGE_BYTES,
   bulkDeleteProductsSchema,
+  bulkSetProductStatusSchema,
   productIdSchema,
+  productImageSlotSchema,
   productListEntrySchema,
   productListKindSchema,
   productSchema,
@@ -19,11 +21,14 @@ import {
   type ProductListEntryInput,
   type ProductWriteData,
 } from "./product-schema";
-import type {
-  Product,
-  ProductListKind,
-  ProductPickLists,
-  ProductSummary,
+import {
+  MAX_PRODUCT_BRAND_LOGO_BYTES,
+  type Product,
+  type ProductImageSlot,
+  type ProductListKind,
+  type ProductPickLists,
+  type ProductStatus,
+  type ProductSummary,
 } from "./product-types";
 import { resizeRecipePicture } from "./resize-recipe-picture";
 
@@ -43,10 +48,14 @@ export function getProduct(repo: ProductRepository, id: number): Product | undef
  * A Type, vendor or tag typed in a different case from one already listed takes the
  * listed spelling, so "costco" doesn't sit beside "Costco". A name not yet listed is
  * added to its list, which is how "+ Create" in the editor and a new name in a CSV both
- * reach the Types, Vendors & Tags screen without a separate step.
+ * reach the Types, Brands, Vendors & Tags screen without a separate step.
  */
-function prepareWrite(repo: ProductRepository, input: ProductInput): ProductWriteData {
-  const { purchasePrice, ...rest } = productSchema.parse(input);
+function prepareWrite(
+  repo: ProductRepository,
+  input: ProductInput,
+  storedStatus: ProductStatus = "in-use",
+): ProductWriteData {
+  const { purchasePrice, status, ...rest } = productSchema.parse(input);
   const canonical = (kind: ProductListKind, name: string): string => {
     if (name === "") return name;
     const stored = repo.findPickListName(kind, name);
@@ -57,16 +66,25 @@ function prepareWrite(repo: ProductRepository, input: ProductInput): ProductWrit
 
   return {
     ...rest,
+    brand: canonical("brand", rest.brand),
     productType: canonical("type", rest.productType),
     purchasedFrom: canonical("vendor", rest.purchasedFrom),
     // Re-deduplicated: two spellings of one tag can fold into the same stored one.
     tags: [...new Set(rest.tags.map((tag) => canonical("tag", tag)))].sort(),
     purchasePriceCents: purchasePrice,
+    // No status given: a new product is in use, an updated one keeps what it had.
+    status: status ?? storedStatus,
   };
 }
 
 export function createProduct(repo: ProductRepository, input: ProductInput): Product {
   return repo.createProduct(prepareWrite(repo, input));
+}
+
+/** Marks several products In use or Not in use. Returns how many were changed. */
+export function setProductsStatus(repo: ProductRepository, ids: number[], status: ProductStatus): number {
+  const parsed = bulkSetProductStatusSchema.parse({ ids, status });
+  return repo.setProductsStatus(parsed.ids, parsed.status);
 }
 
 /**
@@ -75,8 +93,9 @@ export function createProduct(repo: ProductRepository, input: ProductInput): Pro
  */
 export function updateProduct(repo: ProductRepository, id: number, input: ProductInput): Product {
   const productId = productIdSchema.parse(id);
-  if (!repo.getProductById(productId)) throw new Error(`No product with id ${productId}.`);
-  const updated = repo.updateProduct(productId, prepareWrite(repo, input));
+  const existing = repo.getProductById(productId);
+  if (!existing) throw new Error(`No product with id ${productId}.`);
+  const updated = repo.updateProduct(productId, prepareWrite(repo, input, existing.status));
   if (!updated) throw new Error(`No product with id ${productId}.`);
   return updated;
 }
@@ -86,9 +105,13 @@ export function deleteProducts(repo: ProductRepository, ids: number[]): number {
   return repo.deleteProducts(bulkDeleteProductsSchema.parse({ ids }).ids);
 }
 
-/** The picture bytes. Only the serving route calls this. */
-export function getProductImage(repo: ProductRepository, id: number): DecodedImage | undefined {
-  return repo.getProductImage(productIdSchema.parse(id));
+/** Picture 1's or Product Image 2's bytes. Only the serving route calls this. */
+export function getProductImage(
+  repo: ProductRepository,
+  id: number,
+  slot: ProductImageSlot = 1,
+): DecodedImage | undefined {
+  return repo.getProductImage(productIdSchema.parse(id), productImageSlotSchema.parse(slot));
 }
 
 /**
@@ -99,23 +122,25 @@ export function getProductImage(repo: ProductRepository, id: number): DecodedIma
  * re-decided: both are a photograph shown at a few hundred pixels.
  *
  * The cap is checked on the incoming file, not the result, so shrinking cannot become a
- * way past it.
+ * way past it. `slot` 2 is Product Image 2 (0213), under the same rules.
  */
 export async function setProductImage(
   repo: ProductRepository,
   id: number,
   image: ImageUploadInput,
   processor?: CarouselImageProcessor,
+  slot: ProductImageSlot = 1,
 ): Promise<void> {
   const productId = productIdSchema.parse(id);
+  const imageSlot = productImageSlotSchema.parse(slot);
   if (!repo.getProductById(productId)) throw new Error(`No product with id ${productId}.`);
   const decoded = decodeImageUpload(image, MAX_PRODUCT_IMAGE_BYTES);
   const stored = processor ? await resizeRecipePicture(processor, decoded) : decoded;
-  repo.setProductImage(productId, { data: stored.data, mimeType: stored.mimeType });
+  repo.setProductImage(productId, imageSlot, { data: stored.data, mimeType: stored.mimeType });
 }
 
-export function clearProductImage(repo: ProductRepository, id: number): void {
-  repo.clearProductImage(productIdSchema.parse(id));
+export function clearProductImage(repo: ProductRepository, id: number, slot: ProductImageSlot = 1): void {
+  repo.clearProductImage(productIdSchema.parse(id), productImageSlotSchema.parse(slot));
 }
 
 /** Every brand already entered, for the editor's suggestions. */
@@ -123,10 +148,34 @@ export function listProductBrands(repo: ProductRepository): string[] {
   return repo.listBrands();
 }
 
-/** The three pick lists, alphabetical. */
+/** A brand logo's bytes, by the brand row's id. Only the serving route calls this. */
+export function getProductBrandLogo(repo: ProductRepository, id: number): DecodedImage | undefined {
+  return repo.getBrandLogo(productIdSchema.parse(id));
+}
+
+/**
+ * Stores a brand's logo, by the brand's name. Kept as uploaded (no resize): a logo is
+ * small, and shrinking a transparent PNG to WebP gains nothing at badge size. Throws for
+ * a name not on the Brands list, so a stale screen doesn't read as a saved logo.
+ */
+export function setProductBrandLogo(repo: ProductRepository, name: string, image: ImageUploadInput): void {
+  const brand = name.trim();
+  if (brand === "") throw new Error("A brand name cannot be blank.");
+  const decoded = decodeImageUpload(image, MAX_PRODUCT_BRAND_LOGO_BYTES);
+  if (!repo.setBrandLogo(brand, decoded)) throw new Error(`No brand named "${brand}".`);
+}
+
+export function clearProductBrandLogo(repo: ProductRepository, name: string): void {
+  const brand = name.trim();
+  if (brand === "") throw new Error("A brand name cannot be blank.");
+  if (!repo.clearBrandLogo(brand)) throw new Error(`No brand named "${brand}".`);
+}
+
+/** The four pick lists, alphabetical. */
 export function listProductPickLists(repo: ProductRepository): ProductPickLists {
   return {
     types: repo.listPickList("type"),
+    brands: repo.listPickList("brand"),
     vendors: repo.listPickList("vendor"),
     tags: repo.listPickList("tag"),
   };

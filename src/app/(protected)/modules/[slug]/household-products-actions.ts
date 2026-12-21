@@ -3,17 +3,22 @@
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import {
+  clearProductBrandLogo,
   clearProductImage,
   createProduct,
+  setProductBrandLogo,
   deleteProductListEntry,
   deleteProducts,
   getProduct,
   saveProductListEntry,
   setProductImage,
+  setProductsStatus,
   updateProduct,
   type Product,
+  type ProductImageSlot,
   type ProductInput,
   type ProductListKind,
+  type ProductStatus,
 } from "@/lib/household";
 import { deps } from "@/lib/wiring";
 import { requireModuleAccess } from "../../require-access";
@@ -27,6 +32,8 @@ const ACCESS_MODULE_SLUG = "household";
 
 const PRODUCTS_PATH = "/modules/household/products";
 const METADATA_PATH = "/modules/household/products-metadata";
+/** Household's Home screen, whose Home Products tile counts in-use products. */
+const HOME_PATH = "/modules/household";
 
 export interface ActionResult {
   ok: boolean;
@@ -100,6 +107,26 @@ export async function deleteProductsAction(ids: number[]): Promise<DeleteProduct
   }
 }
 
+export interface SetProductsStatusResult extends ActionResult {
+  changed?: number;
+}
+
+/** Marks the ticked products In use or Not in use, from the List's selection bar. */
+export async function setProductsStatusAction(
+  ids: number[],
+  status: ProductStatus,
+): Promise<SetProductsStatusResult> {
+  try {
+    await requireModuleAccess(ACCESS_MODULE_SLUG);
+    const changed = setProductsStatus(deps.productRepo, ids, status);
+    revalidatePath(PRODUCTS_PATH);
+    revalidatePath(HOME_PATH);
+    return { ok: true, changed };
+  } catch (error) {
+    return toErrorResult(error, "Could not change those products' status.");
+  }
+}
+
 /**
  * Attaches a picture. The file arrives as a `File` in `FormData`, not as a base64
  * argument (coding-guide.md, "Uploading one: send a File"), and is shrunk to 800px WebP
@@ -109,6 +136,8 @@ export async function setProductImageAction(formData: FormData): Promise<ActionR
   try {
     await requireModuleAccess(ACCESS_MODULE_SLUG);
     const id = Number(formData.get("id"));
+    // "2" is Product Image 2 (0213); absent or anything else, the first picture.
+    const slot = formData.get("slot") === "2" ? 2 : 1;
     const file = formData.get("image");
     if (!(file instanceof File)) return { ok: false, error: "No picture was received." };
 
@@ -122,6 +151,7 @@ export async function setProductImageAction(formData: FormData): Promise<ActionR
         base64Data: Buffer.from(await file.arrayBuffer()).toString("base64"),
       },
       deps.carouselImageProcessor,
+      slot,
     );
     revalidatePath(PRODUCTS_PATH);
     return { ok: true };
@@ -130,10 +160,10 @@ export async function setProductImageAction(formData: FormData): Promise<ActionR
   }
 }
 
-export async function clearProductImageAction(id: number): Promise<ActionResult> {
+export async function clearProductImageAction(id: number, slot: ProductImageSlot = 1): Promise<ActionResult> {
   try {
     await requireModuleAccess(ACCESS_MODULE_SLUG);
-    clearProductImage(deps.productRepo, id);
+    clearProductImage(deps.productRepo, id, slot);
     revalidatePath(PRODUCTS_PATH);
     return { ok: true };
   } catch (error) {
@@ -155,6 +185,40 @@ export async function saveProductListEntryAction(
     return { ok: true };
   } catch (error) {
     return toErrorResult(error, "Could not save that name.");
+  }
+}
+
+/**
+ * Stores a brand's logo. `TaxonomyManager`'s icon onSave, which hands over base64, the
+ * same shape the Documents category icons take; a logo is capped at 256 KB, so the
+ * argument stays small.
+ */
+export async function saveProductBrandLogoAction(
+  name: string,
+  mimeType: string,
+  base64Data: string,
+): Promise<ActionResult> {
+  try {
+    await requireModuleAccess(ACCESS_MODULE_SLUG);
+    // Cast: unvalidated until the lib's schema narrows it to the allowed set.
+    setProductBrandLogo(deps.productRepo, name, { mimeType: mimeType as never, base64Data });
+    revalidatePath(METADATA_PATH);
+    revalidatePath(PRODUCTS_PATH);
+    return { ok: true };
+  } catch (error) {
+    return toErrorResult(error, "Could not save that logo.");
+  }
+}
+
+export async function clearProductBrandLogoAction(name: string): Promise<ActionResult> {
+  try {
+    await requireModuleAccess(ACCESS_MODULE_SLUG);
+    clearProductBrandLogo(deps.productRepo, name);
+    revalidatePath(METADATA_PATH);
+    revalidatePath(PRODUCTS_PATH);
+    return { ok: true };
+  } catch (error) {
+    return toErrorResult(error, "Could not remove that logo.");
   }
 }
 

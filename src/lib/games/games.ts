@@ -1,8 +1,13 @@
 import { GAME_CATALOGUE, findGame, listPlayableGames } from "./catalogue";
-import type { PictionaryWordRepository, ScoreRepository } from "./ports";
+import type {
+  PictionarySeenRepository,
+  PictionaryWordRepository,
+  ScoreRepository,
+} from "./ports";
 import { parseWordList, type PictionaryImportProblem } from "./pictionary-import";
 import { allWords, wordsInTier } from "./pictionary-words";
 import {
+  dealtWordSchema,
   deleteWordSchema,
   importWordsSchema,
   recordScoreSchema,
@@ -15,6 +20,8 @@ import {
   arrowDifficultyOf,
   type ArrowDifficulty,
   type CatalogueGame,
+  PICTIONARY_TIERS,
+  type PictionarySeenCount,
   type PictionarySource,
   type PictionaryTier,
   type PictionaryWord,
@@ -261,4 +268,71 @@ export function listPlayableWords(
 
   const all = [...built, ...custom];
   return all.length > 0 ? all : wordsInTier(tier);
+}
+
+/* -----------------------------------------------------------------------------------
+   Which words the household has been dealt (gam_pictionary_seen, migration 0214).
+
+   One list for the household. Every word that reaches the screen is recorded — the
+   first deal, each next round, and each "New word" swap — so a new session can deal the
+   words nobody has seen before repeating any. When a tier's whole playable pool has
+   been seen, the tier is cleared and a new cycle starts.
+----------------------------------------------------------------------------------- */
+
+/** The words seen in one tier this cycle. What a new session is handed as `seen`. */
+export function listSeenWords(repo: PictionarySeenRepository, tier: PictionaryTier): string[] {
+  return repo.listSeen(tier);
+}
+
+/**
+ * Records one dealt word and returns the tier's seen list as it now stands.
+ *
+ * If that word completes the tier — every word in its playable pool now seen — the
+ * tier's history is cleared, so the next session starts a fresh cycle. The returned
+ * list is then empty, which is what lets the screen keep its own copy in step without
+ * reloading.
+ *
+ * "Complete" is judged against the pool as it is now (`listPlayableWords`), so a seen
+ * row for a custom word that has since been deleted neither blocks nor triggers a reset.
+ */
+export function recordDealtWord(
+  seenRepo: PictionarySeenRepository,
+  wordsRepo: PictionaryWordRepository,
+  input: unknown,
+): { seen: string[]; cycleRestarted: boolean } {
+  const { word, tier } = dealtWordSchema.parse(input);
+  seenRepo.markSeen(word, tier);
+
+  const seen = seenRepo.listSeen(tier);
+  const seenSet = new Set(seen.map((entry) => entry.toLowerCase()));
+  const pool = listPlayableWords(wordsRepo, tier);
+  const complete = pool.every((entry) => seenSet.has(entry.word.toLowerCase()));
+
+  if (!complete) return { seen, cycleRestarted: false };
+
+  seenRepo.clearSeen(tier);
+  return { seen: [], cycleRestarted: true };
+}
+
+/** Per tier, how many playable words have been seen this cycle, of how many. */
+export function countSeenWords(
+  seenRepo: PictionarySeenRepository,
+  wordsRepo: PictionaryWordRepository,
+): Record<PictionaryTier, PictionarySeenCount> {
+  const counts = {} as Record<PictionaryTier, PictionarySeenCount>;
+  for (const tier of PICTIONARY_TIERS) {
+    const seenSet = new Set(seenRepo.listSeen(tier).map((entry) => entry.toLowerCase()));
+    const pool = listPlayableWords(wordsRepo, tier);
+    counts[tier] = {
+      seen: pool.filter((entry) => seenSet.has(entry.word.toLowerCase())).length,
+      total: pool.length,
+    };
+  }
+  return counts;
+}
+
+/** Forgets the seen words for one tier, or for all of them. Returns how many rows went. */
+export function resetSeenWords(seenRepo: PictionarySeenRepository, tier?: unknown): number {
+  const parsed = wordBankQuerySchema.parse(tier === undefined ? {} : { tier });
+  return seenRepo.clearSeen(parsed.tier);
 }

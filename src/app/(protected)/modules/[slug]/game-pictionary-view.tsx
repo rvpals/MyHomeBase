@@ -30,15 +30,17 @@ import {
   type PictionaryWord,
 } from "@/lib/games";
 import { SoundToggle } from "@/components/sound-toggle";
+import { recordDealtWordAction } from "./games-actions";
 
 // The Pictionary table. A client component that owns only presentation state — the
 // strokes on the canvas, the pen, the clock interval and the typed roster. Every rule
 // comes from @/lib/games (src/lib/games/game-pictionary.ts), so nothing here decides
 // what a round is worth, who draws next, or when a session ends.
 //
-// **Nothing is posted.** Players are typed names, so a session's scores never reach the
+// **No score is posted.** Players are typed names, so a session's scores never reach the
 // server — there is no save action and no `bestScore` prop. See `PictionaryPlayer` in
 // `src/lib/games/types.ts` for why that follows from how `gam_scores` names a player.
+// The one thing sent is each dealt *word*, to the household's seen list (migration 0214).
 //
 // The clock runs here for the reason it does in Minesweeper, Tetris and Sudoku: a
 // `setInterval` is a browser concern, but what a second is *worth* is not —
@@ -120,6 +122,7 @@ function clockText(seconds: number): string {
 
 export function GamePictionaryView({
   wordPool,
+  seenWords,
 }: {
   /**
    * The prompts available per tier: the built-in bank plus anything added on the
@@ -127,8 +130,15 @@ export function GamePictionaryView({
    * cannot tell which words were imported — see `listPlayableWords`.
    */
   wordPool: Record<PictionaryTier, readonly PictionaryWord[]>;
+  /**
+   * Words the household was dealt in earlier sessions, per tier, as the page loaded.
+   * Only the starting value: the copy below is kept in step by `recordDealtWordAction`,
+   * so a second session on the same screen also skips the first one's words.
+   */
+  seenWords: Record<PictionaryTier, readonly string[]>;
 }) {
   const [state, setState] = useState<PictionaryState | undefined>();
+  const [seenByTier, setSeenByTier] = useState(seenWords);
   const [soundOn, setSoundOn] = useState(true);
   const sounds = useSounds(soundOn);
 
@@ -294,6 +304,23 @@ export function GamePictionaryView({
     return () => clearTimeout(id);
   }, [phase, wordHidden, currentWord]);
 
+  // Every word that reaches the screen — the first deal, each next round, each "New
+  // word" swap — is remembered household-wide, so later sessions deal unseen words
+  // first. Recorded as it is dealt rather than at the end, so an abandoned game still
+  // counts. The server's answer replaces this tier's local copy, which is also how a
+  // completed cycle (the list cleared) reaches the next session without a reload.
+  const dealtTier = state?.current?.tier;
+  useEffect(() => {
+    if (!currentWord || !dealtTier) return;
+    let live = true;
+    void recordDealtWordAction(currentWord, dealtTier).then((result) => {
+      if (live && result.ok) setSeenByTier((prev) => ({ ...prev, [dealtTier]: result.seen }));
+    });
+    return () => {
+      live = false;
+    };
+  }, [currentWord, dealtTier]);
+
   /* ---------------------------------------------------------------------------------
      Actions. Each one hands the current state to a library rule and keeps what comes
      back — no rule is reimplemented here.
@@ -313,12 +340,13 @@ export function GamePictionaryView({
           rounds,
           Math.random,
           wordPool[tier],
+          seenByTier[tier] ?? [],
         ),
       );
     } catch (error) {
       setStartError(error instanceof Error ? error.message : "Could not start that session.");
     }
-  }, [clearCanvas, names, rounds, tier, wordPool]);
+  }, [clearCanvas, names, rounds, seenByTier, tier, wordPool]);
 
   const start = useCallback(() => {
     clearCanvas();

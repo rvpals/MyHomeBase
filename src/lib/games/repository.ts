@@ -2,6 +2,7 @@ import type Database from "better-sqlite3";
 import type {
   ChessResultRepository,
   ChessSaveRepository,
+  PictionarySeenRepository,
   PictionaryWordRepository,
   SavedRunRepository,
   ScoreRepository,
@@ -231,6 +232,40 @@ export class SqlitePictionaryWordRepository implements PictionaryWordRepository 
       createdBy: row.created_by_name ?? undefined,
       createdAt: row.created_at,
     };
+  }
+}
+
+/**
+ * Which Pictionary words the household has been dealt (migration 0214).
+ *
+ * Its own class for the reason the word bank has one: a separate port. Nothing here can
+ * delete a custom word, and nothing in the word bank can forget what was played.
+ */
+export class SqlitePictionarySeenRepository implements PictionarySeenRepository {
+  constructor(private readonly db: Database.Database) {}
+
+  listSeen(tier: PictionaryTier): string[] {
+    const rows = this.db
+      .prepare(`SELECT word FROM gam_pictionary_seen WHERE tier = ?`)
+      .all(tier) as { word: string }[];
+    return rows.map((row) => row.word);
+  }
+
+  markSeen(word: string, tier: PictionaryTier): void {
+    // OR IGNORE: the primary key is (tier, word NOCASE), so a word dealt twice -- two
+    // sessions in one cycle, or a double-fired effect -- stays one row.
+    this.db
+      .prepare(
+        `INSERT OR IGNORE INTO gam_pictionary_seen (word, tier, seen_at)
+         VALUES (?, ?, datetime('now'))`,
+      )
+      .run(word, tier);
+  }
+
+  clearSeen(tier: PictionaryTier | undefined): number {
+    return tier
+      ? this.db.prepare(`DELETE FROM gam_pictionary_seen WHERE tier = ?`).run(tier).changes
+      : this.db.prepare(`DELETE FROM gam_pictionary_seen`).run().changes;
   }
 }
 

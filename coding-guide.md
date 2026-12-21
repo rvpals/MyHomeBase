@@ -19,10 +19,10 @@ module is obvious from the name alone. New tables must follow this.
 | `cls_` | Classroom (Attendance **and** Exam — one prefix) | `cls_students`, `cls_classes`, `cls_class_enrollments`, `cls_attendance_records`, `cls_attendance_entries`, `cls_student_actions`, `cls_attendance_entry_actions`, `cls_exams`, `cls_exam_questions` |
 | `ico_` | Icon customisation — platform-wide, not a feature module | `ico_slot_overrides` |
 | `mus_` | Music Library | `mus_tracks`, `mus_albums`, `mus_scan_runs`, `mus_track_lyrics`, `mus_playlists`, `mus_playlist_tracks`, `mus_play_events`, `mus_magic_list`, `mus_magic_list_tracks`, `mus_play_queue`, `mus_play_queue_state` |
-| `gam_` | Games | `gam_scores`, `gam_pictionary_words`, `gam_saved_runs`, `gam_chess_saves`, `gam_chess_results` |
+| `gam_` | Games | `gam_scores`, `gam_pictionary_words`, `gam_saved_runs`, `gam_chess_saves`, `gam_chess_results`, `gam_pictionary_seen` |
 | `pho_` | Picture Gallery | `pho_albums`, `pho_album_photos`, `pho_magic_list`, `pho_magic_list_photos`, `pho_photo_index`, `pho_magic_scan_run` |
 | `tol_` | Tools | `tol_uploaded_databases`, `tol_uploaded_csv_files`, `tol_todo_categories`, `tol_todo_items`, `tol_camera_roll_favorites`, `tol_file_center_favorites` |
-| `hsh_` | Household | `hsh_recipes`, `hsh_recipe_tags`, `hsh_hsa_expenses`, `hsh_hsa_cards`, `hsh_products`, `hsh_product_types`, `hsh_product_vendors`, `hsh_product_tags`, `hsh_product_tag_links` |
+| `hsh_` | Household | `hsh_recipes`, `hsh_recipe_tags`, `hsh_hsa_expenses`, `hsh_hsa_cards`, `hsh_products`, `hsh_product_types`, `hsh_product_brands`, `hsh_product_vendors`, `hsh_product_tags`, `hsh_product_tag_links` |
 | `clp_` | Clips | `clp_clips`, `clp_categories`, `clp_tags`, `clp_clip_categories`, `clp_clip_tags`, `clp_clip_images`, `clp_clip_links` |
 | `doc_` | Document Library | `doc_documents`, `doc_attachments`, `doc_categories`, `doc_tags`, `doc_document_categories`, `doc_document_tags`, `doc_recycled_documents`, `doc_recycled_attachments`, `doc_recycled_document_categories`, `doc_recycled_document_tags`, `doc_taxonomy_combos`, `doc_taxonomy_combo_groups` |
 | `vid_` | Video Library | `vid_videos`, `vid_video_files`, `vid_video_screenshots`, `vid_albums`, `vid_album_videos`, `vid_favorite_videos`, `vid_categories`, `vid_tags`, `vid_video_categories`, `vid_video_tags`, `vid_recycled_videos`, `vid_recycled_video_files`, `vid_recycled_video_screenshots`, `vid_recycled_video_categories`, `vid_recycled_video_tags`, `vid_prefill_templates`, `vid_taxonomy_combos`, `vid_taxonomy_combo_groups`, `vid_watch_positions`, `vid_bookmarks`, `vid_video_actors`, `vid_recycled_video_actors`, `vid_actors`, `vid_saved_filters`, `vid_favorite_actors` |
@@ -249,7 +249,11 @@ permanent once a row exists. A missing key means "never recorded".
 ### Per-row images
 
 A per-row image is a `BLOB` column plus a `<name>_mime_type` column, served by a
-dedicated route — never inlined as a base64 data URL. Eleven tables do this:
+dedicated route — never inlined as a base64 data URL. Among the tables that do this
+(Home Products added `hsh_products.product_image` (0211), `product_image2` (0213, served
+with `?slot=2`) and
+`hsh_product_brands.logo_image` (0212), the latter keyed by id at
+`/api/household/product-brands/<id>/logo`):
 `sys_users.avatar` (0011), `exp_creditcard_accounts.card_image` (0031),
 `exp_categories.icon_image` (0034), `inv_investment_accounts.icon_image` (0037),
 `sys_modules.carousel_image` (0040), `jrn_categories`/`jrn_tags.icon_image` (0042),

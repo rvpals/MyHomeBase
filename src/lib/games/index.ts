@@ -248,6 +248,7 @@ export {
   type PictionaryPlayer,
   type PictionaryRound,
   type PictionaryRoundOutcome,
+  type PictionarySeenCount,
   type PictionarySource,
   type PictionaryState,
   type PictionaryTier,
@@ -475,6 +476,7 @@ export {
 export type {
   ChessResultRepository,
   ChessSaveRepository,
+  PictionarySeenRepository,
   PictionaryWordRepository,
   SavedRunRepository,
   ScoreRepository,
@@ -517,6 +519,11 @@ export {
   listCustomWords,
   listPlayableWords,
   type PictionaryImportSummary,
+  // Which words the household has been dealt, so a new session deals unseen ones first.
+  countSeenWords,
+  listSeenWords,
+  recordDealtWord,
+  resetSeenWords,
 } from "./games";
 export {
   applyMove,

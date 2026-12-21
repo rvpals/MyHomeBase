@@ -2392,6 +2392,21 @@ export interface PictionaryState {
    * built-in bank, which is what a test or a CLI session gets; see `drawFrom`.
    */
   pool?: readonly PictionaryWord[];
+  /**
+   * Words the household was dealt in earlier sessions (`gam_pictionary_seen`, migration
+   * 0214). `drawFrom` deals a word outside both this and `used` while one exists, so a
+   * new session exhausts the unseen words before repeating any. `undefined` is "no
+   * history", which is what a test or a CLI session gets.
+   */
+  seen?: readonly string[];
+}
+
+/** How far through the current cycle of a tier's words the household is. */
+export interface PictionarySeenCount {
+  /** Words in the tier's playable pool that have been dealt this cycle. */
+  seen: number;
+  /** Words in the tier's playable pool. */
+  total: number;
 }
 
 /** Seconds on the clock for one turn, by tier — a harder word is given longer. */

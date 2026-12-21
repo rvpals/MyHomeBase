@@ -19,9 +19,14 @@ import { createProduct, listProductPickLists, listProducts } from "./products";
 function newProductRepo(): SqliteProductRepository {
   const db = new Database(":memory:");
   db.exec(`CREATE TABLE sys_modules (slug TEXT PRIMARY KEY, description TEXT NOT NULL DEFAULT '')`);
-  db.exec(
-    readFileSync(path.join(process.cwd(), "migrations", "0211_create_household_products.sql"), "utf8"),
-  );
+  // 0212 too: saving a product registers its brand on the Brands list. 0213 adds status.
+  for (const file of [
+    "0211_create_household_products.sql",
+    "0212_create_household_product_brands.sql",
+    "0213_add_status_and_image2_to_household_products.sql",
+  ]) {
+    db.exec(readFileSync(path.join(process.cwd(), "migrations", file), "utf8"));
+  }
   return new SqliteProductRepository(db);
 }
 
@@ -125,6 +130,52 @@ describe("importProductsCsv", () => {
     expect(summary.skippedCount).toBe(3);
     expect(summary.results.map((result) => result.rowNumber)).toEqual([2, 3, 4]);
     expect(summary.results[1].reason).toBe("Enter the price in dollars, like 249.99.");
+  });
+
+  it("reads a Status column, and reports an unknown status as a skip", () => {
+    const file = ["Product Name,Status", "Kettle,Not in-Use", "Toaster,In-Use", "Fan,broken"].join("\n");
+    const summary = importProductsCsv(repo, file, { "0": "productName", "1": "status" }, {});
+
+    expect(summary.skippedCount).toBe(1);
+    expect(summary.results.find((result) => result.status === "skipped")?.reason).toMatch(/not a status/);
+    expect(listProducts(repo).map((row) => [row.productName, row.status])).toEqual([
+      ["Kettle", "not-in-use"],
+      ["Toaster", "in-use"],
+    ]);
+  });
+
+  it("imports a whole-number 0 rating as unrated when '0 is blank' is ticked", () => {
+    const file = ["Product Name,Rating", "Kettle,0", "Toaster,00", "Fan,7", "Lamp,0.0"].join("\n");
+    const summary = importProductsCsv(
+      repo,
+      file,
+      { "0": "productName", "1": "myRating" },
+      { "1": { zeroIsBlank: true } },
+    );
+
+    // "0.0" is not a whole-number zero, so it goes to the 1-10 check and fails.
+    expect(summary.skippedCount).toBe(1);
+    expect(summary.results.find((result) => result.status === "skipped")?.rowNumber).toBe(5);
+    expect(listProducts(repo).map((row) => [row.productName, row.myRating])).toEqual([
+      ["Fan", 7],
+      ["Kettle", null],
+      ["Toaster", null],
+    ]);
+  });
+
+  it("refuses a 0 rating when '0 is blank' is not ticked", () => {
+    const file = ["Product Name,Rating", "Kettle,0"].join("\n");
+    const summary = importProductsCsv(repo, file, { "0": "productName", "1": "myRating" }, {});
+
+    expect(summary.skippedCount).toBe(1);
+    expect(summary.results[0].reason).toMatch(/My Rating must be/);
+  });
+
+  it("keeps a stored status when an overwrite has no Status column", () => {
+    const stored = createProduct(repo, { productName: "Dishwasher", serialNumber: "FD9901", status: "not-in-use" });
+    importProductsCsv(repo, csv("Bosch,Dishwasher 800,SHX878,FD9901,,,,"), MAPPING, OPTIONS, { overwrite: true });
+
+    expect(listProducts(repo).find((row) => row.id === stored.id)?.status).toBe("not-in-use");
   });
 
   it("drops rows the reader unticked, rather than reporting them", () => {

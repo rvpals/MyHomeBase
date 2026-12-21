@@ -462,3 +462,46 @@ describe("a session with its own word pool", () => {
     expect(startGame(ROSTER, "easy", 2, first).current?.word).toBeTruthy();
   });
 });
+
+describe("a session with a household word history", () => {
+  const pool = [
+    { word: "anchor", tier: "easy" as const },
+    { word: "bell", tier: "easy" as const },
+    { word: "comet", tier: "easy" as const },
+  ];
+
+  it("deals a word nobody has seen before one already seen", () => {
+    const state = startGame(ROSTER, "easy", 2, first, pool, ["anchor", "bell"]);
+    expect(state.current?.word).toBe("comet");
+  });
+
+  it("matches seen words case-insensitively, as the table does", () => {
+    const state = startGame(ROSTER, "easy", 2, first, pool, ["ANCHOR", "Bell"]);
+    expect(state.current?.word).toBe("comet");
+  });
+
+  it("keeps preferring unseen words on later rounds and swaps", () => {
+    let state = startGame(ROSTER, "easy", 3, first, pool, ["anchor"]);
+    expect(state.current?.word).toBe("bell");
+    state = swapWord(state, first);
+    expect(state.current?.word).toBe("comet");
+  });
+
+  it("falls back to seen-but-unused words once the unseen ones run out", () => {
+    let state = startGame(ROSTER, "easy", 3, first, pool, ["anchor", "bell"]);
+    expect(state.current?.word).toBe("comet");
+    state = awardRound(toJudging(state), "Alex", first);
+    expect(state.current?.word).toBe("anchor");
+  });
+
+  it("still deals when every word has been seen", () => {
+    const state = startGame(ROSTER, "easy", 2, first, pool, ["anchor", "bell", "comet"]);
+    expect(state.current?.word).toBe("anchor");
+  });
+
+  it("applies the history to the built-in bank when given no pool", () => {
+    const builtIn = startGame(ROSTER, "easy", 2, first).current?.word ?? "";
+    const state = startGame(ROSTER, "easy", 2, first, undefined, [builtIn]);
+    expect(state.current?.word).not.toBe(builtIn);
+  });
+});

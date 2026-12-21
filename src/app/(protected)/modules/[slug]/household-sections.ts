@@ -91,8 +91,8 @@ export const HOUSEHOLD_SECTION_INFO: Record<
     description: "Bring products in from a CSV, mapping its columns onto the product fields.",
   },
   "products-metadata": {
-    label: "Types, Vendors & Tags",
-    description: "The names offered in a product's Type, Purchased From and Tags.",
+    label: "Types, Brands, Vendors & Tags",
+    description: "The names offered in a product's Type, Brand, Purchased From and Tags, and each brand's logo.",
   },
   configuration: {
     label: "Configuration",

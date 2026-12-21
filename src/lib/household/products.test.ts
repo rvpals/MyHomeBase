@@ -5,13 +5,18 @@ import { readFileSync } from "node:fs";
 import Database from "better-sqlite3";
 import { beforeEach, describe, expect, it } from "vitest";
 import { SqliteProductRepository } from "./product-repository";
+import { MAX_PRODUCT_BRAND_LOGO_BYTES } from "./product-types";
 import {
+  clearProductBrandLogo,
   clearProductImage,
   createProduct,
   deleteProductListEntry,
   deleteProducts,
   getProduct,
+  getProductBrandLogo,
   getProductImage,
+  setProductBrandLogo,
+  setProductsStatus,
   listProductBrands,
   listProductPickLists,
   listProducts,
@@ -25,9 +30,13 @@ function newProductRepo(): SqliteProductRepository {
   const db = new Database(":memory:");
   // 0211 also updates Household's description, so the table it touches must exist.
   db.exec(`CREATE TABLE sys_modules (slug TEXT PRIMARY KEY, description TEXT NOT NULL DEFAULT '')`);
-  db.exec(
-    readFileSync(path.join(process.cwd(), "migrations", "0211_create_household_products.sql"), "utf8"),
-  );
+  for (const file of [
+    "0211_create_household_products.sql",
+    "0212_create_household_product_brands.sql",
+    "0213_add_status_and_image2_to_household_products.sql",
+  ]) {
+    db.exec(readFileSync(path.join(process.cwd(), "migrations", file), "utf8"));
+  }
   return new SqliteProductRepository(db);
 }
 
@@ -175,6 +184,88 @@ describe("Home Products use-cases", () => {
     saveProductListEntry(repo, { kind: "type", name: "appliance", description: "Big kit" });
 
     expect(listProductPickLists(repo).types).toMatchObject([{ name: "Appliance", description: "Big kit" }]);
+  });
+
+  it("adds a product's brand to the Brands list, keeping a listed spelling", () => {
+    saveProductListEntry(repo, { kind: "brand", name: "BOSCH" });
+    const product = createProduct(repo, DISHWASHER);
+    createProduct(repo, { productName: "Vacuum", brand: "Dyson" });
+
+    expect(product.brand).toBe("BOSCH");
+    expect(listProductPickLists(repo).brands.map((brand) => brand.name)).toEqual(["BOSCH", "Dyson"]);
+    expect(listProductBrands(repo)).toEqual(["BOSCH", "Dyson"]);
+  });
+
+  it("stores, serves and clears a brand logo by name, refusing bad input", () => {
+    createProduct(repo, DISHWASHER);
+    const before = listProductPickLists(repo).brands[0];
+    expect(before).toMatchObject({ name: "Bosch", hasIcon: false });
+
+    setProductBrandLogo(repo, "bosch", { mimeType: "image/png", base64Data: PNG_PIXEL });
+    const withLogo = listProductPickLists(repo).brands[0];
+    expect(withLogo.hasIcon).toBe(true);
+    expect(getProductBrandLogo(repo, withLogo.id)?.mimeType).toBe("image/png");
+
+    clearProductBrandLogo(repo, "Bosch");
+    expect(getProductBrandLogo(repo, withLogo.id)).toBeUndefined();
+
+    expect(() =>
+      setProductBrandLogo(repo, "Bosch", { mimeType: "image/svg+xml" as never, base64Data: PNG_PIXEL }),
+    ).toThrow();
+    expect(() =>
+      setProductBrandLogo(repo, "Nobody", { mimeType: "image/png", base64Data: PNG_PIXEL }),
+    ).toThrow(/No brand/);
+    expect(() => clearProductBrandLogo(repo, " ")).toThrow();
+  });
+
+  it("refuses a brand logo over the size cap", () => {
+    saveProductListEntry(repo, { kind: "brand", name: "Bosch" });
+    const big = Buffer.alloc(MAX_PRODUCT_BRAND_LOGO_BYTES + 1).toString("base64");
+    expect(() => setProductBrandLogo(repo, "Bosch", { mimeType: "image/png", base64Data: big })).toThrow();
+  });
+
+  it("still suggests a product brand deleted from the Brands list", () => {
+    createProduct(repo, DISHWASHER);
+    deleteProductListEntry(repo, "brand", "Bosch");
+
+    expect(listProductPickLists(repo).brands).toEqual([]);
+    expect(listProductBrands(repo)).toEqual(["Bosch"]);
+  });
+
+  it("starts a product in use, and an update without a status keeps the stored one", () => {
+    const product = createProduct(repo, DISHWASHER);
+    expect(product.status).toBe("in-use");
+
+    updateProduct(repo, product.id, { ...DISHWASHER, status: "not-in-use" });
+    expect(getProduct(repo, product.id)?.status).toBe("not-in-use");
+
+    // No status given, as a CSV without a Status column: unchanged.
+    updateProduct(repo, product.id, DISHWASHER);
+    expect(getProduct(repo, product.id)?.status).toBe("not-in-use");
+  });
+
+  it("marks several products' status at once, refusing a bad status or no ids", () => {
+    const a = createProduct(repo, { productName: "A" });
+    const b = createProduct(repo, { productName: "B" });
+
+    expect(setProductsStatus(repo, [a.id, b.id, 999], "not-in-use")).toBe(2);
+    expect(listProducts(repo).map((row) => row.status)).toEqual(["not-in-use", "not-in-use"]);
+
+    expect(() => setProductsStatus(repo, [a.id], "broken" as never)).toThrow();
+    expect(() => setProductsStatus(repo, [], "in-use")).toThrow();
+  });
+
+  it("stores Product Image 2 apart from the first picture", async () => {
+    const product = createProduct(repo, DISHWASHER);
+    await setProductImage(repo, product.id, { mimeType: "image/png", base64Data: PNG_PIXEL }, undefined, 2);
+
+    expect(listProducts(repo)[0]).toMatchObject({ hasImage: false, hasImage2: true });
+    expect(getProductImage(repo, product.id, 2)?.mimeType).toBe("image/png");
+    expect(getProductImage(repo, product.id, 1)).toBeUndefined();
+
+    clearProductImage(repo, product.id, 2);
+    expect(getProductImage(repo, product.id, 2)).toBeUndefined();
+    expect(() => getProductImage(repo, product.id, 3 as never)).toThrow();
   });
 
   it("refuses a blank list name and an unknown list", () => {

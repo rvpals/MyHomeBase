@@ -48,6 +48,7 @@ import {
   SqliteChessResultRepository,
   SqliteChessSaveRepository,
   SqliteGamesRepository,
+  SqlitePictionarySeenRepository,
   SqlitePictionaryWordRepository,
   SqliteSavedRunRepository,
 } from "./games/repository";
@@ -416,6 +417,9 @@ export const deps = {
   // The custom Pictionary word bank. A separate port from the scoreboard — a word and a
   // score have nothing to do with each other; see `src/lib/games/ports.ts`.
   pictionaryWordsRepo: new SqlitePictionaryWordRepository(db),
+  // Which Pictionary words the household has been dealt (migrations/0214), so a new
+  // session deals unseen words before repeating any.
+  pictionarySeenRepo: new SqlitePictionarySeenRepository(db),
   // Games runs in progress, so a player can leave a board and resume it (migrations/0171).
   // Private to each player, unlike the shared scoreboard above. Also carries the chess
   // autosave, under the `chess` game key.

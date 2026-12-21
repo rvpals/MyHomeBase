@@ -62,6 +62,23 @@ export interface PictionaryWordRepository {
 }
 
 /**
+ * Which Pictionary words the household has been dealt, in `gam_pictionary_seen`
+ * (migration 0214). One list for the whole household, keyed on word text per tier.
+ *
+ * Its own port rather than methods on `PictionaryWordRepository`: that one is the bank
+ * a household authored, this is a record of play, and clearing one must never touch
+ * the other.
+ */
+export interface PictionarySeenRepository {
+  /** Every word seen in a tier this cycle, in no particular order. */
+  listSeen(tier: PictionaryTier): string[];
+  /** Marks a word seen. Marking one already seen is a no-op, not an error. */
+  markSeen(word: string, tier: PictionaryTier): void;
+  /** Forgets every seen word, or every one in a tier. Returns how many rows went. */
+  clearSeen(tier: PictionaryTier | undefined): number;
+}
+
+/**
  * Runs in progress that a player can come back to, in `gam_saved_runs`.
  *
  * One row per player per game key: saving again replaces the row. The repository
