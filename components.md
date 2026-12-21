@@ -5475,7 +5475,10 @@ drew one too until they became [`TaxonomyIcon`](#taxonomyicon) tile grids.
 
 ## BrandBadge
 
-**A brand shown as a badge: its logo beside its name, in a pill.** First used by
+**A brand shown as a badge.** With a logo: a rounded-square tile, the logo large (60px `sm`
+/ 72px `md`) with the name centred under it. Without a logo: a name-only pill in large text
+(`text-2xl` `sm` / 28px `md`). Both carry a layered drop shadow for a lifted, 3D look (Min,
+2026-12-21). First used by
 Household → Home Products (migration 0212) in the list's Brand column, the top-left corner
 of each card's picture, and each CoverFlow cover.
 
@@ -5490,9 +5493,9 @@ variant is a solid, shadowed `bg-paper` pill that stays readable against any pic
 | Prop | Type | Notes |
 |------|------|-------|
 | `name` | `string` | Always shown; also the hover hint. Truncates rather than wraps. |
-| `logoUrl?` | `string` | Absent = a **name-only pill** (Min, 2026-12-20). The logo is drawn round, `object-contain`. |
-| `variant?` | `"inline" \| "overlay"` | `inline` (default): paper surface + hairline border, for a cell or caption. `overlay`: solid, shadowed, for a picture's corner — the caller positions it via `className`. |
-| `size?` | `"sm" \| "md"` | `sm` (default, 20px logo) for list rows and card corners; `md` (24px) for a CoverFlow cover. |
+| `logoUrl?` | `string` | Absent = a **name-only pill** in large text (Min, 2026-12-20). Present = logo in a rounded square, `object-contain`, name under it. |
+| `variant?` | `"inline" \| "overlay"` | `inline` (default): paper surface + hairline border + soft drop shadow, for a cell or caption. `overlay`: solid, deeper shadow, for a picture's corner — the caller positions it via `className`. |
+| `size?` | `"sm" \| "md"` | `sm` (default, 60px logo / `text-2xl` name-only) for list rows and card corners; `md` (72px / 28px) for a CoverFlow cover. |
 | `className?` | `string` | Merged last — e.g. `absolute left-2 top-2`. |
 
 ```tsx

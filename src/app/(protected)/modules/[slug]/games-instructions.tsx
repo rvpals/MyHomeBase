@@ -789,15 +789,62 @@ function ChessRules() {
   );
 }
 
+export function Game24Rules() {
+  return (
+    <Section title="Playing 24">
+      <p>
+        Four cards are dealt. Combine all four, each exactly once, with <Key>+</Key>{" "}
+        <Key>−</Key> <Key>×</Key> <Key>÷</Key> and brackets to make exactly 24. Cards
+        can&rsquo;t be joined into bigger numbers (a 2 and a 4 are not 24), and there are
+        no negative numbers, powers or roots. Every deal has at least one answer.
+      </p>
+      <p>
+        Tap the cards and operator buttons, or type the expression and press{" "}
+        <Key>Enter</Key>. A used card dims, and comes back when its number leaves the
+        expression. A wrong answer explains itself and keeps your expression so you can
+        fix it.
+      </p>
+      <ul className="flex list-disc flex-col gap-1 pl-5">
+        <li>
+          <strong className="text-ink">Difficulty.</strong> Easy deals have a whole-number
+          answer ending in a multiplication (3 × 8, 4 × 6). Medium ones need a subtraction
+          or division route. Hard ones pass through a fraction, like 8 ÷ (3 − 8 ÷ 3). They
+          are worth 1, 2 and 3 points.
+        </li>
+        <li>
+          <strong className="text-ink">Deck.</strong> 1&ndash;9 deals digits only; 1&ndash;13
+          deals a full suit, with Jack, Queen and King as 11, 12 and 13 and the Ace as 1.
+        </li>
+        <li>
+          <strong className="text-ink">Hints.</strong> The first names a last step to aim
+          for. The second shows a full answer, and that deal then scores nothing and ends
+          your streak.
+        </li>
+        <li>
+          <strong className="text-ink">Modes.</strong> Practice is untimed. Sprint gives you
+          60 seconds to bank as many points as you can, and the total goes on the shared
+          board. In 2 players, either player buzzes in (<Key>A</Key> for Player 1,{" "}
+          <Key>L</Key> for Player 2, or the buzz buttons) and gets 15 seconds to answer; a
+          wrong answer or a timeout hands the deal to the other player.
+        </li>
+      </ul>
+      <p>
+        Your points, solved count and streaks in practice and sprint are kept on this
+        device. Only a finished sprint reaches the shared board.
+      </p>
+    </Section>
+  );
+}
+
 function ArcadeInstructions() {
   return (
     <>
       <p className="text-sm text-muted">
         A small arcade. Pick a game, play it in the browser, and your result goes onto a
-        scoreboard shared by everyone in the house. Fourteen games so far: 2048, the
+        scoreboard shared by everyone in the house. Fifteen games so far: 2048, the
         Arrow Clearing maze puzzle, Tetris, Sudoku, Blackjack, Minesweeper, Mahjong
         Match, the four-player Mahjong, Bridge, Pac-Man, Pictionary, the Word Wizard
-        crossword tile game, Battleship, and Chess.
+        crossword tile game, Battleship, Chess, and the 24 arithmetic game.
       </p>
       <Section title="How this module is laid out">
         <ul className="flex list-disc flex-col gap-1 pl-5">
@@ -828,6 +875,7 @@ function ArcadeInstructions() {
       <PictionaryRules />
       <WordWizardRules />
       <ChessRules />
+      <Game24Rules />
 
       <Section title="When a score is saved">
         <p>
@@ -837,7 +885,7 @@ function ArcadeInstructions() {
           you cash out or run out of chips; for Minesweeper, when the last safe square is
           uncovered; for Pac-Man, when the last life goes; for Word Wizard, when you beat the
           bot; for Chess, when the game ends by any route &mdash; though only a win is
-          worth anything. Abandoning a game part-way saves
+          worth anything; for 24, when a 60-second sprint runs out. Abandoning a game part-way saves
           nothing, so a
           refresh mid-game costs you the board rather than posting a low score.
         </p>
@@ -919,6 +967,7 @@ const RULES_BY_GAME: Record<string, () => React.ReactNode> = {
   pictionary: PictionaryRules,
   "word-wizard": WordWizardRules,
   battleship: BattleshipRules,
+  "24": Game24Rules,
 };
 
 /** Whether `gameKey` has rules to show, for deciding whether to offer the button. */

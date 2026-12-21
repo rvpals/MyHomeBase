@@ -2049,6 +2049,15 @@ export const ICON_SLOTS: IconSlot[] = [
     wired: true,
     namespace: "tree",
   },
+  {
+    id: "games_card_24",
+    label: "24",
+    group: "Games cards",
+    where: "Games & Puzzles → Arcade → the 24 card.",
+    defaultConcept: "game-24",
+    wired: true,
+    namespace: "tree",
+  },
 
   /* ---------------------------------------------------------------------------------
      Expense — nav sections.

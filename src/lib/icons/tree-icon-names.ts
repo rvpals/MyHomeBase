@@ -113,6 +113,9 @@ export const TREE_ICON_NAMES = [
   // a board does not: an 8x8 grid shrinks into the same grey square as Sudoku's and
   // Minesweeper's, which sit a few cards away in the very same list.
   "game-chess",
+  // The 24 Game. The four operation signs in a 2x2 — the arithmetic, not the deal:
+  // two overlapping cards is already Blackjack's mark, a few cards away in the list.
+  "game-24",
   // Journal's Location Manager. A map pin — the mark for a single saved place.
   // Deliberately not `flash`/`plus`: this says *where*, not *do something*.
   "pin",

@@ -6,6 +6,7 @@ import {
   filterRulesByType,
   ruleTypeFilterOptions,
   ruleTypeNamesUsedBy,
+  rulesSettingVendor,
   sortRules,
 } from "./rule-types";
 import type { ExpenseRuleType, PostImportRule, RuleActionField } from "./types";
@@ -162,6 +163,31 @@ function ruleSetting(id: number, sets: Partial<Record<RuleActionField, string>>,
 }
 
 const ids = (rules: PostImportRule[]) => rules.map((r) => r.id);
+
+describe("rulesSettingVendor", () => {
+  const rules = [
+    ruleSetting(1, { vendor: "TGI Friday", categoryName: "Restaurant" }),
+    ruleSetting(2, { vendor: "Uber Eats" }),
+    ruleSetting(3, { categoryName: "TGI Friday" }),
+    ruleSetting(4, { vendor: "  tgi friday " }),
+  ];
+
+  it("finds every rule that sets that vendor, ignoring case and spaces", () => {
+    expect(ids(rulesSettingVendor(rules, "TGI Friday"))).toEqual([1, 4]);
+  });
+
+  it("matches the whole name, not a part of it", () => {
+    expect(rulesSettingVendor(rules, "Uber")).toEqual([]);
+  });
+
+  it("ignores the same text set on a field other than vendor", () => {
+    expect(ids(rulesSettingVendor([rules[2]], "TGI Friday"))).toEqual([]);
+  });
+
+  it("returns nothing for a blank vendor", () => {
+    expect(rulesSettingVendor(rules, "   ")).toEqual([]);
+  });
+});
 
 describe("filterRulesByText", () => {
   const rules = [

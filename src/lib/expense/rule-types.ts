@@ -126,6 +126,24 @@ export function filterRulesByText(rules: PostImportRule[], query: string): PostI
   );
 }
 
+/**
+ * The rules that already set Vendor to `vendor`, so the new-rule form can warn
+ * before a second rule for the same vendor is made.
+ *
+ * An exact match on the whole name, ignoring case and surrounding spaces — unlike
+ * `filterRulesByText`, "Uber" must not find the rules for "Uber Eats". A blank
+ * vendor matches nothing.
+ */
+export function rulesSettingVendor(rules: PostImportRule[], vendor: string): PostImportRule[] {
+  const wanted = vendor.trim().toLowerCase();
+  if (wanted === "") return [];
+  return rules.filter((rule) =>
+    rule.actions.some(
+      (action) => action.fieldName === "vendor" && action.fieldValue.trim().toLowerCase() === wanted,
+    ),
+  );
+}
+
 /** The orders the rules list's "Order by" box offers. */
 export const RULE_SORT_ORDERS = ["priority", "vendor", "category"] as const;
 

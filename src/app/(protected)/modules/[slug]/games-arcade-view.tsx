@@ -16,6 +16,7 @@ import {
 import { gameSlotId, getIconSlot } from "@/lib/icons";
 import { GameRules, hasGameRules } from "./games-instructions";
 import { Game2048View } from "./game-2048-view";
+import { Game24View } from "./game-24-view";
 import { GameBlackjackView } from "./game-blackjack-view";
 import { GameBridgeView } from "./game-bridge-view";
 import { GameArrowsView } from "./game-arrows-view";
@@ -356,6 +357,9 @@ export function GamesArcadeView({
                   Sudoku and Minesweeper — the level is picked inside the game, along
                   with which colour you play. The only game with a save library. */}
               {open.game.key === "chess" && <GameChessView bestScore={open.best?.score ?? 0} />}
+              {/* 24. One key for every tier and both deck ranges — picked inside the
+                  game. Only a finished sprint posts to the board. */}
+              {open.game.key === "24" && <Game24View bestScore={open.best?.score ?? 0} />}
             </div>
           </div>
         </Modal>

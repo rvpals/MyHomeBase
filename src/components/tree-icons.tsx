@@ -813,6 +813,18 @@ const GameChess: IconComponent = (props) => (
   </svg>
 );
 
+/* The 24 Game: + − × ÷ in a 2x2. The four operations are the whole rule set; two
+   overlapping cards would be Blackjack's mark, which sits a few cards away. */
+const Game24: IconComponent = (props) => (
+  <svg {...shared} {...props}>
+    <path d="M7.5 4v7M4 7.5h7" />
+    <path d="M13 7.5h7" />
+    <path d="M4.5 13.5l6 6M10.5 13.5l-6 6" />
+    <path d="M13 16.5h7" />
+    <path d="M16.5 13.5h.01M16.5 19.5h.01" />
+  </svg>
+);
+
 /* A rocket launching: the nose-cone body on a diagonal, one porthole, two fins and a
    short exhaust plume off the tail. The "launch module" button on the home screen's
    cards.
@@ -1092,6 +1104,7 @@ const TREE_ICONS = {
   "game-word-wizard": GameWordWizard,
   "game-battleship": GameBattleship,
   "game-chess": GameChess,
+  "game-24": Game24,
   pin: MapPin,
   pushpin: Pushpin,
   "pushpin-filled": PushpinFilled,

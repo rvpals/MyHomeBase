@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/button";
 import { CollapsibleCard } from "@/components/collapsible-card";
@@ -18,6 +18,7 @@ import {
   filterRulesByText,
   filterRulesByType,
   ruleTypeFilterOptions,
+  rulesSettingVendor,
   sortRules,
   RULE_SORT_ORDERS,
   RULE_SORT_ORDER_LABELS,
@@ -118,6 +119,7 @@ const emptyRule = {
 };
 
 function RuleForm({
+  rules,
   categories,
   vendors,
   ruleTypes,
@@ -127,6 +129,8 @@ function RuleForm({
   prefillPattern,
   onDone,
 }: {
+  /** Every saved rule, to warn when a new one repeats a vendor. */
+  rules: PostImportRule[];
   categories: ExpenseCategory[];
   vendors: ExpenseVendor[];
   ruleTypes: ExpenseRuleType[];
@@ -168,6 +172,33 @@ function RuleForm({
   const [isChecking, setIsChecking] = useState(false);
   const [error, setError] = useState<string | undefined>(undefined);
   const [isSaving, setIsSaving] = useState(false);
+  // The vendor last warned about, so leaving the box again without changing it
+  // doesn't ask the same question twice.
+  const lastCheckedVendor = useRef("");
+
+  /**
+   * On leaving a Vendor box of a *new* rule: if other rules already set that
+   * vendor, list them and ask whether to carry on. No closes the form unsaved.
+   * Checked on blur rather than on change because free text fires a change on
+   * every keystroke; picking from the list keeps focus in the box, so a pick
+   * alone doesn't trigger it either.
+   */
+  function handleVendorBlur(vendor: string) {
+    if (editing) return;
+    const key = vendor.trim().toLowerCase();
+    if (key === "" || key === lastCheckedVendor.current) return;
+    lastCheckedVendor.current = key;
+    const existing = rulesSettingVendor(rules, vendor);
+    if (existing.length === 0) return;
+    const message = [
+      `The following transaction rules already exist for "${vendor.trim()}":`,
+      "",
+      ...existing.map((rule) => `• ${ruleDisplayName(rule)} (${rule.pattern})`),
+      "",
+      "Do you still want to create a new rule?",
+    ].join(NEWLINE);
+    if (!window.confirm(message)) onDone();
+  }
 
   function updateAction(index: number, patch: Partial<ActionDraft>) {
     setForm((current) => ({
@@ -396,7 +427,9 @@ function RuleForm({
                 // the saved list is only the vendors you've curated under Meta Data,
                 // while the name a rule tidies *to* is often one you haven't saved.
                 // Picking from the list is the shortcut, not the constraint.
-                <div className="w-56">
+                // onBlur here is React's bubbling focusout, so it fires when focus
+                // leaves the box's input.
+                <div className="w-56" onBlur={() => handleVendorBlur(action.fieldValue)}>
                   <IconSelect
                     options={vendorIconSelectOptions(vendors)}
                     value={action.fieldValue}
@@ -788,6 +821,7 @@ export function ExpenseRulesView({
 
       {editor && (
         <RuleForm
+          rules={rules}
           key={
             editing?.id ??
             `new:${seed.name ?? ""}:${seed.description ?? ""}:${seed.pattern ?? ""}`

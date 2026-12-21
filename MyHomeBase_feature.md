@@ -378,7 +378,9 @@ Credit-card spending by category.
 - **Transaction Rules** grouped by type, re-runnable over transactions already imported,
   each saying *why* it matched (the wildcard is `%`). A rule is created and edited in a
   dialog. A **search box** finds rules by name, pattern, type or any value they set, and
-  **Order by** sorts the list by priority, vendor or category.
+  **Order by** sorts the list by priority, vendor or category. Setting a new rule's Vendor
+  to one other rules already set lists those rules and asks whether to carry on; No closes
+  the form unsaved.
 - **Analysis** — plain-English **findings** ranked as alert, warning or info, each linking
   to the transactions behind it: a category spiking against its own last twelve months, a
   steady rise over six, **recurring charges and subscriptions** (and a price increase on
@@ -414,7 +416,7 @@ An arcade with a scoreboard the whole house shares: **2048**, **Arrow Clearing**
 puzzle that cannot generate an unsolvable board, with difficulty tiers), **Tetris**,
 **Sudoku**, **Blackjack**, **Minesweeper**, **Mahjong Match**, **Mahjong** (four-player,
 against three bots), **Pac-Man**, **Bridge**, **Pictionary**, **Word Wizard**,
-**Battleship** and **Chess**.
+**Battleship**, **Chess** and **24**.
 
 - The arcade shows each game as a **square tile** — three across on a desktop, two on a phone.
 - **Arrow Clearing** boards can hold arrows up to 36 cells long: short pieces are laid first and
@@ -481,6 +483,20 @@ against three bots), **Pac-Man**, **Bridge**, **Pictionary**, **Word Wizard**,
   - A `chess` CLI plays the same saved games from the terminal, prints a game as PGN and
     runs the move generator's own `--perft` proof. Timed games are board-only: a command
     that exits between moves has nothing watching the clock.
+- **24**: make exactly 24 from four dealt cards with + − × ÷ and brackets, each card once.
+  Every deal has an answer, rated **Easy**, **Medium** or **Hard** (1, 2 or 3 points), from a
+  **1–9** or **1–13** deck. The arithmetic is exact fractions, so an answer like
+  8 ÷ (3 − 8 ÷ 3) is never marked wrong by rounding.
+  - Tap the cards and operator keys or type the expression; a used card dims and comes
+    back when its number leaves the expression. A wrong answer says why (a card left out
+    or used twice, cards joined into a bigger number, division by zero, "evaluates to 18")
+    and keeps the expression.
+  - **Hints** in two steps: a last step to aim for ("Build 3 and 8, then multiply"), then a
+    full answer, which makes the deal score nothing.
+  - **Practice** (untimed), **Sprint** (60 seconds; the total goes on the shared board) and
+    **2 players** buzz-in on one device: A or L, or the tap buttons, then 15 seconds to
+    answer.
+  - Points, solved count, streak and best streak are kept on the device.
 
 ## Picture Gallery
 

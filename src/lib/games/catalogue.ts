@@ -226,6 +226,24 @@ export const GAME_CATALOGUE: readonly CatalogueGame[] = [
     status: "available",
     scoreUnit: "points",
   },
+  // The 24 Game: four cards, + − × ÷ and brackets, make exactly 24. One card for every
+  // tier and both deck ranges, picked inside the game, as Sudoku does.
+  //
+  // Only a finished **60-second sprint** posts to the shared board: the points it
+  // banked (1, 2 or 3 per deal by difficulty, nothing for a revealed answer). Untimed
+  // practice posts nothing, since a score with no clock has no ceiling, and the
+  // two-player buzz-in posts nothing for Pictionary's reason — its players are not
+  // accounts. Streaks and solved counts are kept per device; see `Game24Stats`.
+  //
+  // Key `24`, styled after `2048`. Permanent: it is stored in `gam_scores.game_key` and
+  // `gameSlotId` derives the icon slot `games_card_24` from it.
+  {
+    key: "24",
+    name: "24",
+    description: "Four cards, + − × ÷ and brackets. Make exactly 24.",
+    status: "available",
+    scoreUnit: "points",
+  },
 ];
 
 /** The catalogue entry for `key`, or undefined when nothing matches. */

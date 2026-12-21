@@ -128,6 +128,7 @@ export {
   ruleTypeFilterOptions,
   filterRulesByType,
   filterRulesByText,
+  rulesSettingVendor,
   sortRules,
   RULE_SORT_ORDERS,
   RULE_SORT_ORDER_LABELS,

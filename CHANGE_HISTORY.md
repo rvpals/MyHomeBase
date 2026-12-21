@@ -1,5 +1,35 @@
 # Change History
 
+## 2026-12-21 — Games: 24; Expense rules warn on a repeated vendor; bigger brand badges
+
+No migration, no `DEFAULT_MODULES` change, no new dependency. One new icon slot,
+`games_card_24` (default glyph `game-24`).
+
+**Games & Puzzles — 24**
+
+- New game: make exactly 24 from four dealt cards with + − × ÷ and brackets, each card
+  once. Every deal is solvable and rated **Easy**, **Medium** or **Hard** (1, 2 or 3
+  points), from a **1–9** or **1–13** deck. Arithmetic is exact fractions, so answers
+  like 8 ÷ (3 − 8 ÷ 3) are never marked wrong by rounding.
+- Tap cards and operators or type the expression; a wrong answer says why (card left
+  out or reused, cards joined into a bigger number, division by zero, the value it
+  reached) and keeps the expression.
+- Two-step **hints** (a last step to aim for, then a full answer that scores nothing).
+- **Practice** (untimed), **Sprint** (60 seconds, posts to the shared scoreboard) and
+  **2 players** buzz-in on one device (A / L or tap, 15 seconds to answer). Points,
+  solved count and streaks are kept per device. Instructions added to the game's help.
+
+**Expense — Transaction Rules**
+
+- When a new rule's Vendor is set to one that other rules already set, the form lists
+  those rules and asks whether to create another; No closes the form unsaved. Matching
+  is the whole name, ignoring case and spaces (`rulesSettingVendor`).
+
+**Household — Home Products**
+
+- `BrandBadge` is larger and lifted: a logo now shows big in a rounded-square tile with
+  the name under it; a name-only badge uses large text. Both carry a layered drop shadow.
+
 ## 2026-12-20 — CSV import flags the rows that failed
 
 No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.
