@@ -1582,6 +1582,21 @@ title from the folder name, the `.nfo` as the description, `fanart.jpg` as the t
 Any flag given overrides the folder's value. Only the `.mp4`s move; the `.nfo` and
 `fanart.jpg` stay. Notes about anything missing are printed first.
 
+**Autopilot** (the Intake screen's *Autopilot (#) on server*, in the foreground):
+
+```
+npm run cli -- video-library autopilot --folders "/volume1/drop/ABP-073 …|/volume1/drop/ABP-074 …" [--erase-folder yes]
+npm run cli -- video-library autopilot --pick "Drop" --names "ABP-4444 (text).mp4,ABP-4445.mp4"
+```
+
+Each folder (`|`-separated) and each picked file is filed as its own video, exactly as an
+untouched New Video form would: JAV, Japanese, the parsed fields. ffmpeg (Configuration →
+Intake → *ffmpeg path*, found automatically when blank) grabs 2 sample screenshots and,
+when the folder brought no picture, a thumbnail from the 5th frame. Each step prints the
+same line the browser's log shows; a video that can't be filed is skipped (exit code 1).
+Folders are erased with *auto-erase-source-folder* on, or with `--erase-folder yes` and
+*erase-source-folder* on.
+
 `keywords` prints the Keywords screen's ranking (ignored words left out); `--word beach`
 lists the videos using one word. `review` prints Video Review's two checks — possible
 duplicates (same size and length) and entries whose file is missing. `templates` lists the

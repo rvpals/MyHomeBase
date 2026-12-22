@@ -544,6 +544,7 @@ export async function VideoLibrarySection({
               autoEraseSourceFolder={settings.autoEraseSourceFolder}
               intakeQueueLimit={settings.intakeQueueLimit}
               autopilotPauseSeconds={settings.autopilotPauseSeconds}
+              ffmpegPath={settings.ffmpegPath}
               canEdit={isAdmin}
             />
           )}

@@ -152,6 +152,11 @@ function QueueInstructions({ source }: { source: "folder" | "pick" }) {
           <em>&ldquo;Autopilot is done for N entries.&rdquo;</em>
         </li>
         <li>
+          <strong>Autopilot on server</strong> does the same on the app server, so you can minimise or close this page.
+          The queued videos move to the server, and the <strong>Autopilot on server</strong> card below shows its log —
+          from any tab or device. Its screenshots come from ffmpeg (set in Configuration if it isn&apos;t found).
+        </li>
+        <li>
           With <em>Erase source folder after intake</em> on, Start (or Autopilot start) asks once whether to erase each
           folder after its video is filed. Picked files are never erased.
         </li>

@@ -215,6 +215,17 @@ updates.
 > fail to load the database driver — and check `better-sqlite3` has an arm64 prebuild for
 > the new ABI (see `ADMIN_MANUAL.md` → *If the app won't start after a DSM Node upgrade*).
 
+### ffmpeg (Video Library → Autopilot on server)
+
+Optional — only *Autopilot (#) on server* needs it, to grab screenshots without a
+browser. Add the **SynoCommunity** package source in Package Center and install **ffmpeg 8**
+(or **7**). The app finds `/var/packages/ffmpeg8/target/bin/ffmpeg`, then the ffmpeg7 one,
+then `/usr/bin/ffmpeg`, by itself. Elsewhere, set the full path in Video Library →
+Configuration → Intake → **ffmpeg path**, and press **Test** there: it should print
+ffmpeg's version line. The app's process user must be able to run the program. An 8K VR
+frame is slow on the DS223's ARM cores; with DEBUG on, the System Log (source
+`video-library/autopilot`) records each grab's time and the server's memory.
+
 ### Folders
 
 ```bash

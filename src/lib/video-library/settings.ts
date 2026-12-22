@@ -17,6 +17,7 @@ import {
 } from "@/lib/module-settings";
 import { getModuleBySlug, type ModuleRepository } from "@/lib/modules";
 import {
+  FFMPEG_PATH_MAX,
   DEFAULT_AUTOPILOT_PAUSE_SECONDS,
   DEFAULT_INTAKE_QUEUE_LIMIT,
   MAX_AUTOPILOT_PAUSE_SECONDS,
@@ -73,6 +74,11 @@ export const VIDEO_LIBRARY_SETTING_KEYS = {
    * No row, or one out of range, means `DEFAULT_AUTOPILOT_PAUSE_SECONDS`.
    */
   autopilotPauseSeconds: "intake_autopilot_pause_seconds",
+  /**
+   * The ffmpeg program "Autopilot on server" grabs frames with (Min, 2026-12-22), by full
+   * path. No row means find it (`ffmpeg-frame-grabber.ts` → FFMPEG_CANDIDATES).
+   */
+  ffmpegPath: "ffmpeg_path",
 } as const;
 
 
@@ -108,6 +114,8 @@ export interface VideoLibrarySettings {
   intakeQueueLimit: number;
   /** Intake Autopilot's pause before each video is filed, in seconds. */
   autopilotPauseSeconds: number;
+  /** The ffmpeg program for "Autopilot on server"; `""` = find it. */
+  ffmpegPath: string;
 }
 
 const FOLDER_DESCRIPTIONS: Record<VideoFolderKind, string> = {
@@ -135,7 +143,37 @@ export function resolveVideoLibrarySettings(rows: { key: string; value: string }
     autoEraseSourceFolder: isSwitchOn(byKey.get(VIDEO_LIBRARY_SETTING_KEYS.autoEraseSourceFolder), "off"),
     intakeQueueLimit: resolveIntakeQueueLimit(byKey.get(VIDEO_LIBRARY_SETTING_KEYS.intakeQueueLimit)),
     autopilotPauseSeconds: resolveAutopilotPause(byKey.get(VIDEO_LIBRARY_SETTING_KEYS.autopilotPauseSeconds)),
+    ffmpegPath: (byKey.get(VIDEO_LIBRARY_SETTING_KEYS.ffmpegPath) ?? "").trim(),
   };
+}
+
+/**
+ * Sets (or, with `""`, clears — back to finding it) the ffmpeg program's full path.
+ * Whether it runs is Configuration's Test button, not a condition of saving.
+ */
+export function setVideoFfmpegPath(
+  moduleRepo: ModuleRepository,
+  settingsRepo: ModuleSettingsRepository,
+  rawPath: unknown,
+): VideoLibrarySettings {
+  if (typeof rawPath !== "string") throw new Error("The ffmpeg path must be text.");
+  const value = rawPath.trim();
+  if (value.length > FFMPEG_PATH_MAX) throw new Error(`The ffmpeg path can be at most ${FFMPEG_PATH_MAX} characters.`);
+  if (/[\r\n\0]/.test(value)) throw new Error("The ffmpeg path must be one line.");
+  const appModule = getModuleBySlug(moduleRepo, VIDEO_LIBRARY_MODULE_SLUG);
+  if (!appModule) throw new Error("The Video Library module is not registered.");
+  if (value === "") {
+    removeModuleSetting(settingsRepo, appModule.id, VIDEO_LIBRARY_SETTING_KEYS.ffmpegPath);
+  } else {
+    saveModuleSettingsPartial(settingsRepo, appModule.id, [
+      {
+        key: VIDEO_LIBRARY_SETTING_KEYS.ffmpegPath,
+        value,
+        description: "Full path of the ffmpeg program the Video Library's Autopilot on server grabs frames with (found automatically when unset).",
+      },
+    ]);
+  }
+  return getVideoLibrarySettings(moduleRepo, settingsRepo);
 }
 
 /** The stored pause, or the default when it is missing or out of range (a hand-edited row). */

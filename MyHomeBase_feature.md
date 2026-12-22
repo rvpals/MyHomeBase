@@ -788,6 +788,18 @@ filing one **moves** it into the **library folder**.
     bar reads "Autopilot · video n of N" with **Stop autopilot**. The end is a toast and log
     line: **"Autopilot is done for N entries."**, with the skipped count when any were
     skipped. The erase question, when it applies, is asked once before it starts.
+  - **Autopilot (N) on server** does the same filing in the background on the app server,
+    so the browser can be minimised or closed. The queued items move to the server; the
+    **Autopilot on server** card on Intake shows its status, **Stop autopilot**, and its
+    log in the same words, refreshed every 2 s, from any tab or device. Frames come from
+    **ffmpeg** (Configuration → Intake → **ffmpeg path**, admin-only, with **Test**; blank
+    finds the SynoCommunity ffmpeg 8, then 7, then `/usr/bin/ffmpeg`, then the PATH). There
+    is no pause between videos. One run at a time. A stopped or broken run offers **Back
+    to the queue** for what it never reached; **Clear** forgets a finished run. The run
+    lives in memory: a restart loses the live view but never a filed video, and every line
+    also goes to the System Log (source `video-library/autopilot`; DEBUG adds each frame
+    grab's time and the server's memory). CLI: `video-library autopilot --folders "a|b"
+    [--pick DIR --names "x.mp4,y.mp4"] [--erase-folder yes]`.
   - The queue and its log live in the browser tab's session storage: they survive a reload,
     are gone when the tab closes, and no other device sees them.
 - **Short videos (several at once)** — for many small clips. Browse inside the intake

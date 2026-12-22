@@ -44,6 +44,8 @@ import { NodeDocumentFileStore } from "./documents/file-store";
 import { SqliteVideoLibraryRepository } from "./video-library/repository";
 import { NodeVideoLibraryFileStore } from "./video-library/file-store";
 import { SharpVideoImageProcessor } from "./video-library/image-processor";
+import { FfmpegFrameGrabber } from "./video-library/ffmpeg-frame-grabber";
+import type { VideoFrameGrabber } from "./video-library/ports";
 import {
   SqliteChessResultRepository,
   SqliteChessSaveRepository,
@@ -457,6 +459,9 @@ export const deps = {
   videoLibraryFileStore: new NodeVideoLibraryFileStore(),
   // Shrinks a thumbnail or screenshot to JPEG. Lazily loads `sharp`, like the others.
   videoImageProcessor: new SharpVideoImageProcessor(),
+  // "Autopilot on server"'s frame grabber (2026-12-22): built per run from Configuration's
+  // ffmpeg path ("" = find it), so a corrected path applies with no restart.
+  videoFrameGrabber: (ffmpegPath: string): VideoFrameGrabber => new FfmpegFrameGrabber(ffmpegPath),
   // The Household module's recipe box (migrations/0118).
   householdRepo: new SqliteHouseholdRepository(db),
   // The Household module's HSA Tracker (migrations/0128). Its own repository: the

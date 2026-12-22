@@ -278,6 +278,7 @@ export {
   setVideoLibrarySwitch,
   setVideoIntakeQueueLimit,
   setVideoAutopilotPause,
+  setVideoFfmpegPath,
   type VideoLibrarySwitch,
   type VideoFolderKind,
   type VideoLibrarySettings,
@@ -353,6 +354,7 @@ export type {
   VideoCreateData,
   VideoFolderCheck,
   VideoImageProcessor,
+  VideoFrameGrabber,
   VideoLibraryFiles,
   VideoLibraryFileStore,
   VideoLibraryRepository,
@@ -473,6 +475,9 @@ export {
   startIntakeQueue,
   startIntakeAutopilot,
   autopilotDoneMessage,
+  stoppedMessage,
+  intakeQueueItemSchema,
+  FFMPEG_PATH_MAX,
   DEFAULT_AUTOPILOT_PAUSE_SECONDS,
   MIN_AUTOPILOT_PAUSE_SECONDS,
   MAX_AUTOPILOT_PAUSE_SECONDS,
@@ -485,6 +490,40 @@ export {
   type IntakeQueueState,
   type IntakeQueueTarget,
 } from "./intake-queue";
+
+export {
+  NEW_VIDEO_HAS_CAPTIONS,
+  NEW_VIDEO_LANGUAGE,
+  autopilotLog,
+  autopilotSkipReason,
+  filingFieldsFromPrefill,
+  savedVideoName,
+  type AutopilotFilingFields,
+} from "./autopilot-filing";
+
+export {
+  SERVER_FRAME_MAX_EDGE,
+  autopilotStepsFor,
+  runIntakeAutopilot,
+  serverAutopilotInputSchema,
+  startServerAutopilot,
+  type AutopilotSteps,
+  type IntakeAutopilotOptions,
+  type IntakeAutopilotOutcome,
+  type IntakeAutopilotPorts,
+  type ServerAutopilotInput,
+  type StartServerAutopilotOptions,
+} from "./intake-autopilot";
+
+export {
+  SERVER_AUTOPILOT_LOG_LIMIT,
+  VideoAutopilotJobRegistry,
+  videoAutopilotJobs,
+  type AutopilotJobHooks,
+  type AutopilotJobReporter,
+  type AutopilotJobSnapshot,
+  type AutopilotJobStatus,
+} from "./autopilot-job-registry";
 
 export {
   ASSUMED_FRAME_RATE,

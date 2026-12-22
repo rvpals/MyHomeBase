@@ -347,6 +347,18 @@ export interface VideoImageProcessor {
   shrinkToJpeg(image: DecodedImage, maxEdge: number): Promise<{ data: Buffer; width: number; height: number }>;
 }
 
+/**
+ * Grabs a still frame out of a video file on the server (Min, 2026-12-22) — what the
+ * browser's `<video>` and canvas do on the forms, for "Autopilot on server". The ffmpeg
+ * adapter is `ffmpeg-frame-grabber.ts`.
+ */
+export interface VideoFrameGrabber {
+  /** The frame `seconds` into the file at this FULL path, as JPEG, no edge over `maxEdge`. */
+  grabFrame(absolutePath: string, seconds: number, maxEdge: number): Promise<Buffer>;
+  /** The tool's version line — Configuration's Test button. Throws when it can't run. */
+  version(): Promise<string>;
+}
+
 /** The store plus both folders, as every file-touching use-case takes them. */
 export interface VideoLibraryFiles {
   store: VideoLibraryFileStore;

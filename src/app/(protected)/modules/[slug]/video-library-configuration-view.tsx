@@ -15,10 +15,13 @@ import {
   setVideoLibrarySwitchAction,
   setVideoIntakeQueueLimitAction,
   setVideoAutopilotPauseAction,
+  setVideoFfmpegPathAction,
+  testFfmpegAction,
 } from "./video-library-actions";
 import {
   DEFAULT_AUTOPILOT_PAUSE_SECONDS,
   DEFAULT_INTAKE_QUEUE_LIMIT,
+  FFMPEG_PATH_MAX,
   MAX_AUTOPILOT_PAUSE_SECONDS,
   MAX_INTAKE_QUEUE_LIMIT,
   MIN_AUTOPILOT_PAUSE_SECONDS,
@@ -47,6 +50,7 @@ export function VideoLibraryConfigurationView({
   autoEraseSourceFolder,
   intakeQueueLimit,
   autopilotPauseSeconds,
+  ffmpegPath,
   canEdit,
 }: {
   intakeFolder: string;
@@ -63,6 +67,8 @@ export function VideoLibraryConfigurationView({
   intakeQueueLimit: number;
   /** Intake Autopilot's pause before each video is filed, in seconds. */
   autopilotPauseSeconds: number;
+  /** The ffmpeg program for Autopilot on server; `""` = found automatically. */
+  ffmpegPath: string;
   /** Whether this reader is an admin. The actions enforce it; this only hides. */
   canEdit: boolean;
 }) {
@@ -110,6 +116,7 @@ export function VideoLibraryConfigurationView({
           autoEraseSourceFolder={autoEraseSourceFolder}
           intakeQueueLimit={intakeQueueLimit}
           autopilotPauseSeconds={autopilotPauseSeconds}
+          ffmpegPath={ffmpegPath}
           canEdit={canEdit}
         />
         <PlaybackCard resumePlayback={resumePlayback} showBookmarkNote={showBookmarkNote} canEdit={canEdit} />
@@ -142,12 +149,14 @@ function IntakeCard({
   autoEraseSourceFolder,
   intakeQueueLimit,
   autopilotPauseSeconds,
+  ffmpegPath,
   canEdit,
 }: {
   eraseSourceFolder: boolean;
   autoEraseSourceFolder: boolean;
   intakeQueueLimit: number;
   autopilotPauseSeconds: number;
+  ffmpegPath: string;
   canEdit: boolean;
 }) {
   const { isBusy, change } = useSwitchChanger();
@@ -156,6 +165,7 @@ function IntakeCard({
       <div className="flex flex-col gap-4">
         <QueueLimitField stored={intakeQueueLimit} canEdit={canEdit} />
         <AutopilotPauseField stored={autopilotPauseSeconds} canEdit={canEdit} />
+        <FfmpegPathField stored={ffmpegPath} canEdit={canEdit} />
         <ToggleSwitch
           checked={eraseSourceFolder}
           onChange={(enabled) => void change("eraseSourceFolder", enabled, "Erase source folder")}
@@ -236,6 +246,79 @@ function AutopilotPauseField({ stored, canEdit }: { stored: number; canEdit: boo
         </>
       }
     />
+  );
+}
+
+/**
+ * "ffmpeg path" (Min, 2026-12-22): the program Autopilot on server grabs frames with.
+ * Blank finds it (the SynoCommunity packages first). Test runs `ffmpeg -version` with what
+ * is typed, saved or not.
+ */
+function FfmpegPathField({ stored, canEdit }: { stored: string; canEdit: boolean }) {
+  const router = useRouter();
+  const [value, setValue] = useState(stored);
+  const [isBusy, setIsBusy] = useState(false);
+  const [testResult, setTestResult] = useState<{ ok: boolean; text: string }>();
+  const isChanged = value.trim() !== stored;
+
+  async function save() {
+    setIsBusy(true);
+    const result = await setVideoFfmpegPathAction(value.trim());
+    setIsBusy(false);
+    notifyResult(result, value.trim() === "" ? "ffmpeg path: found automatically" : "ffmpeg path saved", "change the ffmpeg path");
+    if (result.ok) router.refresh();
+  }
+
+  async function test() {
+    setIsBusy(true);
+    setTestResult(undefined);
+    const result = await testFfmpegAction(value.trim());
+    setIsBusy(false);
+    setTestResult(
+      result.ok ? { ok: true, text: result.message ?? "ffmpeg answered." } : { ok: false, text: result.error ?? "ffmpeg could not be run." },
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-1">
+      <label htmlFor="video-ffmpeg-path" className="text-sm font-medium text-ink">
+        ffmpeg path
+      </label>
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          id="video-ffmpeg-path"
+          type="text"
+          value={value}
+          maxLength={FFMPEG_PATH_MAX}
+          placeholder="Blank: found automatically"
+          disabled={!canEdit || isBusy}
+          onChange={(event) => setValue(event.target.value)}
+          className={`min-w-0 flex-1 ${INPUT_CLASS}`}
+        />
+        {canEdit && (
+          <>
+            <Button variant="secondary" size="sm" disabled={!isChanged || isBusy} onClick={() => void save()}>
+              Save
+            </Button>
+            <Button variant="secondary" size="sm" disabled={isBusy} onClick={() => void test()}>
+              Test
+            </Button>
+          </>
+        )}
+      </div>
+      {testResult && (
+        <p role="status" className={`text-xs break-all ${testResult.ok ? "text-ink" : "text-red-400"}`}>
+          {testResult.ok ? "✓ " : "✗ "}
+          {testResult.text}
+        </p>
+      )}
+      <p className="text-xs text-muted">
+        The program <strong>Autopilot on server</strong> grabs its screenshots and thumbnail with. Leave it blank to use the
+        SynoCommunity package (ffmpeg 8, then 7), else <code>/usr/bin/ffmpeg</code>, else <code>ffmpeg</code> on the PATH —
+        or type the full path, such as <code>/var/packages/ffmpeg7/target/bin/ffmpeg</code>.
+        {!canEdit && " Only an administrator can change this."}
+      </p>
+    </div>
   );
 }
 

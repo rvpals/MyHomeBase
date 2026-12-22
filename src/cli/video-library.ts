@@ -64,6 +64,11 @@ import {
   parseVideoFilterQuery,
   resolveVideoEntriesFilter,
   saveSavedVideoFilter,
+  VideoAutopilotJobRegistry,
+  autopilotStepsFor,
+  folderLabelOf,
+  runIntakeAutopilot,
+  type IntakeQueueItem,
   type VideoLanguage,
 } from "@/lib/video-library";
 import { formatBytes } from "@/lib/system-info/format-bytes";
@@ -118,6 +123,9 @@ const HEADSHOT_MIME_BY_EXTENSION: Record<string, string> = {
  *        [--rating 1-5] [--note "..."]   (the personal rating and note)
  *   video-library file-shorts --pick "Shorts" --names "a.mp4,b.mp4" | --all [--tags "Cat,Funny"] [--categories "Short Video"]
  *        (short videos: each file its own video, titled by its file name, no ID; categories default to Short Video)
+ *   video-library autopilot --folders "<path>|<path>" [--pick DIR --names "a.mp4,b.mp4"] [--erase-folder yes]
+ *        (Autopilot on server, in the foreground: each folder / picked file filed as its own video,
+ *        2 sample screenshots and a 5th-frame thumbnail by ffmpeg; failures logged and skipped)
  *   video-library shorts [--tags "Cat,Funny"] [--search beach]   (the Short Videos list)
  *   video-library clean-duplicates [--dry-run]   (Review's automatic clean-up: deletes each spare
  *        single-part copy for good, keeping the first-filed video; multi-part videos skipped)
@@ -531,6 +539,50 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
         for (const entry of result.failed) console.log(`FAILED  ${entry.fileName}: ${entry.error}`);
         console.log(`${result.filed.length} filed, ${result.failed.length} failed.`);
         if (result.failed.length > 0) process.exitCode = 1;
+        return;
+      }
+      case "autopilot": {
+        // "Autopilot (#) on server" from the terminal (2026-12-22): the same run, in the
+        // foreground, each log line printed as it happens. Folders are `|`-separated (a
+        // folder name may hold a comma); picked files are each their own video.
+        const items: IntakeQueueItem[] = [
+          ...(flags.folders ?? flags.folder ?? "")
+            .split("|")
+            .map((folder) => folder.trim())
+            .filter((folder) => folder !== "")
+            .map((folder): IntakeQueueItem => ({ kind: "folder", folder, label: folderLabelOf(folder) })),
+          ...(flags.pick !== undefined
+            ? (flags.names ?? flags.name ?? "")
+                .split(",")
+                .map((name) => name.trim())
+                .filter((name) => name !== "")
+                .map((name): IntakeQueueItem => ({ kind: "pick", pickFolder: flags.pick ?? "", fileNames: [name], label: name }))
+            : []),
+        ];
+        if (items.length === 0) {
+          throw new Error('Use: video-library autopilot --folders "<path>|<path>" and/or --pick DIR --names "a.mp4,b.mp4" [--erase-folder yes]');
+        }
+        const eraseAfterFiling = ["yes", "true", "1", "y"].includes((flags["erase-folder"] ?? "").toLowerCase());
+        const registry = new VideoAutopilotJobRegistry({
+          onLine: (tone, text) => console.log(`${tone === "warning" ? "Warning: " : ""}${text}`),
+        });
+        const opened = registry.create(items, "cli", eraseAfterFiling);
+        if (!opened) throw new Error("Autopilot could not start.");
+        const outcome = await runIntakeAutopilot(
+          items,
+          autopilotStepsFor({
+            repo: deps.videoLibraryRepo,
+            files,
+            processor: deps.videoImageProcessor,
+            frames: deps.videoFrameGrabber(settings.ffmpegPath),
+            tagRules: listIntakeTagRules(deps.videoLibraryRepo),
+            createdBy: null,
+          }),
+          { shouldErase: () => settings.autoEraseSourceFolder || (settings.eraseSourceFolder && eraseAfterFiling) },
+          opened.reporter,
+        );
+        registry.finish(opened.id, outcome);
+        if (outcome.skipped > 0) process.exitCode = 1;
         return;
       }
       case "shorts": {

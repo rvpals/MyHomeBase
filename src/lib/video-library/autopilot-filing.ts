@@ -1,0 +1,85 @@
+// Intake Autopilot's shared rules (Min, 2026-12-22): what an untouched New Video form
+// would file, when Autopilot must skip instead, and the log lines it writes — one copy
+// for the browser's Autopilot (the form files itself) and "Autopilot on server"
+// (`intake-autopilot.ts`), so both file the same thing and say it in the same words.
+//
+// A pure leaf: the New Video form imports it directly, never through the barrel.
+
+import { DEFAULT_NEW_VIDEO_CATEGORY } from "./library-layout";
+import type { VideoLanguage } from "./schema";
+import type { IntakePrefill } from "./types";
+
+/** A new video's language and captions before anyone changes them — the form's starting values. */
+export const NEW_VIDEO_LANGUAGE: VideoLanguage = "japanese";
+export const NEW_VIDEO_HAS_CAPTIONS = false;
+
+/** The fields an untouched New Video form saves, from what the intake parse worked out. */
+export interface AutopilotFilingFields {
+  videoCode: string;
+  title: string;
+  description: string;
+  durationSeconds: number;
+  isVr: boolean;
+  language: VideoLanguage;
+  hasCaptions: boolean;
+  categories: string[];
+  tags: string[];
+  actors: string[];
+}
+
+/**
+ * The form's fields for a parse, as Save would send them untouched: the ID trimmed and
+ * upper-cased, JAV as the category (Min, 2026-12-14), Japanese, no captions, the parsed
+ * tags and actors, the length rounded to whole seconds.
+ */
+export function filingFieldsFromPrefill(prefill: IntakePrefill): AutopilotFilingFields {
+  return {
+    videoCode: prefill.videoCode.trim().toUpperCase(),
+    title: prefill.title,
+    description: prefill.description,
+    durationSeconds: Math.max(0, Math.round(prefill.durationSeconds)),
+    isVr: prefill.isVr,
+    language: NEW_VIDEO_LANGUAGE,
+    hasCaptions: NEW_VIDEO_HAS_CAPTIONS,
+    categories: [DEFAULT_NEW_VIDEO_CATEGORY],
+    tags: [...prefill.tags],
+    actors: [...prefill.actors],
+  };
+}
+
+/**
+ * Why Autopilot can't file this as it stands — the cases where the form's File video
+ * button stays off — or `undefined` when it can.
+ */
+export function autopilotSkipReason(
+  fields: { title: string; durationSeconds: number | undefined },
+  partCount: number,
+): string | undefined {
+  if (fields.title.trim() === "") return "no title could be parsed";
+  if (fields.durationSeconds === undefined || fields.durationSeconds <= 0) return "its length could not be read";
+  if (partCount === 0) return "it has no video file";
+  return undefined;
+}
+
+/** "<ID> - <Title>", or whichever there is, or "Video" — the saved line's name. */
+export function savedVideoName(fields: { videoCode: string; title: string }): string {
+  return [fields.videoCode.trim(), fields.title.trim()].filter((part) => part !== "").join(" - ") || "Video";
+}
+
+/** The log lines, worded once. `label` is the queue item's label. */
+export const autopilotLog = {
+  filled: (label: string) => `${label}: form filled from the parsed data.`,
+  skipped: (label: string, reason?: string) => (reason ? `Skipped ${label}: ${reason}.` : `Skipped ${label}.`),
+  failed: (label: string, error: string) => `${label}: ${error}.`,
+  noPlayablePart: (label: string) => `${label}: no part plays in the browser, so no screenshots were taken.`,
+  screenshotsCaptured: (label: string, count: number) =>
+    `${label}: ${count} sample screenshot${count === 1 ? "" : "s"} captured.`,
+  screenshotsNotTaken: (label: string, error: string) => `${label}: screenshots not taken — ${error}`,
+  thumbnailTaken: (label: string, frameNumber: number) => `${label}: thumbnail taken from frame ${frameNumber}.`,
+  thumbnailNotTaken: (label: string, error: string) => `${label}: no thumbnail — ${error}`,
+  saved: (name: string) => `${name} is saved.`,
+  savedWithoutPictures: (name: string, failed: string[]) =>
+    `${name} is saved, but these pictures were not — add them again in Edit: ${failed.join("; ")}`,
+  erased: (folder: string) => `Erased ${folder}.`,
+  notErased: (error: string) => `The folder was not erased: ${error}`,
+};

@@ -10,6 +10,7 @@ import {
   setVideoLibrarySwitch,
   setVideoIntakeQueueLimit,
   setVideoAutopilotPause,
+  setVideoFfmpegPath,
   setVideoResumePlayback,
   VIDEO_LIBRARY_SETTING_KEYS,
 } from "./settings";
@@ -53,6 +54,7 @@ describe("resolveVideoLibrarySettings", () => {
       autoEraseSourceFolder: false,
       intakeQueueLimit: 50,
       autopilotPauseSeconds: 1,
+      ffmpegPath: "",
     });
     expect(resolveVideoLibrarySettings([])).toEqual({
       intakeFolder: "",
@@ -64,6 +66,7 @@ describe("resolveVideoLibrarySettings", () => {
       autoEraseSourceFolder: false,
       intakeQueueLimit: 50,
       autopilotPauseSeconds: 1,
+      ffmpegPath: "",
     });
   });
 
@@ -147,6 +150,25 @@ describe("autopilot pause", () => {
     expect(() => setVideoAutopilotPause(moduleRepo, settingsRepo, -1)).toThrow("at least 0");
     expect(() => setVideoAutopilotPause(moduleRepo, settingsRepo, 61)).toThrow("at most 60");
     expect(() => setVideoAutopilotPause(moduleRepo, settingsRepo, "soon")).toThrow();
+  });
+});
+
+describe("ffmpeg path", () => {
+  it("is blank (find it) until set, then trimmed; blank removes the row", () => {
+    const { moduleRepo, settingsRepo, keys } = settingsFakes({ intake_folder: "//NAS/INTAKE" });
+    expect(resolveVideoLibrarySettings([]).ffmpegPath).toBe("");
+    const saved = setVideoFfmpegPath(moduleRepo, settingsRepo, "  /var/packages/ffmpeg7/target/bin/ffmpeg ");
+    expect(saved.ffmpegPath).toBe("/var/packages/ffmpeg7/target/bin/ffmpeg");
+    expect(saved.intakeFolder).toBe("//NAS/INTAKE");
+    expect(setVideoFfmpegPath(moduleRepo, settingsRepo, " ").ffmpegPath).toBe("");
+    expect(keys()).not.toContain("ffmpeg_path");
+  });
+
+  it("refuses a non-string, two lines and an overlong path", () => {
+    const { moduleRepo, settingsRepo } = settingsFakes();
+    expect(() => setVideoFfmpegPath(moduleRepo, settingsRepo, 5)).toThrow("must be text");
+    expect(() => setVideoFfmpegPath(moduleRepo, settingsRepo, "a\nb")).toThrow("one line");
+    expect(() => setVideoFfmpegPath(moduleRepo, settingsRepo, "x".repeat(501))).toThrow("at most 500");
   });
 });
 

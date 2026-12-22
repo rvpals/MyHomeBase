@@ -41,6 +41,13 @@ export const autopilotPauseSchema = z.coerce
   .min(MIN_AUTOPILOT_PAUSE_SECONDS, `The autopilot pause must be at least ${MIN_AUTOPILOT_PAUSE_SECONDS} seconds.`)
   .max(MAX_AUTOPILOT_PAUSE_SECONDS, `The autopilot pause can be at most ${MAX_AUTOPILOT_PAUSE_SECONDS} seconds.`);
 
+/**
+ * The longest Configuration → Intake → "ffmpeg path" accepted (2026-12-22). Here, beside
+ * the other intake limits, so the Configuration screen can read it without the settings
+ * repository.
+ */
+export const FFMPEG_PATH_MAX = 500;
+
 /** The most log lines kept: the oldest go first, so a long run never grows unbounded. */
 export const INTAKE_QUEUE_LOG_LIMIT = 200;
 
@@ -83,7 +90,8 @@ export interface IntakeQueueState {
   log: IntakeQueueLogLine[];
 }
 
-const itemSchema = z.discriminatedUnion("kind", [
+/** One queued item, as stored and as sent to "Autopilot on server". */
+export const intakeQueueItemSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("folder"), folder: z.string().min(1), label: z.string() }),
   z.object({
     kind: z.literal("pick"),
@@ -95,7 +103,7 @@ const itemSchema = z.discriminatedUnion("kind", [
 
 /** The stored queue's shape: what `parseIntakeQueue` accepts. */
 export const intakeQueueSchema = z.object({
-  items: z.array(itemSchema),
+  items: z.array(intakeQueueItemSchema),
   running: z.boolean(),
   eraseAfterFiling: z.boolean(),
   filed: z.number().int().min(0),
@@ -312,13 +320,18 @@ export function finishCurrentIntakeQueueItem(
   );
 }
 
+/** "Autopilot stopped: 3 filed, 1 skipped, 2 videos still queued." — browser and server runs alike. */
+export function stoppedMessage(run: string, filed: number, skipped: number, remaining: number): string {
+  return `${run} stopped: ${filed} filed, ${skipped} skipped, ${plural(remaining, "video")} still queued.`;
+}
+
 /** Stops the run with what is left still queued, for later. */
 export function stopIntakeQueue(state: IntakeQueueState, now?: Date): IntakeQueueState {
   if (!state.running) return state;
   return appendIntakeQueueLog(
     { ...state, running: false, autopilot: false },
     "info",
-    `${state.autopilot ? "Autopilot" : "Queue"} stopped: ${state.filed} filed, ${state.skipped} skipped, ${plural(state.items.length, "video")} still queued.`,
+    stoppedMessage(state.autopilot ? "Autopilot" : "Queue", state.filed, state.skipped, state.items.length),
     now,
   );
 }

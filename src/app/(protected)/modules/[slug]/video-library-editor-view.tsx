@@ -69,6 +69,13 @@ import {
   type IntakeQueueTarget,
 } from "@/lib/video-library/intake-queue";
 import {
+  NEW_VIDEO_HAS_CAPTIONS,
+  NEW_VIDEO_LANGUAGE,
+  autopilotLog,
+  autopilotSkipReason,
+  savedVideoName,
+} from "@/lib/video-library/autopilot-filing";
+import {
   AUTOPILOT_THUMBNAIL_FRAME,
   SAMPLE_SCREENSHOT_COUNT,
   frameNumberTime,
@@ -284,8 +291,9 @@ export function VideoLibraryEditorView({
     formatDuration(video?.durationSeconds ?? prefill?.durationSeconds ?? 0).replace("—", ""),
   );
   const [isVr, setIsVr] = useState(video?.isVr ?? prefill?.isVr ?? false);
-  const [language, setLanguage] = useState<VideoLanguage>(video?.language ?? "japanese");
-  const [hasCaptions, setHasCaptions] = useState(video?.hasCaptions ?? false);
+  // New mode's starting values are the shared ones Autopilot on server files with.
+  const [language, setLanguage] = useState<VideoLanguage>(video?.language ?? NEW_VIDEO_LANGUAGE);
+  const [hasCaptions, setHasCaptions] = useState(video?.hasCaptions ?? NEW_VIDEO_HAS_CAPTIONS);
   // New mode starts with JAV (Min, 2026-12-14); Edit shows the video's own.
   const startingCategories = video ? video.categories : [DEFAULT_NEW_VIDEO_CATEGORY];
   const [chosenCategories, setChosenCategories] = useState<string[]>(startingCategories);
@@ -466,11 +474,11 @@ export function VideoLibraryEditorView({
       if (!result.ok || result.id === undefined) {
         setBusyMessage(undefined);
         // In a queue run the log says it (Min, 2026-12-17); the form keeps its error either way.
-        if (queueItem) updateQueue((state) => appendIntakeQueueLog(state, "warning", `${queueItem.label}: ${result.error ?? "could not be filed"}.`));
+        if (queueItem) updateQueue((state) => appendIntakeQueueLog(state, "warning", autopilotLog.failed(queueItem.label, result.error ?? "could not be filed")));
         else notifyResult(result, "Video filed", "file the video");
         setError(result.error ?? "Could not file that video.");
         // Autopilot (2026-12-22): nobody is here to fix it, so the video is skipped and the run goes on.
-        if (queueItem && queue.autopilot) skipThisQueueItem(`Skipped ${queueItem.label}.`, "info");
+        if (queueItem && queue.autopilot) skipThisQueueItem(autopilotLog.skipped(queueItem.label), "info");
         return;
       }
       const newId = result.id;
@@ -496,9 +504,9 @@ export function VideoLibraryEditorView({
         else notifyWarning(text);
       };
       // "<Video ID> - <Title> is saved." then back to the module's home screen (Min, 2026-12-10).
-      const savedName = [fields.videoCode.trim(), fields.title.trim()].filter((part) => part !== "").join(" - ");
-      if (failed.length === 0) report("success", `${savedName || "Video"} is saved.`);
-      else report("warning", `${savedName || "Video"} is saved, but these pictures were not — add them again in Edit: ${failed.join("; ")}`);
+      const savedName = savedVideoName(fields);
+      if (failed.length === 0) report("success", autopilotLog.saved(savedName));
+      else report("warning", autopilotLog.savedWithoutPictures(savedName, failed));
       // A related .jpg that could not be deleted: the filing stands, the file is named.
       for (const warning of result.warnings ?? []) report("warning", warning);
       // Intake from a folder, with "Erase source folder after intake" on (Min,
@@ -519,8 +527,8 @@ export function VideoLibraryEditorView({
         setBusyMessage("Erasing the folder…");
         const erased = await eraseIntakeFolderAction(sourceFolder);
         setBusyMessage(undefined);
-        if (erased.ok) report("success", `Erased ${erased.folder ?? sourceFolder}.`);
-        else report("warning", `The folder was not erased: ${erased.error ?? "refused"}`);
+        if (erased.ok) report("success", autopilotLog.erased(erased.folder ?? sourceFolder));
+        else report("warning", autopilotLog.notErased(erased.error ?? "refused"));
       }
       if (queueItem) {
         // On to the next item's form, or back to Intake with the tally when it was the last.
@@ -552,8 +560,8 @@ export function VideoLibraryEditorView({
     let cancelled = false;
     const label = queueItem.label;
     const target = queueTarget;
-    const log = (tone: IntakeQueueLogTone, text: string) =>
-      updateQueue((state) => appendIntakeQueueLog(state, tone, `${label}: ${text}`));
+    // The shared wording (`autopilot-filing.ts`), so "Autopilot on server" logs the same lines.
+    const log = (tone: IntakeQueueLogTone, text: string) => updateQueue((state) => appendIntakeQueueLog(state, tone, text));
     // Still this page's turn: not unmounted, and the run neither stopped nor moved on.
     const isStillOn = () => {
       if (cancelled) return false;
@@ -565,38 +573,37 @@ export function VideoLibraryEditorView({
       // A tick first, so the filled form paints — and a dev double-mount's first run stops here.
       await delay(0);
       if (!isStillOn()) return;
-      log("info", "form filled from the parsed data.");
-      if (title.trim() === "") return skipThisQueueItem(`Skipped ${label}: no title could be parsed.`, "warning");
-      if (durationSeconds === undefined) return skipThisQueueItem(`Skipped ${label}: its length could not be read.`, "warning");
-      if (partOrder.length === 0) return skipThisQueueItem(`Skipped ${label}: it has no video file.`, "warning");
+      log("info", autopilotLog.filled(label));
+      const reason = autopilotSkipReason({ title, durationSeconds }, partOrder.length);
+      if (reason) return skipThisQueueItem(autopilotLog.skipped(label, reason), "warning");
 
       let screenshots = pendingScreenshots;
       let thumbnail = pendingThumbnail;
       const control = frameControl.current;
       if (!control) {
-        log("warning", "no part plays in the browser, so no screenshots were taken.");
+        log("warning", autopilotLog.noPlayablePart(label));
       } else {
         const room = Math.min(SAMPLE_SCREENSHOT_COUNT, VIDEO_MAX_SCREENSHOTS - screenshots.length);
         if (room > 0) {
           const shots = await control.captureSamples(room);
           if (!isStillOn()) return;
           if ("error" in shots) {
-            log("warning", `screenshots not taken — ${shots.error}`);
+            log("warning", autopilotLog.screenshotsNotTaken(label, shots.error));
           } else {
             screenshots = [...screenshots, ...shots];
             setPendingScreenshots(screenshots);
-            log("info", `${shots.length} sample screenshot${shots.length === 1 ? "" : "s"} captured.`);
+            log("info", autopilotLog.screenshotsCaptured(label, shots.length));
           }
         }
         if (!thumbnail) {
           const frame = await control.captureFrameNumber(AUTOPILOT_THUMBNAIL_FRAME);
           if (!isStillOn()) return;
           if ("error" in frame) {
-            log("warning", `no thumbnail — ${frame.error}`);
+            log("warning", autopilotLog.thumbnailNotTaken(label, frame.error));
           } else {
             thumbnail = frame;
             setPendingThumbnail(frame);
-            log("info", `thumbnail taken from frame ${AUTOPILOT_THUMBNAIL_FRAME}.`);
+            log("info", autopilotLog.thumbnailTaken(label, AUTOPILOT_THUMBNAIL_FRAME));
           }
         }
       }

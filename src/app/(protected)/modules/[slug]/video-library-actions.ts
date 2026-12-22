@@ -28,6 +28,12 @@ import {
   setVideoLibrarySwitch,
   setVideoIntakeQueueLimit,
   setVideoAutopilotPause,
+  setVideoFfmpegPath,
+  startServerAutopilot,
+  videoAutopilotJobs,
+  listIntakeTagRules,
+  type AutopilotJobSnapshot,
+  type ServerAutopilotInput,
   setVideoPersonal,
   createVideoBookmark,
   updateVideoBookmark,
@@ -924,6 +930,107 @@ export async function setVideoIntakeQueueLimitAction(rawLimit: unknown): Promise
     return { ok: true };
   } catch (error) {
     return toErrorResult(error, "Could not change the queue limit.");
+  }
+}
+
+// ---------------------------------------------------------------------------
+// "Autopilot (#) on server" (Min, 2026-12-22): the queue filed in the background on the
+// app server. Start returns at once; the Intake screen polls the job for its card and log.
+
+/** The process's one run, its lines copied to the System Log (source `video-library/autopilot`). */
+function autopilotJobs() {
+  return videoAutopilotJobs({
+    onLine: (tone, text) => {
+      if (tone === "warning") deps.systemLogger.operational("video-library/autopilot", `Warning: ${text}`);
+      else deps.systemLogger.operational("video-library/autopilot", text);
+    },
+    // Each ffmpeg grab's time, with the process's memory — the NAS diagnoses itself.
+    onDebug: (text) =>
+      deps.systemLogger.debug("video-library/autopilot", () => {
+        const { rss, heapUsed } = process.memoryUsage();
+        return `${text()} [rss ${Math.round(rss / 1048576)} MB, heap ${Math.round(heapUsed / 1048576)} MB]`;
+      }),
+  });
+}
+
+/** Starts the run with the queue's items and Start's erase answer; the filed videos are this reader's. */
+export async function startServerAutopilotAction(
+  input: ServerAutopilotInput,
+): Promise<ActionResult & { jobId?: number }> {
+  try {
+    const reader = await requireModuleAccess(ACCESS_MODULE_SLUG);
+    const settings = getVideoLibrarySettings(deps.moduleRepo, deps.moduleSettingsRepo);
+    const started = startServerAutopilot(
+      input,
+      {
+        repo: deps.videoLibraryRepo,
+        files: videoLibraryFiles(),
+        processor: deps.videoImageProcessor,
+        frames: deps.videoFrameGrabber(settings.ffmpegPath),
+        tagRules: listIntakeTagRules(deps.videoLibraryRepo),
+        createdBy: reader.id,
+      },
+      autopilotJobs(),
+      {
+        startedBy: reader.fullName || reader.username,
+        readEraseSettings: () => getVideoLibrarySettings(deps.moduleRepo, deps.moduleSettingsRepo),
+      },
+    );
+    return started.ok ? { ok: true, jobId: started.jobId } : { ok: false, error: started.error };
+  } catch (error) {
+    return toErrorResult(error, "Could not start Autopilot on the server.");
+  }
+}
+
+/** The run for the card: running, or the last one finished. Nothing when there has been none. */
+export async function getServerAutopilotAction(): Promise<AutopilotJobSnapshot | undefined> {
+  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  // No revalidate here: a poll every 2 s must not re-render the page each time. The card
+  // refreshes once when it sees the run finish.
+  return autopilotJobs().snapshot();
+}
+
+export async function stopServerAutopilotAction(jobId: number): Promise<ActionResult> {
+  try {
+    await requireModuleAccess(ACCESS_MODULE_SLUG);
+    return autopilotJobs().stop(jobId)
+      ? { ok: true }
+      : { ok: false, error: "Autopilot on the server has already finished." };
+  } catch (error) {
+    return toErrorResult(error, "Could not stop Autopilot.");
+  }
+}
+
+/** Forgets the finished run (the card's Clear). */
+export async function clearServerAutopilotAction(): Promise<ActionResult> {
+  try {
+    await requireModuleAccess(ACCESS_MODULE_SLUG);
+    return autopilotJobs().clear() ? { ok: true } : { ok: false, error: "Autopilot is still running." };
+  } catch (error) {
+    return toErrorResult(error, "Could not clear the Autopilot log.");
+  }
+}
+
+/** Configuration → Intake → ffmpeg path (Min, 2026-12-22): household-wide, admins only. */
+export async function setVideoFfmpegPathAction(rawPath: unknown): Promise<ActionResult> {
+  try {
+    await requireAdmin();
+    setVideoFfmpegPath(deps.moduleRepo, deps.moduleSettingsRepo, rawPath);
+    refreshModule();
+    return { ok: true };
+  } catch (error) {
+    return toErrorResult(error, "Could not change the ffmpeg path.");
+  }
+}
+
+/** Configuration's Test: runs `ffmpeg -version` with this path (or, blank, the one found). Admins only. */
+export async function testFfmpegAction(rawPath: string): Promise<ActionResult & { message?: string }> {
+  try {
+    await requireAdmin();
+    const path = typeof rawPath === "string" ? rawPath.trim() : "";
+    return { ok: true, message: await deps.videoFrameGrabber(path).version() };
+  } catch (error) {
+    return toErrorResult(error, "ffmpeg could not be run.");
   }
 }
 

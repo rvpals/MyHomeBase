@@ -10,6 +10,7 @@ import type { VideoTaxonomyCombo } from "@/lib/video-library/combos";
 import type { VideoTaxonomyItem } from "@/lib/video-library/types";
 import { VideoLibraryIntakePick } from "./video-library-intake-pick";
 import { VideoLibraryIntakeQueue } from "./video-library-intake-queue";
+import { VideoLibraryServerAutopilot } from "./video-library-intake-server-autopilot";
 import { VideoLibraryIntakeShorts } from "./video-library-intake-shorts";
 import { VideoLibraryIntakeUpload } from "./video-library-intake-upload";
 import { videoLibraryNewHref } from "./video-library-sections";
@@ -133,6 +134,8 @@ export function VideoLibraryIntakeView({
             isLibraryConfigured={isLibraryConfigured}
           />
         )}
+        {/* The server's run (2026-12-22): on every Intake source, since it runs whatever is on screen. */}
+        <VideoLibraryServerAutopilot queueLimit={intakeQueueLimit} />
         {source === "shorts" && (
           <VideoLibraryIntakeShorts
             isLibraryConfigured={isLibraryConfigured}

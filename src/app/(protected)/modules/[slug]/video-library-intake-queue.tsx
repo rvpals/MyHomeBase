@@ -6,9 +6,12 @@ import { Button } from "@/components/button";
 import { LogWindow } from "@/components/log-window";
 import { Modal } from "@/components/modal";
 import { Tabs } from "@/components/tabs";
+import { notifySuccess, notifyWarning } from "@/components/toast-notify";
 import {
+  appendIntakeQueueLog,
   clearIntakeQueueItems,
   clearIntakeQueueLog,
+  intakeQueueItemMatches,
   intakeQueuePosition,
   removeFromIntakeQueue,
   startIntakeAutopilot,
@@ -16,6 +19,8 @@ import {
   stopIntakeQueue,
   type IntakeQueueItem,
 } from "@/lib/video-library/intake-queue";
+import { startServerAutopilotAction } from "./video-library-actions";
+import { SERVER_AUTOPILOT_STARTED_EVENT } from "./video-library-intake-server-autopilot";
 import { intakeQueueItemHref, intakeQueueNextHref, useIntakeQueue } from "./video-library-intake-queue-store";
 
 // Video Library → Intake → the queue panel (Min, 2026-12-17), under "Intake from a folder"
@@ -35,14 +40,21 @@ import { intakeQueueItemHref, intakeQueueNextHref, useIntakeQueue } from "./vide
 // Configuration pause before each. The erase question, when it applies, is asked once
 // here before it starts — never during the run.
 //
+// "Autopilot (#) on server" (Min, 2026-12-22): the items go to the app server, which files
+// them in the background — the "Autopilot on server" card below shows its log. Same erase
+// question, asked here once.
+//
 // Route-local: it knows this module's hrefs and the queue store.
 //
 // Narrow: rows stack the name over the detail, and the buttons wrap.
 
 type QueueTab = "items" | "log";
 
-/** Start queue (a form per video, filed by hand) or Autopilot start (filed by itself). */
-type RunMode = "queue" | "autopilot";
+/**
+ * Start queue (a form per video, filed by hand), Autopilot start (each form files itself,
+ * in this tab) or Autopilot on server (filed in the background, no tab needed).
+ */
+type RunMode = "queue" | "autopilot" | "server";
 
 function detailOf(item: IntakeQueueItem): string {
   if (item.kind === "folder") return item.folder;
@@ -71,6 +83,7 @@ export function VideoLibraryIntakeQueue({
   const [queue, update] = useIntakeQueue();
   // Which kind of run the erase question is for; unset while it is not open.
   const [askingEraseFor, setAskingEraseFor] = useState<RunMode>();
+  const [isSending, setIsSending] = useState(false);
   // The tab the reader chose; unset means "Queue Items" when anything is queued, else Log.
   const [chosenTab, setChosenTab] = useState<QueueTab>();
   // Anything added to the queue brings "Queue Items" forward (Min, 2026-12-20). Tracked
@@ -87,12 +100,42 @@ export function VideoLibraryIntakeQueue({
 
   function start(mode: RunMode, eraseAfterFiling: boolean) {
     setAskingEraseFor(undefined);
+    if (mode === "server") {
+      void sendToServer(eraseAfterFiling);
+      return;
+    }
     const next = update((state) =>
       mode === "autopilot"
         ? startIntakeAutopilot(state, eraseAfterFiling, autopilotPauseSeconds)
         : startIntakeQueue(state, eraseAfterFiling),
     );
     router.push(intakeQueueNextHref(next));
+  }
+
+  /**
+   * "Autopilot (#) on server": the items go to the server's run and leave this tab's
+   * queue, so they can't be filed twice. Refused (one already running, no library
+   * folder): the queue is left as it was.
+   */
+  async function sendToServer(eraseAfterFiling: boolean) {
+    const items = queue.items;
+    setIsSending(true);
+    const result = await startServerAutopilotAction({ items, eraseAfterFiling });
+    setIsSending(false);
+    if (!result.ok) {
+      notifyWarning(result.error ?? "Could not start Autopilot on the server.");
+      return;
+    }
+    update((state) =>
+      appendIntakeQueueLog(
+        // By what each item files, not by object: the stored queue may have been re-read meanwhile.
+        { ...state, items: state.items.filter((item) => !items.some((sent) => intakeQueueItemMatches(item, sent))) },
+        "info",
+        `Sent ${items.length} video${items.length === 1 ? "" : "s"} to Autopilot on server — its log is in the card below.`,
+      ),
+    );
+    window.dispatchEvent(new Event(SERVER_AUTOPILOT_STARTED_EVENT));
+    notifySuccess("Autopilot is running on the server. You can close or minimise this page.");
   }
 
   function onStart(mode: RunMode) {
@@ -175,6 +218,13 @@ export function VideoLibraryIntakeQueue({
                 </Button>
                 <Button variant="secondary" disabled={!isLibraryConfigured} onClick={() => onStart("autopilot")}>
                   Autopilot start ({queue.items.length})
+                </Button>
+                <Button
+                  variant="secondary"
+                  disabled={!isLibraryConfigured || isSending}
+                  onClick={() => onStart("server")}
+                >
+                  {isSending ? "Sending…" : `Autopilot (${queue.items.length}) on server`}
                 </Button>
                 <Button variant="secondary" onClick={() => update(clearIntakeQueueItems)}>
                   Clear queue
