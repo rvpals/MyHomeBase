@@ -3015,7 +3015,7 @@ export const ICON_SLOTS: IconSlot[] = [
     label: "Help / About chip",
     group: "Shared chrome",
     where:
-      "The small About chip on card headers across the app (Today In History, Daily Glance, Calendar and others).",
+      "The small About chip on card headers across the app (Daily Glance, Calendar and others).",
     defaultConcept: "info",
     wired: true,
     namespace: "tree",

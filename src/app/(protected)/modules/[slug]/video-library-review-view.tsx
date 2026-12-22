@@ -2,20 +2,29 @@ import Link from "next/link";
 import { CollapsibleCard } from "@/components/collapsible-card";
 import { formatBytes } from "@/lib/system-info/format-bytes";
 import { formatDuration } from "@/lib/video-library/schema";
-import type { DuplicateRemoval, ReviewedFile } from "@/lib/video-library/review";
+import type { DuplicateRemoval, ReviewedFile, SameIdGroup } from "@/lib/video-library/review";
 import { PAGE_CONTAINER } from "../../page-container";
 import { VideoLibraryReviewCleanup } from "./video-library-review-cleanup";
 import { VideoLibraryReviewRowActions } from "./video-library-review-row-actions";
 import { videoLibraryEditHref } from "./video-library-sections";
 
-// Video Review: the two library-wide checks, file by file — a video may have several
+// Video Review: the library-wide checks (duplicates, same video ID, missing files), file by file — a video may have several
 // parts. Each line links to its video's editor, and carries ▶ (preview this file) and
 // ✕ (delete the whole video for good, after a confirm) — see
 // video-library-review-row-actions.tsx. A server component; only those buttons are client.
 //
 // Narrow: the cards stack; each row wraps, the buttons staying together at its end.
 
-function FileLine({ entry, playPath }: { entry: ReviewedFile; playPath: string }) {
+function FileLine({
+  entry,
+  playPath,
+  showSize = false,
+}: {
+  entry: ReviewedFile;
+  playPath: string;
+  /** Same-ID rows differ in size and length, so each row says its own. */
+  showSize?: boolean;
+}) {
   const { video, file } = entry;
   return (
     <li className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-md border border-line bg-paper px-3 py-1.5 text-sm">
@@ -25,7 +34,14 @@ function FileLine({ entry, playPath }: { entry: ReviewedFile; playPath: string }
           {video.videoCode !== "" && <span className="ml-2 text-xs text-muted">{video.videoCode}</span>}
           {video.files.length > 1 && <span className="ml-2 text-xs text-muted">part {file.partNumber}</span>}
         </Link>
-        <code className="break-all text-xs text-muted">{file.relativePath}</code>
+        <span className="flex flex-wrap items-baseline gap-x-2 text-xs text-muted">
+          {showSize && (
+            <span>
+              {formatBytes(file.fileSizeBytes)} · {file.durationSeconds > 0 ? formatDuration(file.durationSeconds) : "length unknown"}
+            </span>
+          )}
+          <code className="break-all">{file.relativePath}</code>
+        </span>
       </div>
       <VideoLibraryReviewRowActions
         video={{
@@ -45,15 +61,17 @@ function FileLine({ entry, playPath }: { entry: ReviewedFile; playPath: string }
 
 export function VideoLibraryReviewView({
   duplicateGroups,
+  sameIdGroups,
   missingFiles,
   isLibraryConfigured,
   playPaths,
   removals,
 }: {
   duplicateGroups: ReviewedFile[][];
+  sameIdGroups: SameIdGroup[];
   missingFiles: ReviewedFile[];
   isLibraryConfigured: boolean;
-  /** Full server path by file id, for ▶. Holds only the duplicate rows — a missing file can't play. */
+  /** Full server path by file id, for ▶. Holds the duplicate and same-ID rows — a missing file can't play. */
   playPaths: Record<number, string>;
   /** The automatic clean-up's plan: the spare copies it would delete. */
   removals: DuplicateRemoval[];
@@ -76,6 +94,31 @@ export function VideoLibraryReviewView({
                   <ul className="flex flex-col gap-1">
                     {group.map((entry) => (
                       <FileLine key={entry.file.id} entry={entry} playPath={playPaths[entry.file.id] ?? ""} />
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          )}
+        </CollapsibleCard>
+
+        <CollapsibleCard title={`Same video ID (${sameIdGroups.length})`} defaultOpen>
+          {sameIdGroups.length === 0 ? (
+            <p className="text-sm text-muted">No two videos carry the same video ID.</p>
+          ) : (
+            <div className="flex flex-col gap-3">
+              <p className="text-xs text-muted">
+                Different videos whose ID — or, for a video with none, the ID in its file name — is the same. The files
+                may differ, so the automatic clean-up leaves these to you.
+              </p>
+              {sameIdGroups.map((group) => (
+                <div key={group.videoCode} className="flex flex-col gap-1">
+                  <p className="text-xs text-muted">
+                    <span className="text-ink">{group.videoCode}</span> · {group.files.length} files
+                  </p>
+                  <ul className="flex flex-col gap-1">
+                    {group.files.map((entry) => (
+                      <FileLine key={entry.file.id} entry={entry} playPath={playPaths[entry.file.id] ?? ""} showSize />
                     ))}
                   </ul>
                 </div>

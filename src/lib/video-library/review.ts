@@ -4,8 +4,15 @@
 // - **Possible duplicates** — files with the same size AND the same length. The
 //   Document Library hashes file contents; that is out of the question for multi-GB
 //   VR files (it means reading every byte), and two different files almost never
-//   agree on both size to the byte and length to the second. Video IDs need no check:
-//   the database already refuses a second live video with the same one.
+//   agree on both size to the byte and length to the second.
+// - **Same video ID** (2026-12-21) — files of two or more videos that carry the same ID,
+//   whatever their size or length. The database refuses two videos with the same stored
+//   ID (case ignored), so this catches what that index cannot: a video filed with NO ID
+//   (short videos, quick adds) whose file name names another video's ID — the file name
+//   is read with `guessVideoCodeFromFileName` — and the same ID written two ways
+//   (`SIVR-123`, `sivr0123`). IDs are compared without separators, case or leading zeros.
+//   A group may also appear under Possible duplicates (Min: list it in both). It is never
+//   part of the automatic clean-up: the files differ, so there is no safe keeper.
 // - **Missing files** — parts whose file is no longer where the library says it is
 //   (moved or deleted by hand on the NAS).
 
@@ -17,6 +24,7 @@
 // A group whose kept copy is missing on disk is skipped entirely, so the clean-up can
 // never remove the last copy that actually exists.
 
+import { guessVideoCodeFromFileName } from "./library-layout";
 import type { VideoLibraryFiles, VideoLibraryRepository } from "./ports";
 import type { Video, VideoFile } from "./types";
 import { deleteVideo, listVideos } from "./video-library";
@@ -30,6 +38,8 @@ export interface ReviewedFile {
 export interface VideoReview {
   /** Groups of two or more files that look like the same file, largest first. */
   duplicateGroups: ReviewedFile[][];
+  /** Files of two or more videos carrying the same video ID, by ID. */
+  sameIdGroups: SameIdGroup[];
   /** Parts whose file is not in the library folder. */
   missingFiles: ReviewedFile[];
   /** False when no library folder is set — the missing-file check could not run. */
@@ -53,6 +63,49 @@ export function groupPossibleDuplicates(videos: readonly Video[]): ReviewedFile[
   return [...groups.values()]
     .filter((group) => group.length > 1)
     .sort((left, right) => right[0].file.fileSizeBytes - left[0].file.fileSizeBytes);
+}
+
+/** Files from two or more videos that carry one video ID. */
+export interface SameIdGroup {
+  /** The ID as the group's first file carries it, e.g. `SIVR-123`. */
+  videoCode: string;
+  files: ReviewedFile[];
+}
+
+/** The ID a file carries: its video's stored ID, else the one its file name names. */
+export function videoCodeOfFile(video: Video, file: VideoFile): string {
+  if (video.videoCode !== "") return video.videoCode;
+  const fromOriginal = file.originalFileName === "" ? "" : guessVideoCodeFromFileName(file.originalFileName);
+  return fromOriginal || guessVideoCodeFromFileName(file.relativePath.split("/").pop() ?? "");
+}
+
+/** `SIVR-0123`, `sivr_123` and `SIVR123` -> `SIVR123`. Digits inside a word keep their zeros. */
+export function videoCodeMatchKey(videoCode: string): string {
+  return videoCode
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "")
+    .replace(/(?<=[A-Z])0+(?=\d)/g, "");
+}
+
+/**
+ * Groups files by the ID they carry, keeping a group only when it spans two or more
+ * videos — one multi-part video's parts share its ID by design. Files with no ID never
+ * match. Ordered by ID.
+ */
+export function groupSameVideoId(videos: readonly Video[]): SameIdGroup[] {
+  const groups = new Map<string, SameIdGroup>();
+  for (const entry of everyFile(videos)) {
+    const videoCode = videoCodeOfFile(entry.video, entry.file);
+    if (videoCode === "") continue;
+    const key = videoCodeMatchKey(videoCode);
+    if (key === "") continue;
+    const group = groups.get(key);
+    if (group) group.files.push(entry);
+    else groups.set(key, { videoCode, files: [entry] });
+  }
+  return [...groups.values()]
+    .filter((group) => new Set(group.files.map((entry) => entry.video.id)).size > 1)
+    .sort((left, right) => left.videoCode.localeCompare(right.videoCode));
 }
 
 /** One file the automatic clean-up will delete, with its video, and the copy kept instead. */
@@ -122,11 +175,12 @@ export async function cleanUpDuplicateFile(
   return { removal, leftBehind: result.leftBehind };
 }
 
-/** Runs both checks. The missing-file check stats each part, so it reads the share. */
+/** Runs every check. The missing-file check stats each part, so it reads the share. */
 export async function reviewVideoLibrary(videos: readonly Video[], files: VideoLibraryFiles): Promise<VideoReview> {
   const duplicateGroups = groupPossibleDuplicates(videos);
+  const sameIdGroups = groupSameVideoId(videos);
   if (files.libraryRoot.trim() === "") {
-    return { duplicateGroups, missingFiles: [], isLibraryConfigured: false };
+    return { duplicateGroups, sameIdGroups, missingFiles: [], isLibraryConfigured: false };
   }
   const missingFiles: ReviewedFile[] = [];
   for (const entry of everyFile(videos)) {
@@ -135,5 +189,5 @@ export async function reviewVideoLibrary(videos: readonly Video[], files: VideoL
     const stat = await files.store.statFile(files.libraryRoot, entry.file.relativePath).catch(() => undefined);
     if (!stat) missingFiles.push(entry);
   }
-  return { duplicateGroups, missingFiles, isLibraryConfigured: true };
+  return { duplicateGroups, sameIdGroups, missingFiles, isLibraryConfigured: true };
 }

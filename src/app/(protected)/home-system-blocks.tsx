@@ -12,7 +12,7 @@
 // their own module.
 
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useMusicPlayer, type PlayableTrack } from "@/components/music-player-provider";
 import { PhotoViewer } from "@/components/photo-viewer";
 import { TreeIcon } from "@/components/tree-icons";
@@ -20,8 +20,16 @@ import { TreeIcon } from "@/components/tree-icons";
 // Node file store, which a client component must not pull in.
 import type { RandomPhotoPick } from "@/lib/journal-photos/random";
 import { drawRandomRecipesAction } from "./modules/[slug]/household-actions";
-import { drawRandomPhotoAction } from "./modules/[slug]/gallery-photo-actions";
-import { readPhotoDetailsAction } from "./photos-viewer-actions";
+import {
+  drawRandomPhotoAction,
+  listFavPhotosAction,
+  toggleFavPhotoAction,
+} from "./modules/[slug]/gallery-photo-actions";
+import {
+  listAllPhotosInFolderAction,
+  listArchiveFolderAction,
+  readPhotoDetailsAction,
+} from "./photos-viewer-actions";
 
 /** One recipe row, as the page hands it over. */
 export interface HomeRecipePick {
@@ -209,6 +217,31 @@ export function SystemRandomPhoto() {
   const [pick, setPick] = useState<RandomPhotoPick>();
   const [busy, setBusy] = useState(true);
   const [isViewerOpen, setIsViewerOpen] = useState(false);
+  // The kept photos' paths, for the viewer's heart. Read when the viewer opens, not on
+  // mount: the home screen shouldn't pay for a list it shows nowhere until then.
+  const [favoritePaths, setFavoritePaths] = useState<ReadonlySet<string>>(new Set());
+
+  function openViewer() {
+    setIsViewerOpen(true);
+    listFavPhotosAction().then(
+      (favorites) => setFavoritePaths(new Set(favorites.map((f) => f.relativePath))),
+      () => setFavoritePaths(new Set()),
+    );
+  }
+
+  const isPhotoFavorited = useCallback(
+    (relativePath: string) => favoritePaths.has(relativePath),
+    [favoritePaths],
+  );
+
+  // Awaits the re-read before resolving: the viewer's contract is that `isFavorite`
+  // already gives the new answer when this resolves.
+  const toggleFavoriteByPath = useCallback(async (relativePath: string) => {
+    const landed = await toggleFavPhotoAction(relativePath);
+    const favorites = await listFavPhotosAction();
+    setFavoritePaths(new Set(favorites.map((f) => f.relativePath)));
+    return landed;
+  }, []);
 
   async function draw() {
     setBusy(true);
@@ -255,7 +288,7 @@ export function SystemRandomPhoto() {
         // picture from the one clicked.
         <button
           type="button"
-          onClick={() => setIsViewerOpen(true)}
+          onClick={openViewer}
           className="block w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass rounded-lg"
           title={pick.folderName}
         >
@@ -277,22 +310,43 @@ export function SystemRandomPhoto() {
         <div className="aspect-[4/3] w-full animate-pulse rounded-lg bg-paper-raised" aria-hidden="true" />
       )}
 
-      {/* A set of one: the single image viewer, not a folder browse. Mounted only while
-          open, so a re-roll never re-reads anything behind the scenes. */}
+      {/* The folder form, as the Picture Gallery's Random Photo card: lands on the drawn
+          photo with the rest of its folder in the strip. A photo loose at the archive
+          root has no folder to list, so it gets a set of one. Mounted only while open,
+          so a re-roll never reads a folder behind the scenes. */}
       {isViewerOpen && pick?.relativePath && (
-        <PhotoViewer
-          photos={[
-            {
-              name: pick.relativePath.split("/").pop() ?? pick.relativePath,
-              relativePath: pick.relativePath,
-              subcaption: pick.folderName,
-            },
-          ]}
-          photoUrl={photoUrl}
-          thumbUrl={thumbUrl}
-          onPhotoDetails={readPhotoDetailsAction}
-          onClose={() => setIsViewerOpen(false)}
-        />
+        folderPathOf(pick.relativePath) !== "" ? (
+          <PhotoViewer
+            folderPath={folderPathOf(pick.relativePath)}
+            initialPhotoPath={pick.relativePath}
+            folderLabel={pick.folderName}
+            onListFolder={listAllPhotosInFolderAction}
+            photoUrl={photoUrl}
+            thumbUrl={thumbUrl}
+            onPhotoDetails={readPhotoDetailsAction}
+            onBrowseFolder={listArchiveFolderAction}
+            isFavorite={isPhotoFavorited}
+            onToggleFavorite={toggleFavoriteByPath}
+            onClose={() => setIsViewerOpen(false)}
+          />
+        ) : (
+          <PhotoViewer
+            photos={[
+              {
+                name: pick.relativePath,
+                relativePath: pick.relativePath,
+                subcaption: pick.folderName,
+              },
+            ]}
+            photoUrl={photoUrl}
+            thumbUrl={thumbUrl}
+            onPhotoDetails={readPhotoDetailsAction}
+            onBrowseFolder={listArchiveFolderAction}
+            isFavorite={isPhotoFavorited}
+            onToggleFavorite={toggleFavoriteByPath}
+            onClose={() => setIsViewerOpen(false)}
+          />
+        )
       )}
     </div>
   );
@@ -304,6 +358,12 @@ function photoUrl(relativePath: string): string {
 
 function thumbUrl(relativePath: string): string {
   return `/api/journal/photos/thumb?path=${encodeURIComponent(relativePath)}`;
+}
+
+/** The folder a photo sits in, or `""` for one loose at the archive root. */
+function folderPathOf(relativePath: string): string {
+  const lastSlash = relativePath.lastIndexOf("/");
+  return lastSlash <= 0 ? "" : relativePath.slice(0, lastSlash);
 }
 
 /** The same route at its `card` size, for the block's own picture. */

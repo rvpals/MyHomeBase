@@ -321,11 +321,14 @@ export async function VideoLibrarySection({
   const review =
     view === "review"
       ? await reviewVideoLibrary(listVideos(deps.videoLibraryRepo), files)
-      : { duplicateGroups: [], missingFiles: [], isLibraryConfigured };
-  // ▶ on a duplicate row plays that one file; missing rows have nothing to play.
+      : { duplicateGroups: [], sameIdGroups: [], missingFiles: [], isLibraryConfigured };
+  // ▶ on a duplicate or same-ID row plays that one file; missing rows have nothing to play.
   const reviewPlayPaths: Record<number, string> = isLibraryConfigured
     ? Object.fromEntries(
-        review.duplicateGroups.flat().map(({ file }) => [file.id, joinVideoPath(settings.libraryFolder, file.relativePath)]),
+        [...review.duplicateGroups.flat(), ...review.sameIdGroups.flatMap((group) => group.files)].map(({ file }) => [
+          file.id,
+          joinVideoPath(settings.libraryFolder, file.relativePath),
+        ]),
       )
     : {};
 
@@ -471,6 +474,7 @@ export async function VideoLibrarySection({
               tags={tags}
               combos={combos}
               eraseSourceFolder={settings.eraseSourceFolder}
+              autoEraseSourceFolder={settings.autoEraseSourceFolder}
               intakeQueueLimit={settings.intakeQueueLimit}
             />
           )}
@@ -519,6 +523,7 @@ export async function VideoLibrarySection({
           {view === "review" && (
             <VideoLibraryReviewView
               duplicateGroups={review.duplicateGroups}
+              sameIdGroups={review.sameIdGroups}
               missingFiles={review.missingFiles}
               isLibraryConfigured={review.isLibraryConfigured}
               playPaths={reviewPlayPaths}
@@ -533,6 +538,7 @@ export async function VideoLibrarySection({
               resumePlayback={settings.resumePlayback}
               showBookmarkNote={settings.showBookmarkNote}
               eraseSourceFolder={settings.eraseSourceFolder}
+              autoEraseSourceFolder={settings.autoEraseSourceFolder}
               intakeQueueLimit={settings.intakeQueueLimit}
               canEdit={isAdmin}
             />
@@ -565,6 +571,7 @@ export async function VideoLibrarySection({
                 prefill={prefill}
                 prefillTemplates={templates}
                 eraseSourceFolder={settings.eraseSourceFolder}
+                autoEraseSourceFolder={settings.autoEraseSourceFolder}
                 // The intake folder is a playable root (module-guarded), so the frame
                 // grabber can play each part before it is filed.
                 //

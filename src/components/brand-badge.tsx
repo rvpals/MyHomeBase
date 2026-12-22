@@ -4,7 +4,7 @@
 // Two shapes (Min, 2026-12-21):
 //   - With a logo: a rounded-square tile, the logo large (3× the old round thumbnail)
 //     with the name centred under it.
-//   - Without a logo: a name-only pill, its text 2× the old size, so the badge never
+//   - Without a logo: a name-only pill in large text, so the badge never
 //     disappears just because no logo was uploaded (Min, 2026-12-20).
 // Both carry a layered drop shadow so the badge reads as lifted off the page (3D).
 //
@@ -51,7 +51,7 @@ const LOGO_DEPTH =
 
 /**
  * Per size. `logo*`: the tile (logo 60px / 72px, 3× the old 20px / 24px) and the name's
- * text under it. `text`: the name-only pill (text 2× the old xs / sm).
+ * text under it. `text`: the name-only pill (20px / 24px, Min 2026-12-21).
  */
 const SIZE_CLASSES: Record<
   Size,
@@ -61,13 +61,13 @@ const SIZE_CLASSES: Record<
     tile: "gap-1 rounded-xl p-1.5",
     logo: "h-15 w-15 rounded-lg",
     logoName: "text-xs",
-    text: "px-4 py-1 text-2xl",
+    text: "px-3.5 py-1 text-xl",
   },
   md: {
     tile: "gap-1.5 rounded-2xl p-2",
     logo: "h-18 w-18 rounded-xl",
     logoName: "text-sm",
-    text: "px-5 py-1.5 text-[1.75rem]",
+    text: "px-4 py-1 text-2xl",
   },
 };
 

@@ -26,6 +26,8 @@ import { intakeQueueItemHref, intakeQueueNextHref, useIntakeQueue } from "./vide
 //
 // "Erase source folder after intake" on, and folders queued: Start asks once whether to
 // erase each folder after its video is filed (Min's call), instead of a prompt per video.
+// "Automatic Delete source folder after intake is completed." on (Min, 2026-12-21): no
+// question at all — the run starts with erasing on.
 //
 // Route-local: it knows this module's hrefs and the queue store.
 //
@@ -41,11 +43,14 @@ function detailOf(item: IntakeQueueItem): string {
 
 export function VideoLibraryIntakeQueue({
   eraseSourceFolder,
+  autoEraseSourceFolder,
   limit,
   isLibraryConfigured,
 }: {
   /** The module's "Erase source folder after intake": whether Start asks about erasing. */
   eraseSourceFolder: boolean;
+  /** "Automatic Delete source folder": Start erases folders with no question. */
+  autoEraseSourceFolder: boolean;
   /** Configuration → Intake → Queue limit. */
   limit: number;
   isLibraryConfigured: boolean;
@@ -74,7 +79,8 @@ export function VideoLibraryIntakeQueue({
   }
 
   function onStart() {
-    if (eraseSourceFolder && hasFolders) setIsAskingErase(true);
+    if (autoEraseSourceFolder && hasFolders) start(true);
+    else if (eraseSourceFolder && hasFolders) setIsAskingErase(true);
     else start(false);
   }
 

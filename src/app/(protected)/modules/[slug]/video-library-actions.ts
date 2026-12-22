@@ -23,6 +23,7 @@ import {
   setVideosFavorite,
   clearWatchPosition,
   getVideoLibrarySettings,
+  isIntakeFolderEraseAllowed,
   recordWatchPosition,
   setVideoLibrarySwitch,
   setVideoIntakeQueueLimit,
@@ -136,15 +137,16 @@ export async function fileVideoAction(input: FileVideoInput): Promise<ActionResu
 
 /**
  * "Erase source folder after intake" (2026-12-15): erases a just-filed metadata folder
- * and everything left in it. Refused while the Configuration switch is off, so a stale
- * form cannot erase after an admin turned it off; lib refuses any folder that is not a
+ * and everything left in it. Refused while both erase switches are off ("Erase source
+ * folder after intake" and, 2026-12-21, "Automatic Delete source folder"), so a stale
+ * form cannot erase after an admin turned them off; lib refuses any folder that is not a
  * release folder (`eraseIntakeSourceFolder`).
  */
 export async function eraseIntakeFolderAction(folder: string): Promise<ActionResult & { folder?: string }> {
   try {
     await requireModuleAccess(ACCESS_MODULE_SLUG);
-    if (!getVideoLibrarySettings(deps.moduleRepo, deps.moduleSettingsRepo).eraseSourceFolder) {
-      throw new Error("Erase source folder after intake is off in Configuration.");
+    if (!isIntakeFolderEraseAllowed(getVideoLibrarySettings(deps.moduleRepo, deps.moduleSettingsRepo))) {
+      throw new Error("Both erase-source-folder switches are off in Configuration.");
     }
     return { ok: true, folder: await eraseIntakeSourceFolder(videoLibraryFiles(), folder) };
   } catch (error) {

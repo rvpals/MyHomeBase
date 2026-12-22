@@ -85,6 +85,7 @@ belongs in `src/components/` as usual.
 | [`CalculatorKeypad`](#calculatorkeypad) | A calculator's display and keypad — scientific keys, optional keyboard capture | [src/components/calculator-keypad.tsx](src/components/calculator-keypad.tsx) | yes |
 | [`ShipPicture`](#shippicture) | A flat side-on silhouette of a Battleship ship — carrier, battleship, cruiser, submarine, destroyer | [src/components/ship-picture.tsx](src/components/ship-picture.tsx) | no |
 | [`Comments`](#comments) | A note/instruction parked beside a feature, behind a small accent glyph | [src/components/comments.tsx](src/components/comments.tsx) | yes |
+| [`PopUpHint`](#popuphint) | A short hint behind a small 3D green dot — pops up on hover, gone the moment the pointer leaves (the hover twin of `Comments`) | [src/components/popup-hint.tsx](src/components/popup-hint.tsx) | yes |
 | [`CollapsibleCard`](#collapsiblecard) | A titled section that expands/collapses | [src/components/collapsible-card.tsx](src/components/collapsible-card.tsx) | yes |
 | [`CullControls`](#cullcontrols) | **Photo culling controls** — the Cull button, keep-best-N, the keeper/set-aside counts and the dim toggle | [src/components/cull-controls.tsx](src/components/cull-controls.tsx) | yes |
 | [`DesktopWidgetsConfig`](#desktopwidgetsconfig) | **Choosing which cards a screen shows, and their order** — a row per widget with a drag handle and a visibility checkbox | [src/components/desktop-widgets-config.tsx](src/components/desktop-widgets-config.tsx) | yes |
@@ -1924,11 +1925,7 @@ Glyph-only, beside a heading — `title` is the accessible name, so nothing is l
 </h2>
 ```
 
-**Used by:** the home screen's Today In History card
-[today-in-history-widget.tsx](<src/app/(protected)/today-in-history-widget.tsx>), in
-`CollapsibleCard`'s `headerAction` slot — that combination is the one to copy for a
-dashboard card, since the mark stays reachable while the card is collapsed and pressing it
-doesn't toggle the card. Also the Investments dashboard's refresh control
+**Used by:** the Investments dashboard's refresh control
 [stock-refresh-control.tsx](src/app/(protected)/modules/[slug]/stock-refresh-control.tsx),
 where a `title="Note"` mark sits beside the section heading and explains what the refresh
 icon next to it does.
@@ -1956,6 +1953,55 @@ All three glyphs come from [`tree-icons.tsx`](src/components/tree-icons.tsx) —
 already there for Admin's About page; `note` and `clip` were added alongside this component
 rather than living in it, so they're available to `SectionPanel` and anything else using
 `TreeIcon` and the app keeps exactly one glyph registry.
+
+---
+
+## PopUpHint
+
+**A short hint behind a small 3D green dot.** Rest the pointer on the dot and the hint pops
+up beneath it; move off the dot and it's gone — nothing to close. The hover twin of
+[`Comments`](#comments): same props, same place beside a heading. Choose `PopUpHint` when
+the text is a sentence or two that reads at a glance; choose `Comments` when it's long
+enough to deserve a dialog (lists, several paragraphs).
+
+- **Source:** [src/components/popup-hint.tsx](src/components/popup-hint.tsx)
+- **Import:** `import { PopUpHint } from "@/components/popup-hint";`
+- **Client component:** yes (it owns whether the bubble is showing)
+
+| Prop | Type | Notes |
+|------|------|-------|
+| `title` | `string` | The bubble's heading **and** the dot's accessible name. |
+| `content` | `ReactNode` | The hint. A plain string is the common case. |
+| `align?` | `"start" \| "end"` | Which way the bubble extends. Default `"start"` (left edge on the dot, grows right) — right for a dot beside a heading. `"end"` for a dot near the right edge. |
+| `className?` | `string` | On the wrapper, merged last. |
+
+```tsx
+<PopUpHint
+  title="About"
+  content="This card shows what happened on today's date in earlier years."
+/>
+```
+
+**Used by:** the home screen's Today In History card
+[today-in-history-widget.tsx](<src/app/(protected)/today-in-history-widget.tsx>), in
+`CollapsibleCard`'s `titleAction` slot — the combination to copy for a dashboard card: the
+dot stays reachable while the card is collapsed, and touching it doesn't toggle the card.
+
+**Behaviour, by input:**
+- **Mouse:** enter opens, leave closes. Leaving the dot closes the bubble **even when the
+  pointer moves onto the bubble** — the bubble is `pointer-events-none` so it can never
+  hold itself open. Clicking does nothing extra.
+- **Keyboard:** focus opens (only on `:focus-visible`, so a mouse click doesn't), blur closes.
+- **Touch (below 1024px, or any touchscreen):** there is no hover, so a tap toggles; a tap
+  outside or Escape closes, via [`useDismissable`](src/components/use-dismissable.ts). The
+  12px dot gets the same costless 44×44 `after:` hit area as `Comments`, dropped at `lg:`.
+  The bubble is `max-w-72`, capped at `calc(100vw - 2rem)` narrow.
+
+**Notes:** the dot's green is a **literal emerald radial gradient**, not a theme token —
+the same exception `design.md` makes for semantic red/green, since no theme defines a
+green. It is drawn in CSS, so it is **not an icon slot**. The bubble itself uses tokens
+(`bg-paper-raised`, `border-line`, `text-ink`, `text-muted`). It's absolutely positioned
+under the dot, so don't put it inside an `overflow-hidden` ancestor.
 
 ---
 
@@ -5477,7 +5523,7 @@ drew one too until they became [`TaxonomyIcon`](#taxonomyicon) tile grids.
 
 **A brand shown as a badge.** With a logo: a rounded-square tile, the logo large (60px `sm`
 / 72px `md`) with the name centred under it. Without a logo: a name-only pill in large text
-(`text-2xl` `sm` / 28px `md`). Both carry a layered drop shadow for a lifted, 3D look (Min,
+(`text-xl` `sm` / `text-2xl` `md`). Both carry a layered drop shadow for a lifted, 3D look (Min,
 2026-12-21). First used by
 Household → Home Products (migration 0212) in the list's Brand column, the top-left corner
 of each card's picture, and each CoverFlow cover.
@@ -5495,7 +5541,7 @@ variant is a solid, shadowed `bg-paper` pill that stays readable against any pic
 | `name` | `string` | Always shown; also the hover hint. Truncates rather than wraps. |
 | `logoUrl?` | `string` | Absent = a **name-only pill** in large text (Min, 2026-12-20). Present = logo in a rounded square, `object-contain`, name under it. |
 | `variant?` | `"inline" \| "overlay"` | `inline` (default): paper surface + hairline border + soft drop shadow, for a cell or caption. `overlay`: solid, deeper shadow, for a picture's corner — the caller positions it via `className`. |
-| `size?` | `"sm" \| "md"` | `sm` (default, 60px logo / `text-2xl` name-only) for list rows and card corners; `md` (72px / 28px) for a CoverFlow cover. |
+| `size?` | `"sm" \| "md"` | `sm` (default, 60px logo / 20px name-only) for list rows and card corners; `md` (72px / 24px) for a CoverFlow cover. |
 | `className?` | `string` | Merged last — e.g. `absolute left-2 top-2`. |
 
 ```tsx
@@ -6624,8 +6670,11 @@ Favorite photos section
 ([gallery-magic-view.tsx](src/app/(protected)/modules/[slug]/gallery-magic-view.tsx)), set form
 over a drawn result — its "Slide show (with options)" button is `autoPlay` plus this
 component's own options panel, which is why that screen builds no slideshow UI of its
-own; and [PhotoOfTheDay](#photooftheday--photoofthedaybutton),
-set form over folders it has already scanned.
+own; [PhotoOfTheDay](#photooftheday--photoofthedaybutton),
+set form over folders it has already scanned; and the home screen's Control Center
+"From the archive" photo
+([home-system-blocks.tsx](src/app/(protected)/home-system-blocks.tsx)), folder form with
+Browse and the heart, set form for a photo loose at the archive root.
 
 **It owns its index and play state.** That is the difference between a viewer and a
 controlled overlay, and it is why the callers that used to hold a `lightboxIndex` no

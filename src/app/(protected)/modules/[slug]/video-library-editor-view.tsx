@@ -133,6 +133,7 @@ export function VideoLibraryEditorView({
   bookmarks = [],
   showBookmarkNote = true,
   eraseSourceFolder = false,
+  autoEraseSourceFolder = false,
 }: {
   /** New mode: what the server worked out about the intake file(s). */
   prefill?: IntakePrefill;
@@ -168,6 +169,11 @@ export function VideoLibraryEditorView({
    * by asking whether to erase that folder.
    */
   eraseSourceFolder?: boolean;
+  /**
+   * "Automatic Delete source folder after intake is completed." (2026-12-21): the folder
+   * is erased with no question, alone or in a queue.
+   */
+  autoEraseSourceFolder?: boolean;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -406,15 +412,17 @@ export function VideoLibraryEditorView({
       // Intake from a folder, with "Erase source folder after intake" on (Min,
       // 2026-12-15): the very last step. No leaves the folder as it is; a refused erase
       // only warns — the video is filed either way. In a queue run the answer was given
-      // once, at Start (Min, 2026-12-17), so nothing is asked here.
+      // once, at Start (Min, 2026-12-17), so nothing is asked here. "Automatic Delete
+      // source folder" on (2026-12-21): erased with no question, alone or queued.
       const sourceFolder = prefill.sourceFolder;
       const shouldErase =
-        eraseSourceFolder &&
+        (eraseSourceFolder || autoEraseSourceFolder) &&
         prefill.pickFolder === undefined &&
         sourceFolder !== undefined &&
-        (queueItem
-          ? queue.eraseAfterFiling
-          : window.confirm(`The Video record is filed. Erase the selected folder "${sourceFolder}"?`));
+        (autoEraseSourceFolder ||
+          (queueItem
+            ? queue.eraseAfterFiling
+            : window.confirm(`The Video record is filed. Erase the selected folder "${sourceFolder}"?`)));
       if (shouldErase && sourceFolder !== undefined) {
         setBusyMessage("Erasing the folder…");
         const erased = await eraseIntakeFolderAction(sourceFolder);
@@ -481,7 +489,9 @@ export function VideoLibraryEditorView({
                 <p className="text-ink">
                   Filing from <code className="break-all">{prefill.sourceFolder}</code>. Its video file(s) move into the
                   library with the .nfo beside them (named like the video); the pictures and anything else stay in the folder
-                  {eraseSourceFolder ? (
+                  {autoEraseSourceFolder ? (
+                    <>, and once it is saved the folder is <strong>erased</strong> automatically</>
+                  ) : eraseSourceFolder ? (
                     queueItem ? (
                       queue.eraseAfterFiling ? (
                         <>, and once it is saved the folder is <strong>erased</strong> (as chosen when the queue started)</>

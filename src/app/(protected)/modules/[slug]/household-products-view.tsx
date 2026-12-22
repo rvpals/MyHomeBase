@@ -112,6 +112,12 @@ function emptyMessage(total: number, filter: ProductStatusFilter): string {
     : "No products that are not in use.";
 }
 
+// The List's floating delete X: hidden until the pointer is over its row. DataGrid
+// rows carry no `group` class, so the wrapper around the grid reveals it instead.
+// Keyboard focus and touch screens (no hover) show it outright.
+const ROW_DELETE_CLASS = "product-row-delete";
+const ROW_DELETE_REVEAL = "[&_tbody_tr:hover_.product-row-delete]:opacity-100";
+
 /** The muted tag a not-in-use product carries on a card or caption. */
 function NotInUseTag() {
   return (
@@ -523,19 +529,24 @@ export function HouseholdProductsView({
       key: "actions",
       header: "",
       excludeFromRecordView: true,
+      // `relative` + room on the right: the floating delete X sits in this cell's
+      // right edge, shown while the pointer is over the row (see ROW_DELETE_REVEAL).
+      className: "relative pr-10",
       render: (row) => (
         <div className="flex gap-1" onClick={(event) => event.stopPropagation()}>
           <Button size="sm" variant="secondary" disabled={isBusy} onClick={() => void openEditor(row.id)}>
             Edit
           </Button>
-          <Button
-            size="sm"
-            variant="danger"
+          <button
+            type="button"
             disabled={isBusy}
+            aria-label={`Remove ${row.productName}`}
+            title="Remove this entry"
             onClick={() => setDialog({ kind: "delete", rows: [row] })}
+            className={`${ROW_DELETE_CLASS} absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-red-600 text-sm font-bold leading-none text-white opacity-0 shadow-md transition-opacity hover:bg-red-700 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 disabled:pointer-events-none [@media(hover:none)]:opacity-100`}
           >
-            Delete
-          </Button>
+            <span aria-hidden="true">×</span>
+          </button>
         </div>
       ),
     },
@@ -671,6 +682,7 @@ export function HouseholdProductsView({
           ))}
         </ul>
       ) : (
+      <div className={ROW_DELETE_REVEAL}>
       <DataGrid
         compactLayout="list"
         columns={columns}
@@ -712,6 +724,7 @@ export function HouseholdProductsView({
         exportFileName="home-products"
         storageKey="household-products"
       />
+      </div>
       )}
 
       {dialog.kind === "edit" && (
@@ -742,7 +755,7 @@ export function HouseholdProductsView({
         <Modal
           title={
             dialog.rows.length === 1
-              ? "Delete this product?"
+              ? "Do you want to remove this entry?"
               : `Delete ${dialog.rows.length} products?`
           }
           description={dialog.rows.length === 1 ? dialog.rows[0].productName : undefined}
@@ -754,7 +767,7 @@ export function HouseholdProductsView({
                 Cancel
               </Button>
               <Button variant="danger" disabled={isBusy} onClick={() => void confirmDelete(dialog)}>
-                Delete
+                {dialog.rows.length === 1 ? "Remove" : "Delete"}
               </Button>
             </>
           }

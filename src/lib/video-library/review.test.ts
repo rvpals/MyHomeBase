@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { cleanUpDuplicateFile, groupPossibleDuplicates, planDuplicateCleanup, reviewVideoLibrary } from "./review";
+import {
+  cleanUpDuplicateFile,
+  groupPossibleDuplicates,
+  groupSameVideoId,
+  planDuplicateCleanup,
+  reviewVideoLibrary,
+  videoCodeMatchKey,
+} from "./review";
 import { FakeVideoLibraryRepository, LIBRARY, fakeFiles } from "./test-fakes";
 import { testVideo } from "./test-videos";
 
@@ -88,7 +95,72 @@ describe("groupPossibleDuplicates", () => {
   });
 });
 
+describe("videoCodeMatchKey", () => {
+  it("ignores separators, case and leading zeros, but not zeros inside a word", () => {
+    expect(videoCodeMatchKey("SIVR-0123")).toBe("SIVR123");
+    expect(videoCodeMatchKey("sivr_123")).toBe("SIVR123");
+    expect(videoCodeMatchKey("3DVR-344")).toBe("3DVR344");
+    expect(videoCodeMatchKey("ABC-100")).toBe("ABC100");
+  });
+});
+
+describe("groupSameVideoId", () => {
+  const ids = (videos: Parameters<typeof groupSameVideoId>[0]) =>
+    groupSameVideoId(videos).map((group) => [group.videoCode, group.files.map((entry) => entry.video.id)]);
+
+  it("matches a video with no ID to the one its file name names, whatever the size", () => {
+    expect(
+      ids([
+        testVideo(1, { videoCode: "SIVR-123", parts: [{ fileSizeBytes: 1000, durationSeconds: 60 }] }),
+        testVideo(2, { parts: [{ originalFileName: "[HD] sivr00123 (hotel).mp4", fileSizeBytes: 9, durationSeconds: 9 }] }),
+      ]),
+    ).toEqual([["SIVR-123", [1, 2]]]);
+  });
+
+  it("falls back to the library file name when the original name is blank", () => {
+    expect(
+      ids([
+        testVideo(1, { videoCode: "ABC-12" }),
+        testVideo(2, { parts: [{ originalFileName: "", relativePath: "MISC/ABC-012.mp4" }] }),
+      ]),
+    ).toEqual([["ABC-12", [1, 2]]]);
+  });
+
+  it("never groups the parts of one video, nor files with no ID", () => {
+    expect(
+      ids([
+        testVideo(1, { videoCode: "SIVR-123", parts: [{}, {}] }),
+        testVideo(2, { parts: [{ originalFileName: "holiday.mp4" }] }),
+        testVideo(3, { parts: [{ originalFileName: "beach.mp4" }] }),
+      ]),
+    ).toEqual([]);
+  });
+
+  it("keeps different IDs apart and orders groups by ID", () => {
+    expect(
+      ids([
+        testVideo(1, { videoCode: "ZZZ-1" }),
+        testVideo(2, { parts: [{ originalFileName: "ZZZ-01.mp4" }] }),
+        testVideo(3, { videoCode: "AAA-10" }),
+        testVideo(4, { parts: [{ originalFileName: "AAA-100.mp4" }] }),
+        testVideo(5, { parts: [{ originalFileName: "AAA-010.mp4" }] }),
+      ]),
+    ).toEqual([
+      ["AAA-10", [3, 5]],
+      ["ZZZ-1", [1, 2]],
+    ]);
+  });
+});
+
 describe("reviewVideoLibrary", () => {
+  it("reports same-ID groups even with no library folder", async () => {
+    const review = await reviewVideoLibrary(
+      [testVideo(1, { videoCode: "ABC-12" }), testVideo(2, { parts: [{ originalFileName: "ABC-12.mp4" }] })],
+      { ...fakeFiles(), libraryRoot: "" },
+    );
+    expect(review.sameIdGroups.map((group) => group.videoCode)).toEqual(["ABC-12"]);
+  });
+
   it("reports each part whose file is gone, naming its video", async () => {
     const files = fakeFiles();
     files.store.put(LIBRARY, "MISC/1-1.mp4");

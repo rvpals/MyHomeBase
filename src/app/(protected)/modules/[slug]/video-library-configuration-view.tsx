@@ -40,6 +40,7 @@ export function VideoLibraryConfigurationView({
   resumePlayback,
   showBookmarkNote,
   eraseSourceFolder,
+  autoEraseSourceFolder,
   intakeQueueLimit,
   canEdit,
 }: {
@@ -51,6 +52,8 @@ export function VideoLibraryConfigurationView({
   showBookmarkNote: boolean;
   /** "Erase source folder after intake". */
   eraseSourceFolder: boolean;
+  /** "Automatic Delete source folder after intake is completed." */
+  autoEraseSourceFolder: boolean;
   /** How many videos the Intake queue holds at once. */
   intakeQueueLimit: number;
   /** Whether this reader is an admin. The actions enforce it; this only hides. */
@@ -95,7 +98,12 @@ export function VideoLibraryConfigurationView({
           keeps every video playable, and pointing it somewhere empty leaves them unplayable until the files are copied
           across. The two folders cannot be the same folder.
         </p>
-        <IntakeCard eraseSourceFolder={eraseSourceFolder} intakeQueueLimit={intakeQueueLimit} canEdit={canEdit} />
+        <IntakeCard
+          eraseSourceFolder={eraseSourceFolder}
+          autoEraseSourceFolder={autoEraseSourceFolder}
+          intakeQueueLimit={intakeQueueLimit}
+          canEdit={canEdit}
+        />
         <PlaybackCard resumePlayback={resumePlayback} showBookmarkNote={showBookmarkNote} canEdit={canEdit} />
       </div>
     </div>
@@ -118,14 +126,17 @@ function useSwitchChanger() {
 
 /**
  * The Intake settings, admins only: "Erase source folder after intake" (Min, 2026-12-15)
- * and the queue limit (Min, 2026-12-17).
+ * the queue limit (Min, 2026-12-17) and "Automatic Delete source folder after intake is
+ * completed." (Min, 2026-12-21).
  */
 function IntakeCard({
   eraseSourceFolder,
+  autoEraseSourceFolder,
   intakeQueueLimit,
   canEdit,
 }: {
   eraseSourceFolder: boolean;
+  autoEraseSourceFolder: boolean;
   intakeQueueLimit: number;
   canEdit: boolean;
 }) {
@@ -145,6 +156,20 @@ function IntakeCard({
               are asked whether to <strong>erase the folder it came from</strong>, with every file and sub-folder still
               in it. Saying no leaves it as it is. Off, nothing is asked and nothing is erased. In a queue, it is asked
               once, when the queue starts, for every folder in it.
+              {!canEdit && " Only an administrator can change this."}
+            </>
+          }
+        />
+        <ToggleSwitch
+          checked={autoEraseSourceFolder}
+          onChange={(enabled) => void change("autoEraseSourceFolder", enabled, "Automatic delete source folder")}
+          disabled={!canEdit || isBusy}
+          label="Automatic Delete source folder after intake is completed."
+          description={
+            <>
+              On, the folder a video was filed from is <strong>erased with no prompt</strong>, with every file and
+              sub-folder still in it — for a single folder intake and for every folder in a queue. It works on its own and
+              skips the question above. Picked files are never erased.
               {!canEdit && " Only an administrator can change this."}
             </>
           }

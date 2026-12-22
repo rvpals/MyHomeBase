@@ -1,5 +1,36 @@
 # Change History
 
+## 2026-12-21 — Video Library same-ID review and automatic folder delete; Home photo opens its folder
+
+No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot. One new
+module setting row, `auto_erase_source_folder` (off when unset).
+
+**Video Library**
+
+- **Review → Same video ID**: a new card listing files of two or more videos that carry
+  the same ID — including a video with no ID whose file name names another's ID, and the
+  same ID written two ways (`SIVR-123` / `sivr0123`). Each row shows its size and length
+  and plays with ▶. Never part of the automatic clean-up. The CLI `review` prints it too.
+- **Configuration → Intake → Automatic Delete source folder after intake is completed.**
+  On, a filed metadata folder is erased with no prompt, for a single intake and for every
+  folder in a queue; it works without the existing erase switch. CLI:
+  `video-library auto-erase-source-folder [on|off]`.
+- **Performers** cover flow: an **Edit** button beside the heart opens the same photo and
+  description dialog as Meta Data → Performers.
+
+**Home**
+
+- Control Center's "From the archive" photo now opens in its folder, with the rest of the
+  folder in the strip, Browse, and the favourite heart.
+- Today In History's About note is now a `PopUpHint` — a small green dot whose text shows
+  on hover (tap on a phone). New reusable component, registered in `components.md`.
+
+**Household — Home Products**
+
+- The List's Delete button is now a small red **×** that appears while hovering the row
+  (always shown on touch screens); it asks "Do you want to remove this entry?".
+- Name-only brand badges are a size smaller (20px / 24px).
+
 ## 2026-12-21 — Games: 24; Expense rules warn on a repeated vendor; bigger brand badges
 
 No migration, no `DEFAULT_MODULES` change, no new dependency. One new icon slot,

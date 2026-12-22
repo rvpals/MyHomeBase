@@ -246,8 +246,11 @@ export function VideoLibraryActorsCard({ actors }: { actors: VideoActor[] }) {
   );
 }
 
-/** The description and the headshot. A picture saves on its own, as soon as it is picked. */
-function EditActorDialog({ actor, onClose }: { actor: VideoActor; onClose: () => void }) {
+/**
+ * The description and the headshot. A picture saves on its own, as soon as it is picked.
+ * Also opened from the Performers cover flow's Edit button.
+ */
+export function EditActorDialog({ actor, onClose }: { actor: VideoActor; onClose: () => void }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [description, setDescription] = useState(actor.description);

@@ -9,7 +9,8 @@ import { TreeIcon } from "@/components/tree-icons";
 import { formatDuration } from "@/lib/video-library/schema";
 import type { PerformerGallery } from "@/lib/video-library/performer-gallery";
 import type { ResumePoint, Video, VideoActor, VideoScreenshot } from "@/lib/video-library/types";
-import { ActorFavoriteButton, headshotUrl } from "./video-library-actors-card";
+import { Button } from "@/components/button";
+import { ActorFavoriteButton, EditActorDialog, headshotUrl } from "./video-library-actors-card";
 import { VideoCover } from "./video-library-cover-flow";
 import { VideoLibraryPlayButtons, type VideoPlayHandle } from "./video-library-play-buttons";
 import { VideoResumeLabel } from "./video-library-resume";
@@ -24,7 +25,8 @@ import { videoLibraryEditHref, videoLibraryPerformerHref } from "./video-library
 //     the card. The heart button under the flow toggles the centre card's. The
 //     "Favourites only" switch beside the search box narrows the flow to hearted
 //     performers, and "Only performers with videos" (2026-12-17) hides any no video names.
-//     Neither is remembered, so the screen opens on everyone.
+//     Neither is remembered, so the screen opens on everyone. Edit beside the heart
+//     (2026-12-21) opens the same photo + description dialog as Meta Data → Performers.
 //   - Their videos: hovering a cover shows its details and screenshots under the flow;
 //     clicking the centre cover plays it, through the same Play press (and resume
 //     prompt) as the Play button.
@@ -93,6 +95,8 @@ function PerformerFlow({ performers, selected }: { performers: VideoActor[]; sel
   const [query, setQuery] = useState("");
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [withVideosOnly, setWithVideosOnly] = useState(false);
+  /** The performer whose photo and description are being edited. */
+  const [editing, setEditing] = useState<VideoActor>();
   const shown = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return performers.filter(
@@ -152,7 +156,17 @@ function PerformerFlow({ performers, selected }: { performers: VideoActor[]; sel
           renderCover={(performer) => <PerformerCard performer={performer} isSelected={performer.name === selected} />}
           renderCaption={(performer) => (
             <div className="flex min-h-[3.5rem] flex-col items-center gap-1 text-center">
-              <ActorFavoriteButton actor={performer} />
+              <div className="flex items-center gap-2">
+                <ActorFavoriteButton actor={performer} />
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setEditing(performer)}
+                  title={`Edit ${performer.name}'s photo and description`}
+                >
+                  Edit
+                </Button>
+              </div>
               {performer.description !== "" && (
                 <p className="line-clamp-2 text-sm text-muted" title={performer.description}>
                   {performer.description}
@@ -169,6 +183,8 @@ function PerformerFlow({ performers, selected }: { performers: VideoActor[]; sel
           )}
         />
       )}
+
+      {editing && <EditActorDialog actor={editing} onClose={() => setEditing(undefined)} />}
     </section>
   );
 }

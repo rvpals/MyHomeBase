@@ -3,6 +3,7 @@ import type { ModuleSetting, ModuleSettingsRepository } from "@/lib/module-setti
 import type { Module, ModuleRepository } from "@/lib/modules";
 import {
   describeVideoFolderCheck,
+  isIntakeFolderEraseAllowed,
   resolveVideoLibrarySettings,
   setVideoKeywordIgnored,
   setVideoLibraryFolder,
@@ -48,6 +49,7 @@ describe("resolveVideoLibrarySettings", () => {
       resumePlayback: true,
       showBookmarkNote: true,
       eraseSourceFolder: false,
+      autoEraseSourceFolder: false,
       intakeQueueLimit: 50,
     });
     expect(resolveVideoLibrarySettings([])).toEqual({
@@ -57,6 +59,7 @@ describe("resolveVideoLibrarySettings", () => {
       resumePlayback: true,
       showBookmarkNote: true,
       eraseSourceFolder: false,
+      autoEraseSourceFolder: false,
       intakeQueueLimit: 50,
     });
   });
@@ -135,6 +138,26 @@ describe("setVideoLibrarySwitch", () => {
     const off = setVideoLibrarySwitch(moduleRepo, settingsRepo, "eraseSourceFolder", false);
     expect(off.eraseSourceFolder).toBe(false);
     expect(off.resumePlayback).toBe(true);
+  });
+
+  it("reads Automatic delete as OFF unless the row says on, and turns it on and off on its own", () => {
+    expect(resolveVideoLibrarySettings([]).autoEraseSourceFolder).toBe(false);
+    expect(
+      resolveVideoLibrarySettings([{ key: "auto_erase_source_folder", value: " On " }]).autoEraseSourceFolder,
+    ).toBe(true);
+    const { moduleRepo, settingsRepo } = settingsFakes();
+    const on = setVideoLibrarySwitch(moduleRepo, settingsRepo, "autoEraseSourceFolder", true);
+    expect(on.autoEraseSourceFolder).toBe(true);
+    expect(on.eraseSourceFolder).toBe(false);
+    expect(setVideoLibrarySwitch(moduleRepo, settingsRepo, "autoEraseSourceFolder", false).autoEraseSourceFolder).toBe(
+      false,
+    );
+  });
+
+  it("allows an intake erase when either erase switch is on, and only then", () => {
+    expect(isIntakeFolderEraseAllowed({ eraseSourceFolder: false, autoEraseSourceFolder: false })).toBe(false);
+    expect(isIntakeFolderEraseAllowed({ eraseSourceFolder: true, autoEraseSourceFolder: false })).toBe(true);
+    expect(isIntakeFolderEraseAllowed({ eraseSourceFolder: false, autoEraseSourceFolder: true })).toBe(true);
   });
 
   it("refuses a switch that doesn't exist", () => {

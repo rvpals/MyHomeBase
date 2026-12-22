@@ -140,10 +140,14 @@ export {
 export {
   cleanUpDuplicateFile,
   groupPossibleDuplicates,
+  groupSameVideoId,
   planDuplicateCleanup,
   reviewVideoLibrary,
+  videoCodeMatchKey,
+  videoCodeOfFile,
   type DuplicateRemoval,
   type ReviewedFile,
+  type SameIdGroup,
   type VideoReview,
 } from "./review";
 
@@ -266,6 +270,7 @@ export {
   VIDEO_LIBRARY_SETTING_KEYS,
   describeVideoFolderCheck,
   getVideoLibrarySettings,
+  isIntakeFolderEraseAllowed,
   resolveVideoLibrarySettings,
   setVideoKeywordIgnored,
   setVideoLibraryFolder,

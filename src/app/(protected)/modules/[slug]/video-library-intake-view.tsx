@@ -65,6 +65,7 @@ export function VideoLibraryIntakeView({
   tags,
   combos,
   eraseSourceFolder,
+  autoEraseSourceFolder,
   intakeQueueLimit,
 }: {
   intakeFolder: string;
@@ -75,6 +76,8 @@ export function VideoLibraryIntakeView({
   combos: VideoTaxonomyCombo[];
   /** The intake queue (2026-12-17): whether Start asks about erasing, and its limit. */
   eraseSourceFolder: boolean;
+  /** "Automatic Delete source folder" (2026-12-21): Start erases with no question. */
+  autoEraseSourceFolder: boolean;
   intakeQueueLimit: number;
 }) {
   const router = useRouter();
@@ -121,6 +124,7 @@ export function VideoLibraryIntakeView({
         {(source === "folder" || source === "pick") && (
           <VideoLibraryIntakeQueue
             eraseSourceFolder={eraseSourceFolder}
+            autoEraseSourceFolder={autoEraseSourceFolder}
             limit={intakeQueueLimit}
             isLibraryConfigured={isLibraryConfigured}
           />

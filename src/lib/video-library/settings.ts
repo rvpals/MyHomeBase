@@ -53,6 +53,13 @@ export const VIDEO_LIBRARY_SETTING_KEYS = {
    */
   eraseSourceFolder: "erase_source_folder",
   /**
+   * "Automatic Delete source folder after intake is completed." (Min, 2026-12-21):
+   * `on` / `off`, no row means OFF. On, a filed metadata folder is erased with no prompt
+   * at all — single intake and queue alike. Works on its own: it does not need
+   * `eraseSourceFolder` on as well.
+   */
+  autoEraseSourceFolder: "auto_erase_source_folder",
+  /**
    * The intake queue's limit (Min, 2026-12-17): how many videos it holds at once. A whole
    * number; no row, or one out of range, means `DEFAULT_INTAKE_QUEUE_LIMIT`.
    */
@@ -83,6 +90,11 @@ export interface VideoLibrarySettings {
    * whatever is left in it. Off: no prompt, nothing is erased.
    */
   eraseSourceFolder: boolean;
+  /**
+   * Whether a filed metadata folder is erased automatically, with no prompt — single
+   * intake and queue alike. Overrides `eraseSourceFolder`'s question when on.
+   */
+  autoEraseSourceFolder: boolean;
   /** How many videos the intake queue holds at once. */
   intakeQueueLimit: number;
 }
@@ -109,6 +121,7 @@ export function resolveVideoLibrarySettings(rows: { key: string; value: string }
     showBookmarkNote: isSwitchOn(byKey.get(VIDEO_LIBRARY_SETTING_KEYS.showBookmarkNote)),
     // Off unless the row says on: it leads to erasing files.
     eraseSourceFolder: isSwitchOn(byKey.get(VIDEO_LIBRARY_SETTING_KEYS.eraseSourceFolder), "off"),
+    autoEraseSourceFolder: isSwitchOn(byKey.get(VIDEO_LIBRARY_SETTING_KEYS.autoEraseSourceFolder), "off"),
     intakeQueueLimit: resolveIntakeQueueLimit(byKey.get(VIDEO_LIBRARY_SETTING_KEYS.intakeQueueLimit)),
   };
 }
@@ -145,13 +158,23 @@ function isSwitchOn(value: string | undefined, whenMissing: "on" | "off" = "on")
 }
 
 /** The module's on/off switches, each a `sys_module_settings` row. */
-export type VideoLibrarySwitch = "resumePlayback" | "showBookmarkNote" | "eraseSourceFolder";
+export type VideoLibrarySwitch = "resumePlayback" | "showBookmarkNote" | "eraseSourceFolder" | "autoEraseSourceFolder";
 
 const SWITCH_DESCRIPTIONS: Record<VideoLibrarySwitch, string> = {
   resumePlayback: "Whether the Video Library offers to resume a video where each reader stopped (on/off).",
   showBookmarkNote: "Whether opening a Video Library bookmark shows its note over the picture for a few seconds (on/off).",
   eraseSourceFolder: "Whether filing from a metadata folder offers to erase that folder afterwards (on/off; off when unset).",
+  autoEraseSourceFolder:
+    "Whether filing from a metadata folder erases that folder automatically, with no prompt (on/off; off when unset).",
 };
+
+/**
+ * Whether a filed metadata folder may be erased at all: either erase switch is on. The
+ * erase action and the CLI refuse otherwise.
+ */
+export function isIntakeFolderEraseAllowed(settings: Pick<VideoLibrarySettings, "eraseSourceFolder" | "autoEraseSourceFolder">): boolean {
+  return settings.eraseSourceFolder || settings.autoEraseSourceFolder;
+}
 
 /** Turns one of the module's switches on or off. Returns the settings as stored. */
 export function setVideoLibrarySwitch(

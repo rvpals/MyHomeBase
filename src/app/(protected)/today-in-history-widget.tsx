@@ -7,9 +7,9 @@
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/button";
 import { CollapsibleCard } from "@/components/collapsible-card";
-import { Comments } from "@/components/comments";
 import { DataGrid, type DataGridColumn } from "@/components/data-grid";
 import { ModuleIcon } from "@/components/module-icons";
+import { PopUpHint } from "@/components/popup-hint";
 import { TreeIcon } from "@/components/tree-icons";
 import type { TodayInHistoryEntry } from "@/lib/journal";
 
@@ -68,7 +68,7 @@ export function TodayInHistoryWidget({
               collapsed when there's nothing from earlier years, which is exactly when
               a reader is most likely to wonder what it's for — so the note sits where
               the eye already is, ahead of the launch button. */}
-          <Comments
+          <PopUpHint
             title="About"
             content="This card displays what happened # number of years ago on the same month and date of today. Click any entry to open it — the entry page also shows the pictures taken on that date."
           />
