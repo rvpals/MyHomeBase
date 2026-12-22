@@ -189,6 +189,7 @@ The largest module — fifteen sections.
   it back in and says when it was saved. One draft per user per browser, with no expiry;
   Save, Clear, Discard on Close or a small **Delete Draft** button (with a warning) ends
   it. Clone and Edit keep no draft.
+- **Saving closes the New Entry screen** and returns to the Journal home, the same place Close goes, for a plain entry as well as a clone; the kept draft ends with the save.
 - **Prefill Category/Tags Combo** inside the Categories & Tags box, on a new entry and on
   an existing one alike: pick a group's tile, then one of its combos (search spans every
   group; with no groups the list is flat), and both lists are filled in one click. A
@@ -578,7 +579,7 @@ against three bots), **Pac-Man**, **Bridge**, **Pictionary**, **Word Wizard**,
   switch (In use by default, remembered per device) filters the List, Cards and CoverFlow,
   the List's selection bar can **Mark in use / Mark not in use**, and the Household Home
   tile counts in-use products. A second picture, **Product Image 2**, is swapped in on
-  hover on the cards and the CoverFlow cover. The CSV import takes a Status column. **Import** brings products in from a CSV with saved
+  hover on the cards and the CoverFlow cover. Saving a product with both pictures changed sends them in one request, so the save is one upload and one refresh. The CSV import takes a Status column. **Import** brings products in from a CSV with saved
   column mappings, matching an existing product on its serial number, or on brand, name
   and model. A **View** switch, remembered per device, shows the products as a **List**,
   as picture **Cards** (desktop only) or as a **CoverFlow** of their pictures.
@@ -778,6 +779,15 @@ filing one **moves** it into the **library folder**.
     toasts.
   - With **Erase source folder after intake** on and folders queued, Start asks **once**
     whether to erase each folder after its video is filed, instead of a prompt per video.
+  - **Autopilot start (N)** runs the same queue with no clicks. Each form fills from its
+    parsed data, captures **2 sample screenshots** (as the button below does), and takes a
+    **thumbnail from the 5th frame** (30 fps assumed) when the folder brought none. It then
+    waits the **Autopilot pause** and files itself. The pause is set in Configuration →
+    Intake, admin-only, 0–60 seconds, **1** by default. A video that can't be filed (no
+    title, no length, a refused filing, an unreadable folder) is logged and skipped. The
+    bar reads "Autopilot · video n of N" with **Stop autopilot**. The end is a toast and log
+    line: **"Autopilot is done for N entries."**, with the skipped count when any were
+    skipped. The erase question, when it applies, is asked once before it starts.
   - The queue and its log live in the browser tab's session storage: they survive a reload,
     are gone when the tab closes, and no other device sees them.
 - **Short videos (several at once)** — for many small clips. Browse inside the intake
@@ -799,6 +809,9 @@ filing one **moves** it into the **library folder**.
 - The **New Video form** opens filled with the length (read from the mp4 header) and a
   guessed video ID, title and VR flag. It also takes the thumbnail and screenshots —
   uploaded, or grabbed from the intake file — and saves them as soon as the video is filed.
+  **Capture 2 sample screenshots automatically** (on the "Use a frame from the video" card,
+  New and Edit) seeks the shown part to two random points, one in each half of its middle
+  15%–85%, and adds both frames. With one slot left it takes one; with none it is off.
   Categories start as **JAV**; a prefill template's categories replace that untouched JAV.
 - **Filing** moves the file(s) to `CATEGORY/PREFIX/CODE.mp4` — under the video's first
   category, then grouped by the video ID's prefix (`Drama/3DVR/3DVR-344.mp4`), or into
@@ -895,7 +908,7 @@ filing one **moves** it into the **library folder**.
   spans every group, matching names, groups, categories and tags). A combo **replaces**
   both lists rather than filling blanks, so it also fixes a video tagged wrongly; it applies
   at once, without asking. The combos and their optional **groups** (each
-  with an uploadable icon) are managed on Meta Data's second tab, *Prefill Tags &
+  with an uploadable icon) are managed on Meta Data's third tab, *Prefill Tags &
   Category Combo*; deleting a group moves its combos to Ungrouped, and deleting a category
   or tag also removes it from every combo. A `video-library-combos` CLI drives the same.
 - **Merge tags** (Meta Data → Categories & Tags → Tags card): tick two or more tags,
@@ -905,6 +918,17 @@ filing one **moves** it into the **library folder**.
   included, and the old tags are deleted. It all happens in one transaction: if any step
   fails, nothing changes. The new tag starts with no icon or description.
   `video-library merge-tags --from "A,B" --to "C"` does the same from the terminal.
+- **Intake Tag parsing** (Meta Data's fourth tab, migration 0215): rules that rewrite the
+  tags intake parses from a metadata folder's `.nfo` genres. Each rule names an **input
+  tag** (matched whole, ignoring case) and either maps it to one or more tags (`AAA` →
+  `BBB`, or `BBB` + `CCC`) or, with **Do not add**, drops it. A tag with no rule is kept.
+  The rules run when File a video opens, from a metadata folder or from picked files, so
+  the Tags field already shows the result and can still be changed before saving.
+  Tags typed on the form or added by a template or combo aren't rewritten, and the
+  description's `Genre = …` line keeps the original genres. Rules can be edited and
+  deleted; deleting one leaves filed videos as they are. `video-library tag-rules`,
+  `tag-rule-save --input AAA --to "BBB,CCC" | --skip` and `tag-rule-delete --id N` do the
+  same from the terminal.
 - **Video Review** lists possible duplicates (same file size and length) and entries
   whose file is missing from the library folder. Each row has **▶** to preview that
   file from the start (not shown for a missing file, an AVI, or VR on a phone; it doesn't
@@ -965,7 +989,7 @@ filing one **moves** it into the **library folder**.
   - **Finding:** the Home list has an **Actor** filter and an Actors column, cards show an
     Actors line, and the search box matches actor names.
   - **Lifecycle:** a binned video keeps its actors through a restore.
-  - **Actor profiles (Meta Data → Categories & Tags → Performers card):** every actor, whether
+  - **Actor profiles (Meta Data → Performers tab):** every actor, whether
     named on a video or added on the card, with a **headshot** (stored in the database,
     shrunk to 400px) and a **description**.
     - **Add** creates an actor before any video names them.

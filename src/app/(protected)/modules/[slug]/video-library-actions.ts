@@ -27,6 +27,7 @@ import {
   recordWatchPosition,
   setVideoLibrarySwitch,
   setVideoIntakeQueueLimit,
+  setVideoAutopilotPause,
   setVideoPersonal,
   createVideoBookmark,
   updateVideoBookmark,
@@ -87,6 +88,9 @@ import {
   type FileVideoInput,
   type SaveVideoPrefillTemplateInput,
   deleteSavedVideoFilter,
+  deleteIntakeTagRule,
+  saveIntakeTagRule,
+  type SaveIntakeTagRuleInput,
   saveSavedVideoFilter,
   type SaveVideoFilterInput,
   type FolderListing,
@@ -843,6 +847,33 @@ export async function deleteVideoFilterAction(id: number): Promise<ActionResult>
   }
 }
 
+// ---------------------------------------------------------------------------
+// Meta Data → Intake Tag parsing (migration 0215)
+// ---------------------------------------------------------------------------
+
+/** Creates (no id) or edits (id) an intake tag rule. */
+export async function saveIntakeTagRuleAction(input: SaveIntakeTagRuleInput): Promise<ActionResult> {
+  try {
+    await requireModuleAccess(ACCESS_MODULE_SLUG);
+    saveIntakeTagRule(deps.videoLibraryRepo, input);
+    refreshModule();
+    return { ok: true };
+  } catch (error) {
+    return toErrorResult(error, "Could not save that rule.");
+  }
+}
+
+export async function deleteIntakeTagRuleAction(id: number): Promise<ActionResult> {
+  try {
+    await requireModuleAccess(ACCESS_MODULE_SLUG);
+    deleteIntakeTagRule(deps.videoLibraryRepo, id);
+    refreshModule();
+    return { ok: true };
+  } catch (error) {
+    return toErrorResult(error, "Could not delete that rule.");
+  }
+}
+
 export async function setTemplateEnabledAction(id: number, isEnabled: boolean): Promise<ActionResult> {
   try {
     await requireModuleAccess(ACCESS_MODULE_SLUG);
@@ -893,6 +924,18 @@ export async function setVideoIntakeQueueLimitAction(rawLimit: unknown): Promise
     return { ok: true };
   } catch (error) {
     return toErrorResult(error, "Could not change the queue limit.");
+  }
+}
+
+/** Configuration → Intake → Autopilot pause (Min, 2026-12-22): household-wide, admins only. */
+export async function setVideoAutopilotPauseAction(rawSeconds: unknown): Promise<ActionResult> {
+  try {
+    await requireAdmin();
+    setVideoAutopilotPause(deps.moduleRepo, deps.moduleSettingsRepo, rawSeconds);
+    refreshModule();
+    return { ok: true };
+  } catch (error) {
+    return toErrorResult(error, "Could not change the autopilot pause.");
   }
 }
 

@@ -15,6 +15,7 @@ import { useSyncExternalStore } from "react";
 import { notifySuccess, notifyWarning } from "@/components/toast-notify";
 import {
   addToIntakeQueue,
+  autopilotDoneMessage,
   emptyIntakeQueue,
   parseIntakeQueue,
   type AddToIntakeQueueResult,
@@ -65,6 +66,11 @@ export function updateIntakeQueue(change: (state: IntakeQueueState) => IntakeQue
   return next;
 }
 
+/** The queue as stored right now — for async work (Autopilot) checking it was not stopped meanwhile. */
+export function readIntakeQueue(): IntakeQueueState {
+  return getSnapshot();
+}
+
 /** The queue, live. Empty on the server and on the first client render. */
 export function useIntakeQueue(): [IntakeQueueState, typeof updateIntakeQueue] {
   const state = useSyncExternalStore(subscribe, getSnapshot, () => SERVER_SNAPSHOT);
@@ -88,6 +94,14 @@ export function addItemsToIntakeQueue(items: readonly IntakeQueueItem[], limit: 
     notifyWarning(`${addedText}, ${refused.length} not — ${reasons}`);
   }
   return added.length;
+}
+
+/**
+ * The toast that closes an Autopilot run (Min, 2026-12-22): shown by whichever screen
+ * finished the last item, when that change ended an Autopilot run.
+ */
+export function announceAutopilotDone(before: IntakeQueueState, after: IntakeQueueState): void {
+  if (before.running && !after.running && after.autopilot) notifySuccess(autopilotDoneMessage(after));
 }
 
 /** The New Video form for a queue item: the same URL File it opens. */

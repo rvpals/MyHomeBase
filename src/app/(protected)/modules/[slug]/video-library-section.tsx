@@ -30,6 +30,7 @@ import {
   findVideosByFilter,
   listSavedVideoFilters,
   resolveVideoEntriesFilter,
+  listIntakeTagRules,
   prefillFromIntakeFolder,
   prefillFromPickedFiles,
   prefillFromIntake,
@@ -209,14 +210,14 @@ export async function VideoLibrarySection({
     if (pickFolder !== undefined) {
       // Pick files on the NAS (2026-12-10): related files found by the video's ID.
       try {
-        prefill = await prefillFromPickedFiles(files, deps.videoImageProcessor, pickFolder, intakeFileNames);
+        prefill = await prefillFromPickedFiles(files, deps.videoImageProcessor, pickFolder, intakeFileNames, listIntakeTagRules(deps.videoLibraryRepo));
       } catch (error) {
         prefillError = errorText(error, "Those files could not be read.");
       }
     } else if (intakeFolder !== undefined) {
       // Intake from a folder that contains meta data (2026-12-07).
       try {
-        prefill = await prefillFromIntakeFolder(files, deps.videoImageProcessor, intakeFolder);
+        prefill = await prefillFromIntakeFolder(files, deps.videoImageProcessor, intakeFolder, listIntakeTagRules(deps.videoLibraryRepo));
       } catch (error) {
         prefillError = errorText(error, "That folder could not be read.");
       }
@@ -476,6 +477,7 @@ export async function VideoLibrarySection({
               eraseSourceFolder={settings.eraseSourceFolder}
               autoEraseSourceFolder={settings.autoEraseSourceFolder}
               intakeQueueLimit={settings.intakeQueueLimit}
+              autopilotPauseSeconds={settings.autopilotPauseSeconds}
             />
           )}
           {view === "tree" && (
@@ -511,6 +513,7 @@ export async function VideoLibrarySection({
               actors={listActors(deps.videoLibraryRepo)}
               combos={combos}
               comboGroups={comboGroups}
+              intakeTagRules={listIntakeTagRules(deps.videoLibraryRepo)}
             />
           )}
           {view === "templates" && (
@@ -540,6 +543,7 @@ export async function VideoLibrarySection({
               eraseSourceFolder={settings.eraseSourceFolder}
               autoEraseSourceFolder={settings.autoEraseSourceFolder}
               intakeQueueLimit={settings.intakeQueueLimit}
+              autopilotPauseSeconds={settings.autopilotPauseSeconds}
               canEdit={isAdmin}
             />
           )}
@@ -554,6 +558,9 @@ export async function VideoLibrarySection({
                     ? { kind: "folder", folder: intakeFolder }
                     : undefined
               }
+              // Autopilot skips a "could not read" page by itself (2026-12-22).
+              unreadable={!prefill}
+              unreadableReason={prefill ? undefined : prefillError}
             />
           )}
           {view === "new" &&

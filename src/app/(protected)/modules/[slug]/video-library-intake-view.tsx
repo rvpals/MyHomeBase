@@ -67,6 +67,7 @@ export function VideoLibraryIntakeView({
   eraseSourceFolder,
   autoEraseSourceFolder,
   intakeQueueLimit,
+  autopilotPauseSeconds,
 }: {
   intakeFolder: string;
   isLibraryConfigured: boolean;
@@ -79,6 +80,8 @@ export function VideoLibraryIntakeView({
   /** "Automatic Delete source folder" (2026-12-21): Start erases with no question. */
   autoEraseSourceFolder: boolean;
   intakeQueueLimit: number;
+  /** Configuration → Intake → Autopilot pause, handed to Autopilot start. */
+  autopilotPauseSeconds: number;
 }) {
   const router = useRouter();
   const [source, setSource] = useState<IntakeSource>("folder");
@@ -126,6 +129,7 @@ export function VideoLibraryIntakeView({
             eraseSourceFolder={eraseSourceFolder}
             autoEraseSourceFolder={autoEraseSourceFolder}
             limit={intakeQueueLimit}
+            autopilotPauseSeconds={autopilotPauseSeconds}
             isLibraryConfigured={isLibraryConfigured}
           />
         )}

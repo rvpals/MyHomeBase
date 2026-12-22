@@ -24,6 +24,7 @@ import type {
 } from "./ports";
 import type { VideoPrefillTemplate, VideoPrefillTemplateWriteData } from "./prefill";
 import type { SavedVideoFilter, SavedVideoFilterWriteData } from "./saved-filters";
+import type { IntakeTagRule, IntakeTagRuleWriteData } from "./intake-tag-rules";
 import { isVideoFileName } from "@/lib/video/formats";
 import { VideoUploadTooLargeError, type VideoFilterInput } from "./schema";
 import type {
@@ -771,6 +772,44 @@ export class FakeVideoLibraryRepository implements VideoLibraryRepository {
 
   deleteSavedFilter(id: number): void {
     this.savedFilters.delete(id);
+  }
+
+  // --- Meta Data → Intake Tag parsing (migration 0215).
+  intakeTagRules = new Map<number, IntakeTagRule>();
+  private nextIntakeTagRuleId = 1;
+
+  listIntakeTagRules(): IntakeTagRule[] {
+    return [...this.intakeTagRules.values()]
+      .sort((a, b) => lower(a.inputTag).localeCompare(lower(b.inputTag)))
+      .map((rule) => ({ ...rule, targetTags: [...rule.targetTags] }));
+  }
+
+  getIntakeTagRuleById(id: number): IntakeTagRule | undefined {
+    const rule = this.intakeTagRules.get(id);
+    return rule ? { ...rule, targetTags: [...rule.targetTags] } : undefined;
+  }
+
+  getIntakeTagRuleByInput(inputTag: string): IntakeTagRule | undefined {
+    const rule = [...this.intakeTagRules.values()].find((entry) => lower(entry.inputTag) === lower(inputTag));
+    return rule ? { ...rule, targetTags: [...rule.targetTags] } : undefined;
+  }
+
+  saveIntakeTagRule(input: IntakeTagRuleWriteData): IntakeTagRule {
+    const id = input.id ?? this.nextIntakeTagRuleId++;
+    const saved: IntakeTagRule = {
+      id,
+      inputTag: input.inputTag,
+      skip: input.skip,
+      targetTags: [...input.targetTags],
+      createdAt: this.intakeTagRules.get(id)?.createdAt ?? NOW,
+      updatedAt: NOW,
+    };
+    this.intakeTagRules.set(id, saved);
+    return { ...saved, targetTags: [...saved.targetTags] };
+  }
+
+  deleteIntakeTagRule(id: number): void {
+    this.intakeTagRules.delete(id);
   }
 
   // --- Taxonomy combos (migration 0198): the shared fake, delegated to — the

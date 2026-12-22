@@ -6,9 +6,11 @@ import { TaxonomyComboManager, type TaxonomyComboManagerActions } from "@/compon
 import { TaxonomyManager } from "@/components/taxonomy-manager";
 import { IMAGE_UPLOAD_MIME_TYPES } from "@/lib/shared/image-upload";
 import type { VideoComboGroup, VideoTaxonomyCombo } from "@/lib/video-library/combos";
+import type { IntakeTagRule } from "@/lib/video-library/intake-tag-rules";
 import type { VideoActor, VideoTaxonomyItem } from "@/lib/video-library/types";
 import { PAGE_CONTAINER } from "../../page-container";
 import { VideoLibraryActorsCard } from "./video-library-actors-card";
+import { VideoLibraryIntakeTagRulesCard } from "./video-library-intake-tag-rules-card";
 import {
   clearVideoComboGroupIconAction,
   deleteVideoComboAction,
@@ -30,15 +32,18 @@ import {
   saveTagIconAction,
 } from "./video-library-actions";
 
-// Video Library → Meta Data, in two tabs:
+// Video Library → Meta Data, in four tabs:
 //   - Categories & Tags: the two lists a video is filed under, each row with its own
 //     icon picker — the shared `TaxonomyManager`, laid out as Documents lays it.
-//     Below them, full width, the Actors card (migrations 0205, 0206): headshots,
-//     descriptions and each actor's works — `video-library-actors-card.tsx`.
+//   - Performers (its own tab since Min, 2026-12-22; it was a full-width card under the
+//     two lists): the Actors card (migrations 0205, 0206) — headshots, descriptions and
+//     each actor's works, `video-library-actors-card.tsx`.
 //   - Prefill Tags & Category Combo (migration 0198): the shared `TaxonomyComboManager`,
 //     handed this module's actions.
+//   - Intake Tag parsing (migration 0215): rules rewriting the tags intake parses from a
+//     metadata folder's .nfo — `video-library-intake-tag-rules-card.tsx`.
 //
-// Narrow: the two cards stack, and each list's add row wraps; the combo tab stacks too.
+// Narrow: the two cards stack, and each list's add row wraps; the other tabs stack too.
 
 const ICON_HINT = "PNG, JPEG, WebP or GIF, up to 128 KB. It is shown at 32–40px and never cropped, so a square, simple glyph (about 128×128) reads best.";
 
@@ -64,16 +69,20 @@ export function VideoLibraryMetadataView({
   actors,
   combos,
   comboGroups,
+  intakeTagRules,
 }: {
   categories: VideoTaxonomyItem[];
   tags: VideoTaxonomyItem[];
   /** Every actor: names on videos and saved profiles (migrations 0205, 0206). */
   actors: VideoActor[];
-  /** Taxonomy combos (migration 0198) — the second tab. */
+  /** Taxonomy combos (migration 0198) — the third tab. */
   combos: VideoTaxonomyCombo[];
   /** Every combo group, empty ones included. */
   comboGroups: VideoComboGroup[];
+  /** Intake Tag parsing (migration 0215) — the fourth tab. */
+  intakeTagRules: IntakeTagRule[];
 }) {
+  const tagNames = tags.map((item) => item.name);
   return (
     <div className={PAGE_CONTAINER}>
       <Tabs
@@ -81,7 +90,16 @@ export function VideoLibraryMetadataView({
           {
             key: "taxonomy",
             label: "Categories & Tags",
-            content: <TaxonomyCards categories={categories} tags={tags} actors={actors} />,
+            content: <TaxonomyCards categories={categories} tags={tags} />,
+          },
+          {
+            key: "performers",
+            label: "Performers",
+            content: (
+              <CollapsibleCard title="Performers" defaultOpen>
+                <VideoLibraryActorsCard actors={actors} />
+              </CollapsibleCard>
+            ),
           },
           {
             key: "combo",
@@ -91,7 +109,7 @@ export function VideoLibraryMetadataView({
                 combos={combos}
                 groups={comboGroups}
                 categoryOptions={categories.map((item) => item.name)}
-                tagOptions={tags.map((item) => item.name)}
+                tagOptions={tagNames}
                 actions={COMBO_ACTIONS}
                 groupIconUrl={videoComboGroupIconUrl}
                 recordNoun="video"
@@ -100,21 +118,18 @@ export function VideoLibraryMetadataView({
               />
             ),
           },
+          {
+            key: "intake-tags",
+            label: "Intake Tag parsing",
+            content: <VideoLibraryIntakeTagRulesCard rules={intakeTagRules} tagOptions={tagNames} />,
+          },
         ]}
       />
     </div>
   );
 }
 
-function TaxonomyCards({
-  categories,
-  tags,
-  actors,
-}: {
-  categories: VideoTaxonomyItem[];
-  tags: VideoTaxonomyItem[];
-  actors: VideoActor[];
-}) {
+function TaxonomyCards({ categories, tags }: { categories: VideoTaxonomyItem[]; tags: VideoTaxonomyItem[] }) {
   const recordNoun = { one: "video", many: "videos" };
   return (
     <div className="grid grid-cols-2 gap-4 max-lg:grid-cols-1">
@@ -156,14 +171,6 @@ function TaxonomyCards({
           }}
         />
       </CollapsibleCard>
-
-      {/* Below the two lists, full width (Min, 2026-12-09): an actor carries a headshot
-          and a description, so a row wants more room than a name does. */}
-      <div className="col-span-2 max-lg:col-span-1">
-        <CollapsibleCard title="Performers" defaultOpen>
-          <VideoLibraryActorsCard actors={actors} />
-        </CollapsibleCard>
-      </div>
     </div>
   );
 }

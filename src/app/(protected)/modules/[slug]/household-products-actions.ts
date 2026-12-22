@@ -3,19 +3,19 @@
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import {
+  PRODUCT_IMAGE_LOG_SOURCE,
+  applyProductImageChanges,
   clearProductBrandLogo,
-  clearProductImage,
   createProduct,
   setProductBrandLogo,
   deleteProductListEntry,
   deleteProducts,
   getProduct,
   saveProductListEntry,
-  setProductImage,
   setProductsStatus,
   updateProduct,
   type Product,
-  type ProductImageSlot,
+  type ProductImageChange,
   type ProductInput,
   type ProductListKind,
   type ProductStatus,
@@ -128,46 +128,61 @@ export async function setProductsStatusAction(
 }
 
 /**
- * Attaches a picture. The file arrives as a `File` in `FormData`, not as a base64
- * argument (coding-guide.md, "Uploading one: send a File"), and is shrunk to 800px WebP
- * before it is stored.
+ * The editor's Save. The files arrive as `File`s in `FormData`, not as base64 arguments
+ * (coding-guide.md, "Uploading one: send a File"), and are shrunk to 800px WebP before
+ * they are stored. Product Image and Product Image 2 go together, in ONE request and one
+ * page refresh: a request per picture, each revalidating the page, made a save with
+ * both pictures slow enough to look hung.
+ *
+ * FormData fields: `id`; `image1` / `image2` a `File` to store; `clear1` / `clear2` "1"
+ * to remove; `formSaveMs`, the browser's measured time for the product save before this,
+ * logged only. Two 4 MB files fit the 16 MB `bodySizeLimit`. Every step's time goes to
+ * the System Log as DEBUG under `household/product-images`.
  */
-export async function setProductImageAction(formData: FormData): Promise<ActionResult> {
+export async function saveProductImagesAction(formData: FormData): Promise<ActionResult> {
   try {
     await requireModuleAccess(ACCESS_MODULE_SLUG);
+    const started = performance.now();
+    const log = deps.systemLogger;
     const id = Number(formData.get("id"));
-    // "2" is Product Image 2 (0213); absent or anything else, the first picture.
-    const slot = formData.get("slot") === "2" ? 2 : 1;
-    const file = formData.get("image");
-    if (!(file instanceof File)) return { ok: false, error: "No picture was received." };
+    const formSaveMs = Number(formData.get("formSaveMs"));
+    if (Number.isFinite(formSaveMs)) {
+      log.debug(PRODUCT_IMAGE_LOG_SOURCE, () => `product ${id}: product details saved in ${Math.round(formSaveMs)} ms (browser round trip)`);
+    }
 
-    await setProductImage(
-      deps.productRepo,
-      id,
-      {
+    const changes: ProductImageChange[] = [];
+    for (const slot of [1, 2] as const) {
+      const file = formData.get(`image${slot}`);
+      if (file instanceof File) {
+        const readStart = performance.now();
+        const base64Data = Buffer.from(await file.arrayBuffer()).toString("base64");
+        log.debug(
+          PRODUCT_IMAGE_LOG_SOURCE,
+          () => `product ${id}: slot ${slot} received ${Math.round(file.size / 1024)} KB "${file.name}", read in ${Math.round(performance.now() - readStart)} ms`,
+        );
         // Cast because the value came off a File and is unvalidated until the lib's
         // schema narrows it to the allowed set.
-        mimeType: file.type as never,
-        base64Data: Buffer.from(await file.arrayBuffer()).toString("base64"),
-      },
-      deps.carouselImageProcessor,
-      slot,
-    );
-    revalidatePath(PRODUCTS_PATH);
-    return { ok: true };
-  } catch (error) {
-    return toErrorResult(error, "Could not save that picture.");
-  }
-}
+        changes.push({ slot, kind: "set", image: { mimeType: file.type as never, base64Data } });
+      } else if (formData.get(`clear${slot}`) === "1") {
+        changes.push({ slot, kind: "clear" });
+      }
+    }
 
-export async function clearProductImageAction(id: number, slot: ProductImageSlot = 1): Promise<ActionResult> {
-  try {
-    await requireModuleAccess(ACCESS_MODULE_SLUG);
-    clearProductImage(deps.productRepo, id, slot);
+    await applyProductImageChanges(deps.productRepo, id, changes, deps.carouselImageProcessor, log);
+    const revalidateStart = performance.now();
     revalidatePath(PRODUCTS_PATH);
+    log.debug(
+      PRODUCT_IMAGE_LOG_SOURCE,
+      () =>
+        `product ${id}: revalidate ${Math.round(performance.now() - revalidateStart)} ms; action total ${Math.round(performance.now() - started)} ms (the page re-render after this is not counted)`,
+    );
     return { ok: true };
   } catch (error) {
-    return toErrorResult(error, "Could not remove that picture.");
+    deps.systemLogger.debug(
+      PRODUCT_IMAGE_LOG_SOURCE,
+      () => `saveProductImagesAction failed: ${error instanceof Error ? error.message : String(error)}`,
+    );
+    return toErrorResult(error, "Could not save the pictures.");
   }
 }
 

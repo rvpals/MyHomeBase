@@ -1,5 +1,28 @@
 # Change History
 
+## 2026-12-22 — Video Library: intake Autopilot, tag-parsing rules, sample screenshots; Journal save closes; faster Product pictures
+
+Migration **0215** (`vid_intake_tag_rules`, `vid_intake_tag_rule_targets`). No `DEFAULT_MODULES` change, no new dependency, no new icon slot.
+
+**Video Library — Intake**
+
+- **Autopilot start** runs the intake queue with no clicks: each form fills from its parsed data, captures 2 sample screenshots, takes a thumbnail from the 5th frame when the folder brought none, waits the pause and files itself. A video that can't be filed is logged and skipped; the end is a toast and log line, "Autopilot is done for N entries." The bar reads "Autopilot · video n of N" with **Stop autopilot**.
+- **Autopilot pause** on Configuration → Intake (admin-only, 0–60 s, default 1).
+- **Capture 2 sample screenshots automatically** on the frame card (New and Edit): one frame from each half of the video's middle 15%–85%. New `frame-sample` in `src/lib/video-library`, with tests.
+
+**Video Library — Meta Data**
+
+- New **Intake Tag parsing** tab: rules rewrite the tags intake parses from a folder's `.nfo` genres (`AAA` → `BBB` + `CCC`, or **Do not add**). They run when File a video opens; typed, template and combo tags aren't rewritten. CLI: `tag-rules`, `tag-rule-save`, `tag-rule-delete`. New `intake-tag-rules` in `src/lib/video-library`, with tests.
+- **Performers** is now its own tab (it was a card under Categories & Tags), so the tabs are Categories & Tags, Performers, Prefill Tags & Combos, Intake Tag parsing.
+
+**Journal — New Entry**
+
+- Saving now closes the screen and returns to the Journal home, as Close does; it used to apply only to clones. The kept draft is cleared first so the next New Entry doesn't offer the saved entry back.
+
+**Household — Home Products**
+
+- Saving a product with both pictures changed is one request (`applyProductImageChanges`, `saveProductImagesAction`) instead of one per picture, so it no longer looks hung. Nothing is written if either picture is refused; each step logs its time at DEBUG in the System Log.
+
 ## 2026-12-21 — Video Library: thumbnail and screenshots share one tabbed card
 
 No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.

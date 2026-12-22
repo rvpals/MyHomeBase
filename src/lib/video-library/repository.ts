@@ -25,6 +25,7 @@ import {
 } from "./prefill";
 import { parseStoredVideoFilter } from "./entry-filter";
 import type { SavedVideoFilter, SavedVideoFilterWriteData } from "./saved-filters";
+import type { IntakeTagRule, IntakeTagRuleWriteData } from "./intake-tag-rules";
 import { DEFAULT_VIDEO_LANGUAGE, VIDEO_LANGUAGES, type VideoFilterInput, type VideoLanguage } from "./schema";
 import type {
   RecycledVideo,
@@ -1545,6 +1546,78 @@ export class SqliteVideoLibraryRepository implements VideoLibraryRepository {
   }
 
   // -------------------------------------------------------------------------
+  // Meta Data → Intake Tag parsing (migration 0215)
+  // -------------------------------------------------------------------------
+
+  listIntakeTagRules(): IntakeTagRule[] {
+    const rows = this.db
+      .prepare(`SELECT * FROM vid_intake_tag_rules ORDER BY input_tag COLLATE NOCASE`)
+      .all() as IntakeTagRuleRow[];
+    const targets = this.db
+      .prepare(`SELECT rule_id, tag_name FROM vid_intake_tag_rule_targets ORDER BY rule_id, sort_order`)
+      .all() as IntakeTagRuleTargetRow[];
+    const byRule = new Map<number, string[]>();
+    for (const target of targets) {
+      const list = byRule.get(target.rule_id) ?? [];
+      list.push(target.tag_name);
+      byRule.set(target.rule_id, list);
+    }
+    return rows.map((row) => toIntakeTagRule(row, byRule.get(row.id) ?? []));
+  }
+
+  getIntakeTagRuleById(id: number): IntakeTagRule | undefined {
+    const row = this.db.prepare(`SELECT * FROM vid_intake_tag_rules WHERE id = ?`).get(id) as IntakeTagRuleRow | undefined;
+    return row ? toIntakeTagRule(row, this.intakeTagRuleTargets(row.id)) : undefined;
+  }
+
+  getIntakeTagRuleByInput(inputTag: string): IntakeTagRule | undefined {
+    const row = this.db.prepare(`SELECT * FROM vid_intake_tag_rules WHERE input_tag = ? COLLATE NOCASE`).get(inputTag) as
+      | IntakeTagRuleRow
+      | undefined;
+    return row ? toIntakeTagRule(row, this.intakeTagRuleTargets(row.id)) : undefined;
+  }
+
+  saveIntakeTagRule(input: IntakeTagRuleWriteData): IntakeTagRule {
+    const id = this.db.transaction((data: IntakeTagRuleWriteData) => {
+      const values = { inputTag: data.inputTag, skip: data.skip ? 1 : 0 };
+      let ruleId: number;
+      if (data.id !== undefined) {
+        this.db
+          .prepare(`UPDATE vid_intake_tag_rules SET input_tag = @inputTag, skip = @skip WHERE id = @id`)
+          .run({ ...values, id: data.id });
+        ruleId = data.id;
+      } else {
+        const result = this.db
+          .prepare(`INSERT INTO vid_intake_tag_rules (input_tag, skip) VALUES (@inputTag, @skip)`)
+          .run(values);
+        ruleId = Number(result.lastInsertRowid);
+      }
+      this.db.prepare(`DELETE FROM vid_intake_tag_rule_targets WHERE rule_id = ?`).run(ruleId);
+      const insert = this.db.prepare(
+        `INSERT INTO vid_intake_tag_rule_targets (rule_id, tag_name, sort_order) VALUES (?, ?, ?)`,
+      );
+      data.targetTags.forEach((tag, index) => insert.run(ruleId, tag, index));
+      return ruleId;
+    })(input);
+    return this.getIntakeTagRuleById(id)!;
+  }
+
+  deleteIntakeTagRule(id: number): void {
+    this.db.transaction(() => {
+      this.db.prepare(`DELETE FROM vid_intake_tag_rule_targets WHERE rule_id = ?`).run(id);
+      this.db.prepare(`DELETE FROM vid_intake_tag_rules WHERE id = ?`).run(id);
+    })();
+  }
+
+  private intakeTagRuleTargets(ruleId: number): string[] {
+    return (
+      this.db
+        .prepare(`SELECT tag_name FROM vid_intake_tag_rule_targets WHERE rule_id = ? ORDER BY sort_order`)
+        .all(ruleId) as { tag_name: string }[]
+    ).map((row) => row.tag_name);
+  }
+
+  // -------------------------------------------------------------------------
   // Taxonomy combos and their groups (migration 0198). The SQL is the shared
   // store's (`@/lib/taxonomy-combo-store`), on this connection; these only delegate.
   // -------------------------------------------------------------------------
@@ -1628,6 +1701,32 @@ interface SavedFilterRow {
   filter_json: string;
   created_at: string;
   updated_at: string;
+}
+
+interface IntakeTagRuleRow {
+  id: number;
+  input_tag: string;
+  skip: number;
+  created_at: string;
+  updated_at: string;
+}
+
+interface IntakeTagRuleTargetRow {
+  rule_id: number;
+  tag_name: string;
+}
+
+function toIntakeTagRule(row: IntakeTagRuleRow, targetTags: string[]): IntakeTagRule {
+  const skip = row.skip === 1;
+  return {
+    id: row.id,
+    inputTag: row.input_tag,
+    skip,
+    // A row hand-edited to skip with targets left over: skip wins, as on save.
+    targetTags: skip ? [] : targetTags,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
 }
 
 /** `?? ""` because a row hand-edited in the SQL Explorer can hold NULL; the UI groups on it. */

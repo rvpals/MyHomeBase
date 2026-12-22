@@ -145,8 +145,15 @@ function QueueInstructions({ source }: { source: "folder" | "pick" }) {
           opens straight away; <strong>Skip</strong> leaves one unfiled, <strong>Stop queue</strong> keeps the rest for later.
         </li>
         <li>
-          With <em>Erase source folder after intake</em> on, Start asks once whether to erase each folder after its video is
-          filed. Picked files are never erased.
+          <strong>Autopilot start</strong> runs the same queue with no clicks. Each form fills from what was parsed, takes
+          two sample screenshots (plus a thumbnail from the 5th frame when the folder had none), waits the{" "}
+          <em>Autopilot pause</em> set in Configuration, then files itself. A video that can&apos;t be filed is logged and
+          skipped. <strong>Stop autopilot</strong> ends it, and at the end you see{" "}
+          <em>&ldquo;Autopilot is done for N entries.&rdquo;</em>
+        </li>
+        <li>
+          With <em>Erase source folder after intake</em> on, Start (or Autopilot start) asks once whether to erase each
+          folder after its video is filed. Picked files are never erased.
         </li>
         <li>
           While it runs, messages go to the Queue card&apos;s <strong>Log</strong> tab instead of popping up. After the last

@@ -180,9 +180,14 @@ export function VideoLibraryInstructions({ section }: { section: VideoLibrarySec
           <li>Categories say what kind of video it is; tags say what it is about.</li>
           <li>New names typed into a video&apos;s form are added here automatically.</li>
           <li>Deleting a category or tag never deletes a video, and removes it from every combo.</li>
+          <li>Performers has its own tab: each actor&apos;s headshot, description and videos.</li>
           <li>
-            The second tab holds the combos: named sets of categories and tags that the video form&apos;s Prefill
-            Category/Tags Combo button applies in one pick, replacing both fields.
+            Prefill Tags &amp; Category Combo holds the combos: named sets of categories and tags that the video
+            form&apos;s Prefill Category/Tags Combo button applies in one pick, replacing both fields.
+          </li>
+          <li>
+            Intake Tag parsing rewrites the tags intake reads from a metadata folder&apos;s .nfo genres: map one to
+            one or more other tags, or tick Do not add to drop it. The File a video form opens with the result.
           </li>
         </ul>
       );

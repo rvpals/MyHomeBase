@@ -3,6 +3,8 @@ import {
   INTAKE_QUEUE_LOG_LIMIT,
   addToIntakeQueue,
   appendIntakeQueueLog,
+  autopilotDoneMessage,
+  clearIntakeQueueItems,
   emptyIntakeQueue,
   finishCurrentIntakeQueueItem,
   folderLabelOf,
@@ -12,6 +14,7 @@ import {
   parseIntakeQueue,
   queuedFolderPaths,
   removeFromIntakeQueue,
+  startIntakeAutopilot,
   startIntakeQueue,
   stopIntakeQueue,
   type IntakeQueueItem,
@@ -119,6 +122,56 @@ describe("a run", () => {
     expect(intakeQueueItemOnPage(state, { kind: "pick", pickFolder: "sub", fileNames: ["A-2.mp4", "A-1.mp4"] })).toBeUndefined();
     expect(intakeQueueItemOnPage(state, { kind: "folder", folder: "/b" })).toBeUndefined();
     expect(intakeQueueItemOnPage(stopIntakeQueue(state), { kind: "pick", pickFolder: "sub", fileNames: ["A-1.mp4", "A-2.mp4"] })).toBeUndefined();
+  });
+});
+
+describe("autopilot", () => {
+  it("starts flagged with its pause, and ends with the done message", () => {
+    let state = startIntakeAutopilot(queueOf(folder("/a"), folder("/b"), folder("/c")), false, 2, NOW);
+    expect(state.running).toBe(true);
+    expect(state.autopilot).toBe(true);
+    expect(state.autopilotPauseSeconds).toBe(2);
+    expect(state.log.at(-1)?.text).toBe("Autopilot started: 3 videos, 2 s pause each.");
+
+    state = finishCurrentIntakeQueueItem(state, "filed", NOW);
+    state = finishCurrentIntakeQueueItem(state, "skipped", NOW);
+    state = finishCurrentIntakeQueueItem(state, "filed", NOW);
+    expect(state.running).toBe(false);
+    expect(state.autopilot).toBe(true);
+    expect(state.log.at(-1)?.text).toBe("Autopilot is done for 2 entries (1 skipped).");
+  });
+
+  it("words the done message for one entry and none skipped", () => {
+    expect(autopilotDoneMessage({ filed: 1, skipped: 0 })).toBe("Autopilot is done for 1 entry.");
+  });
+
+  it("a normal Start clears a leftover autopilot flag", () => {
+    const leftover = { ...queueOf(folder("/a")), autopilot: true };
+    expect(startIntakeQueue(leftover, false, NOW).autopilot).toBe(false);
+  });
+
+  it("stops and clears as autopilot too", () => {
+    const state = startIntakeAutopilot(queueOf(folder("/a"), folder("/b")), true, 1, NOW);
+    const stopped = stopIntakeQueue(state, NOW);
+    expect(stopped.autopilot).toBe(false);
+    expect(stopped.log.at(-1)?.text).toBe("Autopilot stopped: 0 filed, 0 skipped, 2 videos still queued.");
+    expect(clearIntakeQueueItems(state).autopilot).toBe(false);
+  });
+
+  it("refuses an empty queue or a pause out of range", () => {
+    expect(() => startIntakeAutopilot(emptyIntakeQueue(), false, 1)).toThrow("The queue is empty.");
+    expect(() => startIntakeAutopilot(queueOf(folder("/a")), false, -1)).toThrow("at least 0");
+    expect(() => startIntakeAutopilot(queueOf(folder("/a")), false, 61)).toThrow("at most 60");
+  });
+
+  it("reads back a queue stored before autopilot existed", () => {
+    const old: Record<string, unknown> = { ...startIntakeQueue(queueOf(folder("/a")), false, NOW) };
+    delete old.autopilot;
+    delete old.autopilotPauseSeconds;
+    const parsed = parseIntakeQueue(JSON.stringify(old));
+    expect(parsed.autopilot).toBe(false);
+    expect(parsed.autopilotPauseSeconds).toBe(1);
+    expect(parsed.items).toHaveLength(1);
   });
 });
 

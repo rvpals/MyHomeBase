@@ -27,6 +27,20 @@ export const intakeQueueLimitSchema = z.coerce
   .min(MIN_INTAKE_QUEUE_LIMIT, `The queue limit must be at least ${MIN_INTAKE_QUEUE_LIMIT}.`)
   .max(MAX_INTAKE_QUEUE_LIMIT, `The queue limit can be at most ${MAX_INTAKE_QUEUE_LIMIT}.`);
 
+/**
+ * Autopilot's pause between videos, in seconds (Min, 2026-12-22): set on Configuration →
+ * Intake, stored as the `intake_autopilot_pause_seconds` module setting. Long enough to
+ * read the filled form before it is filed and the next one opens.
+ */
+export const DEFAULT_AUTOPILOT_PAUSE_SECONDS = 1;
+export const MIN_AUTOPILOT_PAUSE_SECONDS = 0;
+export const MAX_AUTOPILOT_PAUSE_SECONDS = 60;
+
+export const autopilotPauseSchema = z.coerce
+  .number({ message: "The autopilot pause must be a number of seconds." })
+  .min(MIN_AUTOPILOT_PAUSE_SECONDS, `The autopilot pause must be at least ${MIN_AUTOPILOT_PAUSE_SECONDS} seconds.`)
+  .max(MAX_AUTOPILOT_PAUSE_SECONDS, `The autopilot pause can be at most ${MAX_AUTOPILOT_PAUSE_SECONDS} seconds.`);
+
 /** The most log lines kept: the oldest go first, so a long run never grows unbounded. */
 export const INTAKE_QUEUE_LOG_LIMIT = 200;
 
@@ -58,6 +72,14 @@ export interface IntakeQueueState {
   /** This run's counts, for "Video 3 of 10" and the closing tally. */
   filed: number;
   skipped: number;
+  /**
+   * Autopilot (Min, 2026-12-22): each form fills from its parsed data, takes its sample
+   * screenshots and files itself, with no one pressing anything; a failure is logged and
+   * skipped.
+   */
+  autopilot: boolean;
+  /** Autopilot's pause before each video is filed, in seconds — stored at its start. */
+  autopilotPauseSeconds: number;
   log: IntakeQueueLogLine[];
 }
 
@@ -78,13 +100,25 @@ export const intakeQueueSchema = z.object({
   eraseAfterFiling: z.boolean(),
   filed: z.number().int().min(0),
   skipped: z.number().int().min(0),
+  // Defaulted, so a queue stored before Autopilot existed still reads back.
+  autopilot: z.boolean().default(false),
+  autopilotPauseSeconds: autopilotPauseSchema.default(DEFAULT_AUTOPILOT_PAUSE_SECONDS),
   log: z.array(
     z.object({ at: z.string(), tone: z.enum(["info", "success", "warning"]), text: z.string() }),
   ),
 });
 
 export function emptyIntakeQueue(): IntakeQueueState {
-  return { items: [], running: false, eraseAfterFiling: false, filed: 0, skipped: 0, log: [] };
+  return {
+    items: [],
+    running: false,
+    eraseAfterFiling: false,
+    filed: 0,
+    skipped: 0,
+    autopilot: false,
+    autopilotPauseSeconds: DEFAULT_AUTOPILOT_PAUSE_SECONDS,
+    log: [],
+  };
 }
 
 /** The stored JSON back as a queue; anything missing, corrupt or out of shape is an empty one. */
@@ -169,7 +203,7 @@ export function removeFromIntakeQueue(state: IntakeQueueState, index: number): I
 
 /** Empties the list and stops; the log stays until it is cleared on its own. */
 export function clearIntakeQueueItems(state: IntakeQueueState): IntakeQueueState {
-  return { ...state, items: [], running: false };
+  return { ...state, items: [], running: false, autopilot: false };
 }
 
 export function clearIntakeQueueLog(state: IntakeQueueState): IntakeQueueState {
@@ -197,9 +231,46 @@ function plural(count: number, noun: string): string {
  */
 export function startIntakeQueue(state: IntakeQueueState, eraseAfterFiling: boolean, now?: Date): IntakeQueueState {
   if (state.items.length === 0) throw new Error("The queue is empty.");
-  const started = { ...state, running: true, eraseAfterFiling, filed: 0, skipped: 0 };
+  const started = { ...state, running: true, eraseAfterFiling, filed: 0, skipped: 0, autopilot: false };
   const erase = eraseAfterFiling ? " — each folder is erased once its video is filed" : "";
   return appendIntakeQueueLog(started, "info", `Queue started: ${plural(state.items.length, "video")}${erase}.`, now);
+}
+
+/**
+ * Starts an Autopilot run (Min, 2026-12-22): the same run as Start, but each video is
+ * filed with no one pressing anything, `pauseSeconds` after its form fills. An empty
+ * queue can't start; the pause is checked like the setting it comes from.
+ */
+export function startIntakeAutopilot(
+  state: IntakeQueueState,
+  eraseAfterFiling: boolean,
+  pauseSeconds: number,
+  now?: Date,
+): IntakeQueueState {
+  if (state.items.length === 0) throw new Error("The queue is empty.");
+  const pause = autopilotPauseSchema.parse(pauseSeconds);
+  const started = {
+    ...state,
+    running: true,
+    eraseAfterFiling,
+    filed: 0,
+    skipped: 0,
+    autopilot: true,
+    autopilotPauseSeconds: pause,
+  };
+  const erase = eraseAfterFiling ? " — each folder is erased once its video is filed" : "";
+  return appendIntakeQueueLog(
+    started,
+    "info",
+    `Autopilot started: ${plural(state.items.length, "video")}, ${pause} s pause each${erase}.`,
+    now,
+  );
+}
+
+/** "Autopilot is done for 8 entries." — with the skipped count when any were skipped. */
+export function autopilotDoneMessage(state: Pick<IntakeQueueState, "filed" | "skipped">): string {
+  const entries = `${state.filed} ${state.filed === 1 ? "entry" : "entries"}`;
+  return `Autopilot is done for ${entries}${state.skipped > 0 ? ` (${state.skipped} skipped)` : ""}.`;
 }
 
 /** The item on screen while running; `undefined` otherwise. */
@@ -230,10 +301,13 @@ export function finishCurrentIntakeQueueItem(
     skipped: state.skipped + (outcome === "skipped" ? 1 : 0),
   };
   if (advanced.items.length > 0) return advanced;
+  // `autopilot` stays as it was, so the screen that finished the run can tell it was one.
   return appendIntakeQueueLog(
     { ...advanced, running: false },
     "info",
-    `Queue finished: ${advanced.filed} filed, ${advanced.skipped} skipped.`,
+    advanced.autopilot
+      ? autopilotDoneMessage(advanced)
+      : `Queue finished: ${advanced.filed} filed, ${advanced.skipped} skipped.`,
     now,
   );
 }
@@ -242,9 +316,9 @@ export function finishCurrentIntakeQueueItem(
 export function stopIntakeQueue(state: IntakeQueueState, now?: Date): IntakeQueueState {
   if (!state.running) return state;
   return appendIntakeQueueLog(
-    { ...state, running: false },
+    { ...state, running: false, autopilot: false },
     "info",
-    `Queue stopped: ${state.filed} filed, ${state.skipped} skipped, ${plural(state.items.length, "video")} still queued.`,
+    `${state.autopilot ? "Autopilot" : "Queue"} stopped: ${state.filed} filed, ${state.skipped} skipped, ${plural(state.items.length, "video")} still queued.`,
     now,
   );
 }

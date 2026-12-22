@@ -252,8 +252,9 @@ export interface JournalEntryEditorNewProps extends CommonProps {
   /** Starting people (Clone, migration 0189). Saved with the entry. */
   initialPersons?: JournalPerson[];
   /**
-   * Called after a successful save. Without it the form clears for the next
-   * entry, which is what the New Entry screen wants.
+   * Called after a successful save, once the kept draft has been cleared.
+   * Without it the form clears for the next entry. The New Entry screen passes
+   * one that goes back to the Journal home.
    */
   onSaved?: () => void;
   /** Raised true/false around a save, so a wrapping dialog can show a busy state. */
@@ -720,8 +721,13 @@ export function useJournalEntryForm(props: JournalEntryEditorProps, options: Jou
 
   /** After a successful new-entry save: the caller's handler, or clear for the next. */
   function finishNewSave() {
-    if (newProps?.onSaved) newProps.onSaved();
-    else reset();
+    if (newProps?.onSaved) {
+      // The caller usually navigates away. The entry is written, so the kept
+      // draft ends here — otherwise the unmount flush would write it back and
+      // the next New Entry would offer the saved entry again as a draft.
+      forgetDraft();
+      newProps.onSaved();
+    } else reset();
     router.refresh();
   }
 

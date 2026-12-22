@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { SqliteProductRepository } from "./product-repository";
 import { MAX_PRODUCT_BRAND_LOGO_BYTES } from "./product-types";
 import {
+  applyProductImageChanges,
   clearProductBrandLogo,
   clearProductImage,
   createProduct,
@@ -266,6 +267,49 @@ describe("Home Products use-cases", () => {
     clearProductImage(repo, product.id, 2);
     expect(getProductImage(repo, product.id, 2)).toBeUndefined();
     expect(() => getProductImage(repo, product.id, 3 as never)).toThrow();
+  });
+
+  it("applies both pictures' changes in one call, logging each step's time", async () => {
+    const product = createProduct(repo, DISHWASHER);
+    await setProductImage(repo, product.id, { mimeType: "image/png", base64Data: PNG_PIXEL }, undefined, 2);
+    const lines: string[] = [];
+    const log = { debug: (_source: string, message: string | (() => string)) => void lines.push(typeof message === "function" ? message() : message) };
+
+    await applyProductImageChanges(
+      repo,
+      product.id,
+      [
+        { slot: 1, kind: "set", image: { mimeType: "image/png", base64Data: PNG_PIXEL } },
+        { slot: 2, kind: "clear" },
+      ],
+      undefined,
+      log,
+    );
+
+    expect(getProductImage(repo, product.id, 1)?.mimeType).toBe("image/png");
+    expect(getProductImage(repo, product.id, 2)).toBeUndefined();
+    expect(lines.some((line) => /slot 1 resized in \d+ ms/.test(line))).toBe(true);
+    expect(lines.at(-1)).toMatch(/pictures done in \d+ ms/);
+  });
+
+  it("writes no picture when any of them is bad, and refuses a repeated slot", async () => {
+    const product = createProduct(repo, DISHWASHER);
+
+    await expect(
+      applyProductImageChanges(repo, product.id, [
+        { slot: 1, kind: "set", image: { mimeType: "image/png", base64Data: PNG_PIXEL } },
+        { slot: 2, kind: "set", image: { mimeType: "image/svg+xml" as never, base64Data: PNG_PIXEL } },
+      ]),
+    ).rejects.toThrow();
+    expect(getProductImage(repo, product.id, 1)).toBeUndefined();
+
+    await expect(
+      applyProductImageChanges(repo, product.id, [
+        { slot: 1, kind: "clear" },
+        { slot: 1, kind: "clear" },
+      ]),
+    ).rejects.toThrow(/only once/);
+    await expect(applyProductImageChanges(repo, 999, [{ slot: 1, kind: "clear" }])).rejects.toThrow(/No product/);
   });
 
   it("refuses a blank list name and an unknown list", () => {

@@ -277,6 +277,7 @@ export {
   setVideoResumePlayback,
   setVideoLibrarySwitch,
   setVideoIntakeQueueLimit,
+  setVideoAutopilotPause,
   type VideoLibrarySwitch,
   type VideoFolderKind,
   type VideoLibrarySettings,
@@ -435,6 +436,17 @@ export {
   type SavedVideoFilter,
   type SavedVideoFilterWriteData,
 } from "./saved-filters";
+export {
+  INTAKE_TAG_RULE_INPUT_MAX,
+  applyIntakeTagRules,
+  deleteIntakeTagRule,
+  listIntakeTagRules,
+  saveIntakeTagRule,
+  saveIntakeTagRuleSchema,
+  type IntakeTagRule,
+  type IntakeTagRuleWriteData,
+  type SaveIntakeTagRuleInput,
+} from "./intake-tag-rules";
 
 export {
   DEFAULT_INTAKE_QUEUE_LIMIT,
@@ -459,6 +471,12 @@ export {
   queuedFolderPaths,
   removeFromIntakeQueue,
   startIntakeQueue,
+  startIntakeAutopilot,
+  autopilotDoneMessage,
+  DEFAULT_AUTOPILOT_PAUSE_SECONDS,
+  MIN_AUTOPILOT_PAUSE_SECONDS,
+  MAX_AUTOPILOT_PAUSE_SECONDS,
+  autopilotPauseSchema,
   stopIntakeQueue,
   type AddToIntakeQueueResult,
   type IntakeQueueItem,
@@ -467,5 +485,13 @@ export {
   type IntakeQueueState,
   type IntakeQueueTarget,
 } from "./intake-queue";
+
+export {
+  ASSUMED_FRAME_RATE,
+  AUTOPILOT_THUMBNAIL_FRAME,
+  SAMPLE_SCREENSHOT_COUNT,
+  frameNumberTime,
+  sampleFrameTimes,
+} from "./frame-sample";
 
 export { SqliteVideoLibraryRepository } from "./repository";

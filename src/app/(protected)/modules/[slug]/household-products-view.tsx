@@ -32,11 +32,10 @@ import {
 import { centsToDollars, formatCents } from "@/lib/shared/money";
 import { PAGE_CONTAINER } from "../../page-container";
 import {
-  clearProductImageAction,
   createProductAction,
   deleteProductsAction,
   getProductAction,
-  setProductImageAction,
+  saveProductImagesAction,
   setProductsStatusAction,
   updateProductAction,
 } from "./household-products-actions";
@@ -304,17 +303,20 @@ export function HouseholdProductsView({
   /**
    * Saves the form, then applies the picture choice.
    *
-   * Two round trips, in this order: a new product has no id until it exists. They fail
+   * Two round trips, in this order: a new product has no id until it exists; both
+   * pictures ride in the second. They fail
    * independently, and the message says which got through, so a saved product whose
    * picture failed doesn't read as "nothing was saved" and get typed in again.
    */
   async function save(current: Extract<Dialog, { kind: "edit" }>) {
     setIsBusy(true);
     const input = toInput(current.form);
+    const formSaveStart = performance.now();
     const saved =
       current.id === undefined
         ? await createProductAction(input)
         : await updateProductAction(current.id, input);
+    const formSaveMs = performance.now() - formSaveStart;
     if (!saved.ok || saved.id === undefined) {
       setIsBusy(false);
       // Shown inside the dialog: a banner in the page body sits behind the overlay.
@@ -322,30 +324,29 @@ export function HouseholdProductsView({
       return;
     }
 
-    // Each picture's choice in turn; the first failure stops and says which picture.
+    // Both pictures in ONE request: one upload, one page refresh. One request per
+    // picture made a save with both slow enough to look hung. Nothing is written if
+    // either picture is refused.
     const pictures = [
-      { slot: 1 as const, choice: current.image, name: "its picture" },
-      { slot: 2 as const, choice: current.image2, name: "Product Image 2" },
-    ];
-    for (const { slot, choice, name } of pictures) {
-      if (choice.kind === "keep") continue;
-      let result;
-      if (choice.kind === "new") {
-        const formData = new FormData();
-        formData.set("id", String(saved.id));
-        formData.set("slot", String(slot));
-        formData.set("image", choice.file);
-        result = await setProductImageAction(formData);
-      } else {
-        result = await clearProductImageAction(saved.id, slot);
+      { slot: 1, choice: current.image },
+      { slot: 2, choice: current.image2 },
+    ] as const;
+    if (pictures.some(({ choice }) => choice.kind !== "keep")) {
+      const formData = new FormData();
+      formData.set("id", String(saved.id));
+      formData.set("formSaveMs", String(Math.round(formSaveMs)));
+      for (const { slot, choice } of pictures) {
+        if (choice.kind === "new") formData.set(`image${slot}`, choice.file);
+        else if (choice.kind === "remove") formData.set(`clear${slot}`, "1");
       }
+      const result = await saveProductImagesAction(formData);
       if (!result.ok) {
         setIsBusy(false);
         setDialog({ kind: "closed" });
         setError(
-          `The product was saved, but ${name} could not be ${
-            choice.kind === "new" ? "attached" : "removed"
-          }: ${result.error ?? "something went wrong."} Open it and try again.`,
+          `The product was saved, but its pictures were not changed: ${
+            result.error ?? "something went wrong."
+          } Open it and try again.`,
         );
         router.refresh();
         return;

@@ -9,6 +9,7 @@ import {
   setVideoLibraryFolder,
   setVideoLibrarySwitch,
   setVideoIntakeQueueLimit,
+  setVideoAutopilotPause,
   setVideoResumePlayback,
   VIDEO_LIBRARY_SETTING_KEYS,
 } from "./settings";
@@ -51,6 +52,7 @@ describe("resolveVideoLibrarySettings", () => {
       eraseSourceFolder: false,
       autoEraseSourceFolder: false,
       intakeQueueLimit: 50,
+      autopilotPauseSeconds: 1,
     });
     expect(resolveVideoLibrarySettings([])).toEqual({
       intakeFolder: "",
@@ -61,6 +63,7 @@ describe("resolveVideoLibrarySettings", () => {
       eraseSourceFolder: false,
       autoEraseSourceFolder: false,
       intakeQueueLimit: 50,
+      autopilotPauseSeconds: 1,
     });
   });
 
@@ -119,6 +122,31 @@ describe("intake queue limit", () => {
     expect(() => setVideoIntakeQueueLimit(moduleRepo, settingsRepo, 2.5)).toThrow("whole number");
     expect(() => setVideoIntakeQueueLimit(moduleRepo, settingsRepo, 501)).toThrow("at most 500");
     expect(() => setVideoIntakeQueueLimit(moduleRepo, settingsRepo, "lots")).toThrow();
+  });
+});
+
+describe("autopilot pause", () => {
+  it("defaults to 1 second, and falls back to it for a hand-edited row out of range", () => {
+    expect(resolveVideoLibrarySettings([]).autopilotPauseSeconds).toBe(1);
+    expect(resolveVideoLibrarySettings([{ key: "intake_autopilot_pause_seconds", value: " 2.5 " }]).autopilotPauseSeconds).toBe(2.5);
+    expect(resolveVideoLibrarySettings([{ key: "intake_autopilot_pause_seconds", value: "0" }]).autopilotPauseSeconds).toBe(0);
+    expect(resolveVideoLibrarySettings([{ key: "intake_autopilot_pause_seconds", value: "99" }]).autopilotPauseSeconds).toBe(1);
+    expect(resolveVideoLibrarySettings([{ key: "intake_autopilot_pause_seconds", value: "soon" }]).autopilotPauseSeconds).toBe(1);
+  });
+
+  it("saves seconds in range, keeping the other settings", () => {
+    const { moduleRepo, settingsRepo } = settingsFakes({ intake_folder: "//NAS/INTAKE" });
+    const saved = setVideoAutopilotPause(moduleRepo, settingsRepo, "3");
+    expect(saved.autopilotPauseSeconds).toBe(3);
+    expect(saved.intakeFolder).toBe("//NAS/INTAKE");
+  });
+
+  it("refuses blank, negative, too long and words", () => {
+    const { moduleRepo, settingsRepo } = settingsFakes();
+    expect(() => setVideoAutopilotPause(moduleRepo, settingsRepo, " ")).toThrow("in seconds");
+    expect(() => setVideoAutopilotPause(moduleRepo, settingsRepo, -1)).toThrow("at least 0");
+    expect(() => setVideoAutopilotPause(moduleRepo, settingsRepo, 61)).toThrow("at most 60");
+    expect(() => setVideoAutopilotPause(moduleRepo, settingsRepo, "soon")).toThrow();
   });
 });
 

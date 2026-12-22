@@ -1,6 +1,6 @@
 "use client";
 
-// Video Library → Meta Data → Categories & Tags → the Actors card (migrations 0205, 0206).
+// Video Library → Meta Data → Performers tab → the Actors card (migrations 0205, 0206).
 //
 // One row per actor: every name on a video plus every saved profile. A row shows the
 // headshot (or initials), the name, the description and how many videos name them.

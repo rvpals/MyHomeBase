@@ -33,6 +33,9 @@ import {
   parseDuration,
   prefillFromIntake,
   inspectIntakeFolder,
+  listIntakeTagRules,
+  saveIntakeTagRule,
+  deleteIntakeTagRule,
   prefillFromIntakeFolder,
   eraseIntakeSourceFolder,
   browseIntakeFiles,
@@ -87,6 +90,9 @@ const HEADSHOT_MIME_BY_EXTENSION: Record<string, string> = {
  *   video-library filters   (the saved filters, each as its query text)
  *   video-library filter-save --name "VR dramas" --filter "category = Drama and vr = yes" [--category Kind] [--description "..."] [--id 3]
  *   video-library filter-delete --id 3   (the filter only; no video changes)
+ *   video-library tag-rules   (Meta Data → Intake Tag parsing: each input tag and what it becomes)
+ *   video-library tag-rule-save --input AAA --to "BBB,CCC" | --skip [--id 3]   (map, or Do not add)
+ *   video-library tag-rule-delete --id 3   (the rule only; filed videos keep their tags)
  *   video-library actors   (every actor: names on videos and profiles, with counts)
  *   video-library actor --name "Aoi Sora"   (the profile and every video naming them)
  *   video-library actor-save --name "Aoi Sora" [--description "..."]   (add, or set the description)
@@ -419,9 +425,9 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
         // `--name`/`--names`: picked files, their .nfo and <ID>.jpg found by ID (2026-12-10).
         const prefill =
           flags.pick !== undefined
-            ? await prefillFromPickedFiles(files, deps.videoImageProcessor, flags.pick, names)
+            ? await prefillFromPickedFiles(files, deps.videoImageProcessor, flags.pick, names, listIntakeTagRules(deps.videoLibraryRepo))
             : flags.folder
-              ? await prefillFromIntakeFolder(files, deps.videoImageProcessor, flags.folder)
+              ? await prefillFromIntakeFolder(files, deps.videoImageProcessor, flags.folder, listIntakeTagRules(deps.videoLibraryRepo))
               : await prefillFromIntake(files, names);
         for (const note of prefill.notes ?? []) console.log(`Note: ${note}`);
         const sameName = prefill.relatedFiles?.sameNameFileNames ?? [];
@@ -708,6 +714,28 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
         console.log(`Deleted filter #${flags.id}. No videos were changed.`);
         return;
       }
+      case "tag-rules": {
+        for (const rule of listIntakeTagRules(deps.videoLibraryRepo)) {
+          console.log(`#${rule.id}  ${rule.inputTag}  →  ${rule.skip ? "(do not add)" : rule.targetTags.join(" + ")}`);
+        }
+        return;
+      }
+      case "tag-rule-save": {
+        if (!flags.input) throw new Error("tag-rule-save needs --input, and --to or --skip.");
+        const rule = saveIntakeTagRule(deps.videoLibraryRepo, {
+          id: flags.id ? Number(flags.id) : undefined,
+          inputTag: flags.input,
+          skip: flags.skip !== undefined,
+          targetTags: (flags.to ?? "").split(","),
+        });
+        console.log(`Saved rule #${rule.id}: ${rule.inputTag} → ${rule.skip ? "(do not add)" : rule.targetTags.join(" + ")}`);
+        return;
+      }
+      case "tag-rule-delete": {
+        deleteIntakeTagRule(deps.videoLibraryRepo, Number(flags.id));
+        console.log(`Deleted rule #${flags.id}. Videos already filed keep their tags.`);
+        return;
+      }
       case "templates": {
         for (const template of listVideoPrefillTemplates(deps.videoLibraryRepo)) {
           console.log(`#${template.id}  ${template.name}${template.isEnabled ? "" : "  (disabled)"}  ${describeVideoPrefillFields(template.fields)}`);
@@ -716,7 +744,7 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
       }
       default:
         console.error(
-          "Usage: video-library list [--actor NAME] | entries [--filter Q | --saved ID] | filters | filter-save --name N --filter Q [--category C] [--description D] [--id ID] | filter-delete --id ID | actors | actor --name N | actor-save --name N [--description T] | actor-rename --name N --to M | actor-headshot --name N --file F|--clear | actor-delete --name N | actor-favorite --name N [--off] | show --id N | intake | file --name FILE [--title ...] | file-shorts --pick DIR --names A,B|--all [--tags T] [--categories C] | shorts [--tags T] [--search S] | keywords [--word W] | review | relocate-screenshots [--dry-run] | relocate-thumbnails [--dry-run] | templates | favorites | albums [--id N] | positions --user NAME [--clear ID] | resume [on|off] | personal --id N [--rating 0-5] [--note TEXT] | bookmarks [--id N] [--by category|tag [--group NAME]] | bookmark-add --id N --at T [--part P] [--note TEXT] | bookmark-edit --bookmark B [--at T] [--note TEXT] | bookmark-delete --bookmark B | bookmark-note [on|off] | erase-source-folder [on|off] | auto-erase-source-folder [on|off]",
+          "Usage: video-library list [--actor NAME] | entries [--filter Q | --saved ID] | filters | filter-save --name N --filter Q [--category C] [--description D] [--id ID] | filter-delete --id ID | tag-rules | tag-rule-save --input TAG (--to A,B | --skip) [--id ID] | tag-rule-delete --id ID | actors | actor --name N | actor-save --name N [--description T] | actor-rename --name N --to M | actor-headshot --name N --file F|--clear | actor-delete --name N | actor-favorite --name N [--off] | show --id N | intake | file --name FILE [--title ...] | file-shorts --pick DIR --names A,B|--all [--tags T] [--categories C] | shorts [--tags T] [--search S] | keywords [--word W] | review | relocate-screenshots [--dry-run] | relocate-thumbnails [--dry-run] | templates | favorites | albums [--id N] | positions --user NAME [--clear ID] | resume [on|off] | personal --id N [--rating 0-5] [--note TEXT] | bookmarks [--id N] [--by category|tag [--group NAME]] | bookmark-add --id N --at T [--part P] [--note TEXT] | bookmark-edit --bookmark B [--at T] [--note TEXT] | bookmark-delete --bookmark B | bookmark-note [on|off] | erase-source-folder [on|off] | auto-erase-source-folder [on|off]",
         );
         process.exitCode = 1;
     }

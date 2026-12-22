@@ -100,6 +100,7 @@ import {
   parseVideoNfo,
   type VideoNfo,
 } from "./folder-intake";
+import { applyIntakeTagRules, type IntakeTagRule } from "./intake-tag-rules";
 import { SHORT_VIDEO_CATEGORY, shortVideoTitle } from "./short-videos";
 import type {
   IntakeBrowseListing,
@@ -327,6 +328,8 @@ export async function prefillFromIntakeFolder(
   files: VideoLibraryFiles,
   processor: VideoImageProcessor,
   folder: string,
+  /** Meta Data → Intake Tag parsing; `listIntakeTagRules(repo)`. None = genres unchanged. */
+  tagRules: readonly IntakeTagRule[] = [],
 ): Promise<IntakePrefill> {
   const summary = await inspectIntakeFolder(files, folder);
   // `mp4Files` is the historical name: since V19 it holds every video container.
@@ -354,7 +357,8 @@ export async function prefillFromIntakeFolder(
     // Into the field as well as the description's `Actor = …` line (Min, 2026-12-08).
     actors: nfo?.actors ?? [],
     // The genres as tags, as well as the description's `Genre = …` line (Min, 2026-12-09).
-    tags: nfo?.genres ?? [],
+    // The genres as tags, rewritten by Meta Data → Intake Tag parsing (migration 0215).
+    tags: applyIntakeTagRules(nfo?.genres ?? [], tagRules),
     sourceFolder: root,
     sourceFiles: summary.mp4Files,
     thumbnail,
@@ -532,6 +536,8 @@ export async function prefillFromPickedFiles(
   processor: VideoImageProcessor,
   folder: string,
   rawFileNames: string[],
+  /** Meta Data → Intake Tag parsing; `listIntakeTagRules(repo)`. None = genres unchanged. */
+  tagRules: readonly IntakeTagRule[] = [],
 ): Promise<IntakePrefill> {
   const { root, relative } = pickedFolderRoot(files, folder);
   const base = await prefillFromIntake(files, rawFileNames, root);
@@ -562,7 +568,7 @@ export async function prefillFromPickedFiles(
     title: nfo?.title || fileNameText || base.title,
     description: describePickedVideo(fileNameText, nfo ? describeVideoNfo(nfo) : ""),
     actors: nfo?.actors ?? [],
-    tags: nfo?.genres ?? [],
+    tags: applyIntakeTagRules(nfo?.genres ?? [], tagRules),
     sourceFolder: root,
     sourceFiles,
     thumbnail,

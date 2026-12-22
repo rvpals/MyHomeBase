@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, useTransition, type Ref } from "react";
 import { useRouter } from "next/navigation";
 import { BusyOverlay } from "@/components/busy-overlay";
 import { Button } from "@/components/button";
@@ -65,8 +65,21 @@ import {
   appendIntakeQueueLog,
   finishCurrentIntakeQueueItem,
   intakeQueueItemOnPage,
+  type IntakeQueueLogTone,
+  type IntakeQueueTarget,
 } from "@/lib/video-library/intake-queue";
-import { intakeQueueNextHref, useIntakeQueue } from "./video-library-intake-queue-store";
+import {
+  AUTOPILOT_THUMBNAIL_FRAME,
+  SAMPLE_SCREENSHOT_COUNT,
+  frameNumberTime,
+  sampleFrameTimes,
+} from "@/lib/video-library/frame-sample";
+import {
+  announceAutopilotDone,
+  intakeQueueNextHref,
+  readIntakeQueue,
+  useIntakeQueue,
+} from "./video-library-intake-queue-store";
 
 // The Video Library's form, in two modes:
 //
@@ -79,7 +92,10 @@ import { intakeQueueNextHref, useIntakeQueue } from "./video-library-intake-queu
 //   — they need an entry to hang from — and Edit opens.
 // - **Edit** (`edit?edit=<id>`): the same fields; the parts (reorder, remove — which
 //   deletes the file — and add from intake); the thumbnail, up to three screenshots, and
-//   a frame grabber that turns a paused frame of any part into either.
+//   a frame grabber that turns a paused frame of any part into either — or captures two
+//   sample screenshots from random points by itself (both modes, 2026-12-22).
+// - **Autopilot** (New, in an Autopilot queue run, 2026-12-22): the form captures its
+//   screenshots, waits the configured pause and files itself — see the effect after save().
 //
 // Narrow: the two columns stack (`max-lg:grid-cols-1`); nothing else changes.
 
@@ -109,6 +125,72 @@ function grabVideoFrame(element: HTMLVideoElement | null): ImageUploadInput | { 
   context.drawImage(element, 0, 0, canvas.width, canvas.height);
   const dataUrl = canvas.toDataURL("image/jpeg", 0.9);
   return { mimeType: "image/jpeg", base64Data: dataUrl.slice(dataUrl.indexOf(",") + 1) };
+}
+
+/** How long a seek on the NAS may take before a capture gives up. */
+const SEEK_TIMEOUT_MS = 30_000;
+
+/** Resolves on the video's next `event`; rejects on a media error or after the timeout. */
+function waitForMediaEvent(element: HTMLVideoElement, event: "loadedmetadata" | "seeked"): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const onEvent = () => {
+      cleanup();
+      resolve();
+    };
+    const onError = () => {
+      cleanup();
+      reject(new Error("The browser could not read this video."));
+    };
+    const timer = window.setTimeout(() => {
+      cleanup();
+      reject(new Error("The video took too long to answer — the NAS may be busy or the file unreadable."));
+    }, SEEK_TIMEOUT_MS);
+    function cleanup() {
+      window.clearTimeout(timer);
+      element.removeEventListener(event, onEvent);
+      element.removeEventListener("error", onError);
+    }
+    element.addEventListener(event, onEvent);
+    element.addEventListener("error", onError);
+  });
+}
+
+/** Waits until the video knows its length and size. */
+async function whenMetadataLoaded(element: HTMLVideoElement): Promise<void> {
+  if (element.error) throw new Error("The browser could not read this video.");
+  if (element.readyState >= HTMLMediaElement.HAVE_METADATA) return;
+  await waitForMediaEvent(element, "loadedmetadata");
+}
+
+/** Pauses the video at `time` and waits for that frame to be shown. */
+async function seekVideoTo(element: HTMLVideoElement, time: number): Promise<void> {
+  await whenMetadataLoaded(element);
+  element.pause();
+  const seeked = waitForMediaEvent(element, "seeked");
+  element.currentTime = Math.max(0, Math.min(time, element.duration));
+  await seeked;
+  // One frame for the browser to paint the new picture before it is drawn.
+  await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
+}
+
+/** Seeks to each time in turn and grabs the frame there. Throws when a seek fails. */
+async function captureFramesAt(element: HTMLVideoElement, times: number[]): Promise<ImageUploadInput[] | { error: string }> {
+  const images: ImageUploadInput[] = [];
+  for (const time of times) {
+    await seekVideoTo(element, time);
+    const grabbed = grabVideoFrame(element);
+    if ("error" in grabbed) return grabbed;
+    images.push(grabbed);
+  }
+  return images;
+}
+
+function messageOf(caught: unknown, fallback: string): string {
+  return caught instanceof Error ? caught.message : fallback;
+}
+
+function delay(milliseconds: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, milliseconds));
 }
 
 /** A picture held in the browser until the video is filed, as a data URL for its preview. */
@@ -181,17 +263,19 @@ export function VideoLibraryEditorView({
   // The intake queue (2026-12-17): when this New form is the running queue's current
   // item, Save logs instead of toasting and opens the next item instead of Home.
   const [queue, updateQueue] = useIntakeQueue();
-  const queueItem =
+  const queueTarget: IntakeQueueTarget | undefined =
     !isEditing && prefill
-      ? intakeQueueItemOnPage(
-          queue,
-          prefill.pickFolder !== undefined
-            ? { kind: "pick", pickFolder: prefill.pickFolder, fileNames: prefill.parts.map((part) => part.fileName) }
-            : prefill.sourceFolder !== undefined
-              ? { kind: "folder", folder: prefill.sourceFolder }
-              : undefined,
-        )
+      ? prefill.pickFolder !== undefined
+        ? { kind: "pick", pickFolder: prefill.pickFolder, fileNames: prefill.parts.map((part) => part.fileName) }
+        : prefill.sourceFolder !== undefined
+          ? { kind: "folder", folder: prefill.sourceFolder }
+          : undefined
       : undefined;
+  const queueItem = queueTarget ? intakeQueueItemOnPage(queue, queueTarget) : undefined;
+  // Autopilot (2026-12-22): this form fills, captures and files itself.
+  const isAutopilot = queueItem !== undefined && queue.autopilot;
+  /** The frame grabber's capture controls, for Autopilot. */
+  const frameControl = useRef<FrameGrabberControl>(null);
 
   const [videoCode, setVideoCode] = useState(video?.videoCode ?? prefill?.videoCode ?? "");
   const [title, setTitle] = useState(video?.title ?? prefill?.title ?? "");
@@ -321,7 +405,13 @@ export function VideoLibraryEditorView({
     setIsComboPickerOpen(false);
   }
 
-  function save() {
+  /**
+   * Saves the form. `pictures` stands in for the pending thumbnail and screenshots: Autopilot
+   * passes what it just captured, which this render's state does not hold yet.
+   */
+  function save(pictures?: { thumbnail?: ImageUploadInput; screenshots: ImageUploadInput[] }) {
+    const thumbnailToSave = pictures ? pictures.thumbnail : pendingThumbnail;
+    const screenshotsToSave = pictures ? pictures.screenshots : pendingScreenshots;
     if (durationSeconds === undefined) {
       setError("Type the length as 1:30:05, 90:05 or a number of seconds.");
       return;
@@ -379,19 +469,21 @@ export function VideoLibraryEditorView({
         if (queueItem) updateQueue((state) => appendIntakeQueueLog(state, "warning", `${queueItem.label}: ${result.error ?? "could not be filed"}.`));
         else notifyResult(result, "Video filed", "file the video");
         setError(result.error ?? "Could not file that video.");
+        // Autopilot (2026-12-22): nobody is here to fix it, so the video is skipped and the run goes on.
+        if (queueItem && queue.autopilot) skipThisQueueItem(`Skipped ${queueItem.label}.`, "info");
         return;
       }
       const newId = result.id;
       // The pictures go after the entry exists, one action each. A refused picture does
       // not undo the filing: the video is in, and its Edit screen can take it again.
       const failed: string[] = [];
-      if (pendingThumbnail) {
+      if (thumbnailToSave) {
         setBusyMessage("Saving the thumbnail…");
-        const saved = await setThumbnailAction(newId, pendingThumbnail);
+        const saved = await setThumbnailAction(newId, thumbnailToSave);
         if (!saved.ok) failed.push(`thumbnail (${saved.error ?? "refused"})`);
       }
-      for (const [index, shot] of pendingScreenshots.entries()) {
-        setBusyMessage(`Saving screenshot ${index + 1} of ${pendingScreenshots.length}…`);
+      for (const [index, shot] of screenshotsToSave.entries()) {
+        setBusyMessage(`Saving screenshot ${index + 1} of ${screenshotsToSave.length}…`);
         const saved = await addScreenshotAction(newId, shot);
         if (!saved.ok) failed.push(`screenshot ${index + 1} (${saved.error ?? "refused"})`);
       }
@@ -432,13 +524,95 @@ export function VideoLibraryEditorView({
       }
       if (queueItem) {
         // On to the next item's form, or back to Intake with the tally when it was the last.
+        const before = readIntakeQueue();
         const next = updateQueue((state) => finishCurrentIntakeQueueItem(state, "filed"));
+        announceAutopilotDone(before, next);
         router.push(intakeQueueNextHref(next));
         return;
       }
       router.push(videoLibrarySectionHref("main"));
     });
   }
+
+  /** Autopilot: logs why, skips this queue item and opens the next (or Intake when it was the last). */
+  function skipThisQueueItem(text: string, tone: IntakeQueueLogTone) {
+    const before = readIntakeQueue();
+    const next = updateQueue((state) => finishCurrentIntakeQueueItem(appendIntakeQueueLog(state, tone, text), "skipped"));
+    announceAutopilotDone(before, next);
+    router.push(intakeQueueNextHref(next));
+  }
+
+  // Autopilot (Min, 2026-12-22): once this form has filled from the parsed data, take two
+  // sample screenshots (and a thumbnail from the 5th frame when the folder had none),
+  // wait the Configuration pause so the filled form can be seen, then file it — exactly
+  // what pressing the buttons would do. Every step is logged; anything that stops the
+  // filing skips the video. Stop, Skip or leaving the page ends it at the next step.
+  useEffect(() => {
+    if (!isAutopilot || !queueItem || !queueTarget) return;
+    let cancelled = false;
+    const label = queueItem.label;
+    const target = queueTarget;
+    const log = (tone: IntakeQueueLogTone, text: string) =>
+      updateQueue((state) => appendIntakeQueueLog(state, tone, `${label}: ${text}`));
+    // Still this page's turn: not unmounted, and the run neither stopped nor moved on.
+    const isStillOn = () => {
+      if (cancelled) return false;
+      const stored = readIntakeQueue();
+      return stored.autopilot && intakeQueueItemOnPage(stored, target) !== undefined;
+    };
+
+    void (async () => {
+      // A tick first, so the filled form paints — and a dev double-mount's first run stops here.
+      await delay(0);
+      if (!isStillOn()) return;
+      log("info", "form filled from the parsed data.");
+      if (title.trim() === "") return skipThisQueueItem(`Skipped ${label}: no title could be parsed.`, "warning");
+      if (durationSeconds === undefined) return skipThisQueueItem(`Skipped ${label}: its length could not be read.`, "warning");
+      if (partOrder.length === 0) return skipThisQueueItem(`Skipped ${label}: it has no video file.`, "warning");
+
+      let screenshots = pendingScreenshots;
+      let thumbnail = pendingThumbnail;
+      const control = frameControl.current;
+      if (!control) {
+        log("warning", "no part plays in the browser, so no screenshots were taken.");
+      } else {
+        const room = Math.min(SAMPLE_SCREENSHOT_COUNT, VIDEO_MAX_SCREENSHOTS - screenshots.length);
+        if (room > 0) {
+          const shots = await control.captureSamples(room);
+          if (!isStillOn()) return;
+          if ("error" in shots) {
+            log("warning", `screenshots not taken — ${shots.error}`);
+          } else {
+            screenshots = [...screenshots, ...shots];
+            setPendingScreenshots(screenshots);
+            log("info", `${shots.length} sample screenshot${shots.length === 1 ? "" : "s"} captured.`);
+          }
+        }
+        if (!thumbnail) {
+          const frame = await control.captureFrameNumber(AUTOPILOT_THUMBNAIL_FRAME);
+          if (!isStillOn()) return;
+          if ("error" in frame) {
+            log("warning", `no thumbnail — ${frame.error}`);
+          } else {
+            thumbnail = frame;
+            setPendingThumbnail(frame);
+            log("info", `thumbnail taken from frame ${AUTOPILOT_THUMBNAIL_FRAME}.`);
+          }
+        }
+      }
+
+      await delay(queue.autopilotPauseSeconds * 1000);
+      if (!isStillOn()) return;
+      save({ thumbnail, screenshots });
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+    // Once per form: the form is keyed by its queue item, and this run reads the parsed
+    // fields as they first arrived. Re-running on every change would capture and file twice.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAutopilot]);
 
   // The form itself. On Edit it is the Details tab, beside Personal (migration 0202); on
   // File a video it is the whole screen, and carries the personal rating and note itself
@@ -723,6 +897,7 @@ export function VideoLibraryEditorView({
               disabled={isPending}
               onThumbnailChange={setPendingThumbnail}
               onScreenshotsChange={setPendingScreenshots}
+              frameControl={frameControl}
             />
           )}
         </div>
@@ -740,7 +915,7 @@ export function VideoLibraryEditorView({
           disabled={
             isPending || isReadingPart || title.trim() === "" || durationSeconds === undefined || (!isEditing && partOrder.length === 0)
           }
-          onClick={save}
+          onClick={() => save()}
         >
           {isEditing ? "Save changes" : "File video"}
         </Button>
@@ -819,6 +994,7 @@ function PendingImages({
   disabled,
   onThumbnailChange,
   onScreenshotsChange,
+  frameControl,
 }: {
   thumbnail?: ImageUploadInput;
   screenshots: ImageUploadInput[];
@@ -828,6 +1004,8 @@ function PendingImages({
   disabled: boolean;
   onThumbnailChange: (image: ImageUploadInput | undefined) => void;
   onScreenshotsChange: (images: ImageUploadInput[]) => void;
+  /** Handed to the frame grabber, so Autopilot can capture without a click. */
+  frameControl?: Ref<FrameGrabberControl>;
 }) {
   const [error, setError] = useState<string>();
   const screenshotsFull = screenshots.length >= VIDEO_MAX_SCREENSHOTS;
@@ -937,10 +1115,12 @@ function PendingImages({
         sources={frameSources}
         isVr={isVr}
         disabled={disabled}
-        screenshotsFull={screenshotsFull}
+        screenshotsRemaining={VIDEO_MAX_SCREENSHOTS - screenshots.length}
         onError={setError}
         onUseAsThumbnail={(image) => onThumbnailChange(image)}
         onAddAsScreenshot={(image) => onScreenshotsChange([...screenshots, image])}
+        onAddScreenshots={(images) => onScreenshotsChange([...screenshots, ...images])}
+        controlRef={frameControl}
       />
 
       {(thumbnail || screenshots.length > 0) && (
@@ -1118,32 +1298,89 @@ export interface FrameSource {
 }
 
 /**
+ * What the frame grabber can do without a click, for Autopilot. Each resolves to the
+ * picture(s), or the reason there are none.
+ */
+export interface FrameGrabberControl {
+  /** `count` frames from random points of the shown part (`sampleFrameTimes`). */
+  captureSamples(count: number): Promise<ImageUploadInput[] | { error: string }>;
+  /** The frame with this number from the start (`frameNumberTime`). */
+  captureFrameNumber(frameNumber: number): Promise<ImageUploadInput | { error: string }>;
+}
+
+const NO_PLAYABLE_PART = "No part of this video plays in the browser, so no frame can be captured.";
+
+/**
  * "Use a frame from the video": a plain `<video>` of one part (a picker when there are
- * several), and two buttons that turn the paused frame into the thumbnail or a
- * screenshot. Shared by New (intake parts) and Edit (library parts); what happens to the
- * grabbed picture is the caller's.
+ * several), and buttons that turn the paused frame into the thumbnail or a screenshot —
+ * or, with "Capture 2 sample screenshots automatically" (Min, 2026-12-22), seek to two
+ * random points themselves and add both. Shared by New (intake parts) and Edit (library
+ * parts); what happens to the grabbed pictures is the caller's.
  */
 function FrameGrabber({
   sources: allSources,
   isVr,
   disabled,
-  screenshotsFull,
+  screenshotsRemaining,
   onError,
   onUseAsThumbnail,
   onAddAsScreenshot,
+  onAddScreenshots,
+  controlRef,
 }: {
   sources: FrameSource[];
   isVr: boolean;
   disabled: boolean;
-  screenshotsFull: boolean;
+  /** Screenshot slots still free. */
+  screenshotsRemaining: number;
   onError: (message: string | undefined) => void;
   onUseAsThumbnail: (image: ImageUploadInput) => void;
   onAddAsScreenshot: (image: ImageUploadInput) => void;
+  /** The sample screenshots, all at once. */
+  onAddScreenshots: (images: ImageUploadInput[]) => void;
+  controlRef?: Ref<FrameGrabberControl>;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [sourceIndex, setSourceIndex] = useState(0);
+  const [isCapturing, setIsCapturing] = useState(false);
+  const screenshotsFull = screenshotsRemaining <= 0;
   // Only parts a browser can play: an AVI (2026-12-07) has no frame to grab here.
   const sources = allSources.filter((source) => isPlayableVideoFileName(source.path));
+
+  async function captureSamples(count: number): Promise<ImageUploadInput[] | { error: string }> {
+    const element = videoRef.current;
+    if (!element) return { error: NO_PLAYABLE_PART };
+    try {
+      await whenMetadataLoaded(element);
+      return await captureFramesAt(element, sampleFrameTimes(element.duration, count));
+    } catch (caught) {
+      return { error: messageOf(caught, "The frames could not be captured.") };
+    }
+  }
+
+  async function captureFrameNumber(frameNumber: number): Promise<ImageUploadInput | { error: string }> {
+    const element = videoRef.current;
+    if (!element) return { error: NO_PLAYABLE_PART };
+    try {
+      await whenMetadataLoaded(element);
+      const captured = await captureFramesAt(element, [frameNumberTime(frameNumber, element.duration)]);
+      if ("error" in captured) return captured;
+      return captured[0] ?? { error: "The frame could not be captured." };
+    } catch (caught) {
+      return { error: messageOf(caught, "The frame could not be captured.") };
+    }
+  }
+
+  useImperativeHandle(controlRef, () => ({ captureSamples, captureFrameNumber }));
+
+  async function captureSampleScreenshots() {
+    onError(undefined);
+    setIsCapturing(true);
+    const captured = await captureSamples(Math.min(SAMPLE_SCREENSHOT_COUNT, screenshotsRemaining));
+    setIsCapturing(false);
+    if ("error" in captured) onError(captured.error);
+    else onAddScreenshots(captured);
+  }
   if (allSources.length > 0 && sources.length === 0) {
     return (
       <p className="text-xs text-muted">
@@ -1199,7 +1436,7 @@ function FrameGrabber({
           <Button
             size="sm"
             variant="secondary"
-            disabled={disabled}
+            disabled={disabled || isCapturing}
             onClick={() => {
               const image = grab();
               if (image) onUseAsThumbnail(image);
@@ -1210,7 +1447,7 @@ function FrameGrabber({
           <Button
             size="sm"
             variant="secondary"
-            disabled={disabled || screenshotsFull}
+            disabled={disabled || isCapturing || screenshotsFull}
             onClick={() => {
               const image = grab();
               if (image) onAddAsScreenshot(image);
@@ -1218,7 +1455,18 @@ function FrameGrabber({
           >
             Add frame as screenshot
           </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={disabled || isCapturing || screenshotsFull}
+            onClick={() => void captureSampleScreenshots()}
+          >
+            {isCapturing ? "Capturing…" : `Capture ${SAMPLE_SCREENSHOT_COUNT} sample screenshots automatically`}
+          </Button>
         </div>
+        {screenshotsRemaining === 1 && (
+          <p className="text-xs text-muted">Only one screenshot slot is free, so the sample takes one frame.</p>
+        )}
       </div>
     </CollapsibleCard>
   );
@@ -1257,6 +1505,25 @@ function VideoImages({
         setError(result.error ?? `Could not ${failure}.`);
         return;
       }
+      router.refresh();
+    });
+  }
+
+  /** The sample screenshots, saved one after another; the first refusal stops the rest. */
+  function addScreenshots(images: ImageUploadInput[]) {
+    setError(undefined);
+    startTransition(async () => {
+      let added = 0;
+      for (const image of images) {
+        const result = await addScreenshotAction(video.id, image);
+        if (!result.ok) {
+          notifyResult(result, "Screenshot added", "add the screenshot");
+          setError(result.error ?? "Could not add the screenshot.");
+          break;
+        }
+        added += 1;
+      }
+      if (added > 0) notifySuccess(`${added} sample screenshot${added === 1 ? "" : "s"} added`);
       router.refresh();
     });
   }
@@ -1383,10 +1650,11 @@ function VideoImages({
         sources={frameSources}
         isVr={video.isVr}
         disabled={busy}
-        screenshotsFull={screenshotsFull}
+        screenshotsRemaining={VIDEO_MAX_SCREENSHOTS - screenshots.length}
         onError={setError}
         onUseAsThumbnail={(image) => run(() => setThumbnailAction(video.id, image), "Thumbnail saved", "save the thumbnail")}
         onAddAsScreenshot={(image) => run(() => addScreenshotAction(video.id, image), "Screenshot added", "add the screenshot")}
+        onAddScreenshots={addScreenshots}
       />
 
       {error && (

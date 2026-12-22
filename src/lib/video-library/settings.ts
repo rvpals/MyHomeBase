@@ -17,9 +17,13 @@ import {
 } from "@/lib/module-settings";
 import { getModuleBySlug, type ModuleRepository } from "@/lib/modules";
 import {
+  DEFAULT_AUTOPILOT_PAUSE_SECONDS,
   DEFAULT_INTAKE_QUEUE_LIMIT,
+  MAX_AUTOPILOT_PAUSE_SECONDS,
   MAX_INTAKE_QUEUE_LIMIT,
+  MIN_AUTOPILOT_PAUSE_SECONDS,
   MIN_INTAKE_QUEUE_LIMIT,
+  autopilotPauseSchema,
   intakeQueueLimitSchema,
 } from "./intake-queue";
 import { normalizeWord, parseWordList, serializeWordList } from "@/lib/shared/word-tokens";
@@ -64,6 +68,11 @@ export const VIDEO_LIBRARY_SETTING_KEYS = {
    * number; no row, or one out of range, means `DEFAULT_INTAKE_QUEUE_LIMIT`.
    */
   intakeQueueLimit: "intake_queue_limit",
+  /**
+   * Intake Autopilot's pause before each video is filed, in seconds (Min, 2026-12-22).
+   * No row, or one out of range, means `DEFAULT_AUTOPILOT_PAUSE_SECONDS`.
+   */
+  autopilotPauseSeconds: "intake_autopilot_pause_seconds",
 } as const;
 
 
@@ -97,6 +106,8 @@ export interface VideoLibrarySettings {
   autoEraseSourceFolder: boolean;
   /** How many videos the intake queue holds at once. */
   intakeQueueLimit: number;
+  /** Intake Autopilot's pause before each video is filed, in seconds. */
+  autopilotPauseSeconds: number;
 }
 
 const FOLDER_DESCRIPTIONS: Record<VideoFolderKind, string> = {
@@ -123,7 +134,35 @@ export function resolveVideoLibrarySettings(rows: { key: string; value: string }
     eraseSourceFolder: isSwitchOn(byKey.get(VIDEO_LIBRARY_SETTING_KEYS.eraseSourceFolder), "off"),
     autoEraseSourceFolder: isSwitchOn(byKey.get(VIDEO_LIBRARY_SETTING_KEYS.autoEraseSourceFolder), "off"),
     intakeQueueLimit: resolveIntakeQueueLimit(byKey.get(VIDEO_LIBRARY_SETTING_KEYS.intakeQueueLimit)),
+    autopilotPauseSeconds: resolveAutopilotPause(byKey.get(VIDEO_LIBRARY_SETTING_KEYS.autopilotPauseSeconds)),
   };
+}
+
+/** The stored pause, or the default when it is missing or out of range (a hand-edited row). */
+function resolveAutopilotPause(value: string | undefined): number {
+  if (value === undefined || value.trim() === "") return DEFAULT_AUTOPILOT_PAUSE_SECONDS;
+  const parsed = autopilotPauseSchema.safeParse(value.trim());
+  return parsed.success ? parsed.data : DEFAULT_AUTOPILOT_PAUSE_SECONDS;
+}
+
+/** Sets Intake Autopilot's pause, in seconds. Returns the settings as stored. */
+export function setVideoAutopilotPause(
+  moduleRepo: ModuleRepository,
+  settingsRepo: ModuleSettingsRepository,
+  rawSeconds: unknown,
+): VideoLibrarySettings {
+  if (typeof rawSeconds === "string" && rawSeconds.trim() === "") throw new Error("Type the autopilot pause in seconds.");
+  const seconds = autopilotPauseSchema.parse(rawSeconds);
+  const appModule = getModuleBySlug(moduleRepo, VIDEO_LIBRARY_MODULE_SLUG);
+  if (!appModule) throw new Error("The Video Library module is not registered.");
+  saveModuleSettingsPartial(settingsRepo, appModule.id, [
+    {
+      key: VIDEO_LIBRARY_SETTING_KEYS.autopilotPauseSeconds,
+      value: String(seconds),
+      description: `Seconds the Video Library intake Autopilot pauses before filing each video (${MIN_AUTOPILOT_PAUSE_SECONDS}-${MAX_AUTOPILOT_PAUSE_SECONDS}; ${DEFAULT_AUTOPILOT_PAUSE_SECONDS} when unset).`,
+    },
+  ]);
+  return getVideoLibrarySettings(moduleRepo, settingsRepo);
 }
 
 /** The stored limit, or the default when it is missing or out of range (a hand-edited row). */

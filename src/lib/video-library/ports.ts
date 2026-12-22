@@ -4,6 +4,7 @@
 import type { DecodedImage } from "@/lib/shared/image-upload";
 import type { TaxonomyComboRepository } from "@/lib/taxonomy-combo-store/ports";
 import type { VideoPrefillTemplate, VideoPrefillTemplateWriteData } from "./prefill";
+import type { IntakeTagRule, IntakeTagRuleWriteData } from "./intake-tag-rules";
 import type { SavedVideoFilter, SavedVideoFilterWriteData } from "./saved-filters";
 import type { VideoFilterInput, VideoLanguage } from "./schema";
 import type {
@@ -252,6 +253,17 @@ export interface VideoLibraryRepository extends TaxonomyComboRepository {
   /** Inserts (no id) or replaces (id) one filter. */
   saveSavedFilter(input: SavedVideoFilterWriteData): SavedVideoFilter;
   deleteSavedFilter(id: number): void;
+
+  // --- Meta Data → Intake Tag parsing (migration 0215).
+  /** By input tag, case-insensitively; each with its targets in order. */
+  listIntakeTagRules(): IntakeTagRule[];
+  getIntakeTagRuleById(id: number): IntakeTagRule | undefined;
+  /** NOCASE, matching the unique index: what the clash check reads. */
+  getIntakeTagRuleByInput(inputTag: string): IntakeTagRule | undefined;
+  /** Inserts (no id) or replaces (id) one rule and its targets, in one transaction. */
+  saveIntakeTagRule(input: IntakeTagRuleWriteData): IntakeTagRule;
+  /** The rule and its targets. */
+  deleteIntakeTagRule(id: number): void;
 
   // --- Taxonomy combos and their groups (migration 0198) come from
   // `TaxonomyComboRepository` above. `deleteCategory` and `deleteTag` also strip the

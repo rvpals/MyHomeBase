@@ -11,6 +11,7 @@ import {
   clearIntakeQueueLog,
   intakeQueuePosition,
   removeFromIntakeQueue,
+  startIntakeAutopilot,
   startIntakeQueue,
   stopIntakeQueue,
   type IntakeQueueItem,
@@ -29,11 +30,19 @@ import { intakeQueueItemHref, intakeQueueNextHref, useIntakeQueue } from "./vide
 // "Automatic Delete source folder after intake is completed." on (Min, 2026-12-21): no
 // question at all — the run starts with erasing on.
 //
+// "Autopilot start (#)" (Min, 2026-12-22): the same run, but every form fills, takes two
+// sample screenshots (and a thumbnail when it has none) and files itself, with the
+// Configuration pause before each. The erase question, when it applies, is asked once
+// here before it starts — never during the run.
+//
 // Route-local: it knows this module's hrefs and the queue store.
 //
 // Narrow: rows stack the name over the detail, and the buttons wrap.
 
 type QueueTab = "items" | "log";
+
+/** Start queue (a form per video, filed by hand) or Autopilot start (filed by itself). */
+type RunMode = "queue" | "autopilot";
 
 function detailOf(item: IntakeQueueItem): string {
   if (item.kind === "folder") return item.folder;
@@ -45,6 +54,7 @@ export function VideoLibraryIntakeQueue({
   eraseSourceFolder,
   autoEraseSourceFolder,
   limit,
+  autopilotPauseSeconds,
   isLibraryConfigured,
 }: {
   /** The module's "Erase source folder after intake": whether Start asks about erasing. */
@@ -53,11 +63,14 @@ export function VideoLibraryIntakeQueue({
   autoEraseSourceFolder: boolean;
   /** Configuration → Intake → Queue limit. */
   limit: number;
+  /** Configuration → Intake → Autopilot pause, in seconds. */
+  autopilotPauseSeconds: number;
   isLibraryConfigured: boolean;
 }) {
   const router = useRouter();
   const [queue, update] = useIntakeQueue();
-  const [isAskingErase, setIsAskingErase] = useState(false);
+  // Which kind of run the erase question is for; unset while it is not open.
+  const [askingEraseFor, setAskingEraseFor] = useState<RunMode>();
   // The tab the reader chose; unset means "Queue Items" when anything is queued, else Log.
   const [chosenTab, setChosenTab] = useState<QueueTab>();
   // Anything added to the queue brings "Queue Items" forward (Min, 2026-12-20). Tracked
@@ -72,16 +85,20 @@ export function VideoLibraryIntakeQueue({
   const hasFolders = queue.items.some((item) => item.kind === "folder");
   const { position, total } = intakeQueuePosition(queue);
 
-  function start(eraseAfterFiling: boolean) {
-    setIsAskingErase(false);
-    const next = update((state) => startIntakeQueue(state, eraseAfterFiling));
+  function start(mode: RunMode, eraseAfterFiling: boolean) {
+    setAskingEraseFor(undefined);
+    const next = update((state) =>
+      mode === "autopilot"
+        ? startIntakeAutopilot(state, eraseAfterFiling, autopilotPauseSeconds)
+        : startIntakeQueue(state, eraseAfterFiling),
+    );
     router.push(intakeQueueNextHref(next));
   }
 
-  function onStart() {
-    if (autoEraseSourceFolder && hasFolders) start(true);
-    else if (eraseSourceFolder && hasFolders) setIsAskingErase(true);
-    else start(false);
+  function onStart(mode: RunMode) {
+    if (autoEraseSourceFolder && hasFolders) start(mode, true);
+    else if (eraseSourceFolder && hasFolders) setAskingEraseFor(mode);
+    else start(mode, false);
   }
 
   if (queue.items.length === 0 && queue.log.length === 0) {
@@ -108,7 +125,7 @@ export function VideoLibraryIntakeQueue({
 
           {queue.running && (
             <p className="rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink">
-              A queue is running — video {position} of {total}.
+              {queue.autopilot ? "Autopilot is running" : "A queue is running"} — video {position} of {total}.
             </p>
           )}
 
@@ -153,8 +170,11 @@ export function VideoLibraryIntakeQueue({
               </>
             ) : (
               <>
-                <Button variant="primary" disabled={!isLibraryConfigured} onClick={onStart}>
+                <Button variant="primary" disabled={!isLibraryConfigured} onClick={() => onStart("queue")}>
                   Start queue ({queue.items.length})
+                </Button>
+                <Button variant="secondary" disabled={!isLibraryConfigured} onClick={() => onStart("autopilot")}>
+                  Autopilot start ({queue.items.length})
                 </Button>
                 <Button variant="secondary" onClick={() => update(clearIntakeQueueItems)}>
                   Clear queue
@@ -189,20 +209,20 @@ export function VideoLibraryIntakeQueue({
         />
       </section>
 
-      {isAskingErase && (
+      {askingEraseFor !== undefined && (
         <Modal
           title="Erase the folders?"
           size="sm"
-          onClose={() => setIsAskingErase(false)}
+          onClose={() => setAskingEraseFor(undefined)}
           footer={
             <>
-              <Button variant="secondary" onClick={() => setIsAskingErase(false)}>
+              <Button variant="secondary" onClick={() => setAskingEraseFor(undefined)}>
                 Cancel
               </Button>
-              <Button variant="secondary" onClick={() => start(false)}>
+              <Button variant="secondary" onClick={() => start(askingEraseFor, false)}>
                 Keep the folders
               </Button>
-              <Button variant="primary" onClick={() => start(true)}>
+              <Button variant="primary" onClick={() => start(askingEraseFor, true)}>
                 Erase after filing
               </Button>
             </>

@@ -14,10 +14,14 @@ import {
   saveVideoFolderAction,
   setVideoLibrarySwitchAction,
   setVideoIntakeQueueLimitAction,
+  setVideoAutopilotPauseAction,
 } from "./video-library-actions";
 import {
+  DEFAULT_AUTOPILOT_PAUSE_SECONDS,
   DEFAULT_INTAKE_QUEUE_LIMIT,
+  MAX_AUTOPILOT_PAUSE_SECONDS,
   MAX_INTAKE_QUEUE_LIMIT,
+  MIN_AUTOPILOT_PAUSE_SECONDS,
   MIN_INTAKE_QUEUE_LIMIT,
 } from "@/lib/video-library/intake-queue";
 import type { VideoLibrarySwitch } from "@/lib/video-library/settings";
@@ -42,6 +46,7 @@ export function VideoLibraryConfigurationView({
   eraseSourceFolder,
   autoEraseSourceFolder,
   intakeQueueLimit,
+  autopilotPauseSeconds,
   canEdit,
 }: {
   intakeFolder: string;
@@ -56,6 +61,8 @@ export function VideoLibraryConfigurationView({
   autoEraseSourceFolder: boolean;
   /** How many videos the Intake queue holds at once. */
   intakeQueueLimit: number;
+  /** Intake Autopilot's pause before each video is filed, in seconds. */
+  autopilotPauseSeconds: number;
   /** Whether this reader is an admin. The actions enforce it; this only hides. */
   canEdit: boolean;
 }) {
@@ -102,6 +109,7 @@ export function VideoLibraryConfigurationView({
           eraseSourceFolder={eraseSourceFolder}
           autoEraseSourceFolder={autoEraseSourceFolder}
           intakeQueueLimit={intakeQueueLimit}
+          autopilotPauseSeconds={autopilotPauseSeconds}
           canEdit={canEdit}
         />
         <PlaybackCard resumePlayback={resumePlayback} showBookmarkNote={showBookmarkNote} canEdit={canEdit} />
@@ -133,11 +141,13 @@ function IntakeCard({
   eraseSourceFolder,
   autoEraseSourceFolder,
   intakeQueueLimit,
+  autopilotPauseSeconds,
   canEdit,
 }: {
   eraseSourceFolder: boolean;
   autoEraseSourceFolder: boolean;
   intakeQueueLimit: number;
+  autopilotPauseSeconds: number;
   canEdit: boolean;
 }) {
   const { isBusy, change } = useSwitchChanger();
@@ -145,6 +155,7 @@ function IntakeCard({
     <CollapsibleCard title="Intake" defaultOpen>
       <div className="flex flex-col gap-4">
         <QueueLimitField stored={intakeQueueLimit} canEdit={canEdit} />
+        <AutopilotPauseField stored={autopilotPauseSeconds} canEdit={canEdit} />
         <ToggleSwitch
           checked={eraseSourceFolder}
           onChange={(enabled) => void change("eraseSourceFolder", enabled, "Erase source folder")}
@@ -181,6 +192,79 @@ function IntakeCard({
 
 /** "Queue limit": how many videos the Intake queue holds at once. Saved on its own button. */
 function QueueLimitField({ stored, canEdit }: { stored: number; canEdit: boolean }) {
+  return (
+    <NumberSettingField
+      id="video-intake-queue-limit"
+      label="Queue limit"
+      stored={stored}
+      min={MIN_INTAKE_QUEUE_LIMIT}
+      max={MAX_INTAKE_QUEUE_LIMIT}
+      step={1}
+      canEdit={canEdit}
+      save={setVideoIntakeQueueLimitAction}
+      successLabel="Queue limit"
+      failure="change the queue limit"
+      description={
+        <>
+          How many videos the Intake queue holds at once ({MIN_INTAKE_QUEUE_LIMIT}–{MAX_INTAKE_QUEUE_LIMIT}; {DEFAULT_INTAKE_QUEUE_LIMIT} when
+          never set). Adding past it is refused with a note; a smaller limit leaves a longer queue already built as it is.
+        </>
+      }
+    />
+  );
+}
+
+/** "Autopilot pause": seconds Autopilot waits on each filled form before filing it (Min, 2026-12-22). */
+function AutopilotPauseField({ stored, canEdit }: { stored: number; canEdit: boolean }) {
+  return (
+    <NumberSettingField
+      id="video-intake-autopilot-pause"
+      label="Autopilot pause (seconds)"
+      stored={stored}
+      min={MIN_AUTOPILOT_PAUSE_SECONDS}
+      max={MAX_AUTOPILOT_PAUSE_SECONDS}
+      step={0.5}
+      canEdit={canEdit}
+      save={setVideoAutopilotPauseAction}
+      successLabel="Autopilot pause"
+      failure="change the autopilot pause"
+      description={
+        <>
+          How long <strong>Autopilot start</strong> waits on each filled-in form, so you can see it, before it files the video
+          and opens the next ({MIN_AUTOPILOT_PAUSE_SECONDS}–{MAX_AUTOPILOT_PAUSE_SECONDS}; {DEFAULT_AUTOPILOT_PAUSE_SECONDS} when never
+          set). Read when Autopilot starts.
+        </>
+      }
+    />
+  );
+}
+
+/** One number setting with its own Save button, for the Intake card. */
+function NumberSettingField({
+  id,
+  label,
+  stored,
+  min,
+  max,
+  step,
+  canEdit,
+  save: saveValue,
+  successLabel,
+  failure,
+  description,
+}: {
+  id: string;
+  label: string;
+  stored: number;
+  min: number;
+  max: number;
+  step: number;
+  canEdit: boolean;
+  save: (raw: string) => Promise<{ ok: boolean; error?: string }>;
+  successLabel: string;
+  failure: string;
+  description: ReactNode;
+}) {
   const router = useRouter();
   const [value, setValue] = useState(String(stored));
   const [isBusy, setIsBusy] = useState(false);
@@ -188,25 +272,25 @@ function QueueLimitField({ stored, canEdit }: { stored: number; canEdit: boolean
 
   async function save() {
     setIsBusy(true);
-    const result = await setVideoIntakeQueueLimitAction(value.trim());
+    const result = await saveValue(value.trim());
     setIsBusy(false);
-    notifyResult(result, `Queue limit: ${value.trim()}`, "change the queue limit");
+    notifyResult(result, `${successLabel}: ${value.trim()}`, failure);
     if (result.ok) router.refresh();
   }
 
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor="video-intake-queue-limit" className="text-sm font-medium text-ink">
-        Queue limit
+      <label htmlFor={id} className="text-sm font-medium text-ink">
+        {label}
       </label>
       <div className="flex flex-wrap items-center gap-2">
         <input
-          id="video-intake-queue-limit"
+          id={id}
           type="number"
-          inputMode="numeric"
-          min={MIN_INTAKE_QUEUE_LIMIT}
-          max={MAX_INTAKE_QUEUE_LIMIT}
-          step={1}
+          inputMode="decimal"
+          min={min}
+          max={max}
+          step={step}
           value={value}
           disabled={!canEdit || isBusy}
           onChange={(event) => setValue(event.target.value)}
@@ -219,8 +303,7 @@ function QueueLimitField({ stored, canEdit }: { stored: number; canEdit: boolean
         )}
       </div>
       <p className="text-xs text-muted">
-        How many videos the Intake queue holds at once ({MIN_INTAKE_QUEUE_LIMIT}–{MAX_INTAKE_QUEUE_LIMIT}; {DEFAULT_INTAKE_QUEUE_LIMIT} when
-        never set). Adding past it is refused with a note; a smaller limit leaves a longer queue already built as it is.
+        {description}
         {!canEdit && " Only an administrator can change this."}
       </p>
     </div>

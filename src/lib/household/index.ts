@@ -180,6 +180,10 @@ export {
 } from "./product-schema";
 export type { ProductRepository } from "./product-ports";
 export {
+  PRODUCT_IMAGE_LOG_SOURCE,
+  applyProductImageChanges,
+  type ProductImageChange,
+  type ProductImageLog,
   clearProductBrandLogo,
   clearProductImage,
   createProduct,

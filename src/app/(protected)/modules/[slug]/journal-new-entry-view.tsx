@@ -25,9 +25,7 @@ import {
 } from "@/lib/journal";
 import { JournalEntryEditor } from "./journal-entry-editor";
 
-/** This section's own route, for returning to a blank form after a clone is saved. */
-const NEW_ENTRY_PATH = "/modules/journal/new-entry";
-/** Where Close goes: the Journal home. */
+/** Where Close and Save go: the Journal home. */
 const JOURNAL_HOME_PATH = "/modules/journal";
 
 /** What `<input type="date">` accepts, and what the calendar's day cells emit. */
@@ -139,17 +137,14 @@ export function JournalNewEntryView({
         draftKey={cloneSeed ? undefined : journalDraftStorageKey(userId)}
         initialLocations={cloneSeed?.locations}
         initialPersons={clonePersons}
-        // Only while cloning. The form's own post-save behaviour is to clear
-        // back to its starting values, which on a *seeded* form means the seed
-        // — so after saving a clone it would sit there pre-filled and one click
-        // away from writing the same entry a second time. Dropping ?clone= puts
-        // the reader on the ordinary blank form instead, which is what "I have
-        // finished cloning that" should leave behind.
+        // Saving closes the screen and returns to the Journal home, the same
+        // place Close goes (Min, 2026-12-22). This used to apply only to clones;
+        // a plain save cleared the form for another entry.
         //
-        // `replace`, not `push`: the filled form has already been saved, so
-        // Back should go wherever the reader was before cloning rather than to
-        // a form offering to write the duplicate again.
-        onSaved={cloneSeed ? () => router.replace(NEW_ENTRY_PATH) : undefined}
+        // `replace`, not `push`: the form has already been saved, so Back should
+        // not land on it again. On a clone it would come back pre-filled and one
+        // click away from writing the same entry a second time.
+        onSaved={() => router.replace(JOURNAL_HOME_PATH)}
         categoryOptions={categoryOptions}
         tagOptions={tagOptions}
         preferences={preferences}

@@ -143,6 +143,82 @@ export function clearProductImage(repo: ProductRepository, id: number, slot: Pro
   repo.clearProductImage(productIdSchema.parse(id), productImageSlotSchema.parse(slot));
 }
 
+/** One picture's change for `applyProductImageChanges`: a new picture, or removal. */
+export type ProductImageChange =
+  | { slot: ProductImageSlot; kind: "set"; image: ImageUploadInput }
+  | { slot: ProductImageSlot; kind: "clear" };
+
+/** The System Log `source` the picture timings are written under. */
+export const PRODUCT_IMAGE_LOG_SOURCE = "household/product-images";
+
+/** The slice of `SystemLogger` this writes to. Optional: the CLI and tests omit it. */
+export interface ProductImageLog {
+  debug(source: string, message: string | (() => string)): void;
+}
+
+/**
+ * Applies the editor's picture changes (Product Image and Product Image 2) in one call.
+ *
+ * One call so the web app makes one round trip and one page refresh for both pictures,
+ * instead of one each: saving two pictures could take long enough to look hung.
+ *
+ * All-or-nothing on input: every picture is checked and shrunk BEFORE any is written,
+ * so a bad second picture doesn't leave the first one saved. Each step writes a DEBUG
+ * line with its time, so a slow save shows where the time went.
+ */
+export async function applyProductImageChanges(
+  repo: ProductRepository,
+  id: number,
+  changes: ProductImageChange[],
+  processor?: CarouselImageProcessor,
+  log?: ProductImageLog,
+): Promise<void> {
+  const productId = productIdSchema.parse(id);
+  const slots = changes.map((change) => productImageSlotSchema.parse(change.slot));
+  if (new Set(slots).size !== slots.length) throw new Error("Each picture can be changed only once per save.");
+  if (changes.length === 0) return;
+  if (!repo.getProductById(productId)) throw new Error(`No product with id ${productId}.`);
+
+  const debug = (message: () => string) => log?.debug(PRODUCT_IMAGE_LOG_SOURCE, message);
+  const started = performance.now();
+  debug(() => `product ${productId}: applying ${changes.map((c) => `slot ${c.slot} ${c.kind}`).join(", ")}`);
+
+  const prepared: Array<{ slot: ProductImageSlot; stored?: DecodedImage }> = [];
+  for (const change of changes) {
+    if (change.kind === "clear") {
+      prepared.push({ slot: change.slot });
+      continue;
+    }
+    const decoded = decodeImageUpload(change.image, MAX_PRODUCT_IMAGE_BYTES);
+    const resizeStart = performance.now();
+    debug(() => `product ${productId}: slot ${change.slot} resize starting (${formatKb(decoded.data.length)} ${decoded.mimeType})`);
+    const stored = processor ? await resizeRecipePicture(processor, decoded) : decoded;
+    debug(
+      () =>
+        `product ${productId}: slot ${change.slot} resized in ${formatMs(performance.now() - resizeStart)} → ${formatKb(stored.data.length)} ${stored.mimeType}`,
+    );
+    prepared.push({ slot: change.slot, stored: { data: stored.data, mimeType: stored.mimeType } });
+  }
+
+  const writeStart = performance.now();
+  for (const { slot, stored } of prepared) {
+    if (stored) repo.setProductImage(productId, slot, stored);
+    else repo.clearProductImage(productId, slot);
+  }
+  debug(
+    () =>
+      `product ${productId}: written in ${formatMs(performance.now() - writeStart)}; pictures done in ${formatMs(performance.now() - started)}`,
+  );
+}
+
+function formatMs(ms: number): string {
+  return `${Math.round(ms)} ms`;
+}
+
+function formatKb(bytes: number): string {
+  return `${Math.round(bytes / 1024)} KB`;
+}
+
 /** Every brand already entered, for the editor's suggestions. */
 export function listProductBrands(repo: ProductRepository): string[] {
   return repo.listBrands();
