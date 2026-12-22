@@ -1,5 +1,18 @@
 # Change History
 
+## 2026-12-22 — Video Library: Autopilot on server
+
+No migration, no `DEFAULT_MODULES` change, no new npm dependency, no new icon slot. Needs **ffmpeg** on the app server (the SynoCommunity package on the NAS) — a program, not a package.
+
+**Video Library — Intake**
+
+- **Autopilot (#) on server** (4th button on the Queue card) files the queue in the background on the app server, so the browser can be minimised or closed. The items move to the server and leave the tab's queue. Each video is filed as an untouched form would be (JAV, Japanese, the parsed fields), with 2 sample screenshots and, when the folder brought no picture, a thumbnail from the 5th frame. A video that can't be read or filed is logged and skipped. No pause between videos. One run at a time.
+- New **Autopilot on server** card on Intake: status, **Stop autopilot** and the run's log, refreshed every 2 s, from any tab or device. A stopped or broken run offers **Back to the queue** for what it never reached; **Clear** forgets a finished run. The run lives in memory — a restart loses the live view, never a filed video — and every line is also written to the System Log (`video-library/autopilot`; DEBUG adds each frame grab's time and the server's memory).
+- Browser Autopilot and the server run now share one set of log lines, the form's starting values and the skip rule (`autopilot-filing.ts`), so both say and file the same thing. Browser Autopilot also skips a video whose length reads as 0.
+- **ffmpeg path** on Configuration → Intake (admin-only) with **Test**. Blank finds the SynoCommunity ffmpeg 8, then 7, then `/usr/bin/ffmpeg`, then the PATH.
+- CLI: `video-library autopilot --folders "a|b" [--pick DIR --names "x.mp4,y.mp4"] [--erase-folder yes]`.
+- New in `src/lib/video-library`: `intake-autopilot`, `autopilot-job-registry`, `autopilot-filing`, `ffmpeg-frame-grabber`, with tests (the ffmpeg adapter is untested). `INSTRUCTION_SETUP_SYNOLOGY.md` has an ffmpeg section.
+
 ## 2026-12-22 — Video Library: intake Autopilot, tag-parsing rules, sample screenshots; Journal save closes; faster Product pictures
 
 Migration **0215** (`vid_intake_tag_rules`, `vid_intake_tag_rule_targets`). No `DEFAULT_MODULES` change, no new dependency, no new icon slot.
