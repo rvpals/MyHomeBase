@@ -25,6 +25,12 @@ export interface DismissableOptions {
   touch?: boolean;
   /** Close on Escape. Default true. */
   escape?: boolean;
+  /**
+   * A second element that also counts as inside — for a popover portalled out of
+   * `ref`'s subtree (PopUpHint's bubble), where a press on it would otherwise read
+   * as "outside" and close it before its own click lands.
+   */
+  also?: RefObject<HTMLElement | null>;
 }
 
 /**
@@ -41,7 +47,7 @@ export function useDismissable(
   onDismiss: () => void,
   options: DismissableOptions = {},
 ): void {
-  const { touch = true, escape = true } = options;
+  const { touch = true, escape = true, also } = options;
   const dismiss = useRef(onDismiss);
   useEffect(() => {
     dismiss.current = onDismiss;
@@ -50,7 +56,9 @@ export function useDismissable(
   useEffect(() => {
     if (!open) return;
     function handlePointerDown(event: MouseEvent | TouchEvent) {
-      if (!ref.current?.contains(event.target as Node)) dismiss.current();
+      const target = event.target as Node;
+      if (ref.current?.contains(target) || also?.current?.contains(target)) return;
+      dismiss.current();
     }
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") dismiss.current();
@@ -63,5 +71,5 @@ export function useDismissable(
       document.removeEventListener("touchstart", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [ref, open, touch, escape]);
+  }, [ref, also, open, touch, escape]);
 }

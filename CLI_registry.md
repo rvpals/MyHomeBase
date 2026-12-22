@@ -4771,6 +4771,11 @@ npm run cli -- products --delete 3
 npm run cli -- products --lists
 npm run cli -- products --add-to-list vendor --name "Costco"
 npm run cli -- products --remove-from-list vendor --name "Costco"
+npm run cli -- products --documents 3
+npm run cli -- products --attach-document 3 --file ./manual.pdf
+npm run cli -- products --attach-document 3 --file ./warranty.pdf --title "Dishwasher warranty" --category Warranty --tags "kitchen"
+npm run cli -- products --link-document 3 --document 17
+npm run cli -- products --unlink-document 3 --document 17
 ```
 
 **Input**
@@ -4782,10 +4787,15 @@ npm run cli -- products --remove-from-list vendor --name "Costco"
 | `--delete` | id | |
 | `--lists` | boolean | prints the Types, Vendors and Tags lists |
 | `--add-to-list` / `--remove-from-list` | `type`, `vendor` or `tag` | with `--name` (and `--description` when adding). Removing a name doesn't change products that carry it |
+| `--documents` | id | lists the product's linked documents (migration 0216) |
+| `--attach-document` | id | with `--file <path>`: files a new Document Library document and links it. `--title` defaults to "Brand Product Model manual", `--category` (comma-separated) to Manuals, `--tags` to the product type |
+| `--link-document` / `--unlink-document` | id | with `--document <id>`. Unlinking keeps the document |
 
 **Calls** — `listProducts`, `getProduct`, `createProduct`, `deleteProducts`,
 `listProductPickLists`, `saveProductListEntry`, `deleteProductListEntry` on
-`deps.productRepo`.
+`deps.productRepo`; `listProductDocuments`, `fileProductDocument`, `linkProductDocument`,
+`unlinkProductDocument` with `documentLibraryFor` over `deps.documentsRepo` and
+`deps.documentFileStore`. A document filed here has no "filed by" user.
 
 The picture is web-only: the use-case takes validated image bytes, not a file path.
 

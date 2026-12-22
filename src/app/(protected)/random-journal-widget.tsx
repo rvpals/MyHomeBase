@@ -11,7 +11,7 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/button";
 import { CollapsibleCard } from "@/components/collapsible-card";
-import { Comments } from "@/components/comments";
+import { PopUpHint } from "@/components/popup-hint";
 import { ModuleIcon } from "@/components/module-icons";
 import { TreeIcon } from "@/components/tree-icons";
 import { pickAnotherRandomJournalAction } from "./random-journal-actions";
@@ -54,7 +54,7 @@ export function RandomJournalWidget({
       // are buttons and live in `ALWAYS_CLASSIC`.
       titleAction={
         <div className="flex items-center gap-2">
-          <Comments
+          <PopUpHint
             title="About"
             content={`A journal entry picked at random each time you open the home screen. Only entries with more than ${minWords} words are drawn — change the number in Journal → Preferences → Substantial entry. Logged activities and encrypted entries are never picked.`}
           />

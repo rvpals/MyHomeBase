@@ -598,6 +598,16 @@ against three bots), **Pac-Man**, **Bridge**, **Pictionary**, **Word Wizard**,
   column mappings, matching an existing product on its serial number, or on brand, name
   and model. A **View** switch, remembered per device, shows the products as a **List**,
   as picture **Cards** (desktop only) or as a **CoverFlow** of their pictures.
+  - **Documents** — a product can link to any number of Document Library documents: a
+    manual, a warranty, a receipt. On the editor's Main tab, **Upload…** files a new
+    document (title "Brand Product Model manual", category **Manuals**, the product type
+    as a tag, all editable) and links it; **Link existing…** searches the library;
+    **Unlink** drops the link and keeps the document. A small **book** button opens them,
+    on each card and in the List's Documents column: one document opens straight away, several
+    show a short list. A document that has left the library shows as missing. Needs
+    access to the Document Library as well; without it the feature is hidden. Deleting a
+    product keeps its documents. From the terminal: `products --documents`,
+    `--attach-document`, `--link-document`, `--unlink-document`.
 
 ## Clips
 

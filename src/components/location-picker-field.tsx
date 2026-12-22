@@ -72,7 +72,7 @@ export function LocationPickerField({
   /** The screen's own reverse-lookup action, for a click on the map. */
   reverseGeocode: (latitude: number, longitude: number) => Promise<PlaceLookupResult>;
   /**
-   * Rendered immediately right of the Search button — for a `Comments` mark
+   * Rendered immediately right of the Search button — for a `PopUpHint` (or `Comments`) mark
    * explaining how to use the search and the map. A slot rather than the copy
    * itself, because the three callers here want different wording (or none),
    * and this component should not know which screen it is on.

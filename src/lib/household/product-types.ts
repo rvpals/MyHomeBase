@@ -48,8 +48,31 @@ export interface ProductSummary {
   hasImage2: boolean;
   /** Tag names, ascending. */
   tags: string[];
+  /** How many documents are linked (migration 0216), counted in SQL. */
+  documentCount: number;
   createdAt: string;
   updatedAt: string;
+}
+
+/** The category an uploaded product document is filed under unless the reader changes it. */
+export const DEFAULT_PRODUCT_DOCUMENT_CATEGORY = "Manuals";
+
+/**
+ * One document linked to a product (migration 0216), as the book button lists it.
+ *
+ * `missing` when the link points at a document that is no longer in the library
+ * (recycled, purged, or restored at a new id): the row still shows, so it can be
+ * unlinked, but there is nothing to open.
+ */
+export interface ProductDocumentLink {
+  documentId: number;
+  /** The document's title, or `""` when missing. */
+  title: string;
+  categories: string[];
+  missing: boolean;
+  /** The first file, which the book button opens. `null` when the document has none. */
+  firstFile: { attachmentId: number; name: string; inline: boolean } | null;
+  fileCount: number;
 }
 
 /** The whole product, as the editor and the viewer need it. */

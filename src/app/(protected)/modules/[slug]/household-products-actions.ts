@@ -19,9 +19,20 @@ import {
   type ProductInput,
   type ProductListKind,
   type ProductStatus,
+  linkProductDocument,
+  listProductDocuments,
+  unlinkProductDocument,
+  type ProductDocumentLink,
+  type ProductDocumentLinkInput,
 } from "@/lib/household";
+import { listDocuments } from "@/lib/documents";
 import { deps } from "@/lib/wiring";
 import { requireModuleAccess } from "../../require-access";
+import {
+  canUseDocuments,
+  productDocumentLibrary,
+  requireDocumentsToo,
+} from "./household-product-documents-access";
 
 // Home Products' actions. Every export authorises on its first line, inside the try so
 // a denial renders as an inline error. A server action is its own POST endpoint, so no
@@ -250,5 +261,69 @@ export async function deleteProductListEntryAction(
     return { ok: true };
   } catch (error) {
     return toErrorResult(error, "Could not delete that name.");
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Linked documents (migration 0216). Household first, then the Document Library too:
+// a link reads and changes both modules' data.
+// ---------------------------------------------------------------------------
+
+export interface ProductDocumentsResult extends ActionResult {
+  /** `false` when the reader lacks the Document Library: the screen hides the feature. */
+  canUseDocuments?: boolean;
+  documents?: ProductDocumentLink[];
+}
+
+/** A product's linked documents, for the editor's Documents row and the book button. */
+export async function listProductDocumentsAction(productId: number): Promise<ProductDocumentsResult> {
+  try {
+    const reader = await requireModuleAccess(ACCESS_MODULE_SLUG);
+    if (!canUseDocuments(reader)) return { ok: true, canUseDocuments: false, documents: [] };
+    const documents = listProductDocuments(deps.productRepo, productDocumentLibrary(reader.id), productId);
+    return { ok: true, canUseDocuments: true, documents };
+  } catch (error) {
+    return toErrorResult(error, "Could not load this product's documents.");
+  }
+}
+
+/** Library documents matching a search, for "Link existing…". At most 30. */
+export async function searchLinkableDocumentsAction(
+  search: string,
+): Promise<ActionResult & { documents?: { id: number; title: string; categories: string[] }[] }> {
+  try {
+    const reader = await requireModuleAccess(ACCESS_MODULE_SLUG);
+    requireDocumentsToo(reader);
+    const documents = listDocuments(deps.documentsRepo, { search })
+      .slice(0, 30)
+      .map((doc) => ({ id: doc.id, title: doc.title, categories: doc.categories }));
+    return { ok: true, documents };
+  } catch (error) {
+    return toErrorResult(error, "Could not search the Document Library.");
+  }
+}
+
+export async function linkProductDocumentAction(input: ProductDocumentLinkInput): Promise<ActionResult> {
+  try {
+    const reader = await requireModuleAccess(ACCESS_MODULE_SLUG);
+    requireDocumentsToo(reader);
+    linkProductDocument(deps.productRepo, productDocumentLibrary(reader.id), input);
+    revalidatePath(PRODUCTS_PATH);
+    return { ok: true };
+  } catch (error) {
+    return toErrorResult(error, "Could not link that document.");
+  }
+}
+
+/** Removes the link only. The document stays in the library. */
+export async function unlinkProductDocumentAction(input: ProductDocumentLinkInput): Promise<ActionResult> {
+  try {
+    const reader = await requireModuleAccess(ACCESS_MODULE_SLUG);
+    requireDocumentsToo(reader);
+    unlinkProductDocument(deps.productRepo, input);
+    revalidatePath(PRODUCTS_PATH);
+    return { ok: true };
+  } catch (error) {
+    return toErrorResult(error, "Could not unlink that document.");
   }
 }

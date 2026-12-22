@@ -11,7 +11,7 @@
 import { useState } from "react";
 import { Button } from "@/components/button";
 import { CollapsibleCard } from "@/components/collapsible-card";
-import { Comments } from "@/components/comments";
+import { PopUpHint } from "@/components/popup-hint";
 import { ModuleIcon } from "@/components/module-icons";
 import { SlotIcon } from "@/components/slot-icon";
 import { TreeIcon } from "@/components/tree-icons";
@@ -385,7 +385,7 @@ export function StockDailyGlance({
               because the same refresh icon sits in the same relative spot on the
               Investments dashboard heading. */}
           <GlanceRefreshButton state={refresh} />
-          <Comments
+          <PopUpHint
             title="Explanation"
             content={
               <p>

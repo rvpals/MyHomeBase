@@ -20,6 +20,7 @@ import {
 } from "@/lib/household/product-types";
 import { IMAGE_UPLOAD_MIME_TYPES } from "@/lib/shared/image-upload";
 import { todayIsoLocal } from "@/lib/shared/date";
+import { ProductDocumentsField } from "./household-product-documents";
 
 // The add/edit dialog for one home product: four tabs, Main, Product information,
 // Purchase Info and Personal. Pure presentation: the form, the held picture and the
@@ -364,6 +365,14 @@ export function ProductEditor({
         allowCreate
         createPlaceholder="Filter or add a tag…"
         hint="A new tag is added to your Tags list when you save."
+      />
+
+      <ProductDocumentsField
+        productId={productId}
+        brand={form.brand}
+        productName={form.productName}
+        modelNumber={form.modelNumber}
+        productType={form.productType}
       />
     </div>
   );

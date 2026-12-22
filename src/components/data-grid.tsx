@@ -21,6 +21,7 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { Button } from "@/components/button";
 import { Comments } from "@/components/comments";
+import { PopUpHint } from "@/components/popup-hint";
 import { SelectModeHelp, isInteractiveTarget } from "@/components/data-grid-select-help";
 import { CompactDataGrid } from "@/components/compact-data-grid";
 import { DataGridCompact } from "@/components/data-grid-compact";
@@ -73,11 +74,11 @@ export interface DataGridColumn<T> {
   sortable?: boolean;
   /**
    * A note about what this column *means* — a unit, a sign convention, where the
-   * value comes from. Rendered as a `Comments` mark — an `ⓘ` that opens the text
-   * in a dialog — on the wide header and beside the field label in both compact
+   * value comes from. Rendered as a `PopUpHint` dot — hover (or tap, on a phone)
+   * shows the text — on the wide header and beside the field label in both compact
    * layouts, so a hint is reachable on a phone, where the wide header is never
-   * drawn. The single-record view prints it inline instead: that view is itself
-   * a `Modal`, and `Comments` opens one.
+   * drawn. The single-record view prints it inline instead, as it did when the
+   * mark was a `Comments` dialog; there is room for the words there.
    *
    * For the column's meaning, not its formatting: "a charge is positive, a
    * refund negative" earns a hint; "currency" does not.
@@ -1120,15 +1121,15 @@ function DataGridFull<T>({
                     <span className="inline-flex items-center justify-center gap-1">
                       {column.header}
                       {column.hint && (
-                        // `Comments` rather than a title tooltip: a hint can run
+                        // `PopUpHint` rather than a title tooltip: a hint can run
                         // to a couple of sentences, and a phone has no hover at
-                        // all. `stopPropagation` keeps opening the note from
-                        // also re-sorting the column it sits in.
+                        // all (the dot opens on a tap there). `stopPropagation`
+                        // keeps that tap from also re-sorting the column it sits in.
                         <span
                           onClick={(event) => event.stopPropagation()}
                           className="font-normal normal-case"
                         >
-                          <Comments title={column.header} content={column.hint} />
+                          <PopUpHint title={column.header} content={column.hint} />
                         </span>
                       )}
                       {activeSort && <span aria-hidden>{activeSort === "asc" ? "▲" : "▼"}</span>}

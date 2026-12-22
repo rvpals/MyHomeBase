@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/button";
 import { CollapsibleCard } from "@/components/collapsible-card";
-import { Comments } from "@/components/comments";
+import { PopUpHint } from "@/components/popup-hint";
 import { DataGrid, type DataGridColumn } from "@/components/data-grid";
 import { Modal } from "@/components/modal";
 import { Progress3D } from "@/components/progress-3d";
@@ -848,7 +848,7 @@ export function JournalCalendarImportView({
         title="1. Choose a calendar"
         defaultOpen
         headerAction={
-          <Comments
+          <PopUpHint
             title="About"
             content={
               "From a file: export your calendar from Google Calendar (Settings → Import & " +

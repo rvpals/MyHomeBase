@@ -15,7 +15,7 @@ import { useStoredValue, writeStoredValue } from "@/components/use-stored-value"
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/button";
 import { CollapsibleCard } from "@/components/collapsible-card";
-import { Comments } from "@/components/comments";
+import { PopUpHint } from "@/components/popup-hint";
 import { Modal } from "@/components/modal";
 import { Tabs } from "@/components/tabs";
 import { TreeIcon } from "@/components/tree-icons";
@@ -659,7 +659,7 @@ export function EditSavedLocationModal({
          is Modal's slot for an affordance acting on this dialog — the glyph
          sits on the title line, left of the window chrome. */
       titleAction={
-        <Comments
+        <PopUpHint
           title="How this screen works"
           content={
             <div className="flex flex-col gap-2">
@@ -806,7 +806,7 @@ export function EditSavedLocationModal({
             /* Beside Search, which is the control it explains — a mark on the
                card header would have sat a long way from the thing it is about. */
             searchAction={
-              <Comments
+              <PopUpHint
                 title="Setting the point"
                 content={
                   <div className="flex flex-col gap-2">

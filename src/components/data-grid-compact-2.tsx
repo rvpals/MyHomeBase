@@ -25,7 +25,7 @@
 // with bulk actions stay on `"cards"`.
 
 import { useMemo, useState, type ReactNode } from "react";
-import { Comments } from "@/components/comments";
+import { PopUpHint } from "@/components/popup-hint";
 import type { CellValue, DataGridColumn } from "./data-grid";
 
 export interface DataGridCompact2Props<T> {
@@ -224,7 +224,7 @@ export function DataGridCompact2<T>({
                         hint mark, are never drawn on compact. */}
                     {column.hint && (
                       <span className="ml-1 normal-case">
-                        <Comments title={column.header} content={column.hint} />
+                        <PopUpHint title={column.header} content={column.hint} />
                       </span>
                     )}
                   </dt>

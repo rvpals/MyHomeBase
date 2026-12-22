@@ -29,7 +29,7 @@ import { useRouter } from "next/navigation";
 import { AttendanceActionIcon } from "@/components/attendance-action-icon";
 import { Button } from "@/components/button";
 import { notifyResult } from "@/components/toast-notify";
-import { Comments } from "@/components/comments";
+import { PopUpHint } from "@/components/popup-hint";
 import { Modal } from "@/components/modal";
 import {
   CLASS_WEEKDAY_LABELS,
@@ -420,7 +420,7 @@ export function RegisterPanel({
     <section className="rounded-xl border border-line">
       <header className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3">
         <h3 className="font-display text-lg text-ink">{title}</h3>
-        <Comments
+        <PopUpHint
           title="How to take attendance"
           content={
             <div className="flex flex-col gap-2">

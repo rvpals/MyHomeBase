@@ -28,8 +28,20 @@ export interface ProductRepository {
   /** Replaces every field, tags included, but never the picture. `undefined` when unknown. */
   updateProduct(id: number, input: ProductWriteData): Product | undefined;
 
-  /** Deletes the rows and their tag links in one transaction; returns how many went. */
+  /**
+   * Deletes the rows, their tag links and their document links (0216) in one
+   * transaction; returns how many products went. The documents themselves stay.
+   */
   deleteProducts(ids: number[]): number;
+
+  /** The ids of the documents linked to a product, oldest link first. */
+  listProductDocumentIds(productId: number): number[];
+
+  /** Links a document. Linking one already linked is a no-op; returns whether a row was added. */
+  linkProductDocument(productId: number, documentId: number): boolean;
+
+  /** Removes a link; returns whether there was one. */
+  unlinkProductDocument(productId: number, documentId: number): boolean;
 
   /** Sets the status of several products; returns how many rows changed. */
   setProductsStatus(ids: number[], status: ProductStatus): number;

@@ -60,7 +60,7 @@ import { useCallback, useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/button";
 import { CollapsibleCard } from "@/components/collapsible-card";
-import { Comments } from "@/components/comments";
+import { PopUpHint } from "@/components/popup-hint";
 import { DataGrid, type DataGridColumn } from "@/components/data-grid";
 import { SlotIcon } from "@/components/slot-icon";
 import { Tabs } from "@/components/tabs";
@@ -1027,7 +1027,7 @@ function EntriesTab({
               created. These are kept out of the home screen&rsquo;s Today in History card;
               they still appear in All Entries, Calendar and search.
             </p>
-            <Comments
+            <PopUpHint
               title="About"
               content={
                 "A log entry is a short record of something that happened — a practice, a lesson, " +

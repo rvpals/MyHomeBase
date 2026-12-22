@@ -27,6 +27,7 @@ interface ProductSummaryRow {
   has_image: number;
   has_image2: number;
   tags: string | null;
+  document_count: number;
   created_at: string;
   updated_at: string;
 }
@@ -73,6 +74,7 @@ const SUMMARY_COLUMNS = `
   (SELECT group_concat(t.tag_name, char(31))
      FROM (SELECT tag_name FROM hsh_product_tag_links
             WHERE product_id = p.id ORDER BY tag_name) AS t) AS tags,
+  (SELECT COUNT(*) FROM hsh_product_documents WHERE product_id = p.id) AS document_count,
   p.created_at,
   p.updated_at
 `;
@@ -97,6 +99,7 @@ function toSummary(row: ProductSummaryRow): ProductSummary {
     hasImage: row.has_image === 1,
     hasImage2: row.has_image2 === 1,
     tags: row.tags ? row.tags.split(TAG_SEPARATOR).filter((tag) => tag.length > 0) : [],
+    documentCount: row.document_count,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -210,19 +213,43 @@ export class SqliteProductRepository implements ProductRepository {
   }
 
   deleteProducts(ids: number[]): number {
-    // No DB-level foreign keys, so the cascade to the tag links is done here.
+    // No DB-level foreign keys, so the cascade to the tag and document links is done
+    // here. The linked documents themselves stay in the library.
     const removeMany = this.db.transaction((productIds: number[]): number => {
       const deleteTags = this.db.prepare(`DELETE FROM hsh_product_tag_links WHERE product_id = ?`);
+      const deleteDocs = this.db.prepare(`DELETE FROM hsh_product_documents WHERE product_id = ?`);
       const deleteProduct = this.db.prepare(`DELETE FROM hsh_products WHERE id = ?`);
       let removed = 0;
       for (const productId of productIds) {
         deleteTags.run(productId);
+        deleteDocs.run(productId);
         // An id that no longer exists counts 0: a stale selection is not an error.
         removed += deleteProduct.run(productId).changes;
       }
       return removed;
     });
     return removeMany(ids);
+  }
+
+  listProductDocumentIds(productId: number): number[] {
+    const rows = this.db
+      .prepare(`SELECT document_id FROM hsh_product_documents WHERE product_id = ? ORDER BY id`)
+      .all(productId) as { document_id: number }[];
+    return rows.map((row) => row.document_id);
+  }
+
+  linkProductDocument(productId: number, documentId: number): boolean {
+    const result = this.db
+      .prepare(`INSERT OR IGNORE INTO hsh_product_documents (product_id, document_id) VALUES (?, ?)`)
+      .run(productId, documentId);
+    return result.changes > 0;
+  }
+
+  unlinkProductDocument(productId: number, documentId: number): boolean {
+    const result = this.db
+      .prepare(`DELETE FROM hsh_product_documents WHERE product_id = ? AND document_id = ?`)
+      .run(productId, documentId);
+    return result.changes > 0;
   }
 
   setProductsStatus(ids: number[], status: ProductStatus): number {

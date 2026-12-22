@@ -17,7 +17,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/button";
-import { Comments } from "@/components/comments";
+import { PopUpHint } from "@/components/popup-hint";
 import { Progress3D } from "@/components/progress-3d";
 import { TreeIcon } from "@/components/tree-icons";
 import { formatCents } from "@/lib/shared/money";
@@ -172,7 +172,7 @@ export function StockRefreshControl({
         />
       </Button>
 
-      <Comments
+      <PopUpHint
         title="Note"
         content={
           <p>

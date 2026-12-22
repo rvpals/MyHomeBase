@@ -10,10 +10,31 @@ import {
   parseProductStatus,
   saveProductListEntry,
   type ProductListKind,
+  defaultProductDocumentTags,
+  defaultProductDocumentTitle,
+  documentLibraryFor,
+  fileProductDocument,
+  linkProductDocument,
+  listProductDocuments,
+  unlinkProductDocument,
 } from "@/lib/household";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { getDocumentLimits, getDocumentSettings } from "@/lib/documents";
 import { formatCents } from "@/lib/shared/money";
 import { deps } from "@/lib/wiring";
 import { parseFlags } from "./parse-flags";
+
+/** The Document Library over the real share and limits. Filed with no user: the CLI. */
+function cliDocumentLibrary() {
+  const root = getDocumentSettings(deps.moduleRepo, deps.moduleSettingsRepo).documentRoot;
+  return documentLibraryFor({
+    repo: deps.documentsRepo,
+    files: { store: deps.documentFileStore, root },
+    limits: getDocumentLimits(deps.moduleRepo, deps.moduleSettingsRepo),
+    createdBy: null,
+  });
+}
 
 /**
  * Household → Home Products from the terminal: the same use-cases the web app calls.
@@ -27,6 +48,11 @@ import { parseFlags } from "./parse-flags";
  *   products --lists                           print the Types, Brands, Vendors and Tags lists
  *   products --add-to-list vendor --name "Costco"
  *   products --remove-from-list vendor --name "Costco"
+ *   products --documents 3                     list the documents linked to #3
+ *   products --attach-document 3 --file manual.pdf [--title T] [--category "Manuals"] [--tags "a, b"]
+ *                                              file a new document (Manuals by default) and link it
+ *   products --link-document 3 --document 17   link a document already in the library
+ *   products --unlink-document 3 --document 17 remove the link; the document stays
  *
  * `--add` also takes `--description`, `--features`, `--specification` and `--note`, with
  * `\n` escapes for line breaks. The picture is web-only: the use-case takes decoded,
@@ -124,6 +150,53 @@ export async function productsCommand(args: string[]): Promise<void> {
         status: parseProductStatus(flags.status ?? ""),
       });
       console.log(`Added #${product.id}: ${product.productName}.`);
+      return;
+    }
+
+    // Linked documents (migration 0216).
+    if (flags.documents) {
+      const links = listProductDocuments(repo, cliDocumentLibrary(), Number(flags.documents));
+      if (links.length === 0) console.log("No documents linked.");
+      for (const link of links) {
+        console.log(
+          link.missing
+            ? `#${link.documentId}\t(no longer in the library)`
+            : `#${link.documentId}\t${link.title}\t${link.categories.join(", ")}\t${link.fileCount} file(s)`,
+        );
+      }
+      return;
+    }
+
+    if (flags["attach-document"]) {
+      const productId = Number(flags["attach-document"]);
+      const product = getProduct(repo, productId);
+      if (!product) throw new Error(`No product with id ${productId}.`);
+      const filePath = flags.file ?? "";
+      if (!filePath) throw new Error("Give the file with --file <path>.");
+      const result = await fileProductDocument(repo, cliDocumentLibrary(), {
+        productId,
+        title: flags.title ?? defaultProductDocumentTitle(product),
+        categories: (flags.category ?? "").split(","),
+        tags: flags.tags !== undefined ? flags.tags.split(",") : defaultProductDocumentTags(product),
+        files: [{ name: path.basename(filePath), data: await readFile(filePath) }],
+      });
+      console.log(`Filed document #${result.documentId} and linked it to #${productId}.`);
+      for (const duplicate of result.duplicates) {
+        console.log(`Note: ${duplicate.name} is also filed in ${duplicate.alsoIn.join(", ")}.`);
+      }
+      return;
+    }
+
+    if (flags["link-document"] || flags["unlink-document"]) {
+      const productId = Number(flags["link-document"] ?? flags["unlink-document"]);
+      const documentId = Number(flags.document);
+      if (flags["link-document"]) {
+        const link = linkProductDocument(repo, cliDocumentLibrary(), { productId, documentId });
+        console.log(`Linked "${link.title}" to #${productId}.`);
+      } else {
+        const removed = unlinkProductDocument(repo, { productId, documentId });
+        console.log(removed ? `Unlinked document #${documentId}. It stays in the library.` : "That link did not exist.");
+      }
       return;
     }
 

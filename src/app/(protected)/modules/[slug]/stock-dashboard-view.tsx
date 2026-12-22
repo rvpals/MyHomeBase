@@ -8,7 +8,7 @@ import { useEffect, type ReactNode } from "react";
 import { ChartBar } from "@/components/chart-bar";
 import { ChartLine } from "@/components/chart-line";
 import { CollapsibleCard } from "@/components/collapsible-card";
-import { Comments } from "@/components/comments";
+import { PopUpHint } from "@/components/popup-hint";
 import { DataGrid, type DataGridColumn } from "@/components/data-grid";
 import { SlotIcon } from "@/components/slot-icon";
 import { Tabs } from "@/components/tabs";
@@ -58,7 +58,7 @@ function StatTile({
     <div className="rounded-xl border border-line p-4">
       <div className="flex items-start justify-between gap-2">
         <p className="text-xs font-medium uppercase tracking-wide text-muted">{label}</p>
-        {description && <Comments title={label} content={description} className="mt-0.5 shrink-0" />}
+        {description && <PopUpHint title={label} content={description} align="end" className="mt-0.5 shrink-0" />}
       </div>
       <p className={`mt-1 font-display text-xl ${valueClassName}`}>{value}</p>
       {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}

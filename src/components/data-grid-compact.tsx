@@ -26,6 +26,7 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import { Comments } from "@/components/comments";
+import { PopUpHint } from "@/components/popup-hint";
 import { computeRowBands, matchesSearch, sortRows } from "@/lib/shared/table";
 import { SelectModeHelp } from "@/components/data-grid-select-help";
 // Types only: `data-grid` imports this file in turn, and `import type` is erased, so
@@ -389,7 +390,7 @@ function CompactRow<T>({
                   hint would be unreachable on a phone. */}
               {column.hint && (
                 <span className="ml-1 normal-case">
-                  <Comments title={column.header} content={column.hint} />
+                  <PopUpHint title={column.header} content={column.hint} />
                 </span>
               )}
             </dt>

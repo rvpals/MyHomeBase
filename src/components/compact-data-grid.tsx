@@ -29,6 +29,7 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { Button } from "@/components/button";
 import { Comments } from "@/components/comments";
+import { PopUpHint } from "@/components/popup-hint";
 import { SelectModeHelp, isInteractiveTarget } from "@/components/data-grid-select-help";
 import { Modal } from "@/components/modal";
 import {
@@ -900,7 +901,7 @@ function ListRow<T>({
                   {column.header}
                   {column.hint && (
                     <span className="ml-1 normal-case">
-                      <Comments title={column.header} content={column.hint} />
+                      <PopUpHint title={column.header} content={column.hint} />
                     </span>
                   )}
                 </dt>

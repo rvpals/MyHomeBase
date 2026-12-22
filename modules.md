@@ -3006,8 +3006,23 @@ Its own repository and port (`ProductRepository`, `SqliteProductRepository`, wir
   Product Name + Model Number, ignoring case. Rows that fail validation (a bad price or
   rating) show as skips in the plan, not as creates that later fail.
 
+- **Linked documents** (migration 0216, `hsh_product_documents`): a product links to any
+  number of Document Library documents. Household reaches the library only through a
+  four-method port, `ProductDocumentLibrary` (`product-documents.ts`), built from the
+  Documents front door by `documentLibraryFor`; its tests use a fake of that port. An
+  upload is a route (`/api/household/products/[id]/documents`) because a server action
+  caps the body at 1 MB. It files the document (Manuals by default), stores the files one
+  by one, links it, and throws the document away if no file landed. Every read or change
+  of a link needs **both** Household and Documents (`household-product-documents-access.ts`);
+  without Documents the editor row and the book buttons hide. Links have no foreign
+  keys: deleting a product drops its links and keeps the documents, and a document
+  recycled, purged or restored at a new id shows as missing (Min, 2026-12-22: left as is).
+  The editor's default title and tags live in `product-document-defaults.ts`, import-free,
+  because the client editor can't import a file that imports the Document Library.
+
 Reachable from the CLI as `npm run cli -- products` (list, `--show`, `--add`,
-`--delete`, `--lists`, `--add-to-list`, `--remove-from-list`) and
+`--delete`, `--lists`, `--add-to-list`, `--remove-from-list`, `--documents`,
+`--attach-document`, `--link-document`, `--unlink-document`) and
 `npm run cli -- import-products-csv --file <path>`.
 
 Narrow: the grid is the compact list, the editor's tab strip wraps and its two-column

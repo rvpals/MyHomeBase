@@ -85,7 +85,7 @@ belongs in `src/components/` as usual.
 | [`CalculatorKeypad`](#calculatorkeypad) | A calculator's display and keypad — scientific keys, optional keyboard capture | [src/components/calculator-keypad.tsx](src/components/calculator-keypad.tsx) | yes |
 | [`ShipPicture`](#shippicture) | A flat side-on silhouette of a Battleship ship — carrier, battleship, cruiser, submarine, destroyer | [src/components/ship-picture.tsx](src/components/ship-picture.tsx) | no |
 | [`Comments`](#comments) | A note/instruction parked beside a feature, behind a small accent glyph | [src/components/comments.tsx](src/components/comments.tsx) | yes |
-| [`PopUpHint`](#popuphint) | A short hint behind a small 3D green dot — pops up on hover, gone the moment the pointer leaves (the hover twin of `Comments`) | [src/components/popup-hint.tsx](src/components/popup-hint.tsx) | yes |
+| [`PopUpHint`](#popuphint) | A short hint behind a small 3D green dot — pops up on hover, gone the moment the pointer leaves; a long one ends in "More…" → dialog (the hover twin of `Comments`) | [src/components/popup-hint.tsx](src/components/popup-hint.tsx) | yes |
 | [`CollapsibleCard`](#collapsiblecard) | A titled section that expands/collapses | [src/components/collapsible-card.tsx](src/components/collapsible-card.tsx) | yes |
 | [`CullControls`](#cullcontrols) | **Photo culling controls** — the Cull button, keep-best-N, the keeper/set-aside counts and the dim toggle | [src/components/cull-controls.tsx](src/components/cull-controls.tsx) | yes |
 | [`DesktopWidgetsConfig`](#desktopwidgetsconfig) | **Choosing which cards a screen shows, and their order** — a row per widget with a drag handle and a visibility checkbox | [src/components/desktop-widgets-config.tsx](src/components/desktop-widgets-config.tsx) | yes |
@@ -617,7 +617,7 @@ and an optional "Show SQL" re-run dialog. Do not build another table.
 | `value?` | `(row: T) => CellValue` | **The important one.** Raw primitive used for sort, search, filter, CSV export and the footer total. A column participates in those *only* when this is supplied. |
 | `searchValue?` | `(row: T) => string` | Extra text this column feeds to the **search box only** — never to sort, filter, CSV or totals. For a cell that renders more than `value` carries, such as a title with a description beneath it: without it the search can't find a word the user is looking straight at. Keep the subtitle out of `value`, or the column sorts and exports as `"title description"`. |
 | `sortable?` | `boolean` | Set `false` to keep `value` but disable sorting. |
-| `hint?` | `string` | What the column *means* — a unit, a sign convention, where the value comes from. Renders as a [`Comments`](#comments) mark beside the column name on the wide header and in both compact layouts; the record modal prints it inline instead, since `Comments` opens its own `Modal`. For meaning, not formatting: *"a charge is positive, a refund negative"* earns one; *"currency"* does not. |
+| `hint?` | `string` | What the column *means* — a unit, a sign convention, where the value comes from. Renders as a [`PopUpHint`](#popuphint) dot beside the column name on the wide header and in both compact layouts (hover shows it; tap on a phone; a long one gets "More…"); the record modal prints it inline instead. For meaning, not formatting: *"a charge is positive, a refund negative"* earns one; *"currency"* does not. |
 | `className?` | `string` | Applied to both header and body cells. |
 | `aggregate?` | `"sum" \| "avg" \| "min" \| "max" \| "count"` | Show a rollup in the table footer. Requires `value`. |
 | `formatAggregate?` | `(result: number) => ReactNode` | Formats that total, e.g. `(cents) => formatCents(cents)`. Defaults to `toLocaleString()`. |
@@ -1925,10 +1925,15 @@ Glyph-only, beside a heading — `title` is the accessible name, so nothing is l
 </h2>
 ```
 
-**Used by:** the Investments dashboard's refresh control
-[stock-refresh-control.tsx](src/app/(protected)/modules/[slug]/stock-refresh-control.tsx),
-where a `title="Note"` mark sits beside the section heading and explains what the refresh
-icon next to it does.
+**Used by:** the long instructions only — short notes moved to [`PopUpHint`](#popuphint)
+(2026-12-22). Journal → Calendar *Using the calendar*
+([journal-calendar-view.tsx](<src/app/(protected)/modules/[slug]/journal-calendar-view.tsx>)),
+the entry encryption explainer in the editor and viewer
+([journal-entry-editor.tsx](<src/app/(protected)/modules/[slug]/journal-entry-editor.tsx>),
+[journal-viewer.tsx](src/components/journal-viewer.tsx)), Classroom's attendance
+instructions ([classroom-section.tsx](<src/app/(protected)/modules/[slug]/classroom-section.tsx>)),
+Music → Magic ([music-section.tsx](<src/app/(protected)/modules/[slug]/music-section.tsx>)),
+and DataGrid's "Select" help in the wide grid and both compact layouts.
 
 **Notes:** the mark is a **bare `text-brass` glyph** — no fill, no padding, no border, and
 **not** a `Button`. This is an aside beside a heading, so anything that boxed it would read
@@ -1960,9 +1965,10 @@ rather than living in it, so they're available to `SectionPanel` and anything el
 
 **A short hint behind a small 3D green dot.** Rest the pointer on the dot and the hint pops
 up beneath it; move off the dot and it's gone — nothing to close. The hover twin of
-[`Comments`](#comments): same props, same place beside a heading. Choose `PopUpHint` when
-the text is a sentence or two that reads at a glance; choose `Comments` when it's long
-enough to deserve a dialog (lists, several paragraphs).
+[`Comments`](#comments): same props, same place beside a heading. Choose `PopUpHint` for
+a note of up to a paragraph or so; if it outgrows the bubble anyway, the bubble ends in
+**More…**, which opens the whole text in a dialog. Choose `Comments` for genuine
+instructions (step lists, a dozen bullets) that are always going to be read in a dialog.
 
 - **Source:** [src/components/popup-hint.tsx](src/components/popup-hint.tsx)
 - **Import:** `import { PopUpHint } from "@/components/popup-hint";`
@@ -1970,9 +1976,10 @@ enough to deserve a dialog (lists, several paragraphs).
 
 | Prop | Type | Notes |
 |------|------|-------|
-| `title` | `string` | The bubble's heading **and** the dot's accessible name. |
-| `content` | `ReactNode` | The hint. A plain string is the common case. |
-| `align?` | `"start" \| "end"` | Which way the bubble extends. Default `"start"` (left edge on the dot, grows right) — right for a dot beside a heading. `"end"` for a dot near the right edge. |
+| `title` | `string` | The bubble's heading, the More… dialog's heading, **and** the dot's accessible name. |
+| `content` | `ReactNode` | The hint. A plain string is the common case; `"\n\n"` in a string shows as a paragraph break. |
+| `align?` | `"start" \| "end"` | Which way the bubble extends. Default `"start"` (left edge on the dot, grows right) — right for a dot beside a heading. `"end"` for a dot near the right edge (the Investments stat tiles). Either way it's kept on screen. |
+| `size?` | `"sm" \| "md"` | Width of the More… dialog, forwarded to `Modal`. Default `"sm"`. |
 | `className?` | `string` | On the wrapper, merged last. |
 
 ```tsx
@@ -1986,16 +1993,36 @@ enough to deserve a dialog (lists, several paragraphs).
 [today-in-history-widget.tsx](<src/app/(protected)/today-in-history-widget.tsx>), in
 `CollapsibleCard`'s `titleAction` slot — the combination to copy for a dashboard card: the
 dot stays reachable while the card is collapsed, and touching it doesn't toggle the card.
+Also every short note that used to be a `Comments` mark (2026-12-22): the Random Journal
+card, Journal → Calendar Import and Log entries *About*, Investments → Daily Glance,
+the refresh control and the dashboard stat tiles, Admin → Locations manager (both notes),
+Attendance home, and every DataGrid column `hint` (wide header and all three compact
+layouts).
 
 **Behaviour, by input:**
 - **Mouse:** enter opens, leave closes. Leaving the dot closes the bubble **even when the
   pointer moves onto the bubble** — the bubble is `pointer-events-none` so it can never
-  hold itself open. Clicking does nothing extra.
+  hold itself open. Clicking does nothing extra. *Exception: a cut-off bubble (below).*
 - **Keyboard:** focus opens (only on `:focus-visible`, so a mouse click doesn't), blur closes.
+  Enter on a cut-off hint's dot opens the More… dialog.
 - **Touch (below 1024px, or any touchscreen):** there is no hover, so a tap toggles; a tap
   outside or Escape closes, via [`useDismissable`](src/components/use-dismissable.ts). The
   12px dot gets the same costless 44×44 `after:` hit area as `Comments`, dropped at `lg:`.
-  The bubble is `max-w-72`, capped at `calc(100vw - 2rem)` narrow.
+  The bubble is `max-w-72`, capped at `calc(100vw - 1rem)` narrow. Scrolling closes it.
+
+**Too long to fit — More….** The text is capped at `max-h-60` (15rem). Overflow is
+*measured* when the bubble opens, not guessed from the length. When it overflows, the
+bubble ends in a **More…** link that opens the whole text in a [`Modal`](#modal)
+(`size` sets its width), and pressing the dot itself does the same. To make that link
+reachable, a cut-off bubble takes the pointer: leaving the dot gives a 200ms grace to
+cross onto the bubble, and leaving the bubble closes it. A hint that fits is unaffected.
+`useDismissable`'s `also` option is what keeps a tap on the portalled bubble from
+counting as "outside".
+
+**Placement.** The bubble is portalled to `<body>` and `position: fixed` from the dot's
+rect, so DataGrid's `overflow-hidden` frame and `overflow-auto` scroller can't clip it. It
+opens below the dot, flips above when there's no room, and is clamped inside the viewport's
+side edges. `z-[60]`, above `Modal`'s `z-50`.
 
 **Notes:** the dot's green is a **literal emerald radial gradient**, not a theme token —
 the same exception `design.md` makes for semantic red/green, since no theme defines a
@@ -2003,8 +2030,7 @@ green. It is drawn in CSS, so it is **not an icon slot**. The bubble is **always
 it reads over card text: its `.popup-hint-surface` class (in `globals.css`) is
 `--paper-raised`, which every theme stores as opaque hex, and the Glass theme, whose
 `--paper-raised` is translucent, overrides it with an opaque equivalent. Text and border
-use tokens (`border-line`, `text-ink`, `text-muted`). It's absolutely positioned
-under the dot, so don't put it inside an `overflow-hidden` ancestor.
+use tokens (`border-line`, `text-ink`, `text-muted`).
 
 ---
 
@@ -4567,7 +4593,7 @@ hover), each step behind a brass-soft number chip.
 [journal-calendar-import-view.tsx](src/app/(protected)/modules/[slug]/journal-calendar-import-view.tsx).
 
 **Notes:** for instructions that *must* be read, not a tip. A tip parked beside a
-feature is [`Comments`](#comments). Phone: unchanged in shape (one column already);
+feature is [`PopUpHint`](#popuphint), or [`Comments`](#comments) when it runs long. Phone: unchanged in shape (one column already);
 padding steps down via `max-lg:`. Long unbroken text such as a URL wraps
 (`overflow-wrap:anywhere`).
 
@@ -7927,6 +7953,7 @@ useDismissable(menuRef, menuOpen, () => setMenuOpen(false), { touch: false }); /
 | --- | --- | --- |
 | `touch` | `true` | Also close on `touchstart` outside. The nav menus (`NavMenus`, `NavTabs`, `SectionStrip`) and the journal calendar's format menu pass `false`, so touching the page to scroll doesn't close them. |
 | `escape` | `true` | Close on Escape. `IconSelect`, `TokenPicker` and the ticker search pass `false`: their input already handles Escape, or the field deliberately ignores it. |
+| `also` | — | A second ref that also counts as inside, for a popover portalled out of the container's subtree. `PopUpHint` passes its bubble, so tapping the bubble's "More…" doesn't close it first. |
 
 Listeners exist only while `open`. `onDismiss` may be a new closure every render. Escape
 is heard on bubble, and `Modal` listens on capture, so Escape in a popover inside a

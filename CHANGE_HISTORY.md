@@ -1,5 +1,25 @@
 # Change History
 
+## 2026-12-22 — Home Products: linked documents; PopUpHint grows up
+
+**One migration, `0216_create_household_product_documents`** (new table `hsh_product_documents`, apply on the NAS with the publish). No `DEFAULT_MODULES` change, no new npm dependency, no new icon slot.
+
+**Household — Home Products**
+
+- A product can link to **any number of Document Library documents** (manual, warranty, receipt). On the editor's Main tab, **Upload…** files a new document (title "Brand Product Model manual", category **Manuals**, the product type as a tag, all editable) and links it; **Link existing…** searches the library; **Unlink** drops the link and keeps the document.
+- A small **book** button opens the linked documents from the editor, each card and a new Documents column in the List: one document opens straight away, several show a short list. A document that has left the library shows as missing.
+- A product must be saved first. Deleting a product keeps its documents. Reading or changing links needs access to **both** Household and Documents; without Documents the feature is hidden.
+- CLI: `products --documents`, `--attach-document`, `--link-document`, `--unlink-document`.
+
+**Components**
+
+- `PopUpHint` is portalled to `<body>` and placed from the dot's rect, so a scroller or frame can't clip it; it flips above when there's no room and stays inside the viewport. A hint too long for the bubble is capped and ends in **More…**, which opens the whole text in a dialog; the bubble stays open while the pointer crosses onto it. A scroll closes it on touch.
+- DataGrid column hints now render as a `PopUpHint` dot instead of a `Comments` dialog; the Admin Locations, Attendance, Journal and Stock grids and the random-journal widget follow.
+
+**Behind it**
+
+- New `src/lib/household/product-documents.ts` (reaches the library only through a four-method port, `ProductDocumentLibrary`), `product-document-defaults.ts` (import-free, for the client editor), an upload route at `/api/household/products/[id]/documents` (a server action caps the body at 1 MB), and a colocated test.
+
 ## 2026-12-22 — Tools: Video Library Preparation
 
 No migration, no `DEFAULT_MODULES` change, no new npm dependency. One new icon slot (`tools_section_video_library_prep`) and one new module setting (`tools_video_prep_root`, the new **Video Library Preparation root folder** under Administration → Configuration → Application; blank = off).

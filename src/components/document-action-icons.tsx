@@ -106,4 +106,18 @@ const XGlyph: IconComponent = (props) => (
   </svg>
 );
 
-export { FilesGlyph, DownloadAllGlyph, PenGlyph, XGlyph };
+/**
+ * A closed book seen from the front — "open this product's documents" (Home Products,
+ * migration 0216). A row action like the rest, so no icon slot points at it.
+ */
+const BookGlyph: IconComponent = (props) => (
+  <svg {...shared} {...props}>
+    {/* The cover, with the spine's thickness along the bottom. */}
+    <path d="M6 4.5h11.5v13H7.5A1.5 1.5 0 0 0 6 19z" />
+    <path d="M6 19a1.5 1.5 0 0 0 1.5 1.5h10v-3" />
+    {/* A title band, so it reads as a book and not a blank card. */}
+    <path d="M9.5 8.5h5" />
+  </svg>
+);
+
+export { BookGlyph, FilesGlyph, DownloadAllGlyph, PenGlyph, XGlyph };

@@ -24,6 +24,7 @@ function newProductRepo(): SqliteProductRepository {
     "0211_create_household_products.sql",
     "0212_create_household_product_brands.sql",
     "0213_add_status_and_image2_to_household_products.sql",
+    "0216_create_household_product_documents.sql",
   ]) {
     db.exec(readFileSync(path.join(process.cwd(), "migrations", file), "utf8"));
   }

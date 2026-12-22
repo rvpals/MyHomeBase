@@ -219,3 +219,25 @@ export {
   type ProductTestRow,
 } from "./product-csv-import";
 export { SqliteProductRepository } from "./product-repository";
+// Home Products ↔ Document Library (migration 0216).
+export {
+  DEFAULT_PRODUCT_DOCUMENT_CATEGORY,
+  type ProductDocumentLink,
+} from "./product-types";
+export {
+  defaultProductDocumentTags,
+  defaultProductDocumentTitle,
+} from "./product-document-defaults";
+export {
+  documentLibraryFor,
+  fileProductDocument,
+  fileProductDocumentSchema,
+  linkProductDocument,
+  listProductDocuments,
+  productDocumentLinkSchema,
+  unlinkProductDocument,
+  type FileProductDocumentInput,
+  type FileProductDocumentResult,
+  type ProductDocumentLibrary,
+  type ProductDocumentLinkInput,
+} from "./product-documents";

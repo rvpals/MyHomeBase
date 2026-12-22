@@ -7,6 +7,7 @@ import { Button } from "@/components/button";
 import { CoverFlow } from "@/components/cover-flow";
 import { DataGrid, type DataGridColumn } from "@/components/data-grid";
 import { PenGlyph, XGlyph } from "@/components/document-action-icons";
+import { ProductDocumentsButton } from "./household-product-documents";
 import { Modal } from "@/components/modal";
 import { RowActionBar } from "@/components/row-action-bar";
 import { StarRating } from "@/components/star-rating";
@@ -556,6 +557,23 @@ export function HouseholdProductsView({
         ),
       value: (row) => row.linkUrl,
     },
+    {
+      key: "documents",
+      header: "Documents",
+      // The book opens the documents; the button stops its click reaching the row.
+      render: (row) =>
+        row.documentCount > 0 ? (
+          <ProductDocumentsButton
+            key={`${row.id}-${row.documentCount}`}
+            productId={row.id}
+            productName={row.productName}
+            count={row.documentCount}
+          />
+        ) : (
+          dash
+        ),
+      value: (row) => row.documentCount,
+    },
   ];
 
   return (
@@ -670,7 +688,17 @@ export function HouseholdProductsView({
                     </span>
                   </div>
                 </button>
-                <div className="flex justify-end gap-1 px-3 pb-3">
+                <div className="flex items-center justify-end gap-1 px-3 pb-3">
+                  {/* Keyed on the count so a link added or removed reloads its list. */}
+                  <span className="mr-auto">
+                    <ProductDocumentsButton
+                      key={`${row.id}-${row.documentCount}`}
+                      productId={row.id}
+                      productName={row.productName}
+                      count={row.documentCount}
+                      placement="above"
+                    />
+                  </span>
                   <Button size="sm" variant="secondary" disabled={isBusy} onClick={() => void openEditor(row.id)}>
                     Edit
                   </Button>
