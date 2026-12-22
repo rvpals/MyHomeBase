@@ -8,6 +8,7 @@ import {
   buildRollingGrid,
   buildWeekGrid,
   buildYearGrid,
+  calendarEntryIconCategory,
   calendarEntryLabel,
   endOfMonth,
   formatCalendarDayHeading,
@@ -196,6 +197,22 @@ describe("groupEntriesByDate", () => {
       entry(4, "2026-08-21", "Earlier id", "08:00"),
     ]);
     expect(grouped.get("2026-08-21")?.map((label) => label.id)).toEqual([4, 9]);
+  });
+});
+
+describe("calendarEntryIconCategory", () => {
+  it("takes the first category with an icon, in the entry's own order", () => {
+    const label = calendarEntryLabel({ ...entry(1, TODAY), categories: ["Work", "Travel", "Kids"] });
+    expect(label.categories).toEqual(["Work", "Travel", "Kids"]);
+    expect(
+      calendarEntryIconCategory(label.categories, { Travel: "/t.png", Kids: "/k.png" }),
+    ).toEqual({ name: "Travel", url: "/t.png" });
+  });
+
+  it("is undefined when no category has an icon, or there are none", () => {
+    expect(calendarEntryIconCategory(["Work"], {})).toBeUndefined();
+    expect(calendarEntryIconCategory(["Work"], { Work: "" })).toBeUndefined();
+    expect(calendarEntryLabel(entry(1, TODAY)).categories).toEqual([]);
   });
 });
 

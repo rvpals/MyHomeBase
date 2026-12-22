@@ -5042,6 +5042,13 @@ html[data-shell="tree"][data-viewport="compact"] .nav-progress-track {
   background-color: var(--clip-tint-hue, var(--brass));
 }
 
+/* PopUpHint's bubble (src/components/popup-hint.tsx). The theme's raised surface,
+   which every theme stores as opaque hex; Glass, whose --paper-raised is
+   translucent, swaps in a solid equivalent in its own block below. */
+.popup-hint-surface {
+  background-color: var(--paper-raised);
+}
+
 /* ==========================================================================
    Glass theme (id "glass", set on <html> by layout.tsx as data-color-theme).
    The theme row stores opaque hex fallbacks; the translucent values live here
@@ -5117,6 +5124,12 @@ html[data-color-theme="glass"] {
 [data-color-theme="glass"] .music-player-puck,
 [data-color-theme="glass"] .floating-puck {
   background: rgba(20, 23, 31, 0.9);
+}
+
+/* PopUpHint's bubble is read on top of card text, so it is fully solid here:
+   the opaque equivalent of this theme's --paper-raised. */
+[data-color-theme="glass"] .popup-hint-surface {
+  background-color: rgb(30, 34, 46);
 }
 
 /* Blur is expensive on phones; keep the look, halve the cost. */

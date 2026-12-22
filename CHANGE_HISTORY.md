@@ -1,5 +1,32 @@
 # Change History
 
+## 2026-12-21 — Journal calendar shows category icons; Home Products row actions on hover
+
+No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.
+
+**Journal — Calendar**
+
+- An entry's title in a day cell now starts with the icon of its first category that has
+  one; entries with none keep the coloured dot. New `calendarEntryIconCategory` in
+  `src/lib/journal`, with tests.
+- Day cells are taller (month 8rem, week 13rem on desktop) and titles a touch larger.
+
+**Household — Home Products**
+
+- The List's Edit button and red × are gone: Edit (pen) and Remove (×) now float over the
+  Product Name cell on hover, through the shared `RowActionBar`. The phone list is
+  unchanged.
+
+**Video Library — Performers**
+
+- Under the centre card: the performer's name, then a pen (photo and description), then
+  the heart.
+
+**Platform**
+
+- `PopUpHint`'s bubble is fully solid in every theme, so it reads over card text — the
+  Glass theme gets an opaque background. `TaxonomyIcon` gains an `xs` (14px) size.
+
 ## 2026-12-21 — Video Library same-ID review and automatic folder delete; Home photo opens its folder
 
 No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot. One new

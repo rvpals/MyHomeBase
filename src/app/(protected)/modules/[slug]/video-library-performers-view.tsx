@@ -25,8 +25,9 @@ import { videoLibraryEditHref, videoLibraryPerformerHref } from "./video-library
 //     the card. The heart button under the flow toggles the centre card's. The
 //     "Favourites only" switch beside the search box narrows the flow to hearted
 //     performers, and "Only performers with videos" (2026-12-17) hides any no video names.
-//     Neither is remembered, so the screen opens on everyone. Edit beside the heart
-//     (2026-12-21) opens the same photo + description dialog as Meta Data → Performers.
+//     Neither is remembered, so the screen opens on everyone. Under the centre card
+//     (2026-12-21): the name, then a pen that opens the same photo + description dialog as
+//     Meta Data → Performers, then the heart.
 //   - Their videos: hovering a cover shows its details and screenshots under the flow;
 //     clicking the centre cover plays it, through the same Play press (and resume
 //     prompt) as the Play button.
@@ -156,16 +157,21 @@ function PerformerFlow({ performers, selected }: { performers: VideoActor[]; sel
           renderCover={(performer) => <PerformerCard performer={performer} isSelected={performer.name === selected} />}
           renderCaption={(performer) => (
             <div className="flex min-h-[3.5rem] flex-col items-center gap-1 text-center">
-              <div className="flex items-center gap-2">
-                <ActorFavoriteButton actor={performer} />
+              {/* The name with its actions to the right: the pen (photo + description) and
+                  the heart. Out here, not on the card, because the card is a link and is
+                  drawn twice (card and reflection). */}
+              <div className="flex max-w-full items-center gap-2">
+                <span className="truncate font-display text-lg font-semibold text-ink">{performer.name}</span>
                 <Button
                   size="sm"
                   variant="secondary"
                   onClick={() => setEditing(performer)}
                   title={`Edit ${performer.name}'s photo and description`}
+                  ariaLabel={`Edit ${performer.name}`}
                 >
-                  Edit
+                  <TreeIcon name="pencil" className="h-4 w-4" />
                 </Button>
+                <ActorFavoriteButton actor={performer} />
               </div>
               {performer.description !== "" && (
                 <p className="line-clamp-2 text-sm text-muted" title={performer.description}>

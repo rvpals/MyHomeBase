@@ -148,6 +148,7 @@ export {
   buildRollingGrid,
   ROLLING_WEEK_COUNT,
   buildYearGrid,
+  calendarEntryIconCategory,
   calendarEntryLabel,
   calendarHeatLevel,
   CALENDAR_HEAT_LEVELS,

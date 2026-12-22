@@ -1999,8 +1999,11 @@ dot stays reachable while the card is collapsed, and touching it doesn't toggle 
 
 **Notes:** the dot's green is a **literal emerald radial gradient**, not a theme token —
 the same exception `design.md` makes for semantic red/green, since no theme defines a
-green. It is drawn in CSS, so it is **not an icon slot**. The bubble itself uses tokens
-(`bg-paper-raised`, `border-line`, `text-ink`, `text-muted`). It's absolutely positioned
+green. It is drawn in CSS, so it is **not an icon slot**. The bubble is **always solid** so
+it reads over card text: its `.popup-hint-surface` class (in `globals.css`) is
+`--paper-raised`, which every theme stores as opaque hex, and the Glass theme, whose
+`--paper-raised` is translucent, overrides it with an opaque equivalent. Text and border
+use tokens (`border-line`, `text-ink`, `text-muted`). It's absolutely positioned
 under the dot, so don't put it inside an `overflow-hidden` ancestor.
 
 ---
@@ -5714,7 +5717,7 @@ generic image box.
 |------|------|-------|
 | `url?` | `string` | The icon's bytes. Absent means this name has no icon — `fallback` decides what is drawn. |
 | `name` | `string` | Hover hint, and the `alt` text when `alt="name"`. |
-| `size?` | `"sm" \| "md" \| "lg"` | `sm` 28px (default, the compact size), `md` 32px, `lg` 40px (the full-layout size). |
+| `size?` | `"xs" \| "sm" \| "md" \| "lg"` | `xs` 14px (inline with a line of small text — the Journal calendar's cell titles), `sm` 28px (default, the compact size), `md` 32px, `lg` 40px (the full-layout size). |
 | `fallback?` | `"none" \| "spacer"` | `none` (default) renders nothing. **`spacer`** renders an invisible same-size box so a column of names beside a column of icons stays aligned when only some rows have one. |
 | `alt?` | `"none" \| "name"` | `none` (default) marks it decorative — correct when the row already prints the name. `name` when the icon is the only content of its link. |
 | `className?` | `string` | Merged last. |

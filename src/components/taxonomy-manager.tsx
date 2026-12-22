@@ -94,6 +94,7 @@ export interface TaxonomyManagerProps<T extends TaxonomyManagerItem> {
  * modules on the default look exactly as before; the bigger sizes match their icon.
  */
 const EMPTY_ICON_SIZES: Record<TaxonomyIconSize, string> = {
+  xs: "h-3.5 w-3.5",
   sm: "h-5 w-5",
   md: "h-8 w-8",
   lg: "h-10 w-10",

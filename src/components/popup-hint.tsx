@@ -103,7 +103,7 @@ export function PopUpHint({ title, content, align = "start", className = "" }: P
           role="tooltip"
           // pointer-events-none: the bubble must never hold itself open, so
           // leaving the dot always closes it.
-          className={`pointer-events-none absolute top-full z-40 mt-2 flex w-max max-w-72 flex-col gap-1 rounded-md border border-line bg-paper-raised px-3 py-2 text-left text-xs font-normal shadow-lg max-lg:max-w-[calc(100vw-2rem)] ${alignClasses[align]}`}
+          className={`pointer-events-none absolute top-full z-40 mt-2 flex w-max max-w-72 flex-col gap-1 rounded-md border border-line popup-hint-surface px-3 py-2 text-left text-xs font-normal shadow-xl max-lg:max-w-[calc(100vw-2rem)] ${alignClasses[align]}`}
         >
           <span className="font-medium text-ink">{title}</span>
           <span className="text-muted">{content}</span>

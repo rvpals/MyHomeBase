@@ -93,6 +93,8 @@ export interface CalendarEntryLabel {
    * order) that has one, or `""` for the default accent dot.
    */
   color: TintColor | "";
+  /** The entry's categories, in its own order — the cell shows the first one's icon. */
+  categories: readonly string[];
 }
 
 /** One day cell in any of the three grids. */
@@ -349,7 +351,24 @@ export function calendarEntryLabel(
     isPinned: entry.isPinned === true,
     isLocked: entry.isLocked === true,
     color: entryDotColor(entry.categories ?? [], categoryColors),
+    categories: entry.categories ?? [],
   };
+}
+
+/**
+ * The category whose icon a calendar cell draws in front of an entry's title: the
+ * first of `categories` (in the entry's own order) that has an uploaded icon, or
+ * `undefined` when none does — the cell then falls back to the coloured dot.
+ */
+export function calendarEntryIconCategory(
+  categories: readonly string[],
+  categoryIcons: Readonly<Record<string, string>>,
+): { name: string; url: string } | undefined {
+  for (const name of categories) {
+    const url = categoryIcons[name];
+    if (url) return { name, url };
+  }
+  return undefined;
 }
 
 /**

@@ -24,6 +24,8 @@ import type { TintColor } from "@/lib/shared/tint";
  * site, where a size bump used to silently break column alignment.
  */
 const SIZES = {
+  // Inline with a line of small text — the Journal calendar's day-cell titles.
+  xs: "h-3.5 w-3.5",
   sm: "h-7 w-7",
   md: "h-8 w-8",
   lg: "h-10 w-10",

@@ -6,7 +6,9 @@ import { BrandBadge } from "@/components/brand-badge";
 import { Button } from "@/components/button";
 import { CoverFlow } from "@/components/cover-flow";
 import { DataGrid, type DataGridColumn } from "@/components/data-grid";
+import { PenGlyph, XGlyph } from "@/components/document-action-icons";
 import { Modal } from "@/components/modal";
+import { RowActionBar } from "@/components/row-action-bar";
 import { StarRating } from "@/components/star-rating";
 import { useStoredValue, writeStoredValue } from "@/components/use-stored-value";
 import { ViewModeSwitch, type ViewModeOption } from "@/components/view-mode-switch";
@@ -111,12 +113,6 @@ function emptyMessage(total: number, filter: ProductStatusFilter): string {
     ? "No products in use. Change Show to see the others."
     : "No products that are not in use.";
 }
-
-// The List's floating delete X: hidden until the pointer is over its row. DataGrid
-// rows carry no `group` class, so the wrapper around the grid reveals it instead.
-// Keyboard focus and touch screens (no hover) show it outright.
-const ROW_DELETE_CLASS = "product-row-delete";
-const ROW_DELETE_REVEAL = "[&_tbody_tr:hover_.product-row-delete]:opacity-100";
 
 /** The muted tag a not-in-use product carries on a card or caption. */
 function NotInUseTag() {
@@ -417,7 +413,41 @@ export function HouseholdProductsView({
       key: "productName",
       compact: "title",
       header: "Product Name",
-      render: (row) => <span className="text-ink">{row.productName}</span>,
+      // Edit and Delete float over this cell on hover (`RowActionBar`), in place of
+      // an actions column. `group relative` is the whole cell, so the bar docks at
+      // the column's right edge; `pr-16` keeps a long name out from under it. The
+      // unpositioned span only stops a click on the bar from also reaching the row's
+      // own click (which opens the editor); the bar still positions against the div.
+      render: (row) => (
+        <div className="group relative pr-16">
+          <span className="text-ink">{row.productName}</span>
+          <span onClick={(event) => event.stopPropagation()}>
+          <RowActionBar
+            label={`Actions for “${row.productName}”`}
+            actions={[
+              {
+                key: "edit",
+                icon: <PenGlyph className="h-4 w-4" />,
+                hint: `Edit “${row.productName}”`,
+                isDisabled: isBusy,
+                onClick: () => void openEditor(row.id),
+              },
+              {
+                key: "delete",
+                icon: <XGlyph className="h-4 w-4" />,
+                hint: `Remove “${row.productName}”`,
+                isDanger: true,
+                isDisabled: isBusy,
+                onClick: () => setDialog({ kind: "delete", rows: [row] }),
+              },
+            ]}
+          />
+          </span>
+        </div>
+      ),
+      // The phone list keeps a plain title: a tap opens the editor, and delete is
+      // the tick-box bulk action there, as before.
+      renderCompact: (row) => <span className="text-ink">{row.productName}</span>,
       value: (row) => row.productName,
     },
     {
@@ -524,31 +554,6 @@ export function HouseholdProductsView({
           dash
         ),
       value: (row) => row.linkUrl,
-    },
-    {
-      key: "actions",
-      header: "",
-      excludeFromRecordView: true,
-      // `relative` + room on the right: the floating delete X sits in this cell's
-      // right edge, shown while the pointer is over the row (see ROW_DELETE_REVEAL).
-      className: "relative pr-10",
-      render: (row) => (
-        <div className="flex gap-1" onClick={(event) => event.stopPropagation()}>
-          <Button size="sm" variant="secondary" disabled={isBusy} onClick={() => void openEditor(row.id)}>
-            Edit
-          </Button>
-          <button
-            type="button"
-            disabled={isBusy}
-            aria-label={`Remove ${row.productName}`}
-            title="Remove this entry"
-            onClick={() => setDialog({ kind: "delete", rows: [row] })}
-            className={`${ROW_DELETE_CLASS} absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-red-600 text-sm font-bold leading-none text-white opacity-0 shadow-md transition-opacity hover:bg-red-700 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 disabled:pointer-events-none [@media(hover:none)]:opacity-100`}
-          >
-            <span aria-hidden="true">×</span>
-          </button>
-        </div>
-      ),
     },
   ];
 
@@ -682,7 +687,6 @@ export function HouseholdProductsView({
           ))}
         </ul>
       ) : (
-      <div className={ROW_DELETE_REVEAL}>
       <DataGrid
         compactLayout="list"
         columns={columns}
@@ -724,7 +728,6 @@ export function HouseholdProductsView({
         exportFileName="home-products"
         storageKey="household-products"
       />
-      </div>
       )}
 
       {dialog.kind === "edit" && (

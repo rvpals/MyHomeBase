@@ -31,6 +31,7 @@ import {
   ENCRYPTED_TITLE_PLACEHOLDER,
   JOURNAL_DATE_FORMATS,
   WEEKDAY_LABELS,
+  calendarEntryIconCategory,
   calendarHeatLevel,
   endOfMonth,
   formatCalendarDayHeading,
@@ -60,7 +61,7 @@ import {
   type JournalCalendarViewProps,
 } from "./journal-calendar-parts";
 import { useJournalCalendar } from "./use-journal-calendar";
-import { TaxonomyChipRow } from "@/components/taxonomy-icon";
+import { TaxonomyChipRow, TaxonomyIcon } from "@/components/taxonomy-icon";
 import { TreeIcon } from "@/components/tree-icons";
 
 // The props type, the tint and heat lookups, the open day's selection and the
@@ -161,6 +162,7 @@ export function JournalCalendarView({
         <TiltBoard>
           <MonthGrid
             weeks={monthOrWeekGrid.weeks}
+            categoryIcons={categoryIcons}
             cellTitleLimit={cellTitleLimit}
             variant={monthOrWeekGrid.scope}
             onSelectDay={selectDay}
@@ -193,6 +195,7 @@ export function JournalCalendarView({
               // opening one here would put it behind the display, unseen.
               <MonthGrid
                 weeks={monthOrWeekGrid.weeks}
+                categoryIcons={categoryIcons}
                 cellTitleLimit={CALENDAR_CELL_TITLE_LIMIT_DISPLAY}
                 variant={monthOrWeekGrid.scope}
                 isDisplay
@@ -441,8 +444,9 @@ function CalendarToolbar({
                 1st of each month shows the month&apos;s name instead of &ldquo;1&rdquo;.
               </li>
               <li>
-                The dot before a title takes the colour of the entry&apos;s first coloured
-                category. Pick a category&apos;s colour in Categories → Edit.
+                The icon before a title is the entry&apos;s first category that has an
+                icon. With none, a dot takes the colour of its first coloured category —
+                pick a category&apos;s colour in Categories → Edit.
               </li>
               <li>
                 Display (wide screens) shows the calendar full screen, for a wall. It
@@ -791,6 +795,7 @@ type GridVariant = "month" | "week" | "weeks";
 
 function MonthGrid({
   weeks,
+  categoryIcons,
   cellTitleLimit,
   variant,
   isDisplay = false,
@@ -800,6 +805,8 @@ function MonthGrid({
   onOpenHistory,
 }: {
   weeks: CalendarWeek[];
+  /** Category name → icon URL, drawn in front of each title. */
+  categoryIcons: Record<string, string>;
   cellTitleLimit: number;
   variant: GridVariant;
   /** Drawn inside the fullscreen Display stage: taller cells, no hover controls. */
@@ -838,6 +845,7 @@ function MonthGrid({
             <DayCell
               key={day.date}
               day={day}
+              categoryIcons={categoryIcons}
               titleLimit={cellTitleLimit}
               variant={variant}
               isDisplay={isDisplay}
@@ -860,11 +868,12 @@ function cellHeightClass(variant: GridVariant, isDisplay: boolean): string {
     // viewport between them (minus the heading and weekday strip).
     return variant === "week" ? "min-h-[70vh]" : variant === "weeks" ? "min-h-[15vh]" : "min-h-[12.5vh]";
   }
-  return variant === "week" ? "min-h-40" : "min-h-24 max-lg:min-h-16";
+  return variant === "week" ? "min-h-52" : "min-h-32 max-lg:min-h-16";
 }
 
 function DayCell({
   day,
+  categoryIcons,
   titleLimit,
   variant,
   isDisplay,
@@ -874,6 +883,7 @@ function DayCell({
   onOpenHistory,
 }: {
   day: CalendarDay;
+  categoryIcons: Record<string, string>;
   titleLimit: number;
   variant: GridVariant;
   isDisplay: boolean;
@@ -1031,17 +1041,30 @@ function DayCell({
               onOpenEntry(entry.id);
             }}
             className={`jcal-entry truncate rounded-md px-1 py-0.5 text-left leading-snug text-ink hover:bg-brass-soft hover:text-brass-dark ${
-              isDisplay ? "text-base" : "text-[9px]"
+              isDisplay ? "text-base" : "text-[10px]"
             }`}
           >
-            {/* The category dot: the entry's first coloured category, or the
-                accent. Decorative — the category itself is in the viewer. */}
-            <span
-              aria-hidden="true"
-              className={`mr-1 inline-block rounded-full align-middle ${
-                isDisplay ? "h-2 w-2" : "h-1.5 w-1.5"
-              } ${DOT_CLASS[entry.color]}`}
-            />
+            {/* The icon of the entry's first category that has one. Without one,
+                the category dot: the first coloured category, or the accent.
+                Decorative either way — the category itself is in the viewer. */}
+            {(() => {
+              const icon = calendarEntryIconCategory(entry.categories, categoryIcons);
+              return icon ? (
+                <TaxonomyIcon
+                  url={icon.url}
+                  name={icon.name}
+                  size="xs"
+                  className="mr-1 inline-block align-middle"
+                />
+              ) : (
+                <span
+                  aria-hidden="true"
+                  className={`mr-1 inline-block rounded-full align-middle ${
+                    isDisplay ? "h-2 w-2" : "h-1.5 w-1.5"
+                  } ${DOT_CLASS[entry.color]}`}
+                />
+              );
+            })()}
             {entry.time === "" ? "" : <span className="text-muted">{entry.time.slice(0, 5)} </span>}
             {/* State markers, not slots — coding-guide.md keeps state glyphs out of
                 the icon registry. Inline before the title so they survive the
