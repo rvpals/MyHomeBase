@@ -13,6 +13,8 @@ export const TOOLS_SECTIONS = [
   "csv-browser",
   "camera-roll-sorter",
   "file-center",
+  // Permanent once shipped: the icon slot `tools_section_video_library_prep` is derived from it.
+  "video-library-prep",
 ] as const;
 
 export type ToolsSection = (typeof TOOLS_SECTIONS)[number];
@@ -47,6 +49,10 @@ export const TOOLS_SECTION_INFO: Record<ToolsSection, { label: string; descripti
     label: "File Center",
     description: "Browse, filter, copy, move, delete, zip, upload and download files on the NAS.",
   },
+  "video-library-prep": {
+    label: "Video Library Preparation",
+    description: "Look up a folder of videos on r18.dev and build a folder per video, ready for the Video Library's intake.",
+  },
 };
 
 /**
@@ -67,6 +73,9 @@ export const TOOLS_SECTION_ICONS: Record<ToolsSection, string> = {
   "camera-roll-sorter": "photo-stack",
   // `folder`, added for this section: `photo-folder` means "a folder of photos".
   "file-center": "folder",
+  // `player`, an existing concept: there is no video glyph, and a play button reads as
+  // "videos". Not `magic`, which the Music and Picture Gallery magic lists use.
+  "video-library-prep": "player",
 };
 
 const BASE_PATH = "/modules/tools";

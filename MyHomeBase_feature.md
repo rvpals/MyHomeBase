@@ -1,7 +1,7 @@
 # MyHomeBase — Features
 
 A catalogue of what this application does, organised by module, compiled from the
-project's git history (311 commits, 2026-07-12 to 2026-12-07) and `CHANGE_HISTORY.md`.
+project's git history (374 commits, 2026-07-12 to 2026-12-22) and `CHANGE_HISTORY.md`.
 
 Sections below follow each module's live navigation. For the dated record of *when*
 something shipped, read **Admin → About → Change History**; this document answers
@@ -560,6 +560,21 @@ against three bots), **Pac-Man**, **Bridge**, **Pictionary**, **Word Wizard**,
     opens the folder, and ✕ removes it after a confirmation.
   - A `file-center` CLI does the same: `ls`, `find`, `mkdir`, `cp`, `mv`, `rm`, `zip`,
     `upload`, `download`, `fav-ls`, `fav-add`, `fav-rm`.
+- **Video Library Preparation** — gets a folder of `.mp4` files named
+  `NSIS-0449 (some note).mp4` ready for the Video Library's intake.
+  - Pick an **Input folder** and an **Output folder** with Browse; both must be inside a
+    root folder an administrator sets (blank = off).
+  - **Start Processing** looks each video ID up on r18.dev and builds
+    `<Output>/NSIS-0449/` holding the video copied as `NSIS-0449.mp4`, the cover as
+    `fanart.jpg`, and `NSIS-0449.nfo` with what r18.dev knows plus `<personal_note>`, the
+    note from the file name.
+  - **Clean up input after each item being process** erases each input file once its
+    folder is complete; off, the input files are never touched.
+  - A file is skipped and left alone when its name has no video ID, an earlier file had
+    the same ID, its folder already exists, or r18.dev doesn't know it. A failure while a
+    folder is built removes the half-built folder.
+  - A progress bar and a Log show every step; **Stop** finishes the current file, then
+    stops. A `video-prep` CLI runs the same thing.
 
 ## Household
 

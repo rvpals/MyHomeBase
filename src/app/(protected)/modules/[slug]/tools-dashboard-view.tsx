@@ -18,7 +18,14 @@ import {
 // The cards are driven off a list rather than written out, which is what keeps
 // each one's title, blurb and icon identical to its entry in the section panel —
 // they all come from the same two registries.
-const TOOL_SECTIONS: ToolsSection[] = ["todo", "sqlite-browser", "csv-browser", "camera-roll-sorter", "file-center"];
+const TOOL_SECTIONS: ToolsSection[] = [
+  "todo",
+  "sqlite-browser",
+  "csv-browser",
+  "camera-roll-sorter",
+  "file-center",
+  "video-library-prep",
+];
 
 export function ToolsDashboardView() {
   return (

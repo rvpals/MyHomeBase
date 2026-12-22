@@ -1364,6 +1364,20 @@ export const ICON_SLOTS: IconSlot[] = [
     wired: true,
     namespace: "tree",
   },
+  {
+    // Derived by `sectionSlotId` from the section slug `video-library-prep` (plan Min
+    // approved, 2026-12-22). Locked together like the rest: renaming either silently
+    // orphans any uploaded override.
+    id: "tools_section_video_library_prep",
+    label: "Video Library Preparation",
+    group: "Tools sections",
+    where: "Tools → section panel → Video Library Preparation, and its Dashboard card.",
+    // `player`, an existing concept: there is no video glyph, and a play button reads
+    // as "videos".
+    defaultConcept: "player",
+    wired: true,
+    namespace: "tree",
+  },
 
   /* ---------------------------------------------------------------------------------
      Household — nav sections.

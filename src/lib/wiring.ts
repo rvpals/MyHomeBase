@@ -111,6 +111,9 @@ import { NodeCameraRollFileStore } from "./camera-roll/file-store";
 import { SqliteCameraRollFavoriteRepository } from "./camera-roll/favorites-repository";
 import { NodeFileCenterFileStore } from "./file-center/file-store";
 import { SqliteFileCenterFavoriteRepository } from "./file-center/favorites-repository";
+import { FetchMetadataHttp, R18DevSource, downloadCover } from "./video-metadata";
+import { NodeVideoPrepFileStore } from "./video-prep/file-store";
+import type { VideoPrepDeps } from "./video-prep";
 import { SqliteStockAnalyticsRepository } from "./stock-analytics/repository";
 import { SqliteDailySnapshotRepository } from "./stock-daily-snapshot/repository";
 import { SqliteStockPositionRepository } from "./stock-positions/repository";
@@ -141,6 +144,16 @@ import { YahooTickerProfileClient } from "./ticker-profiles/yahoo-profile-client
 import { SqliteUserPreferencesRepository } from "./user-preferences/repository";
 import { SqliteUserShortcutsRepository } from "./user-shortcuts/repository";
 import { SqliteUserRepository } from "./user/repository";
+
+// Tools → Video Library Preparation (2026-12-22). ONE HTTP client for r18.dev and the
+// DMM image hosts, so its one-request-per-second gap covers both: the lookups and the
+// cover downloads of a run never overlap or burst. Built once, at module load.
+const videoMetadataHttp = new FetchMetadataHttp(1000);
+const videoPrepDeps: VideoPrepDeps = {
+  files: new NodeVideoPrepFileStore(),
+  source: new R18DevSource(videoMetadataHttp),
+  covers: { fetchCover: async (coverUrl) => (await downloadCover(videoMetadataHttp, coverUrl)).bytes },
+};
 
 const dbPath = process.env.MYHOMEBASE_DB ?? path.join(process.cwd(), "data", "myhomebase.db");
 
@@ -583,6 +596,10 @@ export const deps = {
   // path is confined to the admin's `tools_file_center_root` by the use-case, read per
   // call so a changed root applies at once. Jobs live in memory (`fileCenterJobs()`).
   fileCenterFiles: new NodeFileCenterFileStore(),
+  // Tools → Video Library Preparation: the file store (confined to the admin's
+  // `tools_video_prep_root` by the use-case, like the two above), r18.dev and the cover
+  // fetcher. Runs live in memory (`videoPrepRuns()`).
+  videoPrepDeps,
   // File Center's favorite folders (migration 0210): shared, like the Camera Roll's.
   fileCenterFavoriteRepo: new SqliteFileCenterFavoriteRepository(db),
   systemInfoRepo: new RealSystemInfoRepository(),

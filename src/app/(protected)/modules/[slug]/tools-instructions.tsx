@@ -443,6 +443,58 @@ function TodoInstructions() {
   );
 }
 
+function VideoPrepInstructions() {
+  return (
+    <>
+      <p className="text-sm text-muted">
+        This tool gets a folder of videos ready for the Video Library: it looks each one up on
+        r18.dev and builds a folder per video, the shape the Video Library&apos;s{" "}
+        <em>Intake from a folder that contains meta data</em> reads.
+      </p>
+      <Section title="Naming the input files">
+        <p>
+          Name each file after its video ID, with your own note in brackets:{" "}
+          <code className="font-mono text-xs">NSIS-0449 (some note).mp4</code>. The note is
+          optional. Only <code className="font-mono text-xs">.mp4</code> files at the top level
+          of the input folder are read.
+        </p>
+      </Section>
+      <Section title="What Start Processing does">
+        <ol className="flex list-decimal flex-col gap-1 pl-5">
+          <li>Looks the video ID up on r18.dev.</li>
+          <li>
+            Creates <code className="font-mono text-xs">NSIS-0449/</code> in the output folder and
+            copies the video into it as <code className="font-mono text-xs">NSIS-0449.mp4</code>.
+          </li>
+          <li>
+            Saves the cover as <code className="font-mono text-xs">fanart.jpg</code>.
+          </li>
+          <li>
+            Writes <code className="font-mono text-xs">NSIS-0449.nfo</code> with what r18.dev
+            knows, plus <code className="font-mono text-xs">&lt;personal_note&gt;</code> holding
+            the note from the file name.
+          </li>
+          <li>
+            With <em>Clean up input after each item being process</em> on, erases the input file
+            once its folder is complete. Off, the input files are never touched.
+          </li>
+        </ol>
+        <p>
+          A file is <strong className="text-ink">skipped</strong>, and left as it is, when its
+          name has no video ID, when an earlier file had the same ID, when its folder already
+          exists in the output folder, or when r18.dev doesn&apos;t know it. If anything goes
+          wrong while its folder is being built, the half-built folder is removed. The Log
+          says what happened to each file.
+        </p>
+        <p>
+          <em>Stop</em> finishes the file being worked on, then stops. r18.dev is asked at most
+          once a second.
+        </p>
+      </Section>
+    </>
+  );
+}
+
 export function ToolsInstructions({
   section,
   maxUploadBytes,
@@ -460,6 +512,7 @@ export function ToolsInstructions({
       {section === "csv-browser" && <CsvBrowserInstructions maxUploadBytes={maxUploadBytes} />}
       {section === "camera-roll-sorter" && <CameraRollInstructions />}
       {section === "file-center" && <FileCenterInstructions maxUploadBytes={maxUploadBytes} />}
+      {section === "video-library-prep" && <VideoPrepInstructions />}
     </div>
   );
 }

@@ -60,6 +60,7 @@ alongside its row here.
 | [`browse-sqlite`](#browse-sqlite) | read + write | no |
 | [`browse-csv`](#browse-csv) | read + write | no |
 | [`camera-roll-sort`](#camera-roll-sort) | read + write (copies/moves/renames files; read-only with `--dry-run true`) | no |
+| [`video-prep`](#video-prep) | read + write (copies videos, writes `.nfo`/`fanart.jpg`, erases inputs with `--clean-up true`) | **yes** (r18.dev and DMM's image hosts) |
 | [`journal-taxonomy`](#journal-taxonomy) | read (writes with `--unused --delete`, or `--merge --apply`) | no |
 | [`journal-topics`](#journal-topics) | read | no |
 | [`journal-templates`](#journal-templates) | read (writes with `set`/`enable`/`disable`/`delete`/`set-icon`/`clear-icon`) | no |
@@ -5076,3 +5077,32 @@ each copy's document id, title, file name and attachment id. Files not yet hashe
 counted at the end with a pointer to
 [`documents-backfill-hashes`](#documents-backfill-hashes). **Read-only:** cleaning up
 is a per-file decision, made on the screen.
+
+
+## `video-prep`
+
+Tools → *Video Library Preparation* from a terminal — the same `prepareVideos` use-case the
+screen runs, confined to the same admin-set root (`tools_video_prep_root`, Configuration →
+Application). For each `.mp4` at the top level of `--in`, named like
+`NSIS-0449 (some note).mp4`, looks the video ID up on r18.dev and builds
+`<out>/NSIS-0449/` holding `NSIS-0449.mp4`, `NSIS-0449.nfo` (with `<personal_note>` = the
+note) and `fanart.jpg` — the shape the Video Library's intake reads from a folder.
+
+```
+npm run cli -- video-prep --in /volume1/video/inbox --out /volume1/video/ready
+npm run cli -- video-prep --in … --out … --clean-up true
+```
+
+| Flag | Type | Notes |
+|---|---|---|
+| `--in` | path | Required. The folder of `.mp4` files; must be inside the root |
+| `--out` | path | Required. Where one folder per video is created; must be inside the root |
+| `--clean-up` | `true`/`false` | Default `false`. `true` erases each input file once its folder is complete. Give it a value: a bare `--clean-up` swallows the next flag |
+
+**Output** — the run log, one line per step, then a one-line tally. **No Stop** between
+files here; Ctrl+C is the hard way.
+
+**Exit** — 0 when the run finished and nothing failed (skipped files are not failures); 1
+for a schema rejection, no root configured, a folder outside the root or missing, when any
+folder failed to build, or when the run gave up after three refusals in a row from r18.dev.
+Source: [src/cli/video-prep.ts](src/cli/video-prep.ts)

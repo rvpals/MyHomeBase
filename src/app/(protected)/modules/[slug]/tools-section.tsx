@@ -3,6 +3,8 @@ import { cameraRollRuns, getCameraRollRoot, listFavorites } from "@/lib/camera-r
 import { ToolsCameraRollView } from "./tools-camera-roll-view";
 import { fileCenterJobs, getFileCenterRoot, listFavorites as listFileCenterFavorites } from "@/lib/file-center";
 import { ToolsFileCenterView } from "./tools-file-center-view";
+import { getVideoPrepRoot, videoPrepRuns } from "@/lib/video-prep";
+import { ToolsVideoPrepView } from "./tools-video-prep-view";
 import { listUploadedCsvFiles } from "@/lib/csv-file-browser";
 import { getMaxUploadBytes, listUploadedDatabases } from "@/lib/sqlite-browser";
 import { buildTodoBoard } from "@/lib/todo";
@@ -92,6 +94,14 @@ export async function ToolsSection({ section }: { section: ToolsSectionName }) {
               maxUploadBytes={maxUploadBytes}
               initialJobs={fileCenterJobs().snapshots()}
               initialFavorites={listFileCenterFavorites(deps.fileCenterFavoriteRepo)}
+            />
+          )}
+          {section === "video-library-prep" && (
+            // Same as the sorter: the root read per render, a running run handed over so a
+            // reload resumes watching it.
+            <ToolsVideoPrepView
+              root={getVideoPrepRoot(deps.moduleRepo, deps.moduleSettingsRepo)}
+              activeRunId={videoPrepRuns().activeRunId()}
             />
           )}
         </div>

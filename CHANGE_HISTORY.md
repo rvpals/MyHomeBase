@@ -1,5 +1,23 @@
 # Change History
 
+## 2026-12-22 — Tools: Video Library Preparation
+
+No migration, no `DEFAULT_MODULES` change, no new npm dependency. One new icon slot (`tools_section_video_library_prep`) and one new module setting (`tools_video_prep_root`, the new **Video Library Preparation root folder** under Administration → Configuration → Application; blank = off).
+
+**Tools**
+
+- New **Video Library Preparation** section (and Dashboard card). Pick an **Input folder** of `.mp4` files named `NSIS-0449 (some note).mp4` and an **Output folder**; **Start Processing** looks each video ID up on r18.dev and builds `<Output>/NSIS-0449/` holding the video copied as `NSIS-0449.mp4`, the cover as `fanart.jpg`, and `NSIS-0449.nfo` with what r18.dev knows plus a new `<personal_note>` element holding the note from the file name — the shape the Video Library's "Intake from a folder that contains meta data" reads.
+- **Clean up input after each item being process** erases each input file once its folder is complete; off, the input files are never touched.
+- A file is skipped and left alone when its name has no video ID, an earlier file (A–Z) had the same ID, its output folder already exists, or r18.dev doesn't know it. A failure while a folder is built removes the half-built folder. With no usable cover the folder is still built, without `fanart.jpg`. Three refusals from r18.dev in a row end the run.
+- A progress bar, a timestamped Log of every step, and **Stop** (finishes the current file first). Runs live in memory, one at a time, polled every second, like the Camera Roll Sorter's. Both folders are confined to the admin's root.
+- CLI: `video-prep --in <folder> --out <folder> [--clean-up true]`. Instruction card on the screen.
+- The Video Library's `.nfo` reader does not read `<personal_note>` yet, so the note reaches a filed video's Personal note only once that follow-up lands.
+
+**Behind it**
+
+- New `src/lib/video-metadata` (r18.dev lookup with Javinizer's content-ID candidates and same-video guard, cover download that refuses DMM's NOW PRINTING placeholder, `.nfo` writer, one request per second with 429/503 retry and `Retry-After`) and `src/lib/video-prep` (the run), with tests. Ported in part from Javinizer-Go (MIT); its 24,271-row DMM prefix table is generated into a module by `scripts/gen-content-id-prefixes.mjs`, and its recorded r18.dev replies are the test fixtures.
+- `JAVINIZER_PORTING_PLAN.md`: the evaluation of what to port from Javinizer-Go, and what not to.
+
 ## 2026-12-22 — Video Library: Autopilot on server
 
 No migration, no `DEFAULT_MODULES` change, no new npm dependency, no new icon slot. Needs **ffmpeg** on the app server (the SynoCommunity package on the NAS) — a program, not a package.

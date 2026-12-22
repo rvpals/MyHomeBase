@@ -67,6 +67,7 @@ import { browseCsvCommand } from "./browse-csv";
 import { browseSqliteCommand } from "./browse-sqlite";
 import { cameraRollSortCommand } from "./camera-roll-sort";
 import { fileCenterCommand } from "./file-center";
+import { videoPrepCommand } from "./video-prep";
 import { savedSqlCommand } from "./saved-sql";
 import { menuItemsCommand } from "./menu-items";
 import { toolbarsCommand } from "./toolbars";
@@ -190,6 +191,7 @@ const commands: Record<string, Command> = {
   "browse-csv": browseCsvCommand,
   "camera-roll-sort": cameraRollSortCommand,
   "file-center": fileCenterCommand,
+  "video-prep": videoPrepCommand,
   "saved-sql": savedSqlCommand,
   "table-usage": tableUsageCommand,
   "menu-items": menuItemsCommand,

@@ -1,0 +1,35 @@
+// What Video Library Preparation needs from the outside world. The real ones are wired
+// in `src/lib/wiring.ts`; the tests use `fakes.ts`. Absolute paths throughout.
+
+/**
+ * The filesystem. Deliberately narrow: nothing is ever overwritten, and the only
+ * deletes are an input file after its folder is complete (when asked) and a half-built
+ * output folder this run itself created.
+ */
+export interface VideoPrepFileStore {
+  /** Whether the path exists and is a folder. */
+  isFolder(folder: string): Promise<boolean>;
+  /** Sub-folder names directly inside `folder`, sorted. Hidden and NAS system folders left out. */
+  listFolders(folder: string): Promise<string[]>;
+  /** The names of the regular files directly inside `folder` — not recursive. */
+  listFiles(folder: string): Promise<string[]>;
+  /** Whether anything (file or folder) is at the path. */
+  exists(target: string): Promise<boolean>;
+  /** Creates ONE folder whose parent exists. Throws when something is already there. */
+  makeFolder(folder: string): Promise<void>;
+  /** Copies a file, refusing to overwrite `to`. */
+  copyFile(from: string, to: string): Promise<void>;
+  /** A file's size in bytes. */
+  fileSize(file: string): Promise<number>;
+  /** Writes a new file, refusing to overwrite. */
+  writeFile(file: string, data: Uint8Array | string): Promise<void>;
+  /** Deletes one file. */
+  deleteFile(file: string): Promise<void>;
+  /** Deletes a folder and everything in it — only ever one this run created. */
+  removeFolder(folder: string): Promise<void>;
+}
+
+/** Fetches a cover as JPEG bytes. Throws, with a readable reason, when there is none. */
+export interface CoverFetcher {
+  fetchCover(coverUrl: string): Promise<Uint8Array>;
+}

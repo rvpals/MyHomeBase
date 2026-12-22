@@ -2407,8 +2407,9 @@ plain data, so they are CLI-ready by construction (`createAlbum(deps.albumRepo, 
 and friends); adding commands for them would need no change to `src/lib/albums`.
 
 **Tools** (`tools`) — a home for small standalone utilities, the things that belong to
-no other module. Six sections: a Dashboard listing what is available, and five
-utilities (SQLite and CSV browsers, Camera Roll Sorter, File Center, TODO Lists).
+no other module. Seven sections: a Dashboard listing what is available, and six
+utilities (SQLite and CSV browsers, Camera Roll Sorter, File Center, Video Library
+Preparation, TODO Lists).
 
 The **SQLite File Browser** opens a `.db` file the reader uploads: its tables and views
 are listed with row counts, and one opens in a `DataGrid` with search, per-column
@@ -2619,6 +2620,36 @@ the streaming zip writer `src/lib/zip/stream.ts`, one module setting
 Narrow: sections in the shared bottom bar. The toolbar and filter row wrap, and
 `VirtualFileList` drops the Modified and Type columns and grows its rows to 48px; a tap
 on a name opens it, a tap elsewhere toggles the tick.
+
+**Video Library Preparation** (2026-12-22, no migration) turns a folder of
+`<VIDEO ID> (<note>).mp4` files into one folder per video — `<ID>/<ID>.mp4`,
+`<ID>.nfo`, `fanart.jpg` — the shape the Video Library's "Intake from a folder that
+contains meta data" reads. Backed by `src/lib/video-prep` (the run) and
+`src/lib/video-metadata` (the r18.dev lookup, cover fetch and `.nfo` writer, ported in
+part from Javinizer-Go, MIT — see `JAVINIZER_PORTING_PLAN.md`), one module setting
+(`tools_video_prep_root`, Configuration → Application, blank = off) and no table. CLI:
+`video-prep --in <folder> --out <folder> [--clean-up true]`.
+
+- **The ID is the Video Library's own guess** (`guessVideoCodeFromFileName`), the note
+  the name's first `( … )`. No ID, or an ID an earlier file (A–Z) already had: skipped,
+  never treated as a part (Min, 2026-12-22).
+- **The `.nfo` carries `<personal_note>`** after `<plot>` — this app's own element. The
+  Video Library's `.nfo` reader does not read it yet, so the note does not reach a filed
+  video's Personal note until that follow-up lands.
+- **Nothing is overwritten.** An existing `<output>/<ID>` skips the file; the folder is
+  created with a plain `mkdir`, the copy and writes are exclusive. Any failure while the
+  folder is built removes it and leaves the input. Clean-up deletes the input only after
+  the folder is complete.
+- **One HTTP client** (`wiring.ts`) for r18.dev and the DMM image hosts: an honest
+  User-Agent, one request a second, 429/503 retried with `Retry-After`. Three refusals in
+  a row end the run. The prefix table (24k DMM series) is generated into
+  `content-id-prefixes.data.ts` by `scripts/gen-content-id-prefixes.mjs` — a module, not a
+  file read at runtime, because the standalone NAS build ships only traced imports.
+- **Runs live in memory**, one at a time, polled once a second, like the Camera Roll
+  Sorter's. **Stop** finishes the current file first.
+
+Narrow: the folder rows stack and the buttons share the width; the Log keeps its own
+scroll. No compact-only layout.
 
 **TODO Lists** (migration 0123) is the third utility: the household's shared lists of
 things to do, as a section of Tools *and* as a home-screen card. Backed by
