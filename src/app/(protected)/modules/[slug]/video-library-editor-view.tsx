@@ -844,78 +844,93 @@ function PendingImages({
 
   return (
     <div className="flex flex-col gap-4">
-      <CollapsibleCard title="Thumbnail" defaultOpen>
-        <div className="flex flex-col gap-3">
-          {thumbnail ? (
-            <div className="flex items-start gap-3">
-              {/* eslint-disable-next-line @next/next/no-img-element -- a local data URL preview. */}
-              <img src={previewUrlOf(thumbnail)} alt="Chosen thumbnail" className="max-h-40 rounded border border-line object-contain" />
-              <button
-                type="button"
-                disabled={disabled}
-                onClick={() => onThumbnailChange(undefined)}
-                className="text-xs text-muted hover:text-red-400"
-              >
-                Remove
-              </button>
-            </div>
-          ) : (
-            <p className="text-sm text-muted">No thumbnail chosen.</p>
-          )}
-          <FileDropzone
-            accept={IMAGE_UPLOAD_MIME_TYPES.join(",")}
-            disabled={disabled}
-            label={thumbnail ? "Drop a different thumbnail, or click to browse" : "Drop a thumbnail, or click to browse"}
-            onFile={async (file) => {
-              const image = await fromFile(file);
-              if (image) onThumbnailChange(image);
-            }}
-          />
-          <span className="text-xs text-muted">PNG, JPEG, WebP or GIF up to 10 MB — shrunk to 640px when saved.</span>
-        </div>
-      </CollapsibleCard>
-
-      <CollapsibleCard title={`Screenshots (${screenshots.length} of ${VIDEO_MAX_SCREENSHOTS})`} defaultOpen>
-        <div className="flex flex-col gap-3">
-          {screenshots.length > 0 && (
-            <ul className="grid grid-cols-3 gap-2 max-lg:grid-cols-2">
-              {screenshots.map((shot, index) => (
-                <li key={`${index}-${shot.base64Data.length}`} className="flex flex-col gap-1">
-                  {/* eslint-disable-next-line @next/next/no-img-element -- a local data URL preview. */}
-                  <img
-                    src={previewUrlOf(shot)}
-                    alt={`Screenshot ${index + 1}`}
-                    className="aspect-video w-full rounded border border-line object-cover"
-                  />
-                  <button
-                    type="button"
+      {/* One card, two tabs (Min, 2026-12-21): Thumbnail shows first; Screenshots is the second tab. */}
+      <CollapsibleCard title="Thumbnail & screenshots" defaultOpen>
+        <Tabs
+          defaultActiveKey="thumbnail"
+          items={[
+            {
+              key: "thumbnail",
+              label: "Thumbnail",
+              content: (
+                <div className="flex flex-col gap-3">
+                  {thumbnail ? (
+                    <div className="flex items-start gap-3">
+                      {/* eslint-disable-next-line @next/next/no-img-element -- a local data URL preview. */}
+                      <img src={previewUrlOf(thumbnail)} alt="Chosen thumbnail" className="max-h-40 rounded border border-line object-contain" />
+                      <button
+                        type="button"
+                        disabled={disabled}
+                        onClick={() => onThumbnailChange(undefined)}
+                        className="text-xs text-muted hover:text-red-400"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted">No thumbnail chosen.</p>
+                  )}
+                  <FileDropzone
+                    accept={IMAGE_UPLOAD_MIME_TYPES.join(",")}
                     disabled={disabled}
-                    onClick={() => onScreenshotsChange(screenshots.filter((_, at) => at !== index))}
-                    className="self-start text-xs text-muted hover:text-red-400"
-                  >
-                    Remove
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {screenshotsFull ? (
-            <p className="text-xs text-muted">All three screenshots are chosen. Remove one to add another.</p>
-          ) : (
-            <>
-              <FileDropzone
-                accept={IMAGE_UPLOAD_MIME_TYPES.join(",")}
-                disabled={disabled}
-                label="Drop a screenshot, or click to browse"
-                onFile={async (file) => {
-                  const image = await fromFile(file);
-                  if (image) onScreenshotsChange([...screenshots, image]);
-                }}
-              />
-              <span className="text-xs text-muted">Up to 10 MB each — shrunk to 1280px when saved.</span>
-            </>
-          )}
-        </div>
+                    label={thumbnail ? "Drop a different thumbnail, or click to browse" : "Drop a thumbnail, or click to browse"}
+                    onFile={async (file) => {
+                      const image = await fromFile(file);
+                      if (image) onThumbnailChange(image);
+                    }}
+                  />
+                  <span className="text-xs text-muted">PNG, JPEG, WebP or GIF up to 10 MB — shrunk to 640px when saved.</span>
+                </div>
+              ),
+            },
+            {
+              key: "screenshots",
+              label: `Screenshots (${screenshots.length} of ${VIDEO_MAX_SCREENSHOTS})`,
+              content: (
+                <div className="flex flex-col gap-3">
+                  {screenshots.length > 0 && (
+                    <ul className="grid grid-cols-3 gap-2 max-lg:grid-cols-2">
+                      {screenshots.map((shot, index) => (
+                        <li key={`${index}-${shot.base64Data.length}`} className="flex flex-col gap-1">
+                          {/* eslint-disable-next-line @next/next/no-img-element -- a local data URL preview. */}
+                          <img
+                            src={previewUrlOf(shot)}
+                            alt={`Screenshot ${index + 1}`}
+                            className="aspect-video w-full rounded border border-line object-cover"
+                          />
+                          <button
+                            type="button"
+                            disabled={disabled}
+                            onClick={() => onScreenshotsChange(screenshots.filter((_, at) => at !== index))}
+                            className="self-start text-xs text-muted hover:text-red-400"
+                          >
+                            Remove
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {screenshotsFull ? (
+                    <p className="text-xs text-muted">All three screenshots are chosen. Remove one to add another.</p>
+                  ) : (
+                    <>
+                      <FileDropzone
+                        accept={IMAGE_UPLOAD_MIME_TYPES.join(",")}
+                        disabled={disabled}
+                        label="Drop a screenshot, or click to browse"
+                        onFile={async (file) => {
+                          const image = await fromFile(file);
+                          if (image) onScreenshotsChange([...screenshots, image]);
+                        }}
+                      />
+                      <span className="text-xs text-muted">Up to 10 MB each — shrunk to 1280px when saved.</span>
+                    </>
+                  )}
+                </div>
+              ),
+            },
+          ]}
+        />
       </CollapsibleCard>
 
       <FrameGrabber
@@ -1257,96 +1272,111 @@ function VideoImages({
 
   return (
     <div className="flex flex-col gap-4">
-      <CollapsibleCard title="Thumbnail" defaultOpen>
-        <div className="flex flex-col gap-3">
-          {video.hasThumbnail ? (
-            // eslint-disable-next-line @next/next/no-img-element -- a private, session-guarded route.
-            <img
-              src={`/api/video-library/${video.id}/thumbnail?v=${encodeURIComponent(video.updatedAt)}`}
-              alt={`Thumbnail for ${video.title}`}
-              className="max-h-48 self-start rounded border border-line object-contain"
-            />
-          ) : (
-            <p className="text-sm text-muted">No thumbnail yet.</p>
-          )}
-          <FileDropzone
-            accept={IMAGE_UPLOAD_MIME_TYPES.join(",")}
-            disabled={busy}
-            label={video.hasThumbnail ? "Drop a new thumbnail, or click to browse" : "Drop a thumbnail, or click to browse"}
-            onFile={async (file) => {
-              const image = await fromFile(file);
-              if (image) run(() => setThumbnailAction(video.id, image), "Thumbnail saved", "save the thumbnail");
-            }}
-          />
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="text-xs text-muted">PNG, JPEG, WebP or GIF up to 10 MB — shrunk to 640px.</span>
-            {video.hasThumbnail && (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => run(() => clearThumbnailAction(video.id), "Thumbnail removed", "remove the thumbnail")}
-                className="text-xs text-muted hover:text-red-400"
-              >
-                Remove thumbnail
-              </button>
-            )}
-          </div>
-        </div>
-      </CollapsibleCard>
-
-      <CollapsibleCard title={`Screenshots (${screenshots.length} of ${VIDEO_MAX_SCREENSHOTS})`} defaultOpen>
-        <div className="flex flex-col gap-3">
-          {screenshots.length > 0 && (
-            <ul className="grid grid-cols-3 gap-2 max-lg:grid-cols-2">
-              {screenshots.map((shot) => (
-                <li key={shot.id} className="flex flex-col gap-1">
-                  <a
-                    href={`/api/video-library/${video.id}/screenshots/${shot.id}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    title={`Open screenshot ${shot.sortOrder} (${shot.width}×${shot.height})`}
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element -- a private, session-guarded route. */}
+      {/* One card, two tabs, as on New (Min, 2026-12-21): Thumbnail shows first. */}
+      <CollapsibleCard title="Thumbnail & screenshots" defaultOpen>
+        <Tabs
+          defaultActiveKey="thumbnail"
+          items={[
+            {
+              key: "thumbnail",
+              label: "Thumbnail",
+              content: (
+                <div className="flex flex-col gap-3">
+                  {video.hasThumbnail ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- a private, session-guarded route.
                     <img
-                      src={`/api/video-library/${video.id}/screenshots/${shot.id}`}
-                      alt={`Screenshot ${shot.sortOrder}`}
-                      loading="lazy"
-                      className="aspect-video w-full rounded border border-line object-cover"
+                      src={`/api/video-library/${video.id}/thumbnail?v=${encodeURIComponent(video.updatedAt)}`}
+                      alt={`Thumbnail for ${video.title}`}
+                      className="max-h-48 self-start rounded border border-line object-contain"
                     />
-                  </a>
-                  <button
-                    type="button"
+                  ) : (
+                    <p className="text-sm text-muted">No thumbnail yet.</p>
+                  )}
+                  <FileDropzone
+                    accept={IMAGE_UPLOAD_MIME_TYPES.join(",")}
                     disabled={busy}
-                    onClick={() => {
-                      if (window.confirm(`Remove screenshot ${shot.sortOrder}? Its file is deleted.`)) {
-                        run(() => removeScreenshotAction(shot.id), "Screenshot removed", "remove the screenshot");
-                      }
+                    label={video.hasThumbnail ? "Drop a new thumbnail, or click to browse" : "Drop a thumbnail, or click to browse"}
+                    onFile={async (file) => {
+                      const image = await fromFile(file);
+                      if (image) run(() => setThumbnailAction(video.id, image), "Thumbnail saved", "save the thumbnail");
                     }}
-                    className="self-start text-xs text-muted hover:text-red-400"
-                  >
-                    Remove
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {screenshotsFull ? (
-            <p className="text-xs text-muted">All three screenshots are used. Remove one to add another.</p>
-          ) : (
-            <>
-              <FileDropzone
-                accept={IMAGE_UPLOAD_MIME_TYPES.join(",")}
-                disabled={busy}
-                label="Drop a screenshot, or click to browse"
-                onFile={async (file) => {
-                  const image = await fromFile(file);
-                  if (image) run(() => addScreenshotAction(video.id, image), "Screenshot added", "add the screenshot");
-                }}
-              />
-              <span className="text-xs text-muted">Up to 10 MB each — shrunk to 1280px.</span>
-            </>
-          )}
-        </div>
+                  />
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className="text-xs text-muted">PNG, JPEG, WebP or GIF up to 10 MB — shrunk to 640px.</span>
+                    {video.hasThumbnail && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => run(() => clearThumbnailAction(video.id), "Thumbnail removed", "remove the thumbnail")}
+                        className="text-xs text-muted hover:text-red-400"
+                      >
+                        Remove thumbnail
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ),
+            },
+            {
+              key: "screenshots",
+              label: `Screenshots (${screenshots.length} of ${VIDEO_MAX_SCREENSHOTS})`,
+              content: (
+                <div className="flex flex-col gap-3">
+                  {screenshots.length > 0 && (
+                    <ul className="grid grid-cols-3 gap-2 max-lg:grid-cols-2">
+                      {screenshots.map((shot) => (
+                        <li key={shot.id} className="flex flex-col gap-1">
+                          <a
+                            href={`/api/video-library/${video.id}/screenshots/${shot.id}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            title={`Open screenshot ${shot.sortOrder} (${shot.width}×${shot.height})`}
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element -- a private, session-guarded route. */}
+                            <img
+                              src={`/api/video-library/${video.id}/screenshots/${shot.id}`}
+                              alt={`Screenshot ${shot.sortOrder}`}
+                              loading="lazy"
+                              className="aspect-video w-full rounded border border-line object-cover"
+                            />
+                          </a>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => {
+                              if (window.confirm(`Remove screenshot ${shot.sortOrder}? Its file is deleted.`)) {
+                                run(() => removeScreenshotAction(shot.id), "Screenshot removed", "remove the screenshot");
+                              }
+                            }}
+                            className="self-start text-xs text-muted hover:text-red-400"
+                          >
+                            Remove
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {screenshotsFull ? (
+                    <p className="text-xs text-muted">All three screenshots are used. Remove one to add another.</p>
+                  ) : (
+                    <>
+                      <FileDropzone
+                        accept={IMAGE_UPLOAD_MIME_TYPES.join(",")}
+                        disabled={busy}
+                        label="Drop a screenshot, or click to browse"
+                        onFile={async (file) => {
+                          const image = await fromFile(file);
+                          if (image) run(() => addScreenshotAction(video.id, image), "Screenshot added", "add the screenshot");
+                        }}
+                      />
+                      <span className="text-xs text-muted">Up to 10 MB each — shrunk to 1280px.</span>
+                    </>
+                  )}
+                </div>
+              ),
+            },
+          ]}
+        />
       </CollapsibleCard>
 
       <FrameGrabber

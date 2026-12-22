@@ -1,5 +1,16 @@
 # Change History
 
+## 2026-12-21 — Video Library: thumbnail and screenshots share one tabbed card
+
+No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.
+
+**Video Library — New (intake) and Edit**
+
+- The separate Thumbnail and Screenshots cards are now one **Thumbnail & screenshots**
+  card with two tabs, through the shared `Tabs`: **Thumbnail** first and shown by default,
+  **Screenshots (n of 3)** second. What each tab does is unchanged; the frame grabber
+  stays below the card.
+
 ## 2026-12-21 — Journal calendar shows category icons; Home Products row actions on hover
 
 No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.
