@@ -42,8 +42,11 @@ import {
   inspectVrVideoAction,
   listCodeTestFoldersAction,
   runDependencyCheckAction,
+  runR18CheckAction,
   runServerResizeSuiteAction,
 } from "./actions";
+// The pure leaf, not the index: the index re-exports Node-only probes.
+import { DEFAULT_R18_CHECK_VIDEO_ID } from "@/lib/code-test/r18-diagnosis";
 
 /** Matches the other admin screens' fields. */
 const INPUT_CLASS =
@@ -61,6 +64,7 @@ export function CodeTesterView({ dependencies }: { dependencies: DependencyCheck
       <div className="mt-6 space-y-6">
         <ServerResizeCard />
         <DependencyTestCard dependencies={dependencies} />
+        <R18CheckCard />
         <VrVideoCard />
         {/* Next experiment: its own card component, added here. */}
       </div>
@@ -373,18 +377,133 @@ function DependencyTestCard({ dependencies }: { dependencies: DependencyCheckSum
   );
 }
 
+/** The r18.dev check's one row, as the Dependency test lists a dependency. */
+const R18_CHECK_ROW: DependencyCheckSummary = {
+  id: "r18dev",
+  label: "r18.dev",
+  purpose: "Where Tools → Video Library Preparation looks videos up. Every step runs, even after a failure.",
+};
+
+/**
+ * Code Tester → r18.dev check (Min, 2026-12-23): why Video Library Preparation can't
+ * reach r18.dev from this server. One button walks DNS, TCP (IPv4 and IPv6 apart), TLS,
+ * the home page, the API, the tool's own lookup and the cover download, and ends with
+ * a diagnosis. Its own card, never part of the Dependency test's "Test all", because it
+ * contacts an outside site. Same use-case as `npm run cli -- check-r18`.
+ *
+ * Narrow: the ID box and buttons stack full width; the row is the Dependency test's.
+ */
+function R18CheckCard() {
+  const [videoId, setVideoId] = useState("");
+  const [result, setResult] = useState<DependencyCheckResult>();
+  const [lastRun, setLastRun] = useState<{ report: DependencyReport; text: string }>();
+  const [isRunning, setIsRunning] = useState(false);
+  const [error, setError] = useState<string>();
+  const [isCopied, setIsCopied] = useState(false);
+
+  async function run() {
+    setIsRunning(true);
+    setError(undefined);
+    try {
+      const response = await runR18CheckAction(videoId);
+      if (!response.ok || response.report === undefined || response.text === undefined) {
+        setError(response.error ?? "The check didn't run.");
+        return;
+      }
+      setResult(response.report.results[0]);
+      setLastRun({ report: response.report, text: response.text });
+      setIsCopied(false);
+    } catch (thrown) {
+      setError(`${messageOf(thrown, "The check didn't run.")} No result came back from the server.`);
+    } finally {
+      setIsRunning(false);
+    }
+  }
+
+  async function copyReport() {
+    if (lastRun === undefined) return;
+    try {
+      await navigator.clipboard.writeText(lastRun.text);
+      setIsCopied(true);
+    } catch {
+      setIsCopied(false);
+    }
+  }
+
+  return (
+    <>
+      <CollapsibleCard title="r18.dev check" defaultOpen>
+        <p className="text-sm text-muted">
+          Checks, from this server, every link Video Library Preparation needs to reach r18.dev: the
+          name, a connection over IPv4 and over IPv6, the secure handshake, the home page, the API, the
+          tool&apos;s own lookup (with every request it makes) and the cover download. It ends with a
+          diagnosis. Contacts r18.dev and DMM&apos;s image hosts; changes no data.
+        </p>
+
+        <div className="mt-4 flex items-end gap-3 max-lg:flex-col max-lg:items-stretch">
+          <label className="block text-sm max-lg:w-full">
+            <span className="mb-1 block font-medium text-ink">Video ID to look up</span>
+            <input
+              value={videoId}
+              onChange={(event) => setVideoId(event.target.value)}
+              placeholder={DEFAULT_R18_CHECK_VIDEO_ID}
+              maxLength={40}
+              disabled={isRunning}
+              className={`${INPUT_CLASS} w-48 font-mono max-lg:w-full`}
+            />
+          </label>
+          <Button variant="secondary" onClick={() => void copyReport()} disabled={lastRun === undefined}>
+            {isCopied ? "Copied" : "Copy report"}
+          </Button>
+        </div>
+        <p className="mt-1 text-xs text-muted">Blank looks up {DEFAULT_R18_CHECK_VIDEO_ID}. Try the ID that failed in a run.</p>
+
+        {error !== undefined && (
+          <p role="alert" className="mt-3 text-sm text-red-400">
+            {error}
+          </p>
+        )}
+
+        <ul className="mt-4 rounded-md border border-line">
+          <DependencyRow
+            dependency={R18_CHECK_ROW}
+            result={result}
+            isRunning={isRunning}
+            isDisabled={isRunning}
+            onTest={() => void run()}
+            testLabel="Check R18"
+            runningLabel="Checking…"
+          />
+        </ul>
+      </CollapsibleCard>
+
+      <BusyOverlay
+        isBusy={isRunning}
+        message="Checking r18.dev from this server…"
+        detail="Each step has its own timeout (DNS and TCP 10 s, each request 30 s), so a broken link can take a minute or two to show."
+        progress="indeterminate"
+      />
+    </>
+  );
+}
+
 function DependencyRow({
   dependency,
   result,
   isRunning,
   isDisabled,
   onTest,
+  testLabel = "Test",
+  runningLabel = "Testing…",
 }: {
   dependency: DependencyCheckSummary;
   result: DependencyCheckResult | undefined;
   isRunning: boolean;
   isDisabled: boolean;
   onTest: () => void;
+  /** The button's words; the r18.dev card says "Check R18". */
+  testLabel?: string;
+  runningLabel?: string;
 }) {
   const status = STATUS_TEXT[isRunning ? "running" : (result?.status ?? "idle")];
 
@@ -411,7 +530,7 @@ function DependencyRow({
         </div>
         <div className="shrink-0 max-lg:w-full max-lg:[&>*]:w-full">
           <Button size="sm" variant="secondary" onClick={onTest} disabled={isDisabled}>
-            {isRunning ? "Testing…" : "Test"}
+            {isRunning ? runningLabel : testLabel}
           </Button>
         </div>
       </div>

@@ -50,7 +50,7 @@ The shell, the chrome and the services every module sits on.
   at random, with a pick-another button; "substantial" is the word count set in Journal →
   Preferences), TODO lists, and per-module cards.
 - **Module carousel**: a grid on desktop, coverflow on phones, with per-module artwork.
-- **MyHomeBase Control Center card**: every module you can open, grouped by what it is for — Money, Journal & Notes, Household, Media, Classroom, Workbench — as tinted panels, with Everything else catching any module no grouping claims. Money shows today’s portfolio move with its top gainers and losers and a **T-Bill** row beside Investments and Expenses, Household the TODO completion bar and random **Recipes to try** (each opens its recipe; a button draws a fresh set), Media your **Most played** songs (click to play) and a random photo from the archive (click to open it in the photo viewer, with its own re-draw button), Journal & Notes the latest entries, and Classroom a **Take attendance** and a **Report** button plus classes (today’s first) that each open straight into taking attendance. How many rows each panel lists, and whether Media draws a photo at all, are set in Admin → Display Settings → Dashboard Widgets → **Dashboard Widget Configuration**. A card added after you rearranged your home screen lands beside its neighbours rather than at the end. Panel icons are replaceable icon slots; the card can be hidden from Dashboard Widgets or closed per reader.
+- **MyHomeBase Control Center card**: every module you can open, grouped by what it is for — Money, Journal & Notes, Household, Media, Classroom, Workbench — as tinted panels, with Everything else catching any module no grouping claims. Money shows today’s portfolio move with its top gainers and losers and a **T-Bill** row beside Investments and Expenses, Household **Home Products** and **HSA Tracker** rows beside Household and Tools, the TODO completion bar and random **Recipes to try** (each opens its recipe; a button draws a fresh set), Media your **Most played** songs (click to play) and a random photo from the archive (click to open it in the photo viewer, with its own re-draw button), Journal & Notes the latest entries, and Classroom a **Take attendance** and a **Report** button plus classes (today’s first) that each open straight into taking attendance. How many rows each panel lists, and whether Media draws a photo at all, are set in Admin → Display Settings → Dashboard Widgets → **Dashboard Widget Configuration**. A card added after you rearranged your home screen lands beside its neighbours rather than at the end. Panel icons are replaceable icon slots; the card can be hidden from Dashboard Widgets or closed per reader.
 - **Deployment announcements** and one-shot startup notices.
 
 ### Appearance
@@ -884,6 +884,11 @@ filing one **moves** it into the **library folder**.
   of cards you swipe. Clicking the centre cover opens the video's editor. A phone offers
   List or CoverFlow (no Cards). Bulk actions (tick several, Favorite / Add to album) are
   on the List only.
+  - **🎲 Random video** opens a panel above the list that draws one video at random from
+    the videos shown (the screen's filters and short-video rule apply), optionally
+    narrowed by tags first (each narrows; a count shows how many match). The pick shows as
+    a card with Play and the usual actions; **Pick another** never repeats the one shown.
+    CLI: `video-library random [--tags "A,B"] [--shorts]`.
 - **Short Videos** (Watch group, under Home screen) lists every video in the **Short Video**
   category as a plain list — title, tags, length, no thumbnails. Narrow it by text, by
   tags (each one narrows) or with **Filter by combo** (a saved combo's tags). Press
@@ -936,7 +941,12 @@ filing one **moves** it into the **library folder**.
   are stored at, so they stay sharp. A favourite performer has a heart on their card, and
   the heart under the flow toggles the centre card's. A **Favourites only** switch beside
   the name filter shows only hearted performers, and **Only performers with videos** hides
-  any performer no video names.
+  any performer no video names. A **View** switch shows the performers as **CoverFlow**
+  (the default), **Cards** (a headshot grid, two a row on a phone) or a **List** (one row
+  each), remembered per device; the filter and both switches apply to all three. Every
+  view has Edit (photo + description), **Rename** and the heart per performer. Rename
+  changes the name on every video (a typo fix); onto an existing performer the two merge.
+  Renaming the open performer follows them to the new name.
 - The nav is grouped: **Watch** (Home, Favorites, Albums, Performers, Bookmarks, Tree, Keywords), and
   **Manage** (Intake, Meta Data, Custom View, Review, Recycled, Configuration).
 - **Video Tree** browses by category, narrows by tag, and shows the picked video below the
@@ -960,6 +970,16 @@ filing one **moves** it into the **library folder**.
   included, and the old tags are deleted. It all happens in one transaction: if any step
   fails, nothing changes. The new tag starts with no icon or description.
   `video-library merge-tags --from "A,B" --to "C"` does the same from the terminal.
+  A merge also swaps the old tags in every Intake Tag parsing rule's targets, keeping one.
+- **Rename a category or tag** (Meta Data → Categories & Tags, the **Rename** button on a
+  row): fixes a typo everywhere in one transaction: every video, binned videos, saved
+  combos and (for a tag) Intake Tag parsing rule targets. The renamed item keeps its
+  description and icon. Renaming onto a name that already exists merges the two: the
+  existing one keeps its own description and icon, taking the old one's only where blank.
+  Changing only the capitalisation re-spells. A renamed category's video files **stay in
+  the folder they were filed in** (Min's call); they still play, since each file's path
+  is stored. `video-library rename-tag|rename-category --name OLD --to NEW` does the same
+  from the terminal.
 - **Intake Tag parsing** (Meta Data's fourth tab, migration 0215): rules that rewrite the
   tags intake parses from a metadata folder's `.nfo` genres. Each rule names an **input
   tag** (matched whole, ignoring case) and either maps it to one or more tags (`AAA` →
@@ -1087,7 +1107,9 @@ filing one **moves** it into the **library folder**.
   ceiling, a switch for resizing photos on the server to make strip thumbnails, the
   **Public sign-up** switch, the Camera Roll Sorter's and File Center's root folders and the Code Tester's **VR
   video folder**, whose Save checks the server can open it, and an **outside-service
-  request timeout**, 0 = no timeout, for the services with none of their own), **Backup Data** (database, attachment and Document Library folders, all required).
+  request timeout**, 0 = no timeout, for the services with none of their own, and a
+  **Security warnings** switch that shows or hides the admin Home banners for unreviewed
+  failed sign-ins and suspicious visits — the events are still logged and listed), **Backup Data** (database, attachment and Document Library folders, all required).
 - **Display Settings** — Color Themes, Icons (tabbed), Script Fonts, **Tags & Categories**
   (per module, a category chip style and a tag chip style — Classic, Tinted / hollow,
   Ledger stamp, Quiet or Icon-first — with a live preview; Journal, Documents, Video
@@ -1122,7 +1144,16 @@ filing one **moves** it into the **library folder**.
   button plus Test all. Every result lists its timed steps and the facts that explain a
   break (platform build installed, Node ABI, where the OCR model is read from), and the
   whole report copies as text. The same checks run from the terminal as
-  `check-dependencies`, exiting non-zero on a failure. **VR Video** browses the VR video
+  `check-dependencies`, exiting non-zero on a failure. **r18.dev check** answers "why can't
+  Video Library Preparation reach r18.dev from this server?": **Check R18** looks up a video
+  ID (blank = `IPX-535`) and walks every link — DNS, a TCP connection over IPv4 and over
+  IPv6, the TLS handshake, the home page, the API, the tool's own lookup with every request
+  it makes, and the cover download — carrying on past a failed step, then ends with a
+  one-line diagnosis (DNS, no connection, a proxy's block page, Cloudflare blocking this
+  IP, rate limiting, a site that never answers, r18.dev's own errors). Each reply's
+  telling headers and the start of its body are kept; the report copies as text, and
+  `check-r18 [--id ADN-574]` runs the same check over SSH. It is never part of Test all.
+  **VR Video** browses the VR video
   folder (set at Configuration → Application, nothing outside it), picks an .mp4, reads
   its header (codec, resolution, frame rate, stream-optimised or not, spherical metadata)
   and asks this device whether it can decode exactly that — the 4K-vs-8K answer — then

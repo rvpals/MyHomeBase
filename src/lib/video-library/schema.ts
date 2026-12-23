@@ -158,6 +158,13 @@ export const mergeVideoTagsSchema = z.object({
 export type MergeVideoTagsInput = z.input<typeof mergeVideoTagsSchema>;
 
 /**
+ * Renaming one category or tag everywhere (Min, 2026-12-23) — for fixing a typo. Onto a
+ * name already in use the two merge; changing only the case re-spells.
+ */
+export const renameVideoTaxonomySchema = z.object({ from: taxonomyNameSchema, to: taxonomyNameSchema });
+export type RenameVideoTaxonomyInput = z.input<typeof renameVideoTaxonomySchema>;
+
+/**
  * The commercial id, e.g. `3DVR-344`. Optional — a home video has none.
  *
  * Upper-cased on the way in, because codes are written upper-case on the box and the

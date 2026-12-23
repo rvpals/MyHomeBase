@@ -78,6 +78,8 @@ import {
   videoTaxonomySchema,
   mergeVideoTagsSchema,
   type MergeVideoTagsInput,
+  renameVideoTaxonomySchema,
+  type RenameVideoTaxonomyInput,
   type AddVideoPartsInput,
   type DeleteVideoInput,
   type FilePickedVideoInput,
@@ -1737,6 +1739,37 @@ export function mergeTags(repo: VideoLibraryRepository, input: MergeVideoTagsInp
   const videosRetagged = repo.mergeTags(parsed.from, parsed.to);
   const target = findTaxonomy(repo.listTags(), parsed.to)?.name ?? parsed.to;
   return { target, videosRetagged };
+}
+
+/**
+ * Renames one category or tag on every video (Min, 2026-12-23) — recycled videos,
+ * combos and, for a tag, intake tag rules included — in one transaction. A new name
+ * keeps the description and icon; onto an existing name the two merge (the existing one
+ * keeps its own description and icon, taking the old one's only where blank). Changing
+ * only the case re-spells. A renamed category's video files stay in the folder they were
+ * filed in (Min's call): each file's path is stored, so they still play.
+ */
+export function renameTaxonomy(
+  repo: VideoLibraryRepository,
+  kind: "category" | "tag",
+  input: RenameVideoTaxonomyInput,
+): { target: string; videosChanged: number } {
+  const parsed = renameVideoTaxonomySchema.parse(input);
+  const list = kind === "category" ? repo.listCategories() : repo.listTags();
+  const source = findTaxonomy(list, parsed.from);
+  if (!source) throw new Error(`No ${kind} named "${parsed.from}".`);
+  if (source.name === parsed.to) throw new Error(`That is already the ${kind}'s name.`);
+  const videosChanged = repo.renameTaxonomy(kind, source.name, parsed.to);
+  const after = kind === "category" ? repo.listCategories() : repo.listTags();
+  return { target: findTaxonomy(after, parsed.to)?.name ?? parsed.to, videosChanged };
+}
+
+export function renameCategory(repo: VideoLibraryRepository, input: RenameVideoTaxonomyInput) {
+  return renameTaxonomy(repo, "category", input);
+}
+
+export function renameTag(repo: VideoLibraryRepository, input: RenameVideoTaxonomyInput) {
+  return renameTaxonomy(repo, "tag", input);
 }
 
 function findTaxonomy(items: VideoTaxonomyItem[], name: string) {

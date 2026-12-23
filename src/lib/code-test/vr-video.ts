@@ -346,7 +346,10 @@ export function describeMp4Facts(facts: Mp4Facts): { label: string; value: strin
     rows.push({ label: "Video", value: `${video.codecString ?? video.fourcc} · ${video.width}×${video.height}` });
     if (video.frameRate !== undefined) rows.push({ label: "Frame rate", value: `${video.frameRate} fps` });
   }
-  if (facts.durationSeconds !== undefined) rows.push({ label: "Duration", value: `${facts.durationSeconds} s` });
+  if (facts.durationSeconds !== undefined) {
+    const source = facts.durationSource === undefined || facts.durationSource === "mvhd" ? "" : ` (from ${facts.durationSource})`;
+    rows.push({ label: "Duration", value: `${facts.durationSeconds} s${source}` });
+  }
   if (facts.bitrateMbps !== undefined) rows.push({ label: "Bitrate", value: `${facts.bitrateMbps} Mbps average` });
   rows.push({ label: "Audio", value: facts.audioFourcc ?? "none" });
   if (facts.isFastStart !== undefined) {

@@ -60,6 +60,8 @@ export {
   videoTaxonomySchema,
   mergeVideoTagsSchema,
   type MergeVideoTagsInput,
+  renameVideoTaxonomySchema,
+  type RenameVideoTaxonomyInput,
   type AddVideoPartsInput,
   type AlbumVideosInput,
   type DeleteVideoInput,
@@ -297,6 +299,8 @@ export {
   deleteCategory,
   deleteTag,
   mergeTags,
+  renameCategory,
+  renameTag,
   deleteVideo,
   fileVideoFromIntake,
   getCategoryIcon,
@@ -348,6 +352,8 @@ export {
   type ShortVideoFilter,
   type ShortVideoPlayQueue,
 } from "./short-videos";
+
+export { pickRandomVideo, videosWithTags } from "./random-video";
 
 export type {
   FolderListing,

@@ -14,12 +14,38 @@ export type {
 } from "./ports";
 export {
   dependencyCheckSchema,
+  r18CheckSchema,
   serverResizeTestSchema,
   type DependencyCheckInput,
+  type R18CheckInput,
   type ServerResizeTestInput,
 } from "./schema";
 export {
+  R18_DNS_TIMEOUT_MS,
+  R18_HTTP_TIMEOUT_MS,
+  R18_TCP_TIMEOUT_MS,
+  createR18Probe,
+  runR18Check,
+  type R18CheckDeps,
+  type R18HttpReply,
+  type R18Network,
+} from "./r18-check";
+export {
+  DEFAULT_R18_CHECK_VIDEO_ID,
+  REPLY_KIND_LABELS,
+  bodySnippet,
+  classifyReplyBody,
+  diagnoseR18,
+  isTimeoutError,
+  tellingHeaders,
+  type R18Observations,
+  type R18Verdict,
+  type ReplyKind,
+} from "./r18-diagnosis";
+export { NodeR18Network } from "./r18-network";
+export {
   DEPENDENCY_IDS,
+  R18_CHECK_ID,
   DEPENDENCY_LOG_SOURCE,
   DEPENDENCY_STATUS_ORDER,
   describeError,
@@ -36,6 +62,7 @@ export {
   type DependencyCheckSummary,
   type DependencyFact,
   type DependencyId,
+  type DiagnosticCheckId,
   type DependencyProbe,
   type DependencyRecorder,
   type DependencyReport,

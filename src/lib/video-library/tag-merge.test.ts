@@ -12,7 +12,7 @@ import { mergeTags, saveTag } from "./video-library";
 
 const MIGRATIONS_DIR = path.join(process.cwd(), "migrations");
 const VIDEO_MIGRATIONS = readdirSync(MIGRATIONS_DIR)
-  .filter((file) => file.endsWith(".sql") && file.includes("video_library") && !file.includes("seed"))
+  .filter((file) => file.endsWith(".sql") && (file.includes("video_library") || file === "0208_video_thumbnail_file.sql") && !file.includes("seed"))
   .sort();
 
 let db: Database.Database;

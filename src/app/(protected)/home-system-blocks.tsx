@@ -19,6 +19,7 @@ import { TreeIcon } from "@/components/tree-icons";
 // The leaf file, not the `@/lib/journal-photos` barrel: that barrel re-exports a
 // Node file store, which a client component must not pull in.
 import type { RandomPhotoPick } from "@/lib/journal-photos/random";
+import { calendarAgeSince, formatCalendarAge } from "@/lib/shared/date";
 import { drawRandomRecipesAction } from "./modules/[slug]/household-actions";
 import {
   drawRandomPhotoAction,
@@ -52,6 +53,25 @@ export interface HomeTopTrack {
   playCount: number;
 }
 
+
+/**
+ * How long ago the drawn photo was taken, in years and months — `"7 years, 6 months
+ * ago"` — or `undefined` when its date is unknown. Days are dropped; a photo under a
+ * month old keeps them, since "today" would be wrong. Computed per render, against now,
+ * for the same reason as the Gallery card's title. A date that won't parse yields
+ * `undefined` rather than taking the home screen down.
+ */
+function photoAgeOf(takenAt: string | undefined): string | undefined {
+  if (takenAt === undefined) return undefined;
+  try {
+    const age = calendarAgeSince(takenAt);
+    return age.years > 0 || age.months > 0
+      ? formatCalendarAge({ ...age, days: 0 })
+      : formatCalendarAge(age);
+  } catch {
+    return undefined;
+  }
+}
 
 function recipeHref(id: number): string {
   return `/modules/household/recipes?recipe=${id}`;
@@ -276,6 +296,8 @@ export function SystemRandomPhoto() {
 
   if (!busy && (!pick?.isAvailable || !pick.relativePath)) return null;
 
+  const photoAge = photoAgeOf(pick?.takenAt);
+
   return (
     <div className="mt-3 border-t border-line pt-3">
       <BlockHeading
@@ -302,8 +324,11 @@ export function SystemRandomPhoto() {
             alt={pick.folderName ?? "A photo from the archive"}
             className="aspect-[4/3] w-full rounded-lg bg-paper-raised object-cover"
           />
-          {pick.folderName && (
-            <span className="mt-1 block truncate text-xs text-muted">{pick.folderName}</span>
+          {(pick.folderName || photoAge) && (
+            <span className="mt-1 block truncate text-xs text-muted">
+              {pick.folderName}
+              {photoAge && `${pick.folderName ? " " : ""}(${photoAge})`}
+            </span>
           )}
         </button>
       ) : (

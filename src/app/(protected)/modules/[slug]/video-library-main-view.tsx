@@ -26,6 +26,7 @@ import { VideoLibraryAlbumDialog } from "./video-library-album-dialog";
 import { VideoLibraryCard, VideoThumbnail } from "./video-library-card";
 import { VideoLibraryCoverFlow } from "./video-library-cover-flow";
 import { VideoLibraryPlayButtons } from "./video-library-play-buttons";
+import { VideoLibraryRandomPanel } from "./video-library-random-panel";
 import { VideoResumeLabel } from "./video-library-resume";
 import { videoLibraryEditHref, videoLibrarySectionHref } from "./video-library-sections";
 
@@ -161,6 +162,8 @@ export function VideoLibraryMainView({
   const [notice, setNotice] = useState<string>();
   /** The Add to album dialog: for one row, or a ticked selection. */
   const [albumDialog, setAlbumDialog] = useState<{ videoIds: number[]; subject: string }>();
+  /** The "🎲 Random video" panel above the list (2026-12-23). */
+  const [isRandomOpen, setIsRandomOpen] = useState(false);
 
   const categoryIcons = iconUrls(categories, "categories");
   const tagIcons = iconUrls(tags, "tags");
@@ -521,6 +524,9 @@ export function VideoLibraryMainView({
               onChange={chooseViewMode}
               label="View"
             />
+            <Button variant="secondary" onClick={() => setIsRandomOpen((open) => !open)} ariaExpanded={isRandomOpen}>
+              🎲 Random video
+            </Button>
             <Button variant="primary" href={videoLibrarySectionHref("intake")}>
               File from intake
             </Button>
@@ -539,6 +545,19 @@ export function VideoLibraryMainView({
           </p>
         )}
         {notice && <p className="rounded-md border border-line bg-paper px-3 py-2 text-sm text-muted">{notice}</p>}
+
+        {isRandomOpen && (
+          <VideoLibraryRandomPanel
+            videos={videos}
+            playPaths={playPaths}
+            resume={resume}
+            isLibraryConfigured={isLibraryConfigured}
+            categoryIcons={categoryIcons}
+            tagIcons={tagIcons}
+            actionsFor={videoActions}
+            onClose={() => setIsRandomOpen(false)}
+          />
+        )}
 
         {viewMode === "coverflow" ? (
           videos.length === 0 ? (

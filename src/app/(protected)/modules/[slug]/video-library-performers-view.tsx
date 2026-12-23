@@ -1,16 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { CoverFlow } from "@/components/cover-flow";
 import { StarRating } from "@/components/star-rating";
 import { ToggleSwitch } from "@/components/toggle-switch";
 import { TreeIcon } from "@/components/tree-icons";
+import { useStoredValue, writeStoredValue } from "@/components/use-stored-value";
+import { ViewModeSwitch, type ViewModeOption } from "@/components/view-mode-switch";
 import { formatDuration } from "@/lib/video-library/schema";
 import type { PerformerGallery } from "@/lib/video-library/performer-gallery";
 import type { ResumePoint, Video, VideoActor, VideoScreenshot } from "@/lib/video-library/types";
 import { Button } from "@/components/button";
-import { ActorFavoriteButton, EditActorDialog, headshotUrl } from "./video-library-actors-card";
+import { ActorFavoriteButton, EditActorDialog, headshotUrl, RenameActorDialog } from "./video-library-actors-card";
 import { VideoCover } from "./video-library-cover-flow";
 import { VideoLibraryPlayButtons, type VideoPlayHandle } from "./video-library-play-buttons";
 import { VideoResumeLabel } from "./video-library-resume";
@@ -28,6 +31,12 @@ import { videoLibraryEditHref, videoLibraryPerformerHref } from "./video-library
 //     Neither is remembered, so the screen opens on everyone. Under the centre card
 //     (2026-12-21): the name, then a pen that opens the same photo + description dialog as
 //     Meta Data → Performers, then the heart.
+//     Since 2026-12-23 the performers can also be shown as Cards (a headshot grid) or a
+//     List (one row each) — a `ViewModeSwitch`, remembered per device in localStorage
+//     (`video-library:performers-view-mode`), CoverFlow by default. The search and both
+//     switches filter all three. Every view has the same actions per performer: Edit
+//     (photo + description), Rename (on every video; onto an existing name, a merge —
+//     the Meta Data dialog), and the heart. Narrow: two cards a row; list rows wrap.
 //   - Their videos: hovering a cover shows its details and screenshots under the flow;
 //     clicking the centre cover plays it, through the same Play press (and resume
 //     prompt) as the Play button.
@@ -60,7 +69,7 @@ function PerformerCard({ performer, isSelected }: { performer: VideoActor; isSel
     <div className="relative h-full w-full bg-paper">
       {url ? (
         // eslint-disable-next-line @next/next/no-img-element -- a module-guarded route, not a static asset.
-        <img src={url} alt="" className="h-full w-full object-cover" draggable={false} />
+        <img src={url} alt="" loading="lazy" className="h-full w-full object-cover" draggable={false} />
       ) : (
         <span
           aria-hidden="true"
@@ -92,12 +101,153 @@ function PerformerCard({ performer, isSelected }: { performer: VideoActor; isSel
   );
 }
 
-function PerformerFlow({ performers, selected }: { performers: VideoActor[]; selected?: string }) {
+type PerformersViewMode = "coverflow" | "cards" | "list";
+
+const VIEW_MODE_KEY = "video-library:performers-view-mode";
+
+const VIEW_MODE_OPTIONS: readonly ViewModeOption<PerformersViewMode>[] = [
+  { key: "coverflow", label: "CoverFlow", hint: "Flip through the performers in 3D" },
+  { key: "cards", label: "Cards", hint: "A grid of headshot cards" },
+  { key: "list", label: "List", hint: "One performer per row" },
+];
+
+function readViewMode(stored: string | null): PerformersViewMode {
+  return stored === "cards" || stored === "list" ? stored : "coverflow";
+}
+
+/** Edit (photo + description), Rename and the heart — the same in every view. */
+function PerformerActions({
+  performer,
+  onEdit,
+  onRename,
+}: {
+  performer: VideoActor;
+  onEdit: () => void;
+  onRename: () => void;
+}) {
+  return (
+    <>
+      <Button
+        size="sm"
+        variant="secondary"
+        onClick={onEdit}
+        title={`Edit ${performer.name}'s photo and description`}
+        ariaLabel={`Edit ${performer.name}`}
+      >
+        <TreeIcon name="pencil" className="h-4 w-4" />
+      </Button>
+      <Button
+        size="sm"
+        variant="secondary"
+        onClick={onRename}
+        title={`Rename ${performer.name} on every video`}
+        ariaLabel={`Rename ${performer.name}`}
+      >
+        Rename
+      </Button>
+      <ActorFavoriteButton actor={performer} />
+    </>
+  );
+}
+
+/** Cards: a headshot grid; the picture opens the performer's videos. */
+function PerformerCardGrid({
+  performers,
+  selected,
+  actionsFor,
+}: {
+  performers: VideoActor[];
+  selected?: string;
+  actionsFor: (performer: VideoActor) => ReactNode;
+}) {
+  return (
+    <ul className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-4 max-lg:grid-cols-2 max-lg:gap-3">
+      {performers.map((performer) => (
+        <li
+          key={performer.name}
+          className={`flex flex-col overflow-hidden rounded-lg border bg-paper ${
+            performer.name === selected ? "border-brass ring-2 ring-brass" : "border-line"
+          }`}
+        >
+          <Link
+            href={videoLibraryPerformerHref(performer.name)}
+            aria-label={`Show ${performer.name}'s videos`}
+            className="block aspect-[3/4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brass"
+          >
+            <PerformerCard performer={performer} isSelected={performer.name === selected} />
+          </Link>
+          <div className="flex flex-wrap items-center justify-center gap-2 p-2">{actionsFor(performer)}</div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** List: one row per performer — headshot, name, count and description, then the actions. */
+function PerformerList({
+  performers,
+  selected,
+  actionsFor,
+}: {
+  performers: VideoActor[];
+  selected?: string;
+  actionsFor: (performer: VideoActor) => ReactNode;
+}) {
+  return (
+    <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-lg border border-line bg-paper">
+      {performers.map((performer) => {
+        const url = headshotUrl(performer);
+        const isSelected = performer.name === selected;
+        return (
+          <li
+            key={performer.name}
+            className={`flex items-center gap-3 border-l-4 px-3 py-2 max-lg:flex-wrap ${isSelected ? "border-l-brass" : "border-l-transparent"}`}
+          >
+            <Link
+              href={videoLibraryPerformerHref(performer.name)}
+              title={`Show ${performer.name}'s videos`}
+              className="flex min-w-0 flex-1 items-center gap-3 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass"
+            >
+              {url ? (
+                // eslint-disable-next-line @next/next/no-img-element -- a module-guarded route, not a static asset.
+                <img src={url} alt="" loading="lazy" className="h-12 w-9 shrink-0 rounded object-cover" />
+              ) : (
+                <span
+                  aria-hidden="true"
+                  className="flex h-12 w-9 shrink-0 items-center justify-center rounded bg-brass-soft font-display text-sm text-brass-dark"
+                >
+                  {initialsOf(performer.name)}
+                </span>
+              )}
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate font-semibold text-ink">{performer.name}</span>
+                <span className="truncate text-xs text-muted">
+                  {videoCountText(performer.videoCount)}
+                  {performer.description !== "" && ` · ${performer.description}`}
+                </span>
+              </span>
+            </Link>
+            <div className="flex shrink-0 items-center gap-2 max-lg:w-full max-lg:justify-end">{actionsFor(performer)}</div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function PerformerBrowser({ performers, selected }: { performers: VideoActor[]; selected?: string }) {
+  const router = useRouter();
+  const viewMode = readViewMode(useStoredValue(VIEW_MODE_KEY));
   const [query, setQuery] = useState("");
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [withVideosOnly, setWithVideosOnly] = useState(false);
   /** The performer whose photo and description are being edited. */
   const [editing, setEditing] = useState<VideoActor>();
+  /** The performer being renamed. */
+  const [renaming, setRenaming] = useState<VideoActor>();
+  const actionsFor = (performer: VideoActor) => (
+    <PerformerActions performer={performer} onEdit={() => setEditing(performer)} onRename={() => setRenaming(performer)} />
+  );
   const shown = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return performers.filter(
@@ -129,6 +279,13 @@ function PerformerFlow({ performers, selected }: { performers: VideoActor[]; sel
         <span className="text-xs text-muted tabular-nums">
           {shown.length} of {performers.length}
         </span>
+        <ViewModeSwitch
+          options={VIEW_MODE_OPTIONS}
+          value={viewMode}
+          onChange={(next) => writeStoredValue(VIEW_MODE_KEY, next)}
+          label="View"
+          compact="segments"
+        />
       </div>
 
       {shown.length === 0 ? (
@@ -141,6 +298,10 @@ function PerformerFlow({ performers, selected }: { performers: VideoActor[]; sel
                 ? "No favourite performers yet. Press the heart under a performer to add one."
                 : "No video names any performer yet."}
         </p>
+      ) : viewMode === "cards" ? (
+        <PerformerCardGrid performers={shown} selected={selected} actionsFor={actionsFor} />
+      ) : viewMode === "list" ? (
+        <PerformerList performers={shown} selected={selected} actionsFor={actionsFor} />
       ) : (
         <CoverFlow
           // A new search or flipping the switch starts the flow again, on the picked
@@ -157,21 +318,12 @@ function PerformerFlow({ performers, selected }: { performers: VideoActor[]; sel
           renderCover={(performer) => <PerformerCard performer={performer} isSelected={performer.name === selected} />}
           renderCaption={(performer) => (
             <div className="flex min-h-[3.5rem] flex-col items-center gap-1 text-center">
-              {/* The name with its actions to the right: the pen (photo + description) and
-                  the heart. Out here, not on the card, because the card is a link and is
-                  drawn twice (card and reflection). */}
-              <div className="flex max-w-full items-center gap-2">
+              {/* The name with its actions to the right: the pen (photo + description),
+                  Rename and the heart. Out here, not on the card, because the card is a
+                  link and is drawn twice (card and reflection). */}
+              <div className="flex max-w-full flex-wrap items-center justify-center gap-2">
                 <span className="truncate font-display text-lg font-semibold text-ink">{performer.name}</span>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => setEditing(performer)}
-                  title={`Edit ${performer.name}'s photo and description`}
-                  ariaLabel={`Edit ${performer.name}`}
-                >
-                  <TreeIcon name="pencil" className="h-4 w-4" />
-                </Button>
-                <ActorFavoriteButton actor={performer} />
+                {actionsFor(performer)}
               </div>
               {performer.description !== "" && (
                 <p className="line-clamp-2 text-sm text-muted" title={performer.description}>
@@ -191,6 +343,18 @@ function PerformerFlow({ performers, selected }: { performers: VideoActor[]; sel
       )}
 
       {editing && <EditActorDialog actor={editing} onClose={() => setEditing(undefined)} />}
+      {renaming && (
+        <RenameActorDialog
+          actor={renaming}
+          actors={performers}
+          onClose={() => setRenaming(undefined)}
+          // The open performer renamed: follow them to the new name, or `?actor=` is stale.
+          onRenamed={(newName) => {
+            if (renaming.name === selected) router.replace(videoLibraryPerformerHref(newName));
+            else router.refresh();
+          }}
+        />
+      )}
     </section>
   );
 }
@@ -319,7 +483,7 @@ export function VideoLibraryPerformersView({
 
   return (
     <div className="mt-4 flex flex-col gap-6">
-      <PerformerFlow performers={performers} selected={gallery?.performer.name} />
+      <PerformerBrowser performers={performers} selected={gallery?.performer.name} />
 
       {error && (
         <p role="alert" className="rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink">

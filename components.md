@@ -3030,7 +3030,9 @@ existing `?view=`. Video Library — the Home screen's **List / Cards** switch
 (per device, `localStorage` `video-library:view-mode`) and the Intake screen's **NAS intake
 folder / Upload a file** source switch
 [video-library-intake-view.tsx](src/app/(protected)/modules/[slug]/video-library-intake-view.tsx),
-both `compact="segments"`. Investments — the Daily Glance card's **Measure by Total value /
+both `compact="segments"`, and the Performers screen's **CoverFlow / Cards / List** switch
+[video-library-performers-view.tsx](src/app/(protected)/modules/[slug]/video-library-performers-view.tsx)
+(per device, `localStorage` `video-library:performers-view-mode`, `compact="segments"`). Investments — the Daily Glance card's **Measure by Total value /
 Per share** switch
 [stock-daily-glance.tsx](src/app/(protected)/modules/[slug]/stock-daily-glance.tsx)
 (rendered twice, in the title bar on a desktop and at the top of the body on a phone, one

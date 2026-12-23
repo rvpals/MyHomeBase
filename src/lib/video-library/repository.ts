@@ -961,8 +961,84 @@ export class SqliteVideoLibraryRepository implements VideoLibraryRepository {
         this.db.prepare(`DELETE FROM vid_tags WHERE name = ? COLLATE NOCASE`).run(source);
       }
       this.combos.replaceNames("tags", sources, target);
+      this.replaceIntakeRuleTargets(sources, target);
       return touched.size;
     })();
+  }
+
+  renameTaxonomy(kind: "category" | "tag", from: string, to: string): number {
+    const t =
+      kind === "category"
+        ? { table: "vid_categories", pairs: "vid_video_categories", bin: "vid_recycled_video_categories", column: "category_name", combo: "categories" as const }
+        : { table: "vid_tags", pairs: "vid_video_tags", bin: "vid_recycled_video_tags", column: "tag_name", combo: "tags" as const };
+    return this.db.transaction(() => {
+      const touched = (
+        this.db.prepare(`SELECT COUNT(DISTINCT video_id) AS n FROM ${t.pairs} WHERE ${t.column} = ? COLLATE NOCASE`).get(from) as {
+          n: number;
+        }
+      ).n;
+      const existing = this.db
+        .prepare(`SELECT name FROM ${t.table} WHERE name = ? COLLATE NOCASE AND name <> ? COLLATE NOCASE`)
+        .get(to, from) as { name: string } | undefined;
+      const target = existing?.name ?? to;
+
+      if (existing) {
+        // Merge: the target keeps what it has, and takes the old row's only where blank.
+        this.db
+          .prepare(
+            `UPDATE ${t.table} SET
+               description = CASE WHEN description = ''
+                 THEN COALESCE((SELECT description FROM ${t.table} WHERE name = @from COLLATE NOCASE), '') ELSE description END,
+               icon_image_mime_type = CASE WHEN icon_image IS NULL
+                 THEN (SELECT icon_image_mime_type FROM ${t.table} WHERE name = @from COLLATE NOCASE) ELSE icon_image_mime_type END,
+               icon_image = CASE WHEN icon_image IS NULL
+                 THEN (SELECT icon_image FROM ${t.table} WHERE name = @from COLLATE NOCASE) ELSE icon_image END
+             WHERE name = @target`,
+          )
+          .run({ from, target });
+        this.db.prepare(`DELETE FROM ${t.table} WHERE name = ? COLLATE NOCASE`).run(from);
+        // A video already carrying the target keeps that pairing and drops the old one.
+        this.db
+          .prepare(
+            `DELETE FROM ${t.pairs} WHERE ${t.column} = @from COLLATE NOCASE
+               AND video_id IN (SELECT video_id FROM ${t.pairs} WHERE ${t.column} = @target COLLATE NOCASE)`,
+          )
+          .run({ from, target });
+        this.db
+          .prepare(
+            `DELETE FROM ${t.bin} WHERE ${t.column} = @from COLLATE NOCASE
+               AND recycled_video_id IN (SELECT recycled_video_id FROM ${t.bin} WHERE ${t.column} = @target COLLATE NOCASE)`,
+          )
+          .run({ from, target });
+      } else {
+        // A new name, or the same one re-spelled: the row keeps its description and icon.
+        this.db.prepare(`UPDATE ${t.table} SET name = @target WHERE name = @from COLLATE NOCASE`).run({ from, target });
+      }
+      // UPDATE rather than re-insert, so each pairing keeps its row (and its id).
+      this.db.prepare(`UPDATE ${t.pairs} SET ${t.column} = @target WHERE ${t.column} = @from COLLATE NOCASE`).run({ from, target });
+      this.db.prepare(`UPDATE ${t.bin} SET ${t.column} = @target WHERE ${t.column} = @from COLLATE NOCASE`).run({ from, target });
+      this.combos.replaceNames(t.combo, [from], target);
+      if (kind === "tag") this.replaceIntakeRuleTargets([from], target);
+      return touched;
+    })();
+  }
+
+  /**
+   * Swaps renamed or merged tags for `target` in every intake tag rule's targets, so
+   * intake doesn't bring the old spelling back. A rule left naming `target` twice keeps
+   * the first. Not a transaction of its own — the caller's covers it.
+   */
+  private replaceIntakeRuleTargets(sources: readonly string[], target: string): void {
+    const update = this.db.prepare(`UPDATE vid_intake_tag_rule_targets SET tag_name = @target WHERE tag_name = @source COLLATE NOCASE`);
+    for (const source of sources) update.run({ source, target });
+    this.db
+      .prepare(
+        `DELETE FROM vid_intake_tag_rule_targets
+          WHERE tag_name = @target COLLATE NOCASE
+            AND id NOT IN (SELECT MIN(id) FROM vid_intake_tag_rule_targets
+                            WHERE tag_name = @target COLLATE NOCASE GROUP BY rule_id)`,
+      )
+      .run({ target });
   }
 
   /**

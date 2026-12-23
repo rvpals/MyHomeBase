@@ -6,7 +6,9 @@ import {
   dependencyCheckSchema,
   describeErrorFully,
   formatDependencyReport,
+  r18CheckSchema,
   runDependencyChecks,
+  runR18Check,
   runServerResizeSuite,
   browseVrVideoFolder,
   inspectVrVideo,
@@ -84,6 +86,30 @@ export async function runDependencyCheckAction(ids: string[]): Promise<Dependenc
   } catch (error) {
     log.debug(DEPENDENCY_LOG_SOURCE, "action threw", () => describeErrorFully(error));
     return { ok: false, error: error instanceof Error ? error.message : "The checks didn't run." };
+  }
+}
+
+/**
+ * Code Tester → r18.dev check (2026-12-23): walks DNS, TCP (IPv4 and IPv6), TLS, the
+ * home page, the API, the tool's own lookup and the cover download from THIS server,
+ * and says where the chain breaks. Contacts r18.dev and DMM's image hosts — only here,
+ * on the button. A broken link is a result inside the report, not `ok: false`.
+ */
+export async function runR18CheckAction(videoId: string): Promise<DependencyCheckActionResult> {
+  await requireAdmin();
+  const parsed = r18CheckSchema.safeParse({ videoId });
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Not a valid video ID." };
+
+  const log = deps.systemLogger;
+  try {
+    const report = await runR18Check(
+      { ...deps.codeTestR18, now: () => performance.now(), clock: () => new Date(), log },
+      parsed.data,
+    );
+    return { ok: true, report, text: formatDependencyReport(report, "r18.dev check") };
+  } catch (error) {
+    log.debug(DEPENDENCY_LOG_SOURCE, "r18.dev check threw", () => describeErrorFully(error));
+    return { ok: false, error: error instanceof Error ? error.message : "The check didn't run." };
   }
 }
 

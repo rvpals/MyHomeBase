@@ -73,6 +73,8 @@ import {
   deleteCategory,
   deleteTag,
   mergeTags,
+  renameCategory,
+  renameTag,
   cleanUpDuplicateFile,
   deleteVideo,
   describeVideoFolderCheck,
@@ -652,6 +654,30 @@ export async function mergeTagsAction(from: string[], to: string): Promise<Actio
     return { ok: true };
   } catch (error) {
     return toErrorResult(error, "Could not merge those tags.");
+  }
+}
+
+/** Renames one category on every video; onto an existing category the two merge. Files don't move. */
+export async function renameCategoryAction(from: string, to: string): Promise<ActionResult> {
+  try {
+    await requireModuleAccess(ACCESS_MODULE_SLUG);
+    renameCategory(deps.videoLibraryRepo, { from, to });
+    refreshModule();
+    return { ok: true };
+  } catch (error) {
+    return toErrorResult(error, "Could not rename that category.");
+  }
+}
+
+/** Renames one tag on every video; onto an existing tag the two merge. */
+export async function renameTagAction(from: string, to: string): Promise<ActionResult> {
+  try {
+    await requireModuleAccess(ACCESS_MODULE_SLUG);
+    renameTag(deps.videoLibraryRepo, { from, to });
+    refreshModule();
+    return { ok: true };
+  } catch (error) {
+    return toErrorResult(error, "Could not rename that tag.");
   }
 }
 

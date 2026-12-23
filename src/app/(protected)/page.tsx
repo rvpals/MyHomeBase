@@ -26,6 +26,7 @@ import { listTopPlayedTracks } from "@/lib/music";
 import { listPendingPopupMessages } from "@/lib/messages";
 import { listModules } from "@/lib/modules";
 import { getSetting, getStartupMessage } from "@/lib/settings";
+import { resolveShowSecurityAlerts } from "@/lib/settings/security-alerts";
 import { todayIsoLocal } from "@/lib/shared/date";
 import { buildTodoBoard, summariseBoard } from "@/lib/todo";
 import { getSiteVisitSummary } from "@/lib/site-visits";
@@ -56,6 +57,11 @@ import { PhotoAlbumsWidget } from "./photo-albums-widget";
 import { getNavTreeData } from "./nav-tree-data";
 import { buildFolders, MODULE_FOLDERS } from "@/lib/navigation";
 import { classroomSectionHref } from "./modules/[slug]/classroom-sections";
+import {
+  HOUSEHOLD_GROUPS,
+  HOUSEHOLD_SECTION_INFO,
+  householdSectionHref,
+} from "./modules/[slug]/household-sections";
 import { StockDailyGlance } from "./modules/[slug]/stock-daily-glance";
 import { STOCK_SECTION_INFO, stockSectionHref } from "./modules/[slug]/stock-sections";
 import { PAGE_CONTAINER } from "./page-container";
@@ -178,18 +184,22 @@ export default async function Home({
   // Admins only: a non-admin can't reach the sign-in log, so warning them would be a
   // message they can't act on. Counted rather than read as a stored message, so it
   // clears only when the failures are actually reviewed — see migrations/0045.
-  const unreviewedFailures =
-    currentUser && isAdmin(currentUser)
-      ? getAuthEventSummary(deps.authEventRepo).unreviewedFailures
-      : 0;
+  //
+  // Both banners below also answer to one switch, Application Configuration →
+  // Security warnings (migrations/0217). Off skips both counts, not just the drawing.
+  const showSecurityAlerts =
+    Boolean(currentUser && isAdmin(currentUser)) &&
+    resolveShowSecurityAlerts(deps.settingsRepo.listSettings());
+  const unreviewedFailures = showSecurityAlerts
+    ? getAuthEventSummary(deps.authEventRepo).unreviewedFailures
+    : 0;
 
   // Same rule for the arrival log (migrations/0102): admins only, counted rather than
   // stored as a dismissible message, and `suspicious` only — a `watch` arrival is too
   // common on a public hostname to be worth a banner.
-  const unreviewedSuspiciousVisits =
-    currentUser && isAdmin(currentUser)
-      ? getSiteVisitSummary(deps.siteVisitRepo).unreviewedSuspicious
-      : 0;
+  const unreviewedSuspiciousVisits = showSecurityAlerts
+    ? getSiteVisitSummary(deps.siteVisitRepo).unreviewedSuspicious
+    : 0;
 
   // Daily Glance is shown only to someone who can open the module it belongs to
   // — `modules` is already access-filtered, so testing it costs nothing extra.
@@ -397,6 +407,13 @@ export default async function Home({
     // Money lists T-Bill as a row beside Investments and Expenses, only for a reader who
     // can open Investments. Label, description and icon slot are the section's own, so
     // the row reads exactly like the T-Bill entry in Investments' section panel.
+    //
+    // Household lists its two parts that live inside the module rather than as modules of
+    // their own — Home Products and the HSA Tracker — beside the Household and Tools rows.
+    // Recipes needs no row: the panel's "Recipes to try" block already opens them. Each
+    // row lands on the part's list section, under the group heading's own name and icon
+    // slot, so an uploaded tree icon shows here too. Gated on `householdModule` for the
+    // same reason T-Bill is gated on Investments.
     links:
       card.system.id === "money" && stockModule
         ? [
@@ -407,7 +424,22 @@ export default async function Home({
               slotId: "stock_section_t_bill",
             },
           ]
-        : undefined,
+        : card.system.id === "household" && householdModule
+          ? [
+              {
+                label: HOUSEHOLD_GROUPS.products.label,
+                description: HOUSEHOLD_SECTION_INFO.products.description,
+                href: householdSectionHref("products"),
+                slotId: "household_section_products_group",
+              },
+              {
+                label: HOUSEHOLD_GROUPS.hsa.label,
+                description: HOUSEHOLD_SECTION_INFO.hsa.description,
+                href: householdSectionHref("hsa"),
+                slotId: "household_section_hsa_group",
+              },
+            ]
+          : undefined,
     recipes: card.system.id === "household" ? homeRecipes : undefined,
     topTracks: card.system.id === "media" ? homeTopTracks : undefined,
     randomPhoto:

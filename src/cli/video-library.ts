@@ -8,6 +8,8 @@ import {
   getActorWithVideos,
   listActors,
   mergeTags,
+  renameCategory,
+  renameTag,
   renameActor,
   saveActor,
   setActorFavorite,
@@ -43,6 +45,9 @@ import {
   fileVideoFromPickedFiles,
   fileShortVideos,
   filterShortVideos,
+  withoutShortVideos,
+  pickRandomVideo,
+  videosWithTags,
   setVideoThumbnail,
   clearWatchPosition,
   listWatchPositions,
@@ -106,6 +111,8 @@ const HEADSHOT_MIME_BY_EXTENSION: Record<string, string> = {
  *   video-library actor-delete --name "Aoi Sora"   (the profile only; videos keep the name)
  *   video-library actor-favorite --name "Aoi Sora" [--off]   (the heart; --off removes it)
  *   video-library merge-tags --from "Funny,LOL" --to "Comedy"   (retag every video, then delete the old tags)
+ *   video-library rename-tag --name "Beahc" --to "Beach"   (on every video; merges onto an existing tag)
+ *   video-library rename-category --name "Dramma" --to "Drama"   (same; filed video files stay where they are)
  *   video-library show --id 17
  *   video-library intake
  *   video-library intake --folder "/volume1/drop/ABP-073 [Prestige] - Some text"   (a metadata folder)
@@ -127,6 +134,7 @@ const HEADSHOT_MIME_BY_EXTENSION: Record<string, string> = {
  *        (Autopilot on server, in the foreground: each folder / picked file filed as its own video,
  *        2 sample screenshots and a 5th-frame thumbnail by ffmpeg; failures logged and skipped)
  *   video-library shorts [--tags "Cat,Funny"] [--search beach]   (the Short Videos list)
+ *   video-library random [--tags "Cat,Funny"] [--shorts]   (one video at random from the Home list, as 🎲 Random video)
  *   video-library clean-duplicates [--dry-run]   (Review's automatic clean-up: deletes each spare
  *        single-part copy for good, keeping the first-filed video; multi-part videos skipped)
  *   video-library relocate-screenshots [--dry-run]   (move old images/vid_<id>/screenshot-N.jpg
@@ -224,6 +232,13 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
           to: flags.to ?? "",
         });
         console.log(`Merged into ${target}; ${videosRetagged} video(s) retagged. The old tags are deleted.`);
+        return;
+      }
+      case "rename-tag":
+      case "rename-category": {
+        const rename = subcommand === "rename-tag" ? renameTag : renameCategory;
+        const { target, videosChanged } = rename(deps.videoLibraryRepo, { from: flags.name ?? "", to: flags.to ?? "" });
+        console.log(`Renamed to ${target}; ${videosChanged} video(s) changed.`);
         return;
       }
       case "actor-favorite": {
@@ -585,6 +600,21 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
         if (outcome.skipped > 0) process.exitCode = 1;
         return;
       }
+      case "random": {
+        // The Home screen's "🎲 Random video" (2026-12-23): one video drawn from the Home
+        // list (short videos left off unless --shorts), narrowed by tags (each one narrows).
+        const tags = (flags.tags ?? flags.tag ?? "").split(",").filter((tag) => tag.trim() !== "");
+        const pool = withoutShortVideos(listVideos(deps.videoLibraryRepo), { showShortVideos: flags.shorts !== undefined });
+        const picked = pickRandomVideo(pool, { tags });
+        if (picked === undefined) {
+          console.error(tags.length > 0 ? `No video has all of these tags: ${tags.join(", ")}` : "No videos in the library.");
+          process.exitCode = 1;
+          return;
+        }
+        console.log(`#${picked.id}  ${picked.videoCode !== "" ? `${picked.videoCode}  ` : ""}${picked.title}  ${formatDuration(picked.durationSeconds)}  [${picked.tags.join(", ")}]`);
+        console.log(`Drawn from ${videosWithTags(pool, tags).length} video(s).`);
+        return;
+      }
       case "shorts": {
         // The Short Videos screen's list (2026-12-11): every short video, narrowed by tags
         // (each one narrows) and the search.
@@ -796,7 +826,7 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
       }
       default:
         console.error(
-          "Usage: video-library list [--actor NAME] | entries [--filter Q | --saved ID] | filters | filter-save --name N --filter Q [--category C] [--description D] [--id ID] | filter-delete --id ID | tag-rules | tag-rule-save --input TAG (--to A,B | --skip) [--id ID] | tag-rule-delete --id ID | actors | actor --name N | actor-save --name N [--description T] | actor-rename --name N --to M | actor-headshot --name N --file F|--clear | actor-delete --name N | actor-favorite --name N [--off] | show --id N | intake | file --name FILE [--title ...] | file-shorts --pick DIR --names A,B|--all [--tags T] [--categories C] | shorts [--tags T] [--search S] | keywords [--word W] | review | relocate-screenshots [--dry-run] | relocate-thumbnails [--dry-run] | templates | favorites | albums [--id N] | positions --user NAME [--clear ID] | resume [on|off] | personal --id N [--rating 0-5] [--note TEXT] | bookmarks [--id N] [--by category|tag [--group NAME]] | bookmark-add --id N --at T [--part P] [--note TEXT] | bookmark-edit --bookmark B [--at T] [--note TEXT] | bookmark-delete --bookmark B | bookmark-note [on|off] | erase-source-folder [on|off] | auto-erase-source-folder [on|off]",
+          "Usage: video-library list [--actor NAME] | entries [--filter Q | --saved ID] | filters | filter-save --name N --filter Q [--category C] [--description D] [--id ID] | filter-delete --id ID | tag-rules | tag-rule-save --input TAG (--to A,B | --skip) [--id ID] | tag-rule-delete --id ID | actors | actor --name N | actor-save --name N [--description T] | actor-rename --name N --to M | actor-headshot --name N --file F|--clear | actor-delete --name N | actor-favorite --name N [--off] | show --id N | intake | file --name FILE [--title ...] | file-shorts --pick DIR --names A,B|--all [--tags T] [--categories C] | shorts [--tags T] [--search S] | random [--tags T] [--shorts] | keywords [--word W] | review | relocate-screenshots [--dry-run] | relocate-thumbnails [--dry-run] | templates | favorites | albums [--id N] | positions --user NAME [--clear ID] | resume [on|off] | personal --id N [--rating 0-5] [--note TEXT] | bookmarks [--id N] [--by category|tag [--group NAME]] | bookmark-add --id N --at T [--part P] [--note TEXT] | bookmark-edit --bookmark B [--at T] [--note TEXT] | bookmark-delete --bookmark B | bookmark-note [on|off] | erase-source-folder [on|off] | auto-erase-source-folder [on|off]",
         );
         process.exitCode = 1;
     }

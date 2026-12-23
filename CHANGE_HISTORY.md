@@ -1,5 +1,29 @@
 # Change History
 
+## 2026-12-23 — Video Library: Random video, performer views, tag rename; Code Tester r18.dev check; security-warnings switch
+
+**One migration, `0217_seed_show_security_alerts`** (data-only: a `show_security_alerts` row in `sys_app_settings`, default on; apply on the NAS with the publish). No `DEFAULT_MODULES` change, no new npm dependency, no new icon slot.
+
+**Video Library**
+
+- **🎲 Random video** on the list: draws one video from those shown (filters and the short-video rule apply), optionally narrowed by tags first. The pick shows as a card with Play and the usual actions; **Pick another** never repeats it. CLI: `video-library random [--tags "A,B"] [--shorts]`.
+- **Performers** has a **View** switch — **CoverFlow** (default), **Cards** or **List**, remembered per device. Every view has Edit, **Rename** and the heart. Rename fixes a name on every video; onto an existing performer the two merge, and a merge also swaps the old tags in Intake Tag parsing rule targets.
+- **Rename a category or tag** (Meta Data → Categories & Tags): changes it on every video, binned videos, saved combos and tag parsing rules in one transaction; onto an existing name it merges. A renamed category's files stay where they were filed. CLI: `video-library rename-tag|rename-category --name OLD --to NEW`.
+
+**Admin**
+
+- **Code Tester → r18.dev check** answers "why can't Video Library Preparation reach r18.dev from this server?": it walks DNS, TCP over IPv4 and IPv6, TLS, the home page, the API, the tool's own lookup and the cover download, carries on past a failure and ends with a one-line diagnosis. Never part of Test all. CLI: `check-r18 [--id ADN-574]`.
+- **VR Video** length is now found in more places (fragmented and recorder-made mp4s that leave the movie header at zero) and says where it came from.
+- **Application Configuration → Security warnings**: a switch for the admin Home banners about unreviewed failed sign-ins and suspicious visits. Off hides both and skips their counts; the events are still logged and listed under System Messages → Security.
+
+**Home**
+
+- The Household panel on Home also lists **Home Products** and the **HSA Tracker**.
+
+**Behind it**
+
+- New `src/lib/video-library/random-video.ts`, `src/lib/code-test/r18-check.ts`, `r18-diagnosis.ts`, `r18-network.ts`, `src/lib/settings/security-alerts.ts`; extended `mp4-inspect`; colocated tests. `MyHomeBase_feature.md`, `CLI_registry.md` and `components.md` updated to match.
+
 ## 2026-12-22 — Video Library: reads the Personal note; longer titles; intake log keeps everything
 
 No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.

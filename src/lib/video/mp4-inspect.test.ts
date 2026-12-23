@@ -148,6 +148,14 @@ describe("inspectMp4", () => {
     expect(facts.problems.join(" ")).toMatch(/No moov box/);
   });
 
+  it("says a normal file's length came from mvhd", async () => {
+    const file = [...ftyp, ...moov(videoTrak(visualSampleEntry("avc1", 1920, 1080), 1, 1, 1)), ...mdat];
+
+    const facts = await inspectMp4(readerOf(file), file.length);
+
+    expect(facts).toMatchObject({ durationSeconds: 10, durationSource: "mvhd" });
+  });
+
   it("reports an impossible box size, and a reader that throws, as problems", async () => {
     const broken = [...u32(3), ...ascii("junk"), 0, 0, 0, 0];
     expect((await inspectMp4(readerOf(broken), broken.length)).problems.join(" ")).toMatch(/impossible size/);
@@ -156,5 +164,157 @@ describe("inspectMp4", () => {
       throw new Error("EIO");
     };
     expect((await inspectMp4(failing, 1000)).problems.join(" ")).toMatch(/EIO/);
+  });
+});
+
+// --- Length fallbacks: files whose mvhd holds no length --------------------------------
+
+function flagged(type: string, flags: number, ...payload: number[][]): number[] {
+  return box(type, [0, (flags >>> 16) & 0xff, (flags >>> 8) & 0xff, flags & 0xff], ...payload);
+}
+
+/** A trak with an id (tkhd) and its own clock (mdhd), all the fallbacks read. */
+function timedTrak(id: number, timescale: number, duration: number): number[] {
+  return box(
+    "trak",
+    fullBox("tkhd", u32(0), u32(0), u32(id), u32(0), u32(0)),
+    box("mdia", fullBox("mdhd", u32(0), u32(0), u32(timescale), u32(duration)), fullBox("hdlr", u32(0), ascii("vide"), new Array(12).fill(0))),
+  );
+}
+
+function movie(mvhdDuration: number, ...children: number[][]): number[] {
+  return box("moov", fullBox("mvhd", u32(0), u32(0), u32(1000), u32(mvhdDuration)), ...children);
+}
+
+function mvex(...children: number[][]): number[] {
+  return box("mvex", ...children);
+}
+
+function trex(trackId: number, defaultDuration: number): number[] {
+  return fullBox("trex", u32(trackId), u32(1), u32(defaultDuration), u32(0), u32(0));
+}
+
+/** One fragment of one track: a tfdt when `base` is given, explicit durations or a count at the default. */
+function moof(trackId: number, opts: { base?: number; durations?: number[]; count?: number; defaultDuration?: number }): number[] {
+  const tfhd = opts.defaultDuration === undefined
+    ? flagged("tfhd", 0, u32(trackId))
+    : flagged("tfhd", 0x08, u32(trackId), u32(opts.defaultDuration));
+  const tfdt = opts.base === undefined ? [] : fullBox("tfdt", u32(opts.base));
+  const trun = opts.durations === undefined
+    ? flagged("trun", 0, u32(opts.count ?? 0))
+    : flagged("trun", 0x100, u32(opts.durations.length), ...opts.durations.map(u32));
+  return box("moof", box("traf", tfhd, tfdt, trun));
+}
+
+const smallMdat = box("mdat", new Array(16).fill(0x55));
+
+describe("inspectMp4 length fallbacks", () => {
+  it("falls back to the longest track when mvhd says 0", async () => {
+    const file = [...ftyp, ...movie(0, timedTrak(1, 600, 6_000), timedTrak(2, 48_000, 528_000)), ...mdat];
+
+    const facts = await inspectMp4(readerOf(file), file.length);
+
+    expect(facts).toMatchObject({ durationSeconds: 11, durationSource: "track" });
+  });
+
+  it("treats an all-ones mvhd as unknown rather than 49 days", async () => {
+    const file = [...ftyp, ...movie(0xffffffff, timedTrak(1, 1000, 7_500)), ...mdat];
+
+    const facts = await inspectMp4(readerOf(file), file.length);
+
+    expect(facts).toMatchObject({ durationSeconds: 7.5, durationSource: "track" });
+  });
+
+  it("reads a fragmented file's mehd before its partial mvhd", async () => {
+    const file = [
+      ...ftyp,
+      ...movie(2_000, timedTrak(1, 1000, 0), mvex(fullBox("mehd", u32(95_000)), trex(1, 0))),
+      ...moof(1, { base: 0, durations: [1000] }),
+      ...smallMdat,
+    ];
+
+    const facts = await inspectMp4(readerOf(file), file.length);
+
+    expect(facts).toMatchObject({ durationSeconds: 95, durationSource: "mehd" });
+  });
+
+  it("measures a fragmented recording from its first and last fragment's tfdt", async () => {
+    const file = [
+      ...ftyp,
+      ...movie(0, timedTrak(1, 90_000, 0), mvex(trex(1, 3000))),
+      ...moof(1, { base: 0, durations: [3000, 3000] }), ...smallMdat,
+      ...moof(1, { base: 6000, durations: [3000, 3000] }), ...smallMdat,
+      ...moof(1, { base: 2_691_000, count: 3 }), ...smallMdat, // trex default 3000 x 3
+    ];
+
+    const facts = await inspectMp4(readerOf(file), file.length);
+
+    expect(facts).toMatchObject({ durationSeconds: 30, durationSource: "fragments" });
+  });
+
+  it("sums every fragment when they carry no tfdt, using tfhd's then trex's default", async () => {
+    const file = [
+      ...ftyp,
+      ...movie(0, timedTrak(1, 1000, 0), mvex(trex(1, 500))),
+      ...moof(1, { count: 4 }), ...smallMdat, // 4 x trex 500
+      ...moof(1, { count: 2, defaultDuration: 1500 }), ...smallMdat, // 2 x tfhd 1500
+      ...moof(1, { durations: [1000] }), ...smallMdat,
+    ];
+
+    const facts = await inspectMp4(readerOf(file), file.length);
+
+    expect(facts).toMatchObject({ durationSeconds: 6, durationSource: "fragments" });
+  });
+
+  it("reads a segment index (sidx)", async () => {
+    const sidx = fullBox("sidx", u32(1), u32(1000), u32(0), u32(0), u16(0), u16(2), u32(100), u32(4_000), u32(0), u32(100), u32(2_500), u32(0));
+    const file = [...ftyp, ...movie(0), ...sidx, ...mdat];
+
+    const facts = await inspectMp4(readerOf(file), file.length);
+
+    expect(facts).toMatchObject({ durationSeconds: 6.5, durationSource: "sidx" });
+  });
+
+  it("finds an end-of-file index past an mdat whose size is wrong (a >4 GB size written in 32 bits)", async () => {
+    const wrongMdat = [...u32(16), ...ascii("mdat"), ...new Array(64).fill(0x55)]; // claims 16, holds 72
+    const file = [...ftyp, ...wrongMdat, ...moov(videoTrak(visualSampleEntry("avc1", 1920, 1080), 1, 1, 1))];
+
+    const facts = await inspectMp4(readerOf(file), file.length);
+
+    expect(facts).toMatchObject({ durationSeconds: 10, durationSource: "mvhd", isFastStart: false });
+    expect(facts.truncation).toBeUndefined();
+    expect(facts.video?.width).toBe(1920);
+    expect(facts.problems.join(" ")).not.toMatch(/No moov/);
+  });
+
+  it("finds the last fragment through mfra when the box walk stops short", async () => {
+    const head = [...ftyp, ...movie(0, timedTrak(1, 1000, 0), mvex(trex(1, 0)))];
+    const first = moof(1, { base: 0, durations: [1000] });
+    const junk = [...u32(3), ...ascii("junk")]; // an impossible size: the walk stops here
+    const lastAt = head.length + first.length + smallMdat.length + junk.length;
+    const last = moof(1, { base: 41_000, durations: [1000] });
+    const tfra = fullBox("tfra", u32(1), u32(0), u32(2), u32(0), u32(head.length), [1, 1, 1], u32(41_000), u32(lastAt), [1, 1, 1]);
+    const mfraSize = 8 + tfra.length + 16;
+    const mfra = box("mfra", tfra, fullBox("mfro", u32(mfraSize)));
+    const file = [...head, ...first, ...smallMdat, ...junk, ...last, ...smallMdat, ...mfra];
+
+    const facts = await inspectMp4(readerOf(file), file.length);
+
+    expect(facts).toMatchObject({ durationSeconds: 42, durationSource: "fragments" });
+  });
+
+  it("guesses no length from fragments when the walk stopped short and there is no mfra", async () => {
+    const file = [
+      ...ftyp,
+      ...movie(0, timedTrak(1, 1000, 0), mvex(trex(1, 0))),
+      ...moof(1, { base: 0, durations: [1000] }), ...smallMdat,
+      ...u32(3), ...ascii("junk"),
+      ...moof(1, { base: 41_000, durations: [1000] }), ...smallMdat,
+    ];
+
+    const facts = await inspectMp4(readerOf(file), file.length);
+
+    expect(facts.durationSeconds).toBeUndefined();
+    expect(facts.problems.join(" ")).toMatch(/impossible size/);
   });
 });

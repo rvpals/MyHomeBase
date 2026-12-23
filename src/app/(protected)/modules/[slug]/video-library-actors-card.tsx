@@ -344,14 +344,17 @@ export function EditActorDialog({ actor, onClose }: { actor: VideoActor; onClose
 }
 
 /** A new name on every video and the profile; onto an existing actor, the two merge. */
-function RenameActorDialog({
+export function RenameActorDialog({
   actor,
   actors,
   onClose,
+  onRenamed,
 }: {
   actor: VideoActor;
   actors: VideoActor[];
   onClose: () => void;
+  /** After a rename, with the name the actor now has (the merge target's, on a merge). */
+  onRenamed?: (newName: string) => void;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -366,7 +369,8 @@ function RenameActorDialog({
       const result = await renameActorAction(actor.name, trimmed);
       notifyResult(result, mergeTarget ? "Actors merged" : "Actor renamed", "rename the actor");
       if (!result.ok) return;
-      router.refresh();
+      if (onRenamed) onRenamed(mergeTarget?.name ?? trimmed);
+      else router.refresh();
       onClose();
     });
   }

@@ -51,6 +51,12 @@ import {
   publicSignupValue,
 } from "@/lib/user/signup-settings";
 import { DEFAULT_BORDER_WIDTHS, borderWidthsToValue } from "./border-widths";
+import {
+  DEFAULT_SHOW_SECURITY_ALERTS,
+  SECURITY_ALERTS_DESCRIPTION,
+  SECURITY_ALERTS_SETTING_KEY,
+  securityAlertsValue,
+} from "./security-alerts";
 import { DEFAULT_SCRIPT_FONT, SCRIPT_FONT_SETTING_KEYS } from "./script-fonts";
 import { DEFAULT_CHROME_STYLE } from "./chrome-style";
 import { DEFAULT_ICON_SET_ID } from "./icon-sets";
@@ -288,6 +294,13 @@ export const DEFAULT_APP_SETTINGS: Setting[] = [
     value: publicSignupValue(DEFAULT_ALLOW_PUBLIC_SIGNUP),
     description:
       "Whether visitors can create their own account from the sign-in page, and whether an unknown Google account gets one on first sign-in. Off: only an admin (or the create-user CLI) makes accounts.",
+  },
+  {
+    // The home-screen security banners switch — see migrations/0217. ON: a reset
+    // should bring the warnings back, never silence them.
+    key: SECURITY_ALERTS_SETTING_KEY,
+    value: securityAlertsValue(DEFAULT_SHOW_SECURITY_ALERTS),
+    description: SECURITY_ALERTS_DESCRIPTION,
   },
   {
     // Code Tester → VR Video's folder — see migrations/0192. Blank = the card is off;

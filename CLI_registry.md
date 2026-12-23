@@ -106,6 +106,7 @@ alongside its row here.
 | [`system-log`](#system-log) | read (writes with `clear`) | no |
 | [`ip-lists`](#ip-lists) | read (writes with `allow`/`block`/`unallow`/`unblock`) | no |
 | [`check-dependencies`](#check-dependencies) | read (touches no app data) | no |
+| [`check-r18`](#check-r18) | read (touches no app data) | **yes** (r18.dev and DMM's image hosts) |
 | [`table-usage`](#table-usage) | read | no |
 | [`messages`](#messages) | read (writes with `read`/`read-all`/`file`/`delete`/`prune`) | no |
 | [`watch-lists`](#watch-lists) | read (writes with `add`/`watch`/`run`) | no |
@@ -1611,7 +1612,14 @@ npm run cli -- video-library templates
 npm run cli -- video-library favorites
 npm run cli -- video-library albums
 npm run cli -- video-library albums --id 3
+npm run cli -- video-library random
+npm run cli -- video-library random --tags "Beach,Summer" --shorts
 ```
+
+`random` is the Home screen's **🎲 Random video**: one video drawn at random from the Home
+list (short videos left off unless `--shorts`), narrowed first by `--tags` — each tag
+narrows, so two mean both. It prints the video and how many it was drawn from; nothing
+matching exits 1.
 
 `favorites` lists the household's favourite videos, newest first, with their notes.
 `albums` lists every album with its count; `--id` prints one album's videos in order.
@@ -5056,6 +5064,27 @@ explain a break (platform build, Node ABI, where the OCR model is read from).
 **Exit code 1 when any check fails** (a warning alone exits 0), so it can follow
 `install_dependencies_for_nas.bat` in a script. Touches no app data: SQLite uses an
 in-memory database and an OS temp file.
+
+## `check-r18`
+
+Why can't Tools → *Video Library Preparation* reach r18.dev from this server? The same
+`runR18Check` use-case as Admin → Code Tester → **r18.dev check**. Run it over SSH on the
+NAS: a laptop on another network (or a VPN) proves nothing about the NAS.
+
+```
+npm run cli -- check-r18                 looks up IPX-535
+npm run cli -- check-r18 --id ADN-574    looks up that ID
+```
+
+**Input** — `--id`, a video ID (letters, digits, `-`, `_`; at most 40), validated by
+`r18CheckSchema`; blank = `IPX-535`. **Output** — the timed steps (DNS, TCP over IPv4 and
+IPv6, TLS, the home page, the API, the tool's own lookup, the cover download), the facts
+(proxy variables, each reply's telling headers and body start, every request the tool's
+client made) and a one-line diagnosis. Every step runs even after one fails.
+**Network** — contacts r18.dev and DMM's image hosts, through the tool's own client.
+**Exit code 1 when the diagnosis is a failure** (a warning, such as IPv6-only trouble,
+exits 0).
+Source: [src/cli/check-r18.ts](src/cli/check-r18.ts)
 
 ## `table-usage`
 

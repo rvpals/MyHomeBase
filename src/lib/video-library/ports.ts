@@ -156,6 +156,16 @@ export interface VideoLibraryRepository extends TaxonomyComboRepository {
    * `to` (ignoring case) is kept. Returns how many live videos were retagged.
    */
   mergeTags(from: string[], to: string): number;
+  /**
+   * Renames one category or tag (`from` is its stored spelling), in one transaction, on
+   * every live and recycled video and every combo — and, for a tag, every intake
+   * tag-rule target. A new name keeps the row's description and icon. Onto another
+   * existing name the two merge: the target keeps its own description and icon and
+   * takes `from`'s only where blank, and `from` is deleted. A case-only change
+   * re-spells. Video files are not moved (Min, 2026-12-23). Returns how many live videos
+   * carried `from`.
+   */
+  renameTaxonomy(kind: "category" | "tag", from: string, to: string): number;
   getCategoryIcon(name: string): DecodedImage | undefined;
   getTagIcon(name: string): DecodedImage | undefined;
   setCategoryIcon(name: string, image: DecodedImage | null): void;

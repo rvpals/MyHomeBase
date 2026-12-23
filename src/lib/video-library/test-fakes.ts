@@ -462,7 +462,57 @@ export class FakeVideoLibraryRepository implements VideoLibraryRepository {
     for (const entry of this.bin.values()) entry.video.tags = retag(entry.video.tags);
     for (const key of keys) this.tags.delete(key);
     this.comboStore.replaceNames("tags", [...keys], target);
+    this.replaceIntakeRuleTargets([...keys], target);
     return touched;
+  }
+
+  renameTaxonomy(kind: "category" | "tag", from: string, to: string): number {
+    const map = kind === "category" ? this.categories : this.tags;
+    const field = kind === "category" ? "categories" : "tags";
+    const source = map.get(lower(from))!;
+    const existing = lower(to) !== lower(from) ? map.get(lower(to)) : undefined;
+    const target = existing?.name ?? to;
+    if (existing) {
+      if (existing.description === "") existing.description = source.description;
+      if (existing.icon === null) {
+        existing.icon = source.icon;
+        existing.hasIcon = source.icon !== null;
+      }
+    } else {
+      map.set(lower(to), { ...source, name: target });
+    }
+    if (lower(to) !== lower(from)) map.delete(lower(from));
+    const rename = (names: string[]) => {
+      if (!names.some((name) => lower(name) === lower(from))) return names;
+      const out: string[] = [];
+      for (const name of names) {
+        const next = lower(name) === lower(from) ? target : name;
+        if (!out.some((kept) => lower(kept) === lower(next))) out.push(next);
+      }
+      return out;
+    };
+    let touched = 0;
+    for (const video of this.videos.values()) {
+      const next = rename(video[field]);
+      if (next !== video[field]) touched++;
+      video[field] = next;
+    }
+    for (const entry of this.bin.values()) entry.video[field] = rename(entry.video[field]);
+    this.comboStore.replaceNames(field, [from], target);
+    if (kind === "tag") this.replaceIntakeRuleTargets([from], target);
+    return touched;
+  }
+
+  private replaceIntakeRuleTargets(sources: string[], target: string): void {
+    const keys = new Set(sources.map(lower));
+    for (const rule of this.intakeTagRules.values()) {
+      const out: string[] = [];
+      for (const name of rule.targetTags) {
+        const next = keys.has(lower(name)) ? target : name;
+        if (!out.some((kept) => lower(kept) === lower(next))) out.push(next);
+      }
+      rule.targetTags = out;
+    }
   }
 
   getCategoryIcon(name: string) {

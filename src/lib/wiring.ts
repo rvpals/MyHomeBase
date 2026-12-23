@@ -76,6 +76,7 @@ import { SharpPhotoThumbnailRenderer } from "./journal-photos/thumbnail-renderer
 import { SharpImageLibProbe } from "./code-test/image-lib-probe";
 import { createDependencyProbes, describeRuntime } from "./code-test/dependency-probes";
 import { NodeVrVideoFileStore } from "./code-test/vr-video-store";
+import { NodeR18Network } from "./code-test/r18-network";
 import { createConcurrencyLimit } from "./shared/concurrency";
 import { YahooFinanceClient } from "./market-data/yahoo-finance-client";
 import { SqliteMenuItemOverrideRepository } from "./menu-items/repository";
@@ -409,6 +410,16 @@ export const deps = {
    */
   codeTestDependencies: {
     probes: createDependencyProbes({ requireLocalOcrModel: process.platform === "linux" }),
+    runtime: describeRuntime,
+  },
+  /**
+   * Admin → Code Tester → r18.dev check, and `npm run cli -- check-r18` (2026-12-23).
+   * `http` is Video Library Preparation's own client instance, so the check sends what
+   * the tool sends and shares its one-request-a-second gap.
+   */
+  codeTestR18: {
+    network: new NodeR18Network(),
+    http: videoMetadataHttp,
     runtime: describeRuntime,
   },
   expenseRepo: new SqliteExpenseRepository(db),

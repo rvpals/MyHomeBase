@@ -26,6 +26,7 @@ import { pictionaryWordsCommand } from "./pictionary-words";
 import { favPhotosCommand } from "./fav-photos";
 import { browsePhotosCommand } from "./browse-photos";
 import { checkDependenciesCommand } from "./check-dependencies";
+import { checkR18Command } from "./check-r18";
 import { favoriteQuotesCommand } from "./favorite-quotes";
 import { importCsvFilesCommand } from "./import-csv-files";
 import { importJournalCsvCommand } from "./import-journal-csv";
@@ -152,6 +153,7 @@ const commands: Record<string, Command> = {
   "fav-photos": favPhotosCommand,
   "browse-photos": browsePhotosCommand,
   "check-dependencies": checkDependenciesCommand,
+  "check-r18": checkR18Command,
   chess: chessCommand,
   "game-saves": gameSavesCommand,
   "game-scores": gameScoresCommand,

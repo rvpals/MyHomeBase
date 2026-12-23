@@ -17,6 +17,16 @@ export const DEPENDENCY_IDS = ["sqlite", "tesseract", "sharp", "canvas"] as cons
 
 export type DependencyId = (typeof DEPENDENCY_IDS)[number];
 
+/**
+ * Code Tester → r18.dev check (Min, 2026-12-23): a network diagnosis that reuses this
+ * file's step/report engine but is NOT one of `DEPENDENCY_IDS`, so "Test all" and
+ * `check-dependencies` never contact an outside site. Run through `runR18Check`.
+ */
+export const R18_CHECK_ID = "r18dev";
+
+/** Every check id the step engine runs: the dependencies, plus the r18.dev check. */
+export type DiagnosticCheckId = DependencyId | typeof R18_CHECK_ID;
+
 /** `warn` = it works, but something about it will bite later (e.g. a CDN fallback). */
 export type DependencyStatus = "pass" | "warn" | "fail";
 
@@ -114,7 +124,7 @@ export const DEPENDENCY_LOG_SOURCE = "code-test/dependencies";
 
 /** One dependency's test. The real ones are in `dependency-probes.ts`. */
 export interface DependencyProbe {
-  id: DependencyId;
+  id: DiagnosticCheckId;
   label: string;
   purpose: string;
   run(record: DependencyRecorder): Promise<void>;
@@ -133,7 +143,7 @@ export interface DependencyCheckDeps {
 
 /** What the screen lists before anything has run. */
 export interface DependencyCheckSummary {
-  id: DependencyId;
+  id: DiagnosticCheckId;
   label: string;
   purpose: string;
 }
@@ -385,14 +395,14 @@ const STEP_MARK: Record<DependencyStatus, string> = { pass: "ok  ", warn: "warn"
  * The plain-text report: what the CLI prints and what the card's Copy button copies.
  * ASCII only, so it reads the same in a NAS SSH session as in a chat message.
  */
-export function formatDependencyReport(report: DependencyReport): string {
+export function formatDependencyReport(report: DependencyReport, title = "Dependency test"): string {
   const { runtime } = report;
   const counts = DEPENDENCY_STATUS_ORDER.map(
     (status) => `${report.results.filter((result) => result.status === status).length} ${status}`,
   ).join(", ");
 
   const lines: string[] = [
-    `Dependency test - ${report.ranAt}`,
+    `${title} - ${report.ranAt}`,
     `Node ${runtime.node} (ABI ${runtime.abi}) on ${runtime.platform}/${runtime.arch}, host ${runtime.hostname}`,
     `cwd ${runtime.cwd} - RSS ${runtime.rssMb} MB - up ${Math.round(runtime.uptimeSeconds)} s`,
     `Overall: ${TAG[report.status]} (${counts})`,

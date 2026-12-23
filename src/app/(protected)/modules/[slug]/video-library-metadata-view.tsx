@@ -26,6 +26,8 @@ import {
   deleteCategoryAction,
   deleteTagAction,
   mergeTagsAction,
+  renameCategoryAction,
+  renameTagAction,
   saveCategoryAction,
   saveCategoryIconAction,
   saveTagAction,
@@ -141,6 +143,7 @@ function TaxonomyCards({ categories, tags }: { categories: VideoTaxonomyItem[]; 
           recordNoun={recordNoun}
           onSave={saveCategoryAction}
           onDelete={deleteCategoryAction}
+          onRename={renameCategoryAction}
           itemLink={{ hrefFor: (item) => videoLibraryEntriesForName("category", item.name), label: "Videos" }}
           icons={{
             urlFor: (item) => iconUrl("categories", item),
@@ -160,6 +163,7 @@ function TaxonomyCards({ categories, tags }: { categories: VideoTaxonomyItem[]; 
           recordNoun={recordNoun}
           onSave={saveTagAction}
           onDelete={deleteTagAction}
+          onRename={renameTagAction}
           onMerge={mergeTagsAction}
           itemLink={{ hrefFor: (item) => videoLibraryEntriesForName("tag", item.name), label: "Videos" }}
           icons={{
