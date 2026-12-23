@@ -29,7 +29,12 @@ describe("filingFieldsFromPrefill", () => {
       categories: ["JAV"],
       tags: ["Drama"],
       actors: ["Aoi Sora"],
+      personalNote: "",
     });
+  });
+
+  it("files the .nfo's personal note, as the form starts with it (2026-12-22)", () => {
+    expect(filingFieldsFromPrefill(prefill({ personalNote: "hotel room" })).personalNote).toBe("hotel room");
   });
 
   it("copies the lists rather than sharing them", () => {

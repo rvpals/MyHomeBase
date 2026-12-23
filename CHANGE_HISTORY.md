@@ -1,5 +1,19 @@
 # Change History
 
+## 2026-12-22 — Video Library: reads the Personal note; longer titles; intake log keeps everything
+
+No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.
+
+**Video Library — Intake**
+
+- A metadata folder's `.nfo` `<personal_note>` (what Tools → Video Library Preparation writes) now fills the New Video form's **Personal note** — from a folder or a picked file — and both Autopilots file it. It is cut to 2,000 characters, with a note on the form when it was.
+- A video **title** may now be up to **400 characters** (was 200). A longer title from a folder name or `.nfo` is simply cut to fit instead of refusing the filing.
+- The Intake **Log** no longer stops at 200 lines: it keeps everything until **Clear**. If the browser tab's storage fills, the older half is dropped with a warning line, so the queue itself is always saved.
+
+**Behind it**
+
+- `parseVideoNfo` reads `personalNote`; new `fitVideoTitle` and `shedIntakeQueueLogForStorage`; colocated tests extended. `MyHomeBase_feature.md`, `modules.md` and `JAVINIZER_PORTING_PLAN.md` updated to match.
+
 ## 2026-12-22 — Home Products: linked documents; PopUpHint grows up
 
 **One migration, `0216_create_household_product_documents`** (new table `hsh_product_documents`, apply on the NAS with the publish). No `DEFAULT_MODULES` change, no new npm dependency, no new icon slot.

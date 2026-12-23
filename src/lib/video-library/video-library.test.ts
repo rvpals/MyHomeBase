@@ -28,7 +28,12 @@ import {
   updateVideo,
   uploadToIntake,
 } from "./video-library";
-import { VIDEO_INTAKE_MAX_UPLOAD_BYTES, VideoUploadTooLargeError } from "./schema";
+import {
+  VIDEO_INTAKE_MAX_UPLOAD_BYTES,
+  VIDEO_PERSONAL_NOTE_MAX,
+  VIDEO_TITLE_MAX_LENGTH,
+  VideoUploadTooLargeError,
+} from "./schema";
 import {
   FakeVideoImageProcessor,
   FakeVideoLibraryRepository,
@@ -798,6 +803,35 @@ describe("intake from a folder that contains meta data", () => {
     expect(prefill.parts.map((part) => part.fileName)).toEqual(["abp-073-2.mp4", "abp-073-10.mp4", "abp-073.mp4"]);
   });
 
+  it("starts the Personal note from the .nfo's <personal_note>, never a description line (2026-12-22)", async () => {
+    const { files, store, processor } = folderSetup();
+    await store.deleteFile(FOLDER, "ABP-073.nfo");
+    store.put(FOLDER, "ABP-073.nfo", "<movie><title>T</title><personal_note>hotel &amp; bar</personal_note></movie>");
+    const prefill = await prefillFromIntakeFolder(files, processor, FOLDER);
+    expect(prefill.personalNote).toBe("hotel & bar");
+    expect(prefill.description).toBe("Title = T");
+    expect(prefill.notes).toEqual([]);
+  });
+
+  it("starts the Personal note blank with no .nfo, or none in it", async () => {
+    const { files, processor } = folderSetup();
+    expect((await prefillFromIntakeFolder(files, processor, FOLDER)).personalNote).toBe("");
+  });
+
+  it("cuts an over-long note to fit and says so; cuts an over-long title silently", async () => {
+    const { files, store, processor } = folderSetup();
+    // A folder with no " - title", so the .nfo's title is the one taken.
+    const plain = "/volume1/drop/ABP-073";
+    store.put(plain, "ABP-073.mp4", "video-bytes");
+    const longTitle = "T".repeat(VIDEO_TITLE_MAX_LENGTH + 50);
+    const longNote = "n".repeat(VIDEO_PERSONAL_NOTE_MAX + 10);
+    store.put(plain, "ABP-073.nfo", `<movie><title>${longTitle}</title><personal_note>${longNote}</personal_note></movie>`);
+    const prefill = await prefillFromIntakeFolder(files, processor, plain);
+    expect(prefill.title).toHaveLength(VIDEO_TITLE_MAX_LENGTH);
+    expect(prefill.personalNote).toHaveLength(VIDEO_PERSONAL_NOTE_MAX);
+    expect(prefill.notes?.some((note) => note.includes("personal note is longer than"))).toBe(true);
+  });
+
   it("refuses a folder with no .mp4, a relative path, and the library folder", async () => {
     const { files, store } = setup();
     store.put(FOLDER, "ABP-073.nfo", NFO);
@@ -1091,6 +1125,16 @@ describe("pick files on the NAS (2026-12-10)", () => {
       relatedFiles: { nfoFileName: "abp-4444.nfo", thumbnailFileName: "abp-4444.jpg" },
       notes: [],
     });
+    // No <personal_note> in this .nfo: the Personal note starts blank.
+    expect(prefill.personalNote).toBe("");
+  });
+
+  it("prefills the Personal note from a picked video's .nfo too (2026-12-22)", async () => {
+    const { files, store, processor } = pickSetup();
+    store.put(DROP, "ABP-4444.nfo", "<movie><title>Nfo title</title><personal_note> beach day </personal_note></movie>");
+    const prefill = await prefillFromPickedFiles(files, processor, "Drop", [VIDEO]);
+    expect(prefill.personalNote).toBe("beach day");
+    expect(prefill.description).not.toContain("beach day");
     expect(prefill.thumbnail?.mimeType).toBe("image/jpeg");
   });
 

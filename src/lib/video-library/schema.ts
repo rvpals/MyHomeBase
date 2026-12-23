@@ -21,7 +21,25 @@ export const VIDEO_LANGUAGE_LABELS: Record<VideoLanguage, string> = {
   english: "English",
 };
 
-export const VIDEO_TITLE_MAX_LENGTH = 200;
+/**
+ * A video title's longest length: 400 (Min, 2026-12-22; was 200). `title` is plain TEXT
+ * in `vid_videos` with no length check, so this is the only limit — no migration.
+ */
+export const VIDEO_TITLE_MAX_LENGTH = 400;
+
+/**
+ * A parsed title cut to fit the limit (Min, 2026-12-22): trimmed, then simply cut at
+ * `VIDEO_TITLE_MAX_LENGTH` — no `…`, no error — so a long `.nfo` or folder-name title
+ * never stops a filing. Never cuts a character in half: a lone high surrogate left at
+ * the cut is dropped too.
+ */
+export function fitVideoTitle(text: string): string {
+  const trimmed = text.trim();
+  if (trimmed.length <= VIDEO_TITLE_MAX_LENGTH) return trimmed;
+  let cut = trimmed.slice(0, VIDEO_TITLE_MAX_LENGTH);
+  if (/[\ud800-\udbff]$/.test(cut)) cut = cut.slice(0, -1);
+  return cut.trimEnd();
+}
 export const VIDEO_DESCRIPTION_MAX_LENGTH = 5_000;
 export const VIDEO_CODE_MAX_LENGTH = 40;
 

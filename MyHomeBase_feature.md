@@ -736,10 +736,13 @@ filing one **moves** it into the **library folder**.
   (the `[company]` is ignored), the **title** from its text after ` - `, the
   **description** from `<ID>.nfo` as `key = value` lines (Title, Tagline, Plot, Genre,
   Actor), the **tags** from its genres (a genre holding `a, b, c` gives three tags; a
-  tag not yet in the list is created on save), every `.mp4` as the parts in name order, and
+  tag not yet in the list is created on save), the **Personal note** from its
+  `<personal_note>` (what Tools → Video Library Preparation writes; cut to 2,000 characters,
+  with a note on the form when it was), every `.mp4` as the parts in name order, and
   `<ID>.jpg` as the **thumbnail** — or `fanart.jpg` when there is no `<ID>.jpg`. A missing
   `.nfo` or picture only leaves that blank, and
-  the form says so. Filing moves the video file(s) and the `.nfo`.
+  the form says so. Filing moves the video file(s) and the `.nfo`. A title from the folder
+  name or the `.nfo` longer than the 400-character limit is simply cut to fit.
   - The `.nfo` goes beside the video, named like it: `ABP-073.nfo` beside `ABP-073.mp4`,
     or beside `ABP-073-part1.mp4` for a video in parts. It never overwrites a file; a
     taken name gets `-2`.
@@ -801,7 +804,9 @@ filing one **moves** it into the **library folder**.
     form instead of Home; after the last, Intake shows the log with the tally ("N filed,
     M skipped"). An item that can't be read any more shows its error and can be skipped.
   - While it runs, the save, picture, erase and failure messages go to the log instead of
-    toasts.
+    toasts. The log keeps every line until **Clear**; only if this browser tab's storage
+    fills up are the older half dropped, with a line saying so, so the queue itself is
+    always kept.
   - With **Erase source folder after intake** on and folders queued, Start asks **once**
     whether to erase each folder after its video is filed, instead of a prompt per video.
   - **Autopilot start (N)** runs the same queue with no clicks. Each form fills from its
@@ -860,7 +865,7 @@ filing one **moves** it into the **library folder**.
   taken there refuses the save with nothing moved, and a failed move puts everything back.
   Changing the ID never moves or renames a file. Parts added later join the first part's
   folder. The Intake screen's **How filing works** card spells all of this out.
-- Each video has a **video ID** (unique, optional), **title**, **description**, **length**,
+- Each video has a **video ID** (unique, optional), **title** (up to 400 characters), **description**, **length**,
   **VR** flag, **language** (Japanese, Chinese, English), **captions** flag, its **parts**
   (each with its original name, size and length), **categories and tags** (managed, with
   icons drawn at 40px in the managers and tree, 32px as chips), a **thumbnail** and up to **three screenshots** — uploaded, or grabbed from a

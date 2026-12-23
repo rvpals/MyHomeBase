@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { VIDEO_TITLE_MAX_LENGTH, fitVideoTitle } from "./schema";
 import {
   DEFAULT_NEW_VIDEO_CATEGORY,
   DEFAULT_VIDEO_CATEGORY,
@@ -190,6 +191,18 @@ describe("guesses from a file name", () => {
 
   it("turns the stem into a title", () => {
     expect(guessTitleFromFileName("Beach_day__2026.mp4")).toBe("Beach day 2026");
+  });
+
+  it("cuts a long stem to the 400-character title limit (2026-12-22)", () => {
+    expect(guessTitleFromFileName(`${"a".repeat(450)}.mp4`)).toBe("a".repeat(400));
+  });
+
+  it("fitVideoTitle trims, cuts at 400 without an ellipsis, and never splits a character", () => {
+    expect(VIDEO_TITLE_MAX_LENGTH).toBe(400);
+    expect(fitVideoTitle("  Short title ")).toBe("Short title");
+    expect(fitVideoTitle("t".repeat(401))).toBe("t".repeat(400));
+    expect(fitVideoTitle(`${"t".repeat(399)}😀`)).toBe("t".repeat(399));
+    expect(fitVideoTitle(`${"t".repeat(398)} xyz`)).toBe(`${"t".repeat(398)} x`);
   });
 
   it("takes the first round-bracketed text as the description", () => {

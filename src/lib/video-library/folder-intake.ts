@@ -15,7 +15,7 @@
 
 import { isVideoFileName } from "@/lib/video/formats";
 import { guessVideoCodeFromFileName } from "./library-layout";
-import { VIDEO_DESCRIPTION_MAX_LENGTH } from "./schema";
+import { VIDEO_DESCRIPTION_MAX_LENGTH, VIDEO_PERSONAL_NOTE_MAX } from "./schema";
 
 /** What a metadata folder's name says. Any part may be `""`. */
 export interface IntakeFolderName {
@@ -33,6 +33,13 @@ export interface VideoNfo {
   tagline: string;
   genres: string[];
   actors: string[];
+  /**
+   * `<personal_note>` (Min, 2026-12-22): this app's own element, written by Tools →
+   * Video Library Preparation from the note in a file name's brackets. It becomes the
+   * New Video form's Personal note — never a description line. Uncut here: the prefill
+   * fits it to `VIDEO_PERSONAL_NOTE_MAX` and says so when it had to.
+   */
+  personalNote: string;
 }
 
 /** A clear video ID: letters/digits, a dash, letters/digits — `ABP-073`, `3DVR-344`. */
@@ -232,8 +239,9 @@ function unique(values: readonly string[]): string[] {
  * Reads the fields this app uses from a Kodi-style `.nfo`. Forgiving: not a parser of
  * all XML, just these tags, so a malformed file yields what it can rather than an error.
  *
- * `title`, `plot` and `tagline` are the first of each OUTSIDE any `<actor>` block (an
- * actor may carry tags of its own). `genre`, the actors' `name`s and `artist` are all of them.
+ * `title`, `plot`, `tagline` and `personal_note` are the first of each OUTSIDE any
+ * `<actor>` block (an actor may carry tags of its own). `genre`, the actors' `name`s and
+ * `artist` are all of them.
  */
 export function parseVideoNfo(xml: string): VideoNfo {
   const actorBlocks = [...xml.matchAll(/<actor(?:\s[^>]*)?>([\s\S]*?)<\/actor\s*>/gi)].map((match) => match[1]);
@@ -253,7 +261,21 @@ export function parseVideoNfo(xml: string): VideoNfo {
     // Each `<actor>`'s first `<name>`, then any `<artist>` (Min, 2026-12-10 — some
     // scrapers name the performer that way), one list without repeats.
     actors: unique([...actorBlocks.flatMap((block) => allTags(block, "name").slice(0, 1)), ...allTags(outside, "artist")]),
+    personalNote: allTags(outside, "personal_note")[0] ?? "",
   };
+}
+
+/**
+ * The `.nfo`'s personal note fitted to the field (2,000 characters): cut, not refused
+ * (Min, 2026-12-22), with `cut` set so the form can say it was. A lone high surrogate
+ * left at the cut is dropped, so no character is split in half.
+ */
+export function fitNfoPersonalNote(text: string): { personalNote: string; cut: boolean } {
+  const trimmed = text.trim();
+  if (trimmed.length <= VIDEO_PERSONAL_NOTE_MAX) return { personalNote: trimmed, cut: false };
+  let cut = trimmed.slice(0, VIDEO_PERSONAL_NOTE_MAX);
+  if (/[\ud800-\udbff]$/.test(cut)) cut = cut.slice(0, -1);
+  return { personalNote: cut.trimEnd(), cut: true };
 }
 
 /**

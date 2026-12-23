@@ -8,6 +8,7 @@ import {
   shuffled,
   withoutShortVideos,
 } from "./short-videos";
+import { VIDEO_TITLE_MAX_LENGTH } from "./schema";
 import { testVideo } from "./test-videos";
 import type { Video } from "./types";
 
@@ -71,7 +72,7 @@ describe("shortVideoTitle", () => {
 
   it("is never blank and never longer than a title may be", () => {
     expect(shortVideoTitle(".mp4")).toBe(".mp4");
-    expect(shortVideoTitle(`${"a".repeat(300)}.mp4`)).toHaveLength(200);
+    expect(shortVideoTitle(`${"a".repeat(VIDEO_TITLE_MAX_LENGTH + 100)}.mp4`)).toHaveLength(VIDEO_TITLE_MAX_LENGTH);
   });
 });
 

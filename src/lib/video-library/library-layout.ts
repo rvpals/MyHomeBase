@@ -30,6 +30,7 @@
 // A filed name keeps the intake file's own extension (V19): .mp4, .m4v, .mov, .mkv, .webm.
 
 import { videoExtensionOf } from "@/lib/video/formats";
+import { fitVideoTitle } from "./schema";
 
 /** Where a video with no code, or no clear prefix, is filed. */
 export const MISC_FOLDER = "MISC";
@@ -319,14 +320,14 @@ export function guessVideoCodeFromFileName(fileName: string): string {
   return `${letters.toUpperCase()}-${digits}`;
 }
 
-/** A readable title from a file name: the stem, with separators turned into spaces. */
+/** A readable title from a file name: the stem, with separators turned into spaces, cut to the title limit. */
 export function guessTitleFromFileName(fileName: string): string {
-  return fileName
-    .replace(/\.[^.]+$/, "")
-    .replace(/[_]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 200);
+  return fitVideoTitle(
+    fileName
+      .replace(/\.[^.]+$/, "")
+      .replace(/[_]+/g, " ")
+      .replace(/\s+/g, " "),
+  );
 }
 
 /**

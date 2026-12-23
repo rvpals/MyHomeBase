@@ -56,6 +56,8 @@ import {
   VIDEO_MAX_SCREENSHOTS,
   VIDEO_SCREENSHOT_MAX_EDGE,
   VIDEO_THUMBNAIL_MAX_EDGE,
+  VIDEO_PERSONAL_NOTE_MAX,
+  fitVideoTitle,
   addVideoPartsSchema,
   deleteVideoSchema,
   filePickedVideoSchema,
@@ -90,6 +92,7 @@ import {
 import {
   describePickedVideo,
   describeVideoNfo,
+  fitNfoPersonalNote,
   findRelatedFiles,
   findSameNameFiles,
   findThumbnailFileName,
@@ -351,9 +354,11 @@ export async function prefillFromIntakeFolder(
   return {
     ...base,
     videoCode: summary.videoCode || base.videoCode,
-    // The folder name's description is the title (Min's call); then the .nfo's; then the guess.
-    title: summary.title || nfo?.title || base.title,
+    // The folder name's description is the title (Min's call); then the .nfo's; then the
+    // guess. Cut to the title limit, never refused (Min, 2026-12-22).
+    title: fitVideoTitle(summary.title || nfo?.title || base.title),
     description,
+    personalNote: personalNoteOf(nfo, summary.nfoFileName, notes),
     // Into the field as well as the description's `Actor = …` line (Min, 2026-12-08).
     actors: nfo?.actors ?? [],
     // The genres as tags, as well as the description's `Genre = …` line (Min, 2026-12-09).
@@ -393,6 +398,19 @@ function isTopLevelPath(folder: string): boolean {
   const isUnc = /^[\\/]{2}[^\\/]/.test(folder);
   const isDrive = /^[A-Za-z]:$/.test(segments[0] ?? "");
   return segments.length < (isUnc || isDrive ? 3 : 2);
+}
+
+/**
+ * The `.nfo`'s `<personal_note>` as the form's starting Personal note (Min, 2026-12-22),
+ * cut to the note's limit with a line in `notes` when it had to be. `""` with no `.nfo`.
+ */
+function personalNoteOf(nfo: VideoNfo | undefined, nfoFileName: string | undefined, notes: string[]): string {
+  if (!nfo) return "";
+  const { personalNote, cut } = fitNfoPersonalNote(nfo.personalNote);
+  if (cut) {
+    notes.push(`${nfoFileName ?? "The .nfo"}'s personal note is longer than ${VIDEO_PERSONAL_NOTE_MAX} characters, so it was cut to fit.`);
+  }
+  return personalNote;
 }
 
 /**
@@ -564,9 +582,11 @@ export async function prefillFromPickedFiles(
   );
   return {
     ...base,
-    // The .nfo's title, else the `( … )` text, else the file-name guess.
-    title: nfo?.title || fileNameText || base.title,
+    // The .nfo's title, else the `( … )` text, else the file-name guess. Cut to the title
+    // limit, never refused (Min, 2026-12-22).
+    title: fitVideoTitle(nfo?.title || fileNameText || base.title),
     description: describePickedVideo(fileNameText, nfo ? describeVideoNfo(nfo) : ""),
+    personalNote: personalNoteOf(nfo, related.nfoFileName, notes),
     actors: nfo?.actors ?? [],
     tags: applyIntakeTagRules(nfo?.genres ?? [], tagRules),
     sourceFolder: root,

@@ -210,6 +210,11 @@ export interface IntakePrefill {
   actors: string[];
   /** From a metadata folder's `.nfo` `<genre>`s, as tags (2026-12-09); `[]` otherwise. */
   tags: string[];
+  /**
+   * The `.nfo`'s `<personal_note>` (Min, 2026-12-22), fitted to the note's limit: the
+   * form's starting Personal note. Absent or `""` = start blank.
+   */
+  personalNote?: string;
   /** A metadata folder's full path — absent when filing from the intake folder. */
   sourceFolder?: string;
   /** That folder's `.mp4` files: the form's "other files" to add as parts. */

@@ -25,6 +25,8 @@ export interface AutopilotFilingFields {
   categories: string[];
   tags: string[];
   actors: string[];
+  /** The `.nfo`'s `<personal_note>` (Min, 2026-12-22), as the form starts with it; `""` = none. */
+  personalNote: string;
 }
 
 /**
@@ -44,6 +46,7 @@ export function filingFieldsFromPrefill(prefill: IntakePrefill): AutopilotFiling
     categories: [DEFAULT_NEW_VIDEO_CATEGORY],
     tags: [...prefill.tags],
     actors: [...prefill.actors],
+    personalNote: prefill.personalNote ?? "",
   };
 }
 

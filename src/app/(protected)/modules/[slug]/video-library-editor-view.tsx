@@ -304,7 +304,8 @@ export function VideoLibraryEditorView({
   // New mode only (Min, 2026-12-10): saved with the filing, not on their own. On Edit
   // they live on the Personal tab, which saves each as it changes.
   const [personalRating, setPersonalRating] = useState(0);
-  const [personalNote, setPersonalNote] = useState("");
+  // A metadata folder's .nfo `<personal_note>` arrives prefilled (Min, 2026-12-22).
+  const [personalNote, setPersonalNote] = useState(video ? "" : (prefill?.personalNote ?? ""));
   const [error, setError] = useState<string>();
   const [busyMessage, setBusyMessage] = useState<string>();
 

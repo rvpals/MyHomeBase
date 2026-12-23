@@ -18,6 +18,7 @@ import {
   autopilotDoneMessage,
   emptyIntakeQueue,
   parseIntakeQueue,
+  shedIntakeQueueLogForStorage,
   type AddToIntakeQueueResult,
   type IntakeQueueItem,
   type IntakeQueueState,
@@ -54,13 +55,29 @@ function subscribe(onChange: () => void): () => void {
   return () => window.removeEventListener(CHANGE_EVENT, onChange);
 }
 
-/** Applies a change to the stored queue and tells every reader. Returns the new state. */
+/** Most halvings of the log tried before a refused save gives up. 2^20 lines is far past any real log. */
+const MAX_SHED_ATTEMPTS = 20;
+
+/**
+ * Applies a change to the stored queue and tells every reader. Returns the new state.
+ *
+ * The Log has no line cap (Min, 2026-12-22), so a long one can fill this tab's session
+ * storage. When a save is refused, the older half of the log is shed and the save tried
+ * again, so the queue itself is always saved. Only a log too short to shed, or storage
+ * that refuses even then (blocked), loses the change.
+ */
 export function updateIntakeQueue(change: (state: IntakeQueueState) => IntakeQueueState): IntakeQueueState {
-  const next = change(getSnapshot());
-  try {
-    window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-  } catch {
-    // Storage full or blocked: the change is lost, and the queue stays as it was.
+  let next = change(getSnapshot());
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      break;
+    } catch {
+      const shed = attempt < MAX_SHED_ATTEMPTS ? shedIntakeQueueLogForStorage(next) : undefined;
+      // Nothing left to shed: the change is lost, and the queue stays as it was.
+      if (shed === undefined) break;
+      next = shed;
+    }
   }
   window.dispatchEvent(new Event(CHANGE_EVENT));
   return next;

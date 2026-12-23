@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-  INTAKE_QUEUE_LOG_LIMIT,
   addToIntakeQueue,
   appendIntakeQueueLog,
   autopilotDoneMessage,
   clearIntakeQueueItems,
+  clearIntakeQueueLog,
   emptyIntakeQueue,
   finishCurrentIntakeQueueItem,
   folderLabelOf,
@@ -14,6 +14,7 @@ import {
   parseIntakeQueue,
   queuedFolderPaths,
   removeFromIntakeQueue,
+  shedIntakeQueueLogForStorage,
   startIntakeAutopilot,
   startIntakeQueue,
   stopIntakeQueue,
@@ -176,11 +177,30 @@ describe("autopilot", () => {
 });
 
 describe("the log", () => {
-  it("keeps only the newest lines", () => {
+  it("keeps every line until Clear (2026-12-22: no cap)", () => {
     let state = emptyIntakeQueue();
-    for (let index = 0; index < INTAKE_QUEUE_LOG_LIMIT + 5; index += 1) state = appendIntakeQueueLog(state, "info", `line ${index}`, NOW);
-    expect(state.log).toHaveLength(INTAKE_QUEUE_LOG_LIMIT);
-    expect(state.log[0]?.text).toBe("line 5");
+    for (let index = 0; index < 1000; index += 1) state = appendIntakeQueueLog(state, "info", `line ${index}`, NOW);
+    expect(state.log).toHaveLength(1000);
+    expect(state.log[0]?.text).toBe("line 0");
+    expect(clearIntakeQueueLog(state).log).toEqual([]);
+  });
+
+  it("sheds the older half, with a warning, only when storage is full", () => {
+    // Starting writes a line of its own; clear it so the log holds exactly ten.
+    let state = clearIntakeQueueLog(startIntakeQueue(queueOf(folder("/a")), false, NOW));
+    for (let index = 0; index < 10; index += 1) state = appendIntakeQueueLog(state, "info", `line ${index}`, NOW);
+    const shed = shedIntakeQueueLogForStorage(state, NOW)!;
+    expect(shed.log).toHaveLength(6);
+    expect(shed.log[0]).toMatchObject({ tone: "warning" });
+    expect(shed.log[0]?.text).toContain("5 older log lines were dropped");
+    expect(shed.log[1]?.text).toBe("line 5");
+    // Only the log: the queued videos are untouched.
+    expect(shed.items).toEqual(state.items);
+  });
+
+  it("has nothing to shed from a log of two lines or fewer", () => {
+    const state = appendIntakeQueueLog(appendIntakeQueueLog(emptyIntakeQueue(), "info", "a", NOW), "info", "b", NOW);
+    expect(shedIntakeQueueLogForStorage(state, NOW)).toBeUndefined();
   });
 });
 

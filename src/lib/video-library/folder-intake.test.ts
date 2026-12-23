@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   describePickedVideo,
   describeVideoNfo,
+  fitNfoPersonalNote,
   findRelatedFiles,
   findSameNameFiles,
   relatedFileRank,
@@ -12,6 +13,20 @@ import {
   parseIntakeFolderName,
   parseVideoNfo,
 } from "./folder-intake";
+
+describe("fitNfoPersonalNote", () => {
+  it("keeps a note that fits, trimmed", () => {
+    expect(fitNfoPersonalNote("  a note ")).toEqual({ personalNote: "a note", cut: false });
+    expect(fitNfoPersonalNote("")).toEqual({ personalNote: "", cut: false });
+  });
+
+  it("cuts a note over 2,000 characters and says it did, never splitting a character", () => {
+    expect(fitNfoPersonalNote("x".repeat(2005))).toEqual({ personalNote: "x".repeat(2000), cut: true });
+    // An emoji (two UTF-16 units) straddling the cut is dropped whole.
+    const straddling = fitNfoPersonalNote(`${"x".repeat(1999)}😀tail`);
+    expect(straddling).toEqual({ personalNote: "x".repeat(1999), cut: true });
+  });
+});
 
 describe("parseIntakeFolderName", () => {
   it("reads the ID, ignores the [company] and takes the description", () => {
@@ -92,7 +107,22 @@ describe("parseVideoNfo / describeVideoNfo", () => {
       plot: "Line one. Line two.",
       genres: ["Drama", "Romance"],
       actors: ["Actor One", "Actor Two"],
+      personalNote: "",
     });
+  });
+
+  it("reads <personal_note> outside any <actor>, decoded, and keeps it out of the description (2026-12-22)", () => {
+    const xml =
+      "<movie><title>T</title><actor><name>A</name><personal_note>Not this</personal_note></actor>" +
+      "<plot>P</plot><personal_note>hotel &amp; bar</personal_note></movie>";
+    const nfo = parseVideoNfo(xml);
+    expect(nfo.personalNote).toBe("hotel & bar");
+    expect(describeVideoNfo(nfo)).toBe("Title = T\nPlot = P\nActor = A");
+  });
+
+  it("reads the note exactly as Video Library Preparation writes it", () => {
+    const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<movie>\n  <plot>The plot.</plot>\n  <personal_note>some note</personal_note>\n</movie>\n';
+    expect(parseVideoNfo(xml).personalNote).toBe("some note");
   });
 
   it("splits a comma-packed <genre> into separate genres, de-duplicated", () => {

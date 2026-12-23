@@ -48,8 +48,12 @@ export const autopilotPauseSchema = z.coerce
  */
 export const FFMPEG_PATH_MAX = 500;
 
-/** The most log lines kept: the oldest go first, so a long run never grows unbounded. */
-export const INTAKE_QUEUE_LOG_LIMIT = 200;
+/**
+ * The Log keeps every line until Clear (Min, 2026-12-22 — it was capped at 200). The one
+ * real limit is this tab's session storage (about 5 MB, tens of thousands of lines),
+ * which also holds the queue itself: `shedIntakeQueueLogForStorage` makes room there
+ * when a save is refused, so a long log can never stop the queue being saved.
+ */
 
 /**
  * One queued video.
@@ -218,15 +222,31 @@ export function clearIntakeQueueLog(state: IntakeQueueState): IntakeQueueState {
   return { ...state, log: [] };
 }
 
-/** Adds one log line, dropping the oldest past `INTAKE_QUEUE_LOG_LIMIT`. */
+/** Adds one log line. Nothing is dropped: the Log grows until Clear (Min, 2026-12-22). */
 export function appendIntakeQueueLog(
   state: IntakeQueueState,
   tone: IntakeQueueLogTone,
   text: string,
   now: Date = new Date(),
 ): IntakeQueueState {
-  const log = [...state.log, { at: now.toISOString(), tone, text }];
-  return { ...state, log: log.slice(Math.max(0, log.length - INTAKE_QUEUE_LOG_LIMIT)) };
+  return { ...state, log: [...state.log, { at: now.toISOString(), tone, text }] };
+}
+
+/**
+ * Room in a full session storage (Min, 2026-12-22): the state with the older half of
+ * its log dropped and a warning line in their place, saying how many went. Only the
+ * log is ever shed, never a queued video. `undefined` when the log is already too short
+ * for shedding to help, and the caller gives up as it did before.
+ */
+export function shedIntakeQueueLogForStorage(state: IntakeQueueState, now: Date = new Date()): IntakeQueueState | undefined {
+  if (state.log.length <= 2) return undefined;
+  const dropped = Math.ceil(state.log.length / 2);
+  const notice: IntakeQueueLogLine = {
+    at: now.toISOString(),
+    tone: "warning",
+    text: `${dropped} older log line${dropped === 1 ? " was" : "s were"} dropped: this browser tab's storage is full. Clear the log to start afresh.`,
+  };
+  return { ...state, log: [notice, ...state.log.slice(dropped)] };
 }
 
 function plural(count: number, noun: string): string {

@@ -2634,8 +2634,9 @@ part from Javinizer-Go, MIT — see `JAVINIZER_PORTING_PLAN.md`), one module set
   the name's first `( … )`. No ID, or an ID an earlier file (A–Z) already had: skipped,
   never treated as a part (Min, 2026-12-22).
 - **The `.nfo` carries `<personal_note>`** after `<plot>` — this app's own element. The
-  Video Library's `.nfo` reader does not read it yet, so the note does not reach a filed
-  video's Personal note until that follow-up lands.
+  Video Library's `.nfo` reader (`parseVideoNfo`) reads it into the New Video form's
+  Personal note, from a metadata folder or a picked file alike, and both Autopilots file
+  it (2026-12-22). It is never a description line.
 - **Nothing is overwritten.** An existing `<output>/<ID>` skips the file; the folder is
   created with a plain `mkdir`, the copy and writes are exclusive. Any failure while the
   folder is built removes it and leaves the input. Clean-up deletes the input only after

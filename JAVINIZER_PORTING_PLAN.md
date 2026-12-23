@@ -3,8 +3,9 @@
 **Status:** the evaluation below was written first. Since then (2026-12-22) a cut-down
 slice of it was built as **Tools → Video Library Preparation**: r18dev only, no Phase 1
 matcher, the `.nfo` writer with `<personal_note>`, the cover as `fanart.jpg`, and the
-intake-folder builder of Phase 3a. See `src/lib/video-metadata`, `src/lib/video-prep` and
-`modules.md`. Everything else in the plan (the full ID matcher, other sources, the in-app
+intake-folder builder of Phase 3a, plus Phase 3a's reader changes (the Video Library
+fills the Personal note from `<personal_note>`). See `src/lib/video-metadata`,
+`src/lib/video-prep` and `modules.md`. Everything else in the plan (the full ID matcher, other sources, the in-app
 "Fetch metadata" button, the scrape cache) is still unbuilt.
 **Source studied:** `C:\git\ref-javinizer-go`, about 1,300 Go files. It is MIT-licensed, so keep its copyright
 notice in the header of every ported file.
