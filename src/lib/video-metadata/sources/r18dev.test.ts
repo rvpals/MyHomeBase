@@ -21,6 +21,9 @@ function fakeHttp(routes: Record<string, Partial<HttpReply>>) {
     async getBytes() {
       throw new Error("not used");
     },
+    async postForm() {
+      throw new Error("not used");
+    },
   };
   return { http, asked };
 }

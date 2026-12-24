@@ -17,8 +17,17 @@ export interface VideoPrepFileStore {
   exists(target: string): Promise<boolean>;
   /** Creates ONE folder whose parent exists. Throws when something is already there. */
   makeFolder(folder: string): Promise<void>;
-  /** Copies a file, refusing to overwrite `to`. */
+  /**
+   * Copies a file, refusing to overwrite `to`. Asks the filesystem for a copy-on-write
+   * clone first (instant on Btrfs within one volume), and falls back to a normal copy.
+   */
   copyFile(from: string, to: string): Promise<void>;
+  /**
+   * Moves a file, refusing to overwrite `to` (2026-12-23). A rename when both are on one
+   * volume — instant, whatever the size; across volumes, a copy, a size check, then the
+   * original deleted. Says which it did.
+   */
+  moveFile(from: string, to: string): Promise<"renamed" | "copied">;
   /** A file's size in bytes. */
   fileSize(file: string): Promise<number>;
   /** Writes a new file, refusing to overwrite. */

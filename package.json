@@ -25,6 +25,7 @@
   "dependencies": {
     "@napi-rs/canvas": "^1.1.0",
     "better-sqlite3": "12.11.1",
+    "cheerio": "^1.2.0",
     "jsqr": "^1.4.0",
     "leaflet": "^1.9.4",
     "music-metadata": "^11.15.0",

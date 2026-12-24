@@ -36,8 +36,7 @@ export class FetchMetadataHttp implements MetadataHttp {
   }
 
   async getText(url: string, headers: Record<string, string> = {}): Promise<HttpReply> {
-    const response = await this.send(url, headers);
-    return { status: response.status, contentType: contentTypeOf(response), body: await response.text() };
+    return textReplyOf(url, await this.send(url, headers));
   }
 
   async getBytes(url: string, headers: Record<string, string> = {}) {
@@ -45,12 +44,19 @@ export class FetchMetadataHttp implements MetadataHttp {
     return { status: response.status, contentType: contentTypeOf(response), bytes: new Uint8Array(await response.arrayBuffer()) };
   }
 
-  private async send(url: string, headers: Record<string, string>): Promise<Response> {
+  async postForm(url: string, fields: Record<string, string>, headers: Record<string, string> = {}): Promise<HttpReply> {
+    const body = new URLSearchParams(fields).toString();
+    const response = await this.send(url, { "Content-Type": "application/x-www-form-urlencoded", ...headers }, { method: "POST", body });
+    return textReplyOf(url, response);
+  }
+
+  private async send(url: string, headers: Record<string, string>, init: { method?: string; body?: string } = {}): Promise<Response> {
     for (let attempt = 0; ; attempt += 1) {
       await this.limiter.wait();
       let response: Response;
       try {
         response = await fetch(url, {
+          ...init,
           headers: { "User-Agent": METADATA_USER_AGENT, "Accept-Encoding": "gzip", ...headers },
           signal: AbortSignal.timeout(TIMEOUT_MS),
           redirect: "follow",
@@ -67,6 +73,17 @@ export class FetchMetadataHttp implements MetadataHttp {
       this.limiter.cooldown(wait);
     }
   }
+}
+
+async function textReplyOf(url: string, response: Response): Promise<HttpReply> {
+  const retryAfter = response.headers.get("retry-after");
+  return {
+    status: response.status,
+    contentType: contentTypeOf(response),
+    body: await response.text(),
+    finalUrl: response.url || url,
+    ...(retryAfter ? { retryAfter } : {}),
+  };
 }
 
 function contentTypeOf(response: Response): string {

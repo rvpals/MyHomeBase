@@ -564,14 +564,21 @@ against three bots), **Pac-Man**, **Bridge**, **Pictionary**, **Word Wizard**,
   `NSIS-0449 (some note).mp4` ready for the Video Library's intake.
   - Pick an **Input folder** and an **Output folder** with Browse; both must be inside a
     root folder an administrator sets (blank = off).
-  - **Start Processing** looks each video ID up on r18.dev and builds
-    `<Output>/NSIS-0449/` holding the video copied as `NSIS-0449.mp4`, the cover as
-    `fanart.jpg`, and `NSIS-0449.nfo` with what r18.dev knows plus `<personal_note>`, the
-    note from the file name.
-  - **Clean up input after each item being process** erases each input file once its
-    folder is complete; off, the input files are never touched.
+  - **Start Processing** looks each video ID up and builds `<Output>/NSIS-0449/` holding
+    the video copied as `NSIS-0449.mp4`, the cover as `fanart.jpg`, and `NSIS-0449.nfo`
+    with what the source knows plus `<personal_note>`, the note from the file name.
+  - Sources, tried in turn until one finds the video: **r18.dev** (English titles), then
+    **libredmm**, **JavBus** (English pages) and **Jav321** (both libredmm and Jav321 in
+    Japanese). A source that fails 3 lookups in a row is left out for the rest of the
+    run; the run only gives up when every source has been left out. The Log names each
+    source tried and why it passed.
+  - **Clean up input after each item being process** moves each video into its folder —
+    instant when both folders are on the same NAS volume — so the input is gone once the
+    folder is complete; a failure moves it back. Off, the video is copied (a quick
+    copy-on-write clone where the volume allows) and the input files are never touched.
+    The Log times each move or copy.
   - A file is skipped and left alone when its name has no video ID, an earlier file had
-    the same ID, its folder already exists, or r18.dev doesn't know it. A failure while a
+    the same ID, its folder already exists, or no source knows it. A failure while a
     folder is built removes the half-built folder.
   - A progress bar and a Log show every step; **Stop** finishes the current file, then
     stops. A `video-prep` CLI runs the same thing.
@@ -1144,15 +1151,17 @@ filing one **moves** it into the **library folder**.
   button plus Test all. Every result lists its timed steps and the facts that explain a
   break (platform build installed, Node ABI, where the OCR model is read from), and the
   whole report copies as text. The same checks run from the terminal as
-  `check-dependencies`, exiting non-zero on a failure. **r18.dev check** answers "why can't
-  Video Library Preparation reach r18.dev from this server?": **Check R18** looks up a video
-  ID (blank = `IPX-535`) and walks every link — DNS, a TCP connection over IPv4 and over
-  IPv6, the TLS handshake, the home page, the API, the tool's own lookup with every request
-  it makes, and the cover download — carrying on past a failed step, then ends with a
-  one-line diagnosis (DNS, no connection, a proxy's block page, Cloudflare blocking this
-  IP, rate limiting, a site that never answers, r18.dev's own errors). Each reply's
-  telling headers and the start of its body are kept; the report copies as text, and
-  `check-r18 [--id ADN-574]` runs the same check over SSH. It is never part of Test all.
+  `check-dependencies`, exiting non-zero on a failure. **Video source check** answers "why
+  can't Video Library Preparation reach this source from the server?": pick a **Source**
+  (r18.dev, libredmm, JavBus, Jav321) and a video ID (blank = `IPX-535`), and **Check R18**
+  (or **Check JavBus**, …) walks every link — DNS, a TCP connection over IPv4 and over
+  IPv6, the TLS handshake, the home page, the first page a lookup asks, the tool's own
+  lookup with every request it makes, and the cover download — carrying on past a failed
+  step, then ends with a one-line diagnosis (DNS, no connection, a proxy's block page,
+  JavBus's age wall, Cloudflare blocking this IP, rate limiting, a site that never
+  answers, the site's own errors). Each reply's telling headers and the start of its body
+  are kept; the report copies as text, and `check-r18 [--source javbus] [--id ADN-574]`
+  runs the same check over SSH. It is never part of Test all.
   **VR Video** browses the VR video
   folder (set at Configuration → Application, nothing outside it), picks an .mp4, reads
   its header (codec, resolution, frame rate, stream-optimised or not, spherical metadata)

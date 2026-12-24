@@ -461,10 +461,18 @@ function VideoPrepInstructions() {
       </Section>
       <Section title="What Start Processing does">
         <ol className="flex list-decimal flex-col gap-1 pl-5">
-          <li>Looks the video ID up on r18.dev.</li>
+          <li>
+            Looks the video ID up on r18.dev. When r18.dev doesn&apos;t have it, or doesn&apos;t answer,
+            it asks the next source: libredmm, then JavBus, then Jav321. The first that finds it
+            wins. libredmm and Jav321 give Japanese titles.
+          </li>
           <li>
             Creates <code className="font-mono text-xs">NSIS-0449/</code> in the output folder and
-            copies the video into it as <code className="font-mono text-xs">NSIS-0449.mp4</code>.
+            puts the video in it as <code className="font-mono text-xs">NSIS-0449.mp4</code>. With
+            clean-up on, the video is <strong className="text-ink">moved</strong> — instant when
+            both folders are on the same NAS volume, whatever its size. With clean-up off, it is
+            copied, which takes as long as the disks need. The Log says which, and how long it
+            took.
           </li>
           <li>
             Saves the cover as <code className="font-mono text-xs">fanart.jpg</code>.
@@ -475,20 +483,25 @@ function VideoPrepInstructions() {
             the note from the file name.
           </li>
           <li>
-            With <em>Clean up input after each item being process</em> on, erases the input file
-            once its folder is complete. Off, the input files are never touched.
+            With <em>Clean up input after each item being process</em> on, the input file is gone
+            from the input folder once its folder is complete (it was moved). If anything fails
+            while the folder is built, the video is moved back. Off, the input files are never
+            touched.
           </li>
         </ol>
         <p>
           A file is <strong className="text-ink">skipped</strong>, and left as it is, when its
           name has no video ID, when an earlier file had the same ID, when its folder already
-          exists in the output folder, or when r18.dev doesn&apos;t know it. If anything goes
+          exists in the output folder, or when no source knows it. If anything goes
           wrong while its folder is being built, the half-built folder is removed. The Log
           says what happened to each file.
         </p>
         <p>
-          <em>Stop</em> finishes the file being worked on, then stops. r18.dev is asked at most
-          once a second.
+          <em>Stop</em> finishes the file being worked on, then stops. Each source is asked at
+          most once a second. A source that fails 3 times in a row is left out for the rest of
+          the run; the run only gives up when every source has been left out.
+          Administration → Code Tester → <em>Video source check</em> tests any source from the
+          server.
         </p>
       </Section>
     </>

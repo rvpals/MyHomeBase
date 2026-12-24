@@ -21,10 +21,11 @@ export { videoPrepRunSchema, type VideoPrepRunSchemaInput } from "./schema";
 export { INPUT_EXTENSION, isInputFileName, parsePrepFileName, planPrepItems } from "./file-name";
 export {
   FANART_FILE_NAME,
-  MAX_SOURCE_TROUBLE_IN_A_ROW,
   VideoPrepError,
   checkVideoPrepRun,
   formatBytes,
+  formatElapsed,
+  formatRate,
   prepareVideos,
   type VideoPrepDeps,
 } from "./prepare";

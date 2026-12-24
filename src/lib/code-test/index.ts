@@ -25,12 +25,17 @@ export {
   R18_HTTP_TIMEOUT_MS,
   R18_TCP_TIMEOUT_MS,
   createR18Probe,
+  defaultCheckSources,
   runR18Check,
+  type CheckSource,
   type R18CheckDeps,
   type R18HttpReply,
   type R18Network,
 } from "./r18-check";
 export {
+  CHECK_SOURCE_IDS,
+  CHECK_SOURCE_INFO,
+  type CheckSourceId,
   DEFAULT_R18_CHECK_VIDEO_ID,
   REPLY_KIND_LABELS,
   bodySnippet,

@@ -2625,7 +2625,7 @@ on a name opens it, a tap elsewhere toggles the tick.
 `<VIDEO ID> (<note>).mp4` files into one folder per video — `<ID>/<ID>.mp4`,
 `<ID>.nfo`, `fanart.jpg` — the shape the Video Library's "Intake from a folder that
 contains meta data" reads. Backed by `src/lib/video-prep` (the run) and
-`src/lib/video-metadata` (the r18.dev lookup, cover fetch and `.nfo` writer, ported in
+`src/lib/video-metadata` (the source lookups, cover fetch and `.nfo` writer, ported in
 part from Javinizer-Go, MIT — see `JAVINIZER_PORTING_PLAN.md`), one module setting
 (`tools_video_prep_root`, Configuration → Application, blank = off) and no table. CLI:
 `video-prep --in <folder> --out <folder> [--clean-up true]`.
@@ -2639,11 +2639,30 @@ part from Javinizer-Go, MIT — see `JAVINIZER_PORTING_PLAN.md`), one module set
   it (2026-12-22). It is never a description line.
 - **Nothing is overwritten.** An existing `<output>/<ID>` skips the file; the folder is
   created with a plain `mkdir`, the copy and writes are exclusive. Any failure while the
-  folder is built removes it and leaves the input. Clean-up deletes the input only after
-  the folder is complete.
-- **One HTTP client** (`wiring.ts`) for r18.dev and the DMM image hosts: an honest
-  User-Agent, one request a second, 429/503 retried with `Retry-After`. Three refusals in
-  a row end the run. The prefix table (24k DMM series) is generated into
+  folder is built removes it and leaves the input.
+- **Clean-up on MOVES the video; off COPIES it** (2026-12-23). A move is a `rename` on
+  one volume — instant, whatever the size, where the first version copied every byte
+  and then deleted the original — falling back to copy, size check, delete across
+  volumes (`EXDEV`). A copy asks for a copy-on-write clone first (`COPYFILE_FICLONE`:
+  instant on Btrfs within one volume) and falls back to a normal copy. A failure after
+  the move moves the video back before the folder is removed. The Log times each one
+  (`Moved … in 0.1 s`, `Copied … in 1:12 (58 MB/s)`).
+- **Four sources, as a fallback chain** (2026-12-23, `FallbackMovieSource`): r18.dev
+  (JSON, English titles), then libredmm (JSON over DMM's catalogue, Japanese), JavBus
+  (HTML with its age-wall cookies, read in English), Jav321 (HTML, a form-POST search,
+  Japanese). The **first that finds the video wins** — one site per video normally, not
+  Javinizer's every-source-at-once merge. Every source refuses a page for a different
+  video with Javinizer's `MovieIDPicker` rules (`movie-id.ts`), and reports a Cloudflare
+  or age-wall page as "blocked" (`challenge.ts`). JavBus and Jav321 parse with
+  `cheerio`; their tests are Javinizer's own hand-made pages, so a live-page change
+  shows up first on the NAS.
+- **A circuit breaker per source:** 3 failures in a row that say the SOURCE is in
+  trouble (timed out, blocked, rate limited, 5xx) leave it out for the rest of the run;
+  "not found" never counts. The run only gives up when every source is out. The Log
+  names each source tried and why it passed.
+- **One HTTP client per source** (`wiring.ts`), plus one for covers: an honest
+  User-Agent, one request a second each, 429/503 retried with `Retry-After`. The prefix
+  table (24k DMM series) is generated into
   `content-id-prefixes.data.ts` by `scripts/gen-content-id-prefixes.mjs` — a module, not a
   file read at runtime, because the standalone NAS build ships only traced imports.
 - **Runs live in memory**, one at a time, polled once a second, like the Camera Roll

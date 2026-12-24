@@ -13,6 +13,7 @@
 import { z } from "zod";
 import { contentIdToVideoId } from "../content-id";
 import { upgradeCoverResolution, withHttpsScheme } from "../dmm-urls";
+import { cleanText, firstOf } from "../text";
 import { ScrapeError, type ScrapedActress, type ScrapedMovie } from "../types";
 
 export const R18DEV_SOURCE = "r18dev";
@@ -62,19 +63,8 @@ export const r18devReplySchema = z.object({
 });
 export type R18devReply = z.output<typeof r18devReplySchema>;
 
-/** Javinizer's CleanString: non-breaking spaces to spaces, trimmed, runs of space collapsed. */
-export function cleanText(value: string | undefined | null): string {
-  return (value ?? "").replace(/\u00a0/g, " ").split(/\s+/).filter((word) => word !== "").join(" ");
-}
-
-/** The first non-blank value, cleaned, or `""`. */
-function firstOf(...values: (string | undefined | null)[]): string {
-  for (const value of values) {
-    const cleaned = cleanText(value);
-    if (cleaned !== "") return cleaned;
-  }
-  return "";
-}
+// Shared with the other sources since 2026-12-23; re-exported for existing callers.
+export { cleanText } from "../text";
 
 const ACTRESS_PICTURE_BASE = "https://pics.dmm.co.jp/mono/actjpgs/";
 

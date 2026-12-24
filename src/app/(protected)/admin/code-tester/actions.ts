@@ -6,6 +6,7 @@ import {
   dependencyCheckSchema,
   describeErrorFully,
   formatDependencyReport,
+  CHECK_SOURCE_INFO,
   r18CheckSchema,
   runDependencyChecks,
   runR18Check,
@@ -95,9 +96,9 @@ export async function runDependencyCheckAction(ids: string[]): Promise<Dependenc
  * and says where the chain breaks. Contacts r18.dev and DMM's image hosts — only here,
  * on the button. A broken link is a result inside the report, not `ok: false`.
  */
-export async function runR18CheckAction(videoId: string): Promise<DependencyCheckActionResult> {
+export async function runR18CheckAction(videoId: string, source: string): Promise<DependencyCheckActionResult> {
   await requireAdmin();
-  const parsed = r18CheckSchema.safeParse({ videoId });
+  const parsed = r18CheckSchema.safeParse({ videoId, source });
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Not a valid video ID." };
 
   const log = deps.systemLogger;
@@ -106,7 +107,7 @@ export async function runR18CheckAction(videoId: string): Promise<DependencyChec
       { ...deps.codeTestR18, now: () => performance.now(), clock: () => new Date(), log },
       parsed.data,
     );
-    return { ok: true, report, text: formatDependencyReport(report, "r18.dev check") };
+    return { ok: true, report, text: formatDependencyReport(report, `${CHECK_SOURCE_INFO[parsed.data.source].label} check`) };
   } catch (error) {
     log.debug(DEPENDENCY_LOG_SOURCE, "r18.dev check threw", () => describeErrorFully(error));
     return { ok: false, error: error instanceof Error ? error.message : "The check didn't run." };

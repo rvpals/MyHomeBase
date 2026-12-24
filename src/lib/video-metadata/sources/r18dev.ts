@@ -17,7 +17,8 @@
 // only makes it worse.
 
 import { contentIdPrefixes, type ContentIdPrefixLookup } from "../content-id-prefixes";
-import { compactVideoId, contentIdCandidates, dvdIdVariations, replyMatchesVideoId, contentIdCoreMatch, sameVideoId } from "../content-id";
+import { compactVideoId, contentIdCandidates, dvdIdVariations, replyMatchesVideoId, contentIdCoreMatch } from "../content-id";
+import { movieIdsConflict } from "../movie-id";
 import type { HttpReply, MetadataHttp, MovieMetadataSource } from "../ports";
 import { ScrapeError, type ScrapedMovie } from "../types";
 import { R18DEV_SOURCE, parseR18devReply } from "./r18dev-parse";
@@ -108,7 +109,7 @@ export class R18DevSource implements MovieMetadataSource {
 
   /** Javinizer's same-movie guard: an answer for a DIFFERENT video is a miss, never a hit. */
   private guarded(movie: ScrapedMovie, queryId: string): ScrapedMovie {
-    if (movie.id !== "" && !sameVideoId(movie.id, queryId)) {
+    if (movie.id !== "" && movieIdsConflict(movie.id, queryId)) {
       throw new ScrapeError("not_found", `r18.dev answered with ${movie.id}, not ${queryId}.`);
     }
     return movie;

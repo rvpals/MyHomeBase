@@ -82,6 +82,7 @@ describe("cover-image", () => {
           ? { status: 404, contentType: "text/html", bytes: new Uint8Array() }
           : { status: 200, contentType: "image/jpeg", bytes: fakeJpeg(MIN_COVER_BYTES * 2) };
       },
+      postForm: async () => ({ status: 404, contentType: "", body: "" }),
     };
     const cover = await downloadCover(http, movie.coverUrl);
     expect(cover.url).toBe(movie.coverUrl);
@@ -93,6 +94,7 @@ describe("cover-image", () => {
     const http: MetadataHttp = {
       getText: async () => ({ status: 404, contentType: "", body: "" }),
       getBytes: async () => ({ status: 200, contentType: "image/jpeg", bytes: fakeJpeg(50) }),
+      postForm: async () => ({ status: 404, contentType: "", body: "" }),
     };
     await expect(downloadCover(http, movie.coverUrl)).rejects.toThrow(/too small/);
     await expect(downloadCover(http, "")).rejects.toMatchObject({ kind: "not_found" });

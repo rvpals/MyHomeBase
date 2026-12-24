@@ -11,9 +11,22 @@ export const R18_HOST = "r18.dev";
 /** The ID the check looks up when none is given: a well-known title r18.dev has. */
 export const DEFAULT_R18_CHECK_VIDEO_ID = "IPX-535";
 
+/** The sources the check can walk (2026-12-23), in the fallback chain's order. */
+export const CHECK_SOURCE_IDS = ["r18dev", "libredmm", "javbus", "jav321"] as const;
+export type CheckSourceId = (typeof CHECK_SOURCE_IDS)[number];
+
+/** Each source's name on the screen, the word on its button, and the host it lives on. */
+export const CHECK_SOURCE_INFO: Record<CheckSourceId, { label: string; buttonLabel: string; host: string }> = {
+  r18dev: { label: "r18.dev", buttonLabel: "R18", host: "r18.dev" },
+  libredmm: { label: "libredmm", buttonLabel: "libredmm", host: "www.libredmm.com" },
+  javbus: { label: "JavBus", buttonLabel: "JavBus", host: "www.javbus.com" },
+  jav321: { label: "Jav321", buttonLabel: "Jav321", host: "jp.jav321.com" },
+};
+
 /** What a reply's body turned out to be. */
 export type ReplyKind =
   | "json"
+  | "age-wall"
   | "cloudflare-challenge"
   | "cloudflare-block"
   | "proxy-block"
@@ -23,6 +36,7 @@ export type ReplyKind =
 
 export const REPLY_KIND_LABELS: Record<ReplyKind, string> = {
   json: "JSON (the API answering)",
+  "age-wall": "JavBus's age / driver verification page (it is refusing this server)",
   "cloudflare-challenge": "a Cloudflare challenge page (bot check)",
   "cloudflare-block": "a Cloudflare block or error page",
   "proxy-block": "a web filter's \"Web Site Blocked\" page (a proxy between this server and r18.dev)",
@@ -35,6 +49,7 @@ export const REPLY_KIND_LABELS: Record<ReplyKind, string> = {
 export function classifyReplyBody(contentType: string, body: string): ReplyKind {
   if (body.trim() === "") return "empty";
   if (/web\s*site\s*blocked/i.test(body)) return "proxy-block";
+  if (/\/doc\/driver-verify|age verification javbus|driver verification|driver-verify\?referer=/i.test(body)) return "age-wall";
   if (/cf_chl_|\/cdn-cgi\/challenge-platform|<title>\s*just a moment|cf-browser-verification|challenges\.cloudflare\.com/i.test(body)) {
     return "cloudflare-challenge";
   }
@@ -103,6 +118,8 @@ export interface HttpObservation {
 /** Everything the check saw, for the verdict. Absent = that step never ran. */
 export interface R18Observations {
   videoId: string;
+  /** The site checked, as people say it ("r18.dev", "JavBus"). Default "r18.dev". */
+  site?: string;
   dns?: { ok: boolean; families: number[] };
   /** One entry per address family tried. */
   tcp: { family: number; ok: boolean; timedOut?: boolean }[];
@@ -118,19 +135,24 @@ export interface R18Verdict {
 }
 
 const isBlocked = (reply: HttpObservation | undefined) =>
-  reply?.status === 403 || reply?.status === 401 || reply?.status === 451 || reply?.kind === "cloudflare-challenge" || reply?.kind === "cloudflare-block";
+  reply?.status === 403 ||
+  reply?.status === 401 ||
+  reply?.status === 451 ||
+  reply?.kind === "cloudflare-challenge" ||
+  reply?.kind === "cloudflare-block";
 
 /**
- * The one-line answer to "why can't the tool reach r18.dev?", from the first broken
+ * The one-line answer to "why can't the tool reach this site?", from the first broken
  * link in the chain: name → connection → TLS → HTTP reply → the real lookup.
  */
 export function diagnoseR18(obs: R18Observations): R18Verdict {
+  const site = obs.site ?? R18_HOST;
   const replies = [obs.homepage, obs.api].filter((reply) => reply !== undefined);
 
   if (obs.dns && !obs.dns.ok) {
     return {
       status: "fail",
-      text: "This server can't resolve r18.dev (DNS). Check the NAS's DNS servers (Control Panel → Network → General).",
+      text: `This server can't resolve ${site} (DNS). Check the NAS's DNS servers (Control Panel → Network → General).`,
     };
   }
   const tcpOk = obs.tcp.filter((attempt) => attempt.ok);
@@ -140,44 +162,50 @@ export function diagnoseR18(obs: R18Observations): R18Verdict {
     return {
       status: "fail",
       text:
-        `No connection to r18.dev:443 on any address${timedOut ? " (it times out)" : ""}. ` +
-        "This server can't reach r18.dev at all: check the NAS's internet connection and firewall. " +
-        "r18.dev may also be dropping this server's IP after heavy use; try again later.",
+        `No connection to ${site}:443 on any address${timedOut ? " (it times out)" : ""}. ` +
+        `This server can't reach ${site} at all: check the NAS's internet connection and firewall. ` +
+        `${site} may also be dropping this server's IP after heavy use; try again later.`,
     };
   }
   if (replies.some((reply) => reply.kind === "proxy-block")) {
-    return { status: "fail", text: "A web filter or proxy between this server and r18.dev blocks the site (\"Web Site Blocked\")." };
+    return { status: "fail", text: `A web filter or proxy between this server and ${site} blocks the site ("Web Site Blocked").` };
+  }
+  if (replies.some((reply) => reply.kind === "age-wall")) {
+    return {
+      status: "fail",
+      text: `${site} shows its age / driver verification page to this server instead of the video, even with the age cookies: it is refusing this server's IP. Try later or from another connection.`,
+    };
   }
   if (replies.some(isBlocked)) {
     return {
       status: "fail",
       text:
-        "r18.dev (behind Cloudflare) is blocking or challenging this server's IP. The tool can't pass a bot check: " +
+        `${site} is blocking or challenging this server's IP (often a Cloudflare bot check). The tool can't pass a bot check: ` +
         "wait for it to lift (often an hour or more after heavy use), or run from another connection.",
     };
   }
   if (replies.some((reply) => reply.status === 429)) {
-    return { status: "fail", text: "r18.dev is rate-limiting this server (HTTP 429). Wait before the next run, and run smaller batches." };
+    return { status: "fail", text: `${site} is rate-limiting this server (HTTP 429). Wait before the next run, and run smaller batches.` };
   }
   if (obs.tls && !obs.tls.ok) {
     return {
       status: "fail",
-      text: `The connection opens, but the TLS handshake with r18.dev fails${obs.tls.timedOut ? " (times out)" : ""}. Something on the path is interfering, or r18.dev is in trouble.`,
+      text: `The connection opens, but the TLS handshake with ${site} fails${obs.tls.timedOut ? " (times out)" : ""}. Something on the path is interfering, or ${site} is in trouble.`,
     };
   }
   if (replies.some((reply) => !reply.answered && reply.timedOut)) {
     return {
       status: "fail",
       text:
-        "Connections to r18.dev open, but it doesn't answer in time. r18.dev is down or overloaded, " +
+        `Connections to ${site} open, but it doesn't answer in time. ${site} is down or overloaded, ` +
         "or it is quietly throttling this server's IP. Try again later.",
     };
   }
   if (replies.some((reply) => (reply.status ?? 0) >= 500)) {
-    return { status: "fail", text: "r18.dev itself is failing (HTTP 5xx). It's their problem: try again later." };
+    return { status: "fail", text: `${site} itself is failing (HTTP 5xx). It's their problem: try again later.` };
   }
   if (replies.some((reply) => !reply.answered)) {
-    return { status: "fail", text: "A request to r18.dev got no reply (connection refused or reset). See the failed step." };
+    return { status: "fail", text: `A request to ${site} got no reply (connection refused or reset). See the failed step.` };
   }
 
   const ipNote =
@@ -187,13 +215,13 @@ export function diagnoseR18(obs: R18Observations): R18Verdict {
       : "";
   if (obs.lookup?.ok) {
     return ipNote === ""
-      ? { status: "pass", text: "r18.dev answers normally from this server. Video Library Preparation should work." }
-      : { status: "warn", text: `r18.dev answers from this server.${ipNote}` };
+      ? { status: "pass", text: `${site} answers normally from this server. Video Library Preparation can use it.` }
+      : { status: "warn", text: `${site} answers from this server.${ipNote}` };
   }
   if (obs.lookup && obs.lookup.kind === "not_found") {
     return {
       status: "warn",
-      text: `r18.dev is reachable, but it has no video ${obs.videoId}. Try another ID to be sure.${ipNote}`,
+      text: `${site} is reachable, but it has no video ${obs.videoId}. Try another ID to be sure.${ipNote}`,
     };
   }
   return { status: "fail", text: `Something else failed; the steps below show where.${ipNote}` };

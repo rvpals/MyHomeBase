@@ -69,7 +69,7 @@ describe("diagnoseR18", () => {
   it("passes when every link works", () => {
     expect(diagnoseR18(healthy())).toEqual({
       status: "pass",
-      text: "r18.dev answers normally from this server. Video Library Preparation should work.",
+      text: "r18.dev answers normally from this server. Video Library Preparation can use it.",
     });
   });
 

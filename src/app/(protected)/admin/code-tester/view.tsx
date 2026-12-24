@@ -46,7 +46,12 @@ import {
   runServerResizeSuiteAction,
 } from "./actions";
 // The pure leaf, not the index: the index re-exports Node-only probes.
-import { DEFAULT_R18_CHECK_VIDEO_ID } from "@/lib/code-test/r18-diagnosis";
+import {
+  CHECK_SOURCE_IDS,
+  CHECK_SOURCE_INFO,
+  DEFAULT_R18_CHECK_VIDEO_ID,
+  type CheckSourceId,
+} from "@/lib/code-test/r18-diagnosis";
 
 /** Matches the other admin screens' fields. */
 const INPUT_CLASS =
@@ -377,35 +382,42 @@ function DependencyTestCard({ dependencies }: { dependencies: DependencyCheckSum
   );
 }
 
-/** The r18.dev check's one row, as the Dependency test lists a dependency. */
-const R18_CHECK_ROW: DependencyCheckSummary = {
-  id: "r18dev",
-  label: "r18.dev",
-  purpose: "Where Tools → Video Library Preparation looks videos up. Every step runs, even after a failure.",
-};
+
+/** The check's one row for a source, as the Dependency test lists a dependency. */
+function checkRowFor(source: CheckSourceId): DependencyCheckSummary {
+  return {
+    id: "r18dev",
+    label: CHECK_SOURCE_INFO[source].label,
+    purpose: "A source Tools → Video Library Preparation looks videos up on. Every step runs, even after a failure.",
+  };
+}
 
 /**
- * Code Tester → r18.dev check (Min, 2026-12-23): why Video Library Preparation can't
- * reach r18.dev from this server. One button walks DNS, TCP (IPv4 and IPv6 apart), TLS,
- * the home page, the API, the tool's own lookup and the cover download, and ends with
- * a diagnosis. Its own card, never part of the Dependency test's "Test all", because it
- * contacts an outside site. Same use-case as `npm run cli -- check-r18`.
+ * Code Tester → source check (Min, 2026-12-23): why Video Library Preparation can't
+ * reach a source from this server — r18.dev, or a fallback (libredmm, JavBus, Jav321).
+ * One button walks DNS, TCP (IPv4 and IPv6 apart), TLS, the home page, the first page a
+ * lookup asks, the tool's own lookup and the cover download, and ends with a diagnosis.
+ * Its own card, never part of the Dependency test's "Test all", because it contacts an
+ * outside site. Same use-case as `npm run cli -- check-r18 --source …`.
  *
- * Narrow: the ID box and buttons stack full width; the row is the Dependency test's.
+ * Narrow: the source picker, ID box and buttons stack full width; the row is the
+ * Dependency test's.
  */
 function R18CheckCard() {
   const [videoId, setVideoId] = useState("");
+  const [source, setSource] = useState<CheckSourceId>("r18dev");
   const [result, setResult] = useState<DependencyCheckResult>();
   const [lastRun, setLastRun] = useState<{ report: DependencyReport; text: string }>();
   const [isRunning, setIsRunning] = useState(false);
   const [error, setError] = useState<string>();
   const [isCopied, setIsCopied] = useState(false);
+  const info = CHECK_SOURCE_INFO[source];
 
   async function run() {
     setIsRunning(true);
     setError(undefined);
     try {
-      const response = await runR18CheckAction(videoId);
+      const response = await runR18CheckAction(videoId, source);
       if (!response.ok || response.report === undefined || response.text === undefined) {
         setError(response.error ?? "The check didn't run.");
         return;
@@ -432,15 +444,36 @@ function R18CheckCard() {
 
   return (
     <>
-      <CollapsibleCard title="r18.dev check" defaultOpen>
+      <CollapsibleCard title="Video source check" defaultOpen>
         <p className="text-sm text-muted">
-          Checks, from this server, every link Video Library Preparation needs to reach r18.dev: the
-          name, a connection over IPv4 and over IPv6, the secure handshake, the home page, the API, the
-          tool&apos;s own lookup (with every request it makes) and the cover download. It ends with a
-          diagnosis. Contacts r18.dev and DMM&apos;s image hosts; changes no data.
+          Checks, from this server, every link Video Library Preparation needs to reach one of its
+          sources: the name, a connection over IPv4 and over IPv6, the secure handshake, the home page,
+          the first page a lookup asks, the tool&apos;s own lookup (with every request it makes) and the
+          cover download. It ends with a diagnosis. Contacts only the source picked (and its image
+          host); changes no data.
         </p>
 
         <div className="mt-4 flex items-end gap-3 max-lg:flex-col max-lg:items-stretch">
+          <label className="block text-sm max-lg:w-full">
+            <span className="mb-1 block font-medium text-ink">Source</span>
+            <select
+              value={source}
+              onChange={(event) => {
+                setSource(event.target.value as CheckSourceId);
+                // A result for another source would be read as this one's.
+                setResult(undefined);
+                setLastRun(undefined);
+              }}
+              disabled={isRunning}
+              className={`${INPUT_CLASS} w-40 max-lg:w-full`}
+            >
+              {CHECK_SOURCE_IDS.map((id) => (
+                <option key={id} value={id}>
+                  {CHECK_SOURCE_INFO[id].label}
+                </option>
+              ))}
+            </select>
+          </label>
           <label className="block text-sm max-lg:w-full">
             <span className="mb-1 block font-medium text-ink">Video ID to look up</span>
             <input
@@ -456,7 +489,10 @@ function R18CheckCard() {
             {isCopied ? "Copied" : "Copy report"}
           </Button>
         </div>
-        <p className="mt-1 text-xs text-muted">Blank looks up {DEFAULT_R18_CHECK_VIDEO_ID}. Try the ID that failed in a run.</p>
+        <p className="mt-1 text-xs text-muted">
+          Blank looks up {DEFAULT_R18_CHECK_VIDEO_ID}. Try the ID that failed in a run. Runs try the
+          sources in this order: {CHECK_SOURCE_IDS.map((id) => CHECK_SOURCE_INFO[id].label).join(" → ")}.
+        </p>
 
         {error !== undefined && (
           <p role="alert" className="mt-3 text-sm text-red-400">
@@ -466,12 +502,12 @@ function R18CheckCard() {
 
         <ul className="mt-4 rounded-md border border-line">
           <DependencyRow
-            dependency={R18_CHECK_ROW}
+            dependency={checkRowFor(source)}
             result={result}
             isRunning={isRunning}
             isDisabled={isRunning}
             onTest={() => void run()}
-            testLabel="Check R18"
+            testLabel={`Check ${info.buttonLabel}`}
             runningLabel="Checking…"
           />
         </ul>
@@ -479,7 +515,7 @@ function R18CheckCard() {
 
       <BusyOverlay
         isBusy={isRunning}
-        message="Checking r18.dev from this server…"
+        message={`Checking ${info.label} from this server…`}
         detail="Each step has its own timeout (DNS and TCP 10 s, each request 30 s), so a broken link can take a minute or two to show."
         progress="indeterminate"
       />

@@ -1,6 +1,7 @@
 import { constants } from "node:fs";
-import { access, copyFile, mkdir, readdir, rm, stat, unlink, writeFile } from "node:fs/promises";
-import { listChildFolders } from "@/lib/shared/file-root";
+import { access, copyFile, mkdir, readdir, rename, rm, stat, unlink, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { errorCode, listChildFolders } from "@/lib/shared/file-root";
 import type { VideoPrepFileStore } from "./ports";
 
 // The real filesystem behind Video Library Preparation. The only file in the module
@@ -42,7 +43,29 @@ export class NodeVideoPrepFileStore implements VideoPrepFileStore {
   }
 
   async copyFile(from: string, to: string): Promise<void> {
-    await copyFile(from, to, constants.COPYFILE_EXCL);
+    // FICLONE: a copy-on-write clone where the filesystem can (Btrfs, one volume) —
+    // instant, no extra space — and a normal copy where it can't. Never FICLONE_FORCE.
+    await copyFile(from, to, constants.COPYFILE_EXCL | constants.COPYFILE_FICLONE);
+  }
+
+  async moveFile(from: string, to: string): Promise<"renamed" | "copied"> {
+    // `rename` silently replaces an existing file on Linux, so look first.
+    if (await this.exists(to)) throw new Error(`${path.basename(to)} already exists there.`);
+    try {
+      await rename(from, to);
+      return "renamed";
+    } catch (error) {
+      // Different volumes: a rename can't cross them. Copy, prove it, then delete.
+      if (errorCode(error) !== "EXDEV") throw error;
+    }
+    await this.copyFile(from, to);
+    const [original, copy] = await Promise.all([stat(from), stat(to)]);
+    if (original.size !== copy.size) {
+      await unlink(to).catch(() => undefined);
+      throw new Error(`the copy is ${copy.size} bytes, the original ${original.size}`);
+    }
+    await unlink(from);
+    return "copied";
   }
 
   async fileSize(file: string): Promise<number> {

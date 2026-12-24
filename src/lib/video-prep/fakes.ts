@@ -2,16 +2,30 @@
 // builds them with `path.join` the way the run does.
 
 import path from "node:path";
-import { ScrapeError, type MovieMetadataSource, type ScrapedMovie } from "@/lib/video-metadata";
+import {
+  FallbackMovieSource,
+  ScrapeError,
+  type MovieMetadataSource,
+  type MovieSourceChain,
+  type ScrapedMovie,
+} from "@/lib/video-metadata";
 import type { CoverFetcher, VideoPrepFileStore } from "./ports";
 
 export class FakeVideoPrepFileStore implements VideoPrepFileStore {
   readonly folders = new Set<string>();
   readonly files = new Map<string, Uint8Array | string>();
-  /** Set to make the next copy to a path containing this text throw. */
+  /** Set to make a copy to a path containing this text throw. */
   failCopyTo?: string;
+  /** Set to make a move to a path containing this text throw. */
+  failMoveTo?: string;
+  /** Set to make a write (not a copy or move) to a path containing this text throw. */
+  failWriteTo?: string;
   /** Set to make deletes throw. */
   failDeletes = false;
+  /** Every move, as `from -> to`, in order. */
+  readonly moves: string[] = [];
+  /** Every copy, as `from -> to`, in order. */
+  readonly copies: string[] = [];
 
   constructor(folders: string[] = []) {
     for (const folder of folders) this.folders.add(path.resolve(folder));
@@ -55,7 +69,26 @@ export class FakeVideoPrepFileStore implements VideoPrepFileStore {
     const data = this.files.get(path.resolve(from));
     if (data === undefined) throw new Error(`ENOENT ${from}`);
     if (this.failCopyTo !== undefined && to.includes(this.failCopyTo)) throw new Error("disk full");
-    await this.writeFile(to, data);
+    this.put(to, data);
+    this.copies.push(`${path.resolve(from)} -> ${path.resolve(to)}`);
+  }
+
+  async moveFile(from: string, to: string): Promise<"renamed" | "copied"> {
+    const data = this.files.get(path.resolve(from));
+    if (data === undefined) throw new Error(`ENOENT ${from}`);
+    if (this.failMoveTo !== undefined && to.includes(this.failMoveTo)) throw new Error("permission denied");
+    this.put(to, data);
+    this.files.delete(path.resolve(from));
+    this.moves.push(`${path.resolve(from)} -> ${path.resolve(to)}`);
+    return "renamed";
+  }
+
+  /** Places a file, refusing to overwrite or to land in a missing folder. */
+  private put(file: string, data: Uint8Array | string) {
+    const resolved = path.resolve(file);
+    if (this.files.has(resolved)) throw new Error("EEXIST");
+    if (!this.folders.has(path.dirname(resolved))) throw new Error("ENOENT");
+    this.files.set(resolved, data);
   }
 
   async fileSize(file: string) {
@@ -65,10 +98,8 @@ export class FakeVideoPrepFileStore implements VideoPrepFileStore {
   }
 
   async writeFile(file: string, data: Uint8Array | string) {
-    const resolved = path.resolve(file);
-    if (this.files.has(resolved)) throw new Error("EEXIST");
-    if (!this.folders.has(path.dirname(resolved))) throw new Error("ENOENT");
-    this.files.set(resolved, data);
+    if (this.failWriteTo !== undefined && file.includes(this.failWriteTo)) throw new Error("disk full");
+    this.put(file, data);
   }
 
   async deleteFile(file: string) {
@@ -108,22 +139,35 @@ export function fakeMovie(id: string, overrides: Partial<ScrapedMovie> = {}): Sc
   };
 }
 
-/** A source that knows `movies` (by ID) and answers anything else with `missing`. */
-export function fakeSource(
+/** One source that knows `movies` (by ID) and answers anything else with `missing`. */
+export function fakeOneSource(
+  name: string,
   movies: Record<string, ScrapedMovie>,
-  missing: () => Error = () => new ScrapeError("not_found", "r18.dev has no such video."),
+  missing: () => Error = () => new ScrapeError("not_found", `${name} has no such video.`),
 ): MovieMetadataSource & { asked: string[] } {
   const asked: string[] = [];
   return {
-    name: "r18dev",
+    name,
     asked,
     async lookup(videoId) {
       asked.push(videoId);
       const movie = movies[videoId];
       if (!movie) throw missing();
-      return movie;
+      return { ...movie, source: name };
     },
   };
+}
+
+/**
+ * The run's source chain with ONE source, "r18dev", that knows `movies`. `asked` lists
+ * every ID it was asked about.
+ */
+export function fakeSource(
+  movies: Record<string, ScrapedMovie>,
+  missing?: () => Error,
+): MovieSourceChain & { asked: string[] } {
+  const only = fakeOneSource("r18dev", movies, missing);
+  return Object.assign(new FallbackMovieSource([only]), { asked: only.asked });
 }
 
 export function fakeCovers(fail = false): CoverFetcher {

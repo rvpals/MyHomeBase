@@ -9,6 +9,13 @@ export interface HttpReply {
   /** The `Content-Type` header, lower-cased, or `""`. */
   contentType: string;
   body: string;
+  /**
+   * Where the request ended up after redirects (2026-12-23: JavBus's age wall and
+   * Jav321's search both redirect). Absent = the URL asked for.
+   */
+  finalUrl?: string;
+  /** The `Retry-After` header, as sent, when there was one (libredmm's 202 polling). */
+  retryAfter?: string;
 }
 
 /**
@@ -20,6 +27,8 @@ export interface HttpReply {
 export interface MetadataHttp {
   getText(url: string, headers?: Record<string, string>): Promise<HttpReply>;
   getBytes(url: string, headers?: Record<string, string>): Promise<{ status: number; contentType: string; bytes: Uint8Array }>;
+  /** POSTs a form (`application/x-www-form-urlencoded`), following redirects — Jav321's search. */
+  postForm(url: string, fields: Record<string, string>, headers?: Record<string, string>): Promise<HttpReply>;
 }
 
 /** Looks a video up by its video ID. Throws a `ScrapeError` when it can't. */

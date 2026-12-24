@@ -5067,21 +5067,24 @@ in-memory database and an OS temp file.
 
 ## `check-r18`
 
-Why can't Tools → *Video Library Preparation* reach r18.dev from this server? The same
-`runR18Check` use-case as Admin → Code Tester → **r18.dev check**. Run it over SSH on the
-NAS: a laptop on another network (or a VPN) proves nothing about the NAS.
+Why can't Tools → *Video Library Preparation* reach a source from this server? The same
+`runR18Check` use-case as Admin → Code Tester → **Video source check**. Run it over SSH on
+the NAS: a laptop on another network (or a VPN) proves nothing about the NAS.
 
 ```
-npm run cli -- check-r18                 looks up IPX-535
-npm run cli -- check-r18 --id ADN-574    looks up that ID
+npm run cli -- check-r18                                 r18.dev, looks up IPX-535
+npm run cli -- check-r18 --id ADN-574                    r18.dev, that ID
+npm run cli -- check-r18 --source javbus --id ADN-574    JavBus (or libredmm, jav321)
 ```
 
-**Input** — `--id`, a video ID (letters, digits, `-`, `_`; at most 40), validated by
-`r18CheckSchema`; blank = `IPX-535`. **Output** — the timed steps (DNS, TCP over IPv4 and
-IPv6, TLS, the home page, the API, the tool's own lookup, the cover download), the facts
-(proxy variables, each reply's telling headers and body start, every request the tool's
-client made) and a one-line diagnosis. Every step runs even after one fails.
-**Network** — contacts r18.dev and DMM's image hosts, through the tool's own client.
+**Input** — `--source` (`r18dev`, the default; `libredmm`, `javbus`, `jav321`) and `--id`,
+a video ID (letters, digits, `-`, `_`; at most 40), both validated by `r18CheckSchema`;
+blank ID = `IPX-535`. **Output** — the timed steps (DNS, TCP over IPv4 and IPv6, TLS, the
+home page, the first page a lookup asks, the tool's own lookup, the cover download), the
+facts (proxy variables, each reply's telling headers and body start, every request the
+tool's client made) and a one-line diagnosis. Every step runs even after one fails.
+**Network** — contacts the chosen source and its image host, through the tool's own
+client for that source.
 **Exit code 1 when the diagnosis is a failure** (a warning, such as IPv6-only trouble,
 exits 0).
 Source: [src/cli/check-r18.ts](src/cli/check-r18.ts)

@@ -1,12 +1,16 @@
 # Javinizer-Go → MyHomeBase: architectural evaluation and porting plan
 
-**Status:** the evaluation below was written first. Since then (2026-12-22) a cut-down
-slice of it was built as **Tools → Video Library Preparation**: r18dev only, no Phase 1
-matcher, the `.nfo` writer with `<personal_note>`, the cover as `fanart.jpg`, and the
-intake-folder builder of Phase 3a, plus Phase 3a's reader changes (the Video Library
-fills the Personal note from `<personal_note>`). See `src/lib/video-metadata`,
-`src/lib/video-prep` and `modules.md`. Everything else in the plan (the full ID matcher, other sources, the in-app
-"Fetch metadata" button, the scrape cache) is still unbuilt.
+**Status:** the evaluation below was written first. Since then a cut-down slice of it
+was built as **Tools → Video Library Preparation** (2026-12-22): no Phase 1 matcher, the
+`.nfo` writer with `<personal_note>`, the cover as `fanart.jpg`, the intake-folder
+builder of Phase 3a, and Phase 3a's reader changes (the Video Library fills the Personal
+note from `<personal_note>`). On 2026-12-23 Phase 5's first fallback sources joined
+r18.dev as a **fallback chain** (first source that finds the video wins; a circuit
+breaker per source): **libredmm**, **JavBus** and **Jav321**, with Javinizer's
+`MovieIDPicker` same-video rules and Cloudflare detection. See `src/lib/video-metadata`,
+`src/lib/video-prep` and `modules.md`. Still unbuilt: the full ID matcher, the per-field
+merge across sources, DMM direct / JavLibrary / JavDB, the in-app "Fetch metadata"
+button, and the 5-second pacing and scrape cache planned on 2026-12-23.
 **Source studied:** `C:\git\ref-javinizer-go`, about 1,300 Go files. It is MIT-licensed, so keep its copyright
 notice in the header of every ported file.
 **Target:** the Video Library module (`src/lib/video-library/`) of this app.

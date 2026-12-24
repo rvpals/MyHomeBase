@@ -1,5 +1,23 @@
 # Change History
 
+## 2026-12-23 — Video Library Preparation: fallback sources, faster move/copy; Code Tester source check
+
+No migration, no `DEFAULT_MODULES` change, no new icon slot. **One new npm dependency, `cheerio`** (free, MIT; HTML parsing for the JavBus and Jav321 pages) — run `npm install` / republish so the NAS build has it.
+
+**Tools → Video Library Preparation**
+
+- **Fallback sources.** A video ID is looked up on r18.dev first, then **libredmm**, **JavBus** (English pages) and **Jav321** — the first source that finds it wins. A source that fails 3 lookups in a row is left out for the rest of the run; the run only gives up when every source has been left out. The Log names each source tried and why it passed, and which one found the video.
+- **Same-video checks** (ported from Javinizer's ID picker) stop a search hit for a different video being accepted, and Cloudflare / proxy block pages and JavBus's age wall are recognised and reported as such.
+- **Clean up input** now **moves** the video into its folder (instant on one NAS volume) instead of copy-then-delete; a failure moves it back. With it off the video is copied, as a quick copy-on-write clone where the volume allows. The Log times each move or copy, with a MB/s rate for slow ones.
+
+**Admin**
+
+- **Code Tester → Video source check** (was "r18.dev check"): pick a **Source** — r18.dev, libredmm, JavBus or Jav321 — and walk the same timed steps against it, with a diagnosis that also knows JavBus's age wall. CLI: `check-r18 [--source javbus] [--id ADN-574]`. Still never part of Test all.
+
+**Behind it**
+
+- New `src/lib/video-metadata/` files: `fallback-source.ts`, `movie-id.ts`, `challenge.ts`, `text.ts`, `fake-http.ts`, `sources/libredmm*.ts`, `sources/javbus*.ts`, `sources/jav321*.ts`; extended `video-prep` (move/copy ports), `code-test/r18-check.ts` and `r18-diagnosis.ts`; colocated tests. `MyHomeBase_feature.md`, `CLI_registry.md`, `modules.md` and `JAVINIZER_PORTING_PLAN.md` updated to match.
+
 ## 2026-12-23 — Video Library: Random video, performer views, tag rename; Code Tester r18.dev check; security-warnings switch
 
 **One migration, `0217_seed_show_security_alerts`** (data-only: a `show_security_alerts` row in `sys_app_settings`, default on; apply on the NAS with the publish). No `DEFAULT_MODULES` change, no new npm dependency, no new icon slot.

@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import full from "@/lib/video-metadata/fixtures/ipx535_full_response.json";
 import { r18devCombinedUrl, r18devDvdIdUrl, type MetadataHttp } from "@/lib/video-metadata";
 import { formatDependencyReport, type RuntimeInfo } from "./dependency-checks";
-import { runR18Check, type R18HttpReply, type R18Network } from "./r18-check";
+import { defaultCheckSources, runR18Check, type R18HttpReply, type R18Network } from "./r18-check";
+import type { CheckSourceId } from "./r18-diagnosis";
 
 const RUNTIME: RuntimeInfo = {
   node: "v24.0.0",
@@ -72,17 +73,22 @@ function fakeHttp(fail?: Error): MetadataHttp {
       if (fail) throw fail;
       return { status: 200, contentType: "image/jpeg", bytes: COVER };
     },
+    async postForm() {
+      if (fail) throw fail;
+      return { status: 404, contentType: "text/html", body: "" };
+    },
   };
 }
 
 const API = r18devDvdIdUrl("ipx535");
 const apiJson = { body: JSON.stringify({ dvd_id: "IPX-535", content_id: "1ipx00535" }), headers: { "content-type": "application/json" } };
 
-async function check(network: R18Network, http: MetadataHttp = fakeHttp()) {
+async function check(network: R18Network, http: MetadataHttp = fakeHttp(), source: CheckSourceId = "r18dev") {
   let tick = 0;
+  const sources = defaultCheckSources({ r18dev: http, libredmm: http, javbus: http, jav321: http });
   return runR18Check(
-    { network, http, runtime: () => RUNTIME, now: () => (tick += 5), clock: () => new Date("2026-12-23T09:00:00Z") },
-    { videoId: "IPX-535" },
+    { network, sources, covers: http, runtime: () => RUNTIME, now: () => (tick += 5), clock: () => new Date("2026-12-23T09:00:00Z") },
+    { videoId: "IPX-535", source },
   );
 }
 
@@ -91,7 +97,7 @@ describe("runR18Check", () => {
     const report = await check(fakeNetwork({ pages: { [API]: apiJson } }));
     const [result] = report.results;
     expect(report.status).toBe("pass");
-    expect(result.summary).toBe("r18.dev answers normally from this server. Video Library Preparation should work.");
+    expect(result.summary).toBe("r18.dev answers normally from this server. Video Library Preparation can use it.");
     expect(result.steps.map((step) => step.name)).toEqual([
       "DNS lookup r18.dev",
       "TCP connect 104.21.59.27:443 (IPv4)",
@@ -142,7 +148,21 @@ describe("runR18Check", () => {
     const report = await check(fakeNetwork({ pages: { "https://r18.dev/": challenge, [API]: challenge } }));
     expect(report.status).toBe("fail");
     expect(report.results[0].summary).toContain("blocking or challenging this server's IP");
-    expect(report.results[0].facts.find((fact) => fact.label === "api: cf-mitigated")?.value).toBe("challenge");
+    expect(report.results[0].facts.find((fact) => fact.label === "lookup page: cf-mitigated")?.value).toBe("challenge");
+  });
+
+  it("checks a fallback source on its own host, and names JavBus's age wall", async () => {
+    const wall = { body: "<html><title>Age Verification JavBus - JavBus</title><a href='/doc/driver-verify'>x</a></html>", headers: { "content-type": "text/html" } };
+    const resolved: string[] = [];
+    const base = fakeNetwork({ pages: { "https://www.javbus.com/": wall, "https://www.javbus.com/search/IPX-535&type=0&parent=uc": wall } });
+    const network: R18Network = { ...base, resolve: async (host, timeout) => (resolved.push(host), base.resolve(host, timeout)) };
+    const report = await check(network, fakeHttp(), "javbus");
+    const [result] = report.results;
+    expect(resolved).toEqual(["www.javbus.com"]);
+    expect(result.label).toBe("JavBus");
+    expect(result.steps.map((step) => step.name)).toContain("GET the search for IPX-535");
+    expect(report.status).toBe("fail");
+    expect(result.summary).toContain("JavBus shows its age / driver verification page");
   });
 
   it("stops at DNS with a DNS diagnosis, and lists proxy variables when set", async () => {

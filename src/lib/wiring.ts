@@ -77,6 +77,7 @@ import { SharpImageLibProbe } from "./code-test/image-lib-probe";
 import { createDependencyProbes, describeRuntime } from "./code-test/dependency-probes";
 import { NodeVrVideoFileStore } from "./code-test/vr-video-store";
 import { NodeR18Network } from "./code-test/r18-network";
+import { defaultCheckSources } from "./code-test/r18-check";
 import { createConcurrencyLimit } from "./shared/concurrency";
 import { YahooFinanceClient } from "./market-data/yahoo-finance-client";
 import { SqliteMenuItemOverrideRepository } from "./menu-items/repository";
@@ -112,7 +113,15 @@ import { NodeCameraRollFileStore } from "./camera-roll/file-store";
 import { SqliteCameraRollFavoriteRepository } from "./camera-roll/favorites-repository";
 import { NodeFileCenterFileStore } from "./file-center/file-store";
 import { SqliteFileCenterFavoriteRepository } from "./file-center/favorites-repository";
-import { FetchMetadataHttp, R18DevSource, downloadCover } from "./video-metadata";
+import {
+  FallbackMovieSource,
+  FetchMetadataHttp,
+  Jav321Source,
+  JavbusSource,
+  LibredmmSource,
+  R18DevSource,
+  downloadCover,
+} from "./video-metadata";
 import { NodeVideoPrepFileStore } from "./video-prep/file-store";
 import type { VideoPrepDeps } from "./video-prep";
 import { SqliteStockAnalyticsRepository } from "./stock-analytics/repository";
@@ -146,14 +155,28 @@ import { SqliteUserPreferencesRepository } from "./user-preferences/repository";
 import { SqliteUserShortcutsRepository } from "./user-shortcuts/repository";
 import { SqliteUserRepository } from "./user/repository";
 
-// Tools → Video Library Preparation (2026-12-22). ONE HTTP client for r18.dev and the
-// DMM image hosts, so its one-request-per-second gap covers both: the lookups and the
-// cover downloads of a run never overlap or burst. Built once, at module load.
-const videoMetadataHttp = new FetchMetadataHttp(1000);
+// Tools → Video Library Preparation (2026-12-22; fallback sources 2026-12-23). ONE HTTP
+// client PER SOURCE, each with its own one-request-per-second gap, so one site's
+// backoff never slows another; the cover downloads (DMM's and the sources' image
+// hosts) have their own. Built once, at module load. The Code Tester check uses these
+// same clients, so it sends exactly what a run sends.
+const videoMetadataClients = {
+  r18dev: new FetchMetadataHttp(1000),
+  libredmm: new FetchMetadataHttp(1000),
+  javbus: new FetchMetadataHttp(1000),
+  jav321: new FetchMetadataHttp(1000),
+  covers: new FetchMetadataHttp(1000),
+};
 const videoPrepDeps: VideoPrepDeps = {
   files: new NodeVideoPrepFileStore(),
-  source: new R18DevSource(videoMetadataHttp),
-  covers: { fetchCover: async (coverUrl) => (await downloadCover(videoMetadataHttp, coverUrl)).bytes },
+  // r18.dev first (English titles); then libredmm, JavBus (English pages), Jav321.
+  source: new FallbackMovieSource([
+    new R18DevSource(videoMetadataClients.r18dev),
+    new LibredmmSource(videoMetadataClients.libredmm),
+    new JavbusSource(videoMetadataClients.javbus, "en"),
+    new Jav321Source(videoMetadataClients.jav321),
+  ]),
+  covers: { fetchCover: async (coverUrl) => (await downloadCover(videoMetadataClients.covers, coverUrl)).bytes },
 };
 
 const dbPath = process.env.MYHOMEBASE_DB ?? path.join(process.cwd(), "data", "myhomebase.db");
@@ -413,13 +436,14 @@ export const deps = {
     runtime: describeRuntime,
   },
   /**
-   * Admin → Code Tester → r18.dev check, and `npm run cli -- check-r18` (2026-12-23).
-   * `http` is Video Library Preparation's own client instance, so the check sends what
-   * the tool sends and shares its one-request-a-second gap.
+   * Admin → Code Tester → source check, and `npm run cli -- check-r18` (2026-12-23).
+   * Every source uses Video Library Preparation's own client instance for it, so the
+   * check sends what a run sends and shares its one-request-a-second gap.
    */
   codeTestR18: {
     network: new NodeR18Network(),
-    http: videoMetadataHttp,
+    sources: defaultCheckSources(videoMetadataClients),
+    covers: videoMetadataClients.covers,
     runtime: describeRuntime,
   },
   expenseRepo: new SqliteExpenseRepository(db),

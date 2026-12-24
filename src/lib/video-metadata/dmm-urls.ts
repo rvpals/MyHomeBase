@@ -55,6 +55,27 @@ export function awsimgsrcCoverUrl(coverUrl: string): string | undefined {
   return area === undefined ? undefined : `https://awsimgsrc.dmm.com/dig/${area}/${contentId}/${contentId}pl.jpg`;
 }
 
+/**
+ * A DMM screenshot as its full-size file (Javinizer's `NormalizeDMMScreenshotURL`): the
+ * query dropped, and `ipx00535-1.jpg` (a thumbnail) -> `ipx00535jp-1.jpg`. Other hosts'
+ * URLs only get a scheme.
+ */
+export function normalizeDmmScreenshotUrl(url: string): string {
+  const withScheme = withHttpsScheme(url);
+  const host = hostOf(withScheme);
+  if (host === undefined || !(host.endsWith("dmm.co.jp") || host.endsWith("dmm.com"))) return withScheme;
+  const parsed = new URL(withScheme);
+  parsed.search = "";
+  parsed.hash = "";
+  const slash = parsed.pathname.lastIndexOf("/");
+  const base = parsed.pathname.slice(slash + 1);
+  const lower = base.toLowerCase();
+  if (/\.(?:jpe?g|png|webp)$/.test(lower) && base.includes("-") && !lower.includes("jp-") && !lower.endsWith("pl.jpg") && !lower.endsWith("ps.jpg")) {
+    parsed.pathname = `${parsed.pathname.slice(0, slash + 1)}${base.replace("-", "jp-")}`;
+  }
+  return parsed.toString();
+}
+
 /** The URLs to try for a cover, best first: the awsimgsrc copy, then the original. */
 export function coverDownloadCandidates(coverUrl: string): string[] {
   if (coverUrl.trim() === "") return [];
