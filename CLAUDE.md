@@ -39,6 +39,11 @@ Strict layering: **all logic lives in `src/lib/`; the presentation layers
   a fifth surface or a fresh `fixed bottom-0`. Nothing about *where you are* may float;
   that belongs in a navigation tier. **Floating ids are permanent once shipped** (they're
   persisted in the enabled list and in each reader's state rows) — same rule as icon slots.
+- **Before converting a module to the one-screen UI, or touching a converted one:** read
+  `./new_module_ui.md`. A one-screen module (Document Library first) draws no tree and
+  no bottom bar: the module name carries a spin-out menu and sections open as closable
+  tabs, via `OneScreenShell`. The bell and profile float top-right in
+  `FloatingUtilityCluster`, the one sanctioned exception to the closed floating list.
 - **Before giving a screen its own phone layout (a `-compact` file):** read
   `./compact-screen-coding-guide.md`. It's opt-in per screen; every other screen keeps the
   `max-lg:` default, and each compact-only screen is listed in `./design.md` →

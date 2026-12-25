@@ -36,6 +36,19 @@ const listeners = new Set<() => void>();
  */
 const memoryFallback = new Map<string, string>();
 
+/**
+ * Which Web Storage area a value lives in. `local` (the default, and every caller
+ * before one-screen modules) is remembered on the device; `session` lasts for this
+ * browser window only, surviving a reload but not a new window: what a one-screen
+ * module's open tabs want (new_module_ui.md). The two areas never share a key: the
+ * memory fallback is prefixed by area.
+ */
+export type StorageArea = "local" | "session";
+
+function storageFor(area: StorageArea): Storage {
+  return area === "session" ? window.sessionStorage : window.localStorage;
+}
+
 function subscribe(onChange: () => void): () => void {
   listeners.add(onChange);
   window.addEventListener("storage", onChange);
@@ -56,18 +69,18 @@ function subscribe(onChange: () => void): () => void {
  * compares snapshots by identity, and a fresh object per call would loop
  * forever. Parse it in a `useMemo` in the caller.
  */
-export function useStoredValue(key: string): string | null {
+export function useStoredValue(key: string, area: StorageArea = "local"): string | null {
   const getSnapshot = useCallback(() => {
-    const unsaved = memoryFallback.get(key);
+    const unsaved = memoryFallback.get(`${area}:${key}`);
     if (unsaved !== undefined) return unsaved;
     try {
-      return window.localStorage.getItem(key);
+      return storageFor(area).getItem(key);
     } catch {
       // Private mode, blocked site data, a browser that throws on access.
       // Never a reason to fail to draw the screen.
       return null;
     }
-  }, [key]);
+  }, [key, area]);
 
   return useSyncExternalStore(subscribe, getSnapshot, () => null);
 }
@@ -79,12 +92,12 @@ export function useStoredValue(key: string): string | null {
  * preference is not remembered, which is not worth breaking a click over. The
  * value is kept in memory instead, so the click still takes effect this visit.
  */
-export function writeStoredValue(key: string, value: string): void {
+export function writeStoredValue(key: string, value: string, area: StorageArea = "local"): void {
   try {
-    window.localStorage.setItem(key, value);
-    memoryFallback.delete(key);
+    storageFor(area).setItem(key, value);
+    memoryFallback.delete(`${area}:${key}`);
   } catch {
-    memoryFallback.set(key, value);
+    memoryFallback.set(`${area}:${key}`, value);
   }
   // `storage` does not fire in the tab that wrote, so this is the only thing
   // that updates the component that just called it.

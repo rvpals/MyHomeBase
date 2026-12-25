@@ -30,6 +30,8 @@ The shell, the chrome and the services every module sits on.
 - **A two-tier bottom bar on a phone** (`SectionPanel`) — modules on one tier, the
   current module's sections on the other. The two layouts are deliberately different
   shapes rather than one responsive compromise.
+- **One-screen modules** (Documents first) draw neither the tree nor the bottom bar: a
+  spin-out menu beside the module name and sections as closable tabs.
 - **One layout boundary at 1024px**, decided on the server so the first paint is right.
 - **Breadcrumbs**, section groups whose heading is a page in its own right, and a
   section panel that reads as cards.
@@ -656,6 +658,10 @@ down.
 Filed household paperwork — leases, warranties, manuals — with the files themselves kept
 on a folder on the NAS.
 
+- **One screen, no tree or bottom bar** — the first module on the one-screen UI. The module
+  name carries a menu that spins out beside it (Home, then every section); a section opens
+  as a closable tab under the description, and editor pages open in the same tab area. Open
+  tabs are remembered per device. The bell and profile menu float top-right as a small pill.
 - **Home screen** — every document with its attachment count and size, a filter box (text,
   category, tag), the links into filing and editing a document, and **bulk edit**: tick
   several documents and add or remove categories and tags, or recycle them, in one step.

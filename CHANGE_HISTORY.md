@@ -1,5 +1,25 @@
 # Change History
 
+## 2026-12-24 — Document Library becomes the first one-screen module
+
+No migration, no `DEFAULT_MODULES` change, no new npm dependency. **One new icon slot**, `chrome_module_menu_home` (shared chrome, "Home (module menu)"); the seven Documents section slots keep their ids and only their `where` text changed.
+
+**Document Library**
+
+- **One screen, no tree, no bottom bar.** The module name carries a menu that spins out beside it (Home first, then every section); choosing a section opens it as a **closable tab** under the description. The first tab is the module's own home list. Editor routes (new / edit a document) open in the tab area too. On a phone the same layout applies, with the tab row scrolling sideways.
+- Open tabs are remembered per device (`src/lib/module-tabs/`), and the navigation tree on every *other* module still lists the Document Library's sections — following one opens its tab.
+
+**Shell**
+
+- **`OneScreenShell` / `OneScreenFrame`** (`ModuleMenuFan`, `ModuleTabBar`): the opt-in shell for converting a module; `ModuleShell` was reworked to share its inputs. `<html data-shell="one-screen">` reserves no side column and no bottom bar.
+- **`FloatingUtilityCluster`**: a one-screen module has no header, so the bell and profile menu float as a small pill top-right. The one sanctioned exception to the closed floating list (deliberately not switchable, so a profile menu can't be hidden).
+- `useStoredValue` extended for the tab state.
+
+**Docs**
+
+- New `new_module_ui.md` (coding guide and converted-modules list) and `docs/mockups/document-library-one-screen.html`; `CLAUDE.md`, `design.md`, `modules.md` and `components.md` updated to match.
+
+
 ## 2026-12-23 — Video Library Preparation: fallback sources, faster move/copy; Code Tester source check
 
 No migration, no `DEFAULT_MODULES` change, no new icon slot. **One new npm dependency, `cheerio`** (free, MIT; HTML parsing for the JavBus and Jav321 pages) — run `npm install` / republish so the NAS build has it.

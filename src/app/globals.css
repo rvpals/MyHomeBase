@@ -3812,6 +3812,349 @@ html[data-music-player="minimized"] {
   }
 }
 
+/* ===========================================================================
+   One-screen modules (new_module_ui.md)
+   ---------------------------------------------------------------------------
+   `<html data-shell="one-screen">` is set by `OneScreenFrame`. A fourth shell value
+   beside two-tier / tree / horizontal: it reserves NO side column and NO bottom bar
+   (there is neither), at every width.
+   =========================================================================== */
+:root {
+  /* The floating utility cluster's height: p-1 around a 36px avatar button. A
+     top-right puck moves down by this much to clear it. */
+  --floating-utility-cluster-height: 2.75rem;
+}
+
+html[data-shell="one-screen"] .app-main {
+  padding-left: var(--app-gutter, 0px);
+}
+
+/* The bell + profile menu, pinned top-right. The ONE sanctioned exception to the
+   closed list of floating surfaces (design.md → "The floating layer"): z-30 like a
+   puck, under Modal's z-50 and the z-40 chrome ceiling. Clears the notch and a
+   personal toolbar docked to the top edge. */
+.floating-utility-cluster {
+  position: fixed;
+  z-index: 30;
+  top: calc(1rem + env(safe-area-inset-top) + var(--toolbar-top-height, 0px));
+  right: calc(1rem + env(safe-area-inset-right));
+}
+
+/* A puck the reader docked top-right queues below the cluster instead of under it;
+   left-docked pucks have no shell column to clear. */
+html[data-shell="one-screen"] .floating-puck[data-corner="top-right"] {
+  top: calc(
+    1rem + env(safe-area-inset-top) + var(--toolbar-top-height, 0px) +
+      var(--floating-utility-cluster-height) + 0.5rem + var(--floating-puck-offset)
+  );
+}
+
+html[data-shell="one-screen"] .floating-puck:is([data-corner="top-left"], [data-corner="bottom-left"]) {
+  left: calc(1rem + env(safe-area-inset-left));
+}
+
+/* --- The spin-out menu (`ModuleMenuFan`) --------------------------------- */
+
+/* Dims the page while the menu is open. Fixed, but inside the hero's stacking
+   context (z-26), so it covers the page and the tab bar while the button, the items
+   and the module name (z-1 and up) stay above it. */
+.module-menu-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background: rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 300ms ease;
+}
+
+.module-menu[data-open] .module-menu-scrim {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.module-menu-button {
+  transition:
+    transform 450ms cubic-bezier(0.3, 1.4, 0.5, 1),
+    background-color 200ms ease,
+    border-color 200ms ease,
+    color 200ms ease;
+}
+
+.module-menu-button:hover {
+  border-color: var(--brass);
+  color: var(--brass);
+}
+
+.module-menu[data-open] .module-menu-button {
+  transform: rotate(180deg);
+  background-color: var(--brass);
+  border-color: var(--brass);
+  color: var(--paper);
+}
+
+/* Three bars that fold into an X. */
+.module-menu-burger {
+  position: relative;
+  width: 16px;
+  height: 12px;
+}
+
+.module-menu-burger i {
+  position: absolute;
+  left: 0;
+  width: 16px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  transition:
+    transform 350ms ease,
+    opacity 200ms ease,
+    top 350ms ease;
+}
+
+.module-menu-burger i:nth-child(1) { top: 0; }
+.module-menu-burger i:nth-child(2) { top: 5px; }
+.module-menu-burger i:nth-child(3) { top: 10px; }
+.module-menu[data-open] .module-menu-burger i:nth-child(1) { top: 5px; transform: rotate(45deg); }
+.module-menu[data-open] .module-menu-burger i:nth-child(2) { opacity: 0; transform: scaleX(0.2); }
+.module-menu[data-open] .module-menu-burger i:nth-child(3) { top: 5px; transform: rotate(-45deg); }
+
+/* A zero-size anchor at the button's centre; every item is placed from it. */
+.module-menu-fan {
+  position: absolute;
+  left: 20px;
+  top: 20px;
+  width: 0;
+  height: 0;
+  z-index: 1;
+}
+
+/* One item. `--fan-angle`, `--fan-radius` and `--fan-delay` arrive inline from
+   `ModuleMenuFan`. The transform rotates out to the angle, travels the radius, then
+   rotates back so the pill stays upright; closed, it sits at the centre 220deg
+   behind, so opening reads as a spin outward. Transform and opacity only. */
+.module-menu-item {
+  position: absolute;
+  left: -20px;
+  top: -20px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  white-space: nowrap;
+  color: var(--ink);
+  transform-origin: 20px 20px;
+  transform: rotate(calc(var(--fan-angle) - 220deg)) translateX(0px)
+    rotate(calc(220deg - var(--fan-angle))) scale(0.25);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform 600ms cubic-bezier(0.22, 1.25, 0.36, 1) var(--fan-delay, 0ms),
+    opacity 250ms ease var(--fan-delay, 0ms);
+}
+
+.module-menu[data-open] .module-menu-item {
+  transform: rotate(var(--fan-angle)) translateX(var(--fan-radius))
+    rotate(calc(-1 * var(--fan-angle))) scale(1);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Compact: the items drop straight down with the label to the LEFT of the dot, so a
+   long label grows toward the screen's middle rather than off its right edge. */
+.module-menu[data-layout="compact"] .module-menu-item {
+  left: auto;
+  right: -20px;
+  flex-direction: row-reverse;
+  transform-origin: calc(100% - 20px) 20px;
+}
+
+.module-menu-dot {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 9999px;
+  border: 1px solid var(--line);
+  background-color: var(--paper-raised);
+  color: var(--brass);
+  transition:
+    background-color 150ms ease,
+    color 150ms ease,
+    border-color 150ms ease,
+    transform 150ms ease;
+}
+
+.module-menu-label {
+  padding: 0.4375rem 0.75rem;
+  border-radius: 9999px;
+  border: 1px solid var(--line);
+  background-color: var(--paper-raised);
+  font-size: 0.84375rem;
+  font-weight: 600;
+  transition:
+    border-color 150ms ease,
+    color 150ms ease;
+}
+
+.module-menu-item:hover .module-menu-dot,
+.module-menu-item:focus-visible .module-menu-dot {
+  background-color: var(--brass);
+  border-color: var(--brass);
+  color: var(--paper);
+  transform: scale(1.08);
+}
+
+.module-menu-item:hover .module-menu-label,
+.module-menu-item:focus-visible .module-menu-label {
+  border-color: var(--brass);
+  color: var(--brass);
+}
+
+.module-menu-item:focus-visible {
+  outline: none;
+}
+
+/* Home is the way OUT of the module, so it is drawn filled and never reads as one
+   more section. */
+.module-menu-item[data-home] .module-menu-dot {
+  background-color: var(--brass);
+  border-color: var(--brass);
+  color: var(--paper);
+}
+
+.module-menu-item[data-home] .module-menu-label {
+  border-style: dashed;
+}
+
+/* --- The tab bar (`ModuleTabBar`) ---------------------------------------- */
+
+/* The rule under the tabs is an inset shadow, not a border: the bar scrolls sideways,
+   and a scroll container's own border can't be painted over by its children, so the
+   active tab could never merge into it. Children DO paint over an inset shadow. */
+.module-tabs {
+  position: relative;
+  box-shadow: inset 0 -1px 0 var(--line);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.module-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.module-tab {
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: 2.375rem;
+  padding: 0 0.375rem 0 0;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 0.625rem 0.625rem 0 0;
+  color: var(--muted);
+  font-size: 0.84375rem;
+  font-weight: 600;
+  transform-origin: bottom left;
+}
+
+/* Only a tab opened since the bar mounted (see `ModuleTabBar`'s `mountedKeys`). */
+.module-tab[data-new] {
+  animation: module-tab-in 320ms cubic-bezier(0.2, 1.2, 0.4, 1) both;
+}
+
+.module-tab[data-pinned] {
+  padding-right: 0;
+}
+
+.module-tab:hover {
+  color: var(--ink);
+}
+
+.module-tab[data-active] {
+  background-color: var(--paper-raised);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+.module-tab-link {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 100%;
+  max-width: 16rem;
+  padding: 0 0.5rem 0 0.75rem;
+  border-radius: 0.625rem 0.625rem 0 0;
+}
+
+.module-tab[data-pinned] .module-tab-link {
+  padding-right: 0.75rem;
+}
+
+.module-tab-icon {
+  display: grid;
+  place-items: center;
+}
+
+.module-tab[data-active] .module-tab-icon {
+  color: var(--brass);
+}
+
+.module-tab-close {
+  display: grid;
+  place-items: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: 0.375rem;
+  color: var(--muted);
+}
+
+.module-tab-close:hover {
+  background-color: var(--paper);
+  color: var(--ink);
+}
+
+@keyframes module-tab-in {
+  from {
+    opacity: 0;
+    transform: scaleX(0.4) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (max-width: 1023.98px) {
+  .module-tab {
+    height: 2.25rem;
+    font-size: 0.8125rem;
+  }
+}
+
+/* Reduced motion. The spin is decorative, so it goes: items appear in place and only
+   fade, which still says "these came from the button". The button no longer turns
+   (the bars still fold into an X, which is the state change, not decoration). Tabs
+   simply appear. */
+@media (prefers-reduced-motion: reduce) {
+  .module-menu-item,
+  .module-menu[data-open] .module-menu-item {
+    transform: rotate(var(--fan-angle)) translateX(var(--fan-radius))
+      rotate(calc(-1 * var(--fan-angle)));
+    transition: opacity 150ms ease;
+  }
+  .module-menu[data-open] .module-menu-button {
+    transform: none;
+  }
+  .module-tab[data-new] {
+    animation: none;
+  }
+}
+
 /* The puck's arrival. Decorative -- the puck is already visible and labelled, so
    under reduced motion it simply appears (design.md: decorative motion stops). */
 @keyframes floating-puck-in {

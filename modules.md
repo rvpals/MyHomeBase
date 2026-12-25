@@ -3970,6 +3970,13 @@ is mechanical:
    or [journal-shell.tsx](src/app/(protected)/modules/[slug]/journal-shell.tsx) for a
    grouped one.
 
+   **Or, for a one-screen module, an `OneScreenShell` wrapper**
+   ([one-screen-shell.tsx](src/app/(protected)/one-screen-shell.tsx)): the same inputs
+   plus any editor routes, and no tree or bottom bar. Copy
+   [documents-shell.tsx](src/app/(protected)/modules/[slug]/documents-shell.tsx) and
+   follow [`new_module_ui.md`](new_module_ui.md) → *Converting a module*. Step 2 still
+   applies: the tree on other modules keeps listing the sections.
+
 So:
 
 - **Never** add a `fixed` bar, a bottom tab row, or a compact-only nav component

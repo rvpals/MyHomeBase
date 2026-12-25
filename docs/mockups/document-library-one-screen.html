@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup — Document Library, one screen</title>
+<style>
+  /* ---- Theme tokens (values copied from src/lib/settings/themes.ts) ---- */
+  :root, [data-theme="signal"] {
+    --paper:#12161A; --paper-raised:#1A1F26; --ink:#EEF2F3; --line:#2B323B;
+    --muted:#8B96A1; --muted-inverse:#5B6470; --brass:#33E2B8; --brass-dark:#1C8A71;
+    --brass-soft: color-mix(in srgb, var(--brass) 15%, var(--paper-raised));
+    --scrim: rgba(0,0,0,.45);
+  }
+  [data-theme="daybreak"] {
+    --paper:#F4F1F2; --paper-raised:#FFFFFF; --ink:#232830; --line:#E7E2E4;
+    --muted:#6B7280; --muted-inverse:#9AA1AC; --brass:#F43F5E; --brass-dark:#C21E48;
+    --brass-soft:#FCE4EA; --scrim: rgba(35,40,48,.25);
+  }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; }
+  body {
+    background:#0b0d10; color:var(--ink);
+    font-family:"Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+    display:flex; flex-direction:column; align-items:center;
+  }
+  [data-theme="daybreak"] body, body[data-theme="daybreak"] { background:#d9d4d6; }
+  .display { font-family:"Space Grotesk", system-ui, sans-serif; }
+
+  /* ---- Mockup controls (not part of the design) ---- */
+  .mock-bar {
+    width:100%; display:flex; gap:10px; align-items:center; justify-content:center; flex-wrap:wrap;
+    padding:10px; font-size:12px; color:#9aa3ad; background:#07090b; border-bottom:1px solid #1d2228;
+  }
+  .mock-bar b { color:#cfd6dc; font-weight:600; }
+  .mock-bar button {
+    font:inherit; color:#cfd6dc; background:#141920; border:1px solid #2b323b;
+    border-radius:999px; padding:5px 12px; cursor:pointer;
+  }
+  .mock-bar button[aria-pressed="true"] { border-color:#33E2B8; color:#33E2B8; }
+
+  /* ---- The stage = the app viewport ---- */
+  .stage {
+    position:relative; overflow:hidden; background:var(--paper); color:var(--ink);
+    width:100%; flex:1; min-height:0;
+    transition: max-width .35s ease, border-radius .35s ease;
+  }
+  .stage.phone {
+    max-width:390px; flex:none; height:min(820px, calc(100vh - 70px)); margin:12px 0;
+    border-radius:28px; border:1px solid var(--line); box-shadow:0 20px 60px rgba(0,0,0,.45);
+  }
+  .scroll { position:absolute; inset:0; overflow:auto; }
+
+  /* Thin utility strip: the only chrome left. No tree, no section bar. */
+  .strip {
+    display:flex; align-items:center; gap:10px; height:48px; padding:0 20px;
+    border-bottom:1px solid var(--line); color:var(--muted); font-size:13px;
+  }
+  .strip a { color:var(--muted); text-decoration:none; display:flex; align-items:center; gap:6px; }
+  .strip a:hover { color:var(--ink); }
+  .strip .spacer { flex:1; }
+  .avatar { width:28px; height:28px; border-radius:50%; background:var(--brass-soft); color:var(--brass-dark);
+    display:grid; place-items:center; font-weight:700; font-size:12px; }
+  [data-theme="signal"] .avatar { color:var(--brass); }
+
+  .page { max-width:1180px; margin:0 auto; padding:36px 32px 80px; }
+  .phone .page { padding:24px 18px 80px; }
+
+  /* ---- Hero: module name + the menu button + description ---- */
+  .hero { position:relative; z-index:30; }
+  .title-row { display:flex; align-items:center; gap:14px; }
+  .mod-icon {
+    width:52px; height:52px; border-radius:14px; display:grid; place-items:center;
+    background:var(--brass-soft); color:var(--brass); flex:none;
+  }
+  h1 { margin:0; font-size:34px; line-height:1.1; letter-spacing:-.01em; font-weight:700; }
+  .phone h1 { font-size:24px; }
+  .phone .mod-icon { width:42px; height:42px; border-radius:12px; }
+
+  .menu-anchor { position:relative; width:40px; height:40px; flex:none; }
+  .menu-btn {
+    position:relative; z-index:2; width:40px; height:40px; border-radius:12px; cursor:pointer;
+    background:var(--paper-raised); border:1px solid var(--line); color:var(--ink);
+    display:grid; place-items:center; padding:0;
+    transition: transform .45s cubic-bezier(.3,1.4,.5,1), background .2s, border-color .2s, color .2s;
+  }
+  .menu-btn:hover { border-color:var(--brass); color:var(--brass); }
+  .menu-btn:focus-visible { outline:2px solid var(--brass); outline-offset:2px; }
+  .open .menu-btn { transform:rotate(180deg); background:var(--brass); border-color:var(--brass); color:var(--paper); }
+  .burger { position:relative; width:16px; height:12px; }
+  .burger i {
+    position:absolute; left:0; width:16px; height:2px; border-radius:2px; background:currentColor;
+    transition: transform .35s ease, opacity .2s ease, top .35s ease;
+  }
+  .burger i:nth-child(1){ top:0 } .burger i:nth-child(2){ top:5px } .burger i:nth-child(3){ top:10px }
+  .open .burger i:nth-child(1){ top:5px; transform:rotate(45deg) }
+  .open .burger i:nth-child(2){ opacity:0; transform:scaleX(.2) }
+  .open .burger i:nth-child(3){ top:5px; transform:rotate(-45deg) }
+  /* a quiet pulse ring so the button reads as "there's more here" */
+  .menu-anchor::after {
+    content:""; position:absolute; inset:-4px; border-radius:15px; border:1px solid var(--brass);
+    opacity:0; animation:ring 2.8s ease-out 1s 2;
+  }
+  @keyframes ring { 0%{opacity:.7; transform:scale(.9)} 100%{opacity:0; transform:scale(1.35)} }
+
+  .desc { margin:14px 0 0; max-width:640px; color:var(--muted); font-size:15px; line-height:1.55; }
+  .phone .desc { font-size:14px; }
+
+  /* ---- The fan: items spin out of the button ---- */
+  .fan { position:absolute; left:20px; top:20px; width:0; height:0; z-index:1; }
+  .fan-item {
+    position:absolute; left:-20px; top:-20px; height:40px;
+    display:flex; align-items:center; gap:10px; white-space:nowrap;
+    transform-origin:20px 20px;
+    transform: rotate(calc(var(--a) - 220deg)) translateX(0px) rotate(calc(220deg - var(--a))) scale(.25);
+    opacity:0; pointer-events:none;
+    transition: transform .6s cubic-bezier(.22,1.25,.36,1) var(--d), opacity .25s ease var(--d);
+    background:none; border:0; padding:0; color:var(--ink); font:inherit; cursor:pointer; text-align:left;
+  }
+  .open .fan-item {
+    transform: rotate(var(--a)) translateX(var(--r)) rotate(calc(-1 * var(--a))) scale(1);
+    opacity:1; pointer-events:auto;
+  }
+  .fan-dot {
+    width:40px; height:40px; border-radius:50%; flex:none; display:grid; place-items:center;
+    background:var(--paper-raised); border:1px solid var(--line); color:var(--brass);
+    box-shadow:0 6px 18px rgba(0,0,0,.3); transition: background .15s, color .15s, border-color .15s, transform .15s;
+  }
+  .fan-label {
+    padding:7px 12px; border-radius:999px; font-size:13.5px; font-weight:600;
+    background:var(--paper-raised); border:1px solid var(--line); box-shadow:0 6px 18px rgba(0,0,0,.25);
+    transition: border-color .15s, color .15s;
+  }
+  .fan-item:hover .fan-dot, .fan-item:focus-visible .fan-dot { background:var(--brass); color:var(--paper); border-color:var(--brass); transform:scale(1.08); }
+  .fan-item:hover .fan-label, .fan-item:focus-visible .fan-label { border-color:var(--brass); color:var(--brass); }
+  .fan-item:focus-visible { outline:none; }
+  .fan-item.danger-ish .fan-dot { color:var(--muted); }
+
+  /* compact: a straight drop, right-aligned under the button, labels to the left */
+  .phone .fan-item { left:auto; right:-20px; flex-direction:row-reverse; transform-origin:calc(100% - 20px) 20px; }
+
+  .hint {
+    position:absolute; z-index:1; font-size:12px; color:var(--muted); white-space:nowrap;
+    opacity:0; transition:opacity .3s ease .35s; pointer-events:none;
+  }
+  .open .hint { opacity:1; }
+
+  .scrim {
+    position:absolute; inset:0; z-index:20; background:var(--scrim);
+    backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+    opacity:0; pointer-events:none; transition:opacity .3s ease;
+  }
+  .stage.menu-open .scrim { opacity:1; pointer-events:auto; }
+
+  /* ---- Home content (the document list) ---- */
+  .toolbar { display:flex; gap:12px; align-items:center; margin:30px 0 18px; flex-wrap:wrap; }
+  .filter {
+    flex:1; min-width:200px; display:flex; align-items:center; gap:8px; height:40px; padding:0 12px;
+    background:var(--paper-raised); border:1px solid var(--line); border-radius:10px; color:var(--muted);
+  }
+  .filter input { flex:1; background:none; border:0; outline:none; color:var(--ink); font:inherit; font-size:14px; }
+  .btn {
+    height:40px; padding:0 16px; border-radius:10px; font:inherit; font-size:14px; font-weight:600; cursor:pointer;
+    border:1px solid var(--brass); color:var(--brass); background:transparent; display:inline-flex; align-items:center; gap:8px;
+  }
+  .btn:hover { background:var(--brass); color:var(--paper); }
+  .chips { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:18px; }
+  .chip { font-size:12.5px; padding:5px 11px; border-radius:999px; border:1px solid var(--line); color:var(--muted); cursor:pointer; }
+  .chip.on { background:var(--brass-soft); border-color:transparent; color:var(--brass-dark); font-weight:600; }
+  [data-theme="signal"] .chip.on { color:var(--brass); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:14px; }
+  .doc {
+    background:var(--paper-raised); border:1px solid var(--line); border-radius:14px; padding:16px;
+    display:flex; flex-direction:column; gap:10px; min-height:132px; cursor:pointer; transition:border-color .15s, transform .15s;
+  }
+  .doc:hover { border-color:var(--brass); transform:translateY(-2px); }
+  .doc-top { display:flex; gap:10px; align-items:flex-start; }
+  .doc-ico { width:34px; height:34px; border-radius:9px; background:var(--brass-soft); color:var(--brass); display:grid; place-items:center; flex:none; }
+  .doc h3 { margin:0; font-size:14.5px; line-height:1.3; }
+  .doc .meta { font-size:12px; color:var(--muted); margin-top:3px; }
+  .doc .tags { margin-top:auto; display:flex; gap:6px; flex-wrap:wrap; }
+  .tag { font-size:11px; padding:2px 8px; border-radius:6px; background:var(--paper); color:var(--muted); border:1px solid var(--line); }
+  .phone .grid { grid-template-columns:1fr; }
+  .phone .doc { min-height:0; }
+
+  /* the built-in "back to the application home" item: filled, so it never reads as a section */
+  .fan-item.home-item .fan-dot { background:var(--brass); color:var(--paper); border-color:var(--brass); }
+  .fan-item.home-item .fan-label { border-style:dashed; }
+
+  /* ---- Tabs: each section opens as a closable tab on this screen ---- */
+  .tabs {
+    display:flex; gap:4px; align-items:flex-end; margin:26px 0 0; border-bottom:1px solid var(--line);
+    overflow-x:auto; scrollbar-width:none;
+  }
+  .tabs::-webkit-scrollbar { display:none; }
+  .tab {
+    display:flex; align-items:center; gap:8px; height:38px; padding:0 8px 0 12px; flex:none;
+    border:1px solid transparent; border-bottom:0; border-radius:10px 10px 0 0; margin-bottom:-1px;
+    color:var(--muted); font-size:13.5px; font-weight:600; cursor:pointer; background:transparent;
+    animation: tabIn .32s cubic-bezier(.2,1.2,.4,1) both; transform-origin:bottom left;
+  }
+  .tab:hover { color:var(--ink); }
+  .tab.active { background:var(--paper-raised); border-color:var(--line); color:var(--ink); }
+  .tab.active .tab-ico { color:var(--brass); }
+  .tab .tab-ico { display:grid; place-items:center; }
+  .tab.pinned { padding-right:12px; }
+  .tab-x {
+    width:22px; height:22px; border-radius:6px; display:grid; place-items:center; border:0; padding:0;
+    background:transparent; color:var(--muted); cursor:pointer;
+  }
+  .tab-x:hover { background:var(--paper); color:var(--ink); }
+  .tab.closing { animation: tabOut .2s ease forwards; }
+  @keyframes tabIn  { from { opacity:0; transform:scaleX(.4) translateY(6px) } to { opacity:1; transform:none } }
+  @keyframes tabOut { to { opacity:0; transform:scaleX(.4); } }
+  .phone .tab { height:36px; font-size:13px; }
+
+  .view { display:none; padding-top:20px; }
+  .view.active { display:block; animation: rise .35s ease both; }
+  @keyframes rise { from { opacity:0; transform:translateY(8px) } to { opacity:1; transform:none } }
+  .view .toolbar { margin-top:0; }
+  .view-head { display:flex; gap:12px; align-items:center; margin-bottom:18px; }
+  .view-head .mod-icon { width:40px; height:40px; border-radius:11px; }
+  .view-head h2 { margin:0; font-size:20px; }
+  .view-head p { margin:3px 0 0; color:var(--muted); font-size:13.5px; }
+
+  .toast {
+    position:absolute; z-index:50; left:50%; bottom:28px; transform:translate(-50%, 20px); opacity:0;
+    background:var(--paper-raised); border:1px solid var(--line); border-radius:12px; padding:10px 16px;
+    font-size:13.5px; box-shadow:0 10px 30px rgba(0,0,0,.35); transition:all .3s ease; pointer-events:none; white-space:nowrap;
+  }
+  .toast.show { opacity:1; transform:translate(-50%, 0); }
+
+  /* placeholder bits inside sheets */
+  .ph-row { display:flex; align-items:center; gap:10px; padding:11px 12px; border:1px solid var(--line); border-radius:10px; margin-bottom:8px; font-size:14px; background:var(--paper); }
+  .ph-row .grow { flex:1; } .ph-row small { color:var(--muted); }
+  .mini { height:30px; padding:0 11px; border-radius:8px; font:inherit; font-size:12.5px; font-weight:600; cursor:pointer; border:1px solid var(--line); background:transparent; color:var(--ink); }
+  .mini.brass { border-color:var(--brass); color:var(--brass); }
+  .mini.red { border-color:#f87171; color:#f87171; }
+  .cols { display:grid; grid-template-columns:200px 1fr; gap:14px; }
+  .phone .cols { grid-template-columns:1fr; }
+  .tree div { padding:6px 8px; border-radius:7px; font-size:13.5px; cursor:pointer; }
+  .tree div:hover { background:var(--paper); }
+  .tree .sel { background:var(--brass-soft); color:var(--brass-dark); font-weight:600; }
+  [data-theme="signal"] .tree .sel { color:var(--brass); }
+  .tree .k { padding-left:22px; color:var(--muted); }
+  .pane { border:1px dashed var(--line); border-radius:12px; min-height:240px; padding:16px; color:var(--muted); font-size:13.5px; line-height:1.6; }
+  .cloud { display:flex; flex-wrap:wrap; gap:8px; align-items:baseline; }
+  .cloud span { padding:4px 10px; border-radius:999px; border:1px solid var(--line); cursor:pointer; }
+  .cloud span:hover { border-color:var(--brass); color:var(--brass); }
+  .cloud small { color:var(--muted); font-size:11px; margin-left:4px; }
+  .sub { font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:18px 0 8px; }
+  .sub:first-child { margin-top:0; }
+  .field { display:flex; flex-direction:column; gap:6px; margin-bottom:14px; font-size:13px; color:var(--muted); }
+  .field input { height:38px; border-radius:9px; border:1px solid var(--line); background:var(--paper); color:var(--ink); padding:0 10px; font:inherit; font-size:14px; }
+  .switch { width:38px; height:22px; border-radius:22px; background:var(--brass); position:relative; flex:none; }
+  .switch::after { content:""; position:absolute; top:3px; right:3px; width:16px; height:16px; border-radius:50%; background:var(--paper); }
+  .switch.off { background:var(--line); } .switch.off::after { right:auto; left:3px; }
+
+  .note {
+    margin-top:40px; padding:14px 16px; border:1px dashed var(--line); border-radius:12px; color:var(--muted); font-size:12.5px; line-height:1.6;
+  }
+  .note b { color:var(--ink); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .fan-item { transform: rotate(var(--a)) translateX(var(--r)) rotate(calc(-1 * var(--a))) scale(1); transition:opacity .15s ease; }
+    .menu-btn, .open .menu-btn { transform:none; }
+    .menu-anchor::after { animation:none; }
+    .tab, .view.active, .tab.closing { animation:none; }
+  }
+</style>
+</head>
+<body data-theme="signal">
+
+<div class="mock-bar" role="toolbar" aria-label="Mockup controls">
+  <b>Mockup controls</b>
+  <span>Layout:</span>
+  <button id="vDesk" aria-pressed="true">Desktop</button>
+  <button id="vPhone" aria-pressed="false">Phone (390px)</button>
+  <span>Theme:</span>
+  <button id="tSignal" aria-pressed="true">Signal Deck</button>
+  <button id="tDay" aria-pressed="false">Daybreak</button>
+</div>
+
+<div class="stage" id="stage">
+  <div class="scroll">
+    <div class="page">
+      <section class="hero" id="hero">
+        <div class="title-row">
+          <div class="mod-icon" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg>
+          </div>
+          <h1 class="display">Document Library</h1>
+          <div class="menu-anchor" id="anchor">
+            <button class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="fan" aria-label="Open Document Library menu">
+              <span class="burger" aria-hidden="true"><i></i><i></i><i></i></span>
+            </button>
+            <div class="fan" id="fan" role="menu" aria-label="Document Library"></div>
+          </div>
+        </div>
+        <p class="desc">Every important paper in the house, filed once and found in seconds — policies, receipts,
+          manuals, certificates. File a document, filter the list, or open the menu beside the name
+          for everything else.</p>
+      </section>
+
+      <nav class="tabs" id="tabs" role="tablist" aria-label="Open screens"></nav>
+
+      <div class="view active" id="view-main" role="tabpanel">
+      <div class="toolbar">
+        <label class="filter">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <input placeholder="Filter documents…" aria-label="Filter documents">
+        </label>
+        <button class="btn">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          New document
+        </button>
+      </div>
+      <div class="chips">
+        <span class="chip on">All · 248</span><span class="chip">Insurance</span><span class="chip">Tax</span>
+        <span class="chip">Home</span><span class="chip">Medical</span><span class="chip">Vehicles</span><span class="chip">Manuals</span>
+      </div>
+      <div class="grid" id="grid"></div>
+      </div>
+      <div id="sectionViews"></div>
+
+      <div class="note">
+        <b>What this mockup proposes.</b> The module is one screen. No navigation column on desktop and no bottom section bar
+        on a phone. Everything else lives behind the button next to the name: <b>MyHomeBase Home</b> (back to the
+        application home screen) first, then the seven sections. Picking a section opens it as a tab under the
+        description; its <b>✕</b> closes it, and the <b>Document Library</b> tab is pinned and can't be closed.
+        Picking a section that is already open jumps to its tab. <kbd>Esc</kbd> or a click on the dimmed page closes the menu.
+      </div>
+    </div>
+  </div>
+
+  <div class="scrim" id="scrim"></div>
+
+  <div class="toast" id="toast" role="status"></div>
+</div>
+
+<script>
+  // Icons mirror DOCUMENTS_SECTION_ICONS concepts (network, search, list, copy, clipboard, trash, gear).
+  const I = {
+    network:'<circle cx="12" cy="5" r="2.2"/><circle cx="5" cy="19" r="2.2"/><circle cx="19" cy="19" r="2.2"/><path d="M12 7.2v4.3M12 11.5L6.3 17M12 11.5l5.7 5.5"/>',
+    search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
+    list:'<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
+    copy:'<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>',
+    clipboard:'<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v3H9z"/><path d="M9 12l2 2 4-4"/>',
+    trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+    gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+    house:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
+    grid:'<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+    x:'<path d="M6 6l12 12M18 6L6 18"/>',
+    doc:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>'
+  };
+  const svg = (k, s=18) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${I[k]}</svg>`;
+
+  // Labels and descriptions copied from DOCUMENTS_SECTION_INFO, same order as DOCUMENTS_SECTIONS.
+  const SECTIONS = [
+    { id:'apphome',       label:'MyHomeBase Home',    icon:'house',     desc:'Leave the Document Library for the application home screen.', home:true },
+    { id:'tree',          label:'Document Tree',      icon:'network',   desc:'Browse by category, narrow by tag, and read a document beside the list.' },
+    { id:'keywords',      label:'Keywords',           icon:'search',    desc:'The words your documents actually contain, ranked — pick one to see them.' },
+    { id:'metadata',      label:'Categories & Tags',  icon:'list',      desc:'The two lists a document is filed under, and their icons.' },
+    { id:'templates',     label:'Prefill Templates',  icon:'copy',      desc:'Named sets of field values a new document can start from.' },
+    { id:'review',        label:'Document Review',    icon:'clipboard', desc:'Checks across the whole library — find what needs cleaning up.' },
+    { id:'recycled',      label:'Recycled Documents', icon:'trash',     desc:'Deleted documents — restore one, or remove it for good.' },
+    { id:'configuration', label:'Configuration',      icon:'gear',      desc:'Where the files are kept, and what the Document Library allows.' },
+  ];
+
+  const DOCS = [
+    ['Auto insurance policy 2026','Insurance','Dec 2, 2026',['policy','car']],
+    ['Federal tax return 2025','Tax','Apr 11, 2026',['IRS','filed']],
+    ['HVAC warranty certificate','Home','Aug 19, 2026',['warranty']],
+    ['Vaccination record — kids','Medical','Sep 3, 2026',['school']],
+    ['Mortgage statement — November','Home','Nov 28, 2026',['monthly','bank']],
+    ['Dishwasher user manual','Manuals','Jan 7, 2026',['appliance']],
+    ['Vehicle registration renewal','Vehicles','Oct 14, 2026',['DMV']],
+    ['Homeowners policy declarations','Insurance','Mar 30, 2026',['policy','home']],
+  ];
+
+  const $ = s => document.querySelector(s);
+  const stage = $('#stage'), hero = $('#hero'), fan = $('#fan'), btn = $('#menuBtn');
+
+  $('#grid').innerHTML = DOCS.map(([t,c,d,tags]) => `
+    <article class="doc">
+      <div class="doc-top"><div class="doc-ico">${svg('doc',17)}</div>
+        <div><h3>${t}</h3><div class="meta">${c} · ${d}</div></div></div>
+      <div class="tags">${tags.map(x=>`<span class="tag">#${x}</span>`).join('')}</div>
+    </article>`).join('');
+
+  fan.innerHTML = SECTIONS.map((s,i) => `
+    <button class="fan-item${s.id==='recycled'?' danger-ish':''}${s.home?' home-item':''}" role="menuitem" data-i="${i}" data-id="${s.id}" title="${s.desc}" tabindex="-1">
+      <span class="fan-dot">${svg(s.icon)}</span><span class="fan-label">${s.label}</span>
+    </button>`).join('');
+  const items = [...fan.querySelectorAll('.fan-item')];
+
+  // Geometry. Desktop: a spiral sweeping right-and-down out of the button.
+  // Phone: a straight drop under the button, pills growing leftward so nothing leaves the screen.
+  function layout() {
+    const phone = stage.classList.contains('phone');
+    items.forEach((el, i) => {
+      const a = phone ? 90 : i * 13;
+      const r = phone ? 58 + i * 46 : 104 + i * 32;
+      el.style.setProperty('--a', a + 'deg');
+      el.style.setProperty('--r', r + 'px');
+    });
+  }
+
+  function setOpen(open) {
+    hero.classList.toggle('open', open);
+    stage.classList.toggle('menu-open', open);
+    btn.setAttribute('aria-expanded', open);
+    btn.setAttribute('aria-label', (open ? 'Close' : 'Open') + ' Document Library menu');
+    const n = items.length;
+    items.forEach((el, i) => {
+      el.style.setProperty('--d', (open ? i * 45 : (n - 1 - i) * 25) + 'ms');
+      el.tabIndex = open ? 0 : -1;
+    });
+    if (open) setTimeout(() => items[0].focus({ preventScroll:true }), 120);
+  }
+  const isOpen = () => hero.classList.contains('open');
+
+  btn.addEventListener('click', () => setOpen(!isOpen()));
+  $('#scrim').addEventListener('click', () => setOpen(false));
+
+  // keyboard: arrows move through the fan, Esc closes whichever layer is on top
+  fan.addEventListener('keydown', e => {
+    const i = items.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+    if (e.key === 'ArrowUp' || e.key === 'ArrowLeft')   { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if (isOpen()) { setOpen(false); btn.focus(); }
+  });
+
+  // ---- tabs ----
+  const BODIES = {
+    tree: `<div class="cols"><div class="tree">
+        <div class="sel">▾ Insurance <small>(14)</small></div><div class="k">Auto</div><div class="k">Home</div><div class="k">Life</div>
+        <div>▸ Tax <small>(31)</small></div><div>▸ Home <small>(52)</small></div><div>▸ Medical <small>(27)</small></div><div>▸ Vehicles <small>(9)</small></div></div>
+        <div class="pane">Reading pane — the selected document renders here, beside the list.<br><br>Tag filter chips sit above the list in the real screen.</div></div>`,
+    keywords: `<div class="sub">Most frequent across 248 documents</div><div class="cloud">
+        ${[['policy',96,20],['premium',71,18],['warranty',54,17],['statement',49,16],['renewal',40,15],['deductible',33,15],['receipt',30,14],['account',28,14],['coverage',26,14],['invoice',21,13],['serial',18,13],['beneficiary',12,12],['escrow',11,12],['claim',9,12]]
+          .map(([w,n,s])=>`<span style="font-size:${s}px">${w}<small>${n}</small></span>`).join('')}</div>`,
+    metadata: `<div class="cols"><div><div class="sub">Categories</div>
+        ${['Insurance','Tax','Home','Medical','Vehicles','Manuals'].map(c=>`<div class="ph-row">${svg('list',15)}<span class="grow">${c}</span></div>`).join('')}</div>
+        <div><div class="sub">Tags</div>${['policy','warranty','IRS','monthly','school','appliance','DMV'].map(t=>`<div class="ph-row"><span class="grow">#${t}</span><small>edit</small></div>`).join('')}</div></div>`,
+    templates: `${[['Insurance policy','Category Insurance · tags policy, renewal'],['Monthly statement','Category Home · tag monthly'],['Appliance manual','Category Manuals · tag appliance']]
+        .map(([t,d])=>`<div class="ph-row">${svg('copy',16)}<span class="grow">${t}<br><small>${d}</small></span><button class="mini">Edit</button></div>`).join('')}
+        <button class="mini brass" style="margin-top:6px">+ New template</button>`,
+    review: `<div class="sub">Duplicate attachments · 3 groups</div>
+        ${['HVAC warranty.pdf — 2 copies','Tax return 2025.pdf — 2 copies','Passport renewal.jpg — 3 copies']
+          .map(t=>`<div class="ph-row">${svg('clipboard',16)}<span class="grow">${t}</span><button class="mini">Review</button></div>`).join('')}`,
+    recycled: `${['Old lease agreement — deleted Dec 20','Gym membership contract — deleted Dec 11','Expired passport scan — deleted Nov 30']
+        .map(t=>`<div class="ph-row">${svg('trash',16)}<span class="grow">${t}</span><button class="mini brass">Restore</button><button class="mini red">Delete</button></div>`).join('')}`,
+    configuration: `<label class="field">Storage folder<input value="//NAS/app/myhomebase/documents"></label>
+        <div class="ph-row"><span class="grow">Allow image attachments</span><span class="switch"></span></div>
+        <div class="ph-row"><span class="grow">Extract text for Keywords</span><span class="switch"></span></div>
+        <div class="ph-row"><span class="grow">Empty recycle bin after 30 days</span><span class="switch off"></span></div>`,
+  };
+  const tabsEl = $('#tabs'), viewsEl = $('#sectionViews');
+  let openTabs = ['main'];          // 'main' = the pinned Document Library tab
+  let activeTab = 'main';
+
+  function tabHtml(id) {
+    if (id === 'main') return `
+      <div class="tab pinned" role="tab" data-tab="main" title="Document Library — always open">
+        <span class="tab-ico">${svg('grid', 15)}</span>Document Library</div>`;
+    const s = SECTIONS.find(x => x.id === id);
+    return `
+      <div class="tab" role="tab" data-tab="${id}" title="${s.desc}">
+        <span class="tab-ico">${svg(s.icon, 15)}</span>${s.label}
+        <button class="tab-x" data-close="${id}" aria-label="Close ${s.label}">${svg('x', 13)}</button>
+      </div>`;
+  }
+
+  function activate(id) {
+    activeTab = id;
+    tabsEl.querySelectorAll('.tab').forEach(t => {
+      const on = t.dataset.tab === id;
+      t.classList.toggle('active', on);
+      t.setAttribute('aria-selected', on);
+      if (on) t.scrollIntoView({ block:'nearest', inline:'nearest', behavior:'smooth' });
+    });
+    document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + id));
+  }
+
+  function openTab(id) {
+    setOpen(false);
+    if (!openTabs.includes(id)) {
+      const s = SECTIONS.find(x => x.id === id);
+      openTabs.push(id);
+      tabsEl.insertAdjacentHTML('beforeend', tabHtml(id));
+      viewsEl.insertAdjacentHTML('beforeend', `
+        <div class="view" id="view-${id}" role="tabpanel">
+          <div class="view-head"><div class="mod-icon" aria-hidden="true">${svg(s.icon, 20)}</div>
+            <div><h2 class="display">${s.label}</h2><p>${s.desc}</p></div></div>
+          ${BODIES[id]}
+        </div>`);
+    }
+    activate(id);
+  }
+
+  function closeTab(id) {
+    const i = openTabs.indexOf(id);
+    if (i < 1) return;                         // the pinned tab can't close
+    const tab = tabsEl.querySelector(`[data-tab="${id}"]`);
+    openTabs.splice(i, 1);
+    // like a browser: the tab to the right takes over, else the one to the left
+    if (activeTab === id) activate(openTabs[i] ?? openTabs[i - 1]);
+    tab.classList.add('closing');
+    setTimeout(() => { tab.remove(); document.getElementById('view-' + id)?.remove(); }, 200);
+  }
+
+  tabsEl.addEventListener('click', e => {
+    const x = e.target.closest('[data-close]');
+    if (x) { e.stopPropagation(); closeTab(x.dataset.close); return; }
+    const t = e.target.closest('.tab');
+    if (t) activate(t.dataset.tab);
+  });
+  // middle-click closes a tab, as in a browser
+  tabsEl.addEventListener('auxclick', e => {
+    const t = e.target.closest('.tab');
+    if (e.button === 1 && t) closeTab(t.dataset.tab);
+  });
+
+  let toastTimer;
+  function toast(msg) {
+    const el = $('#toast'); el.textContent = msg; el.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+  }
+
+  items.forEach(el => el.addEventListener('click', () => {
+    if (el.dataset.id === 'apphome') { setOpen(false); toast('→ Would go to the MyHomeBase home screen ( / )'); return; }
+    openTab(el.dataset.id);
+  }));
+
+  tabsEl.innerHTML = tabHtml('main');
+  activate('main');
+
+  // ---- mockup controls ----
+  function setView(phone) {
+    stage.classList.toggle('phone', phone);
+    $('#vDesk').setAttribute('aria-pressed', !phone);
+    $('#vPhone').setAttribute('aria-pressed', phone);
+    layout();
+  }
+  $('#vDesk').onclick = () => setView(false);
+  $('#vPhone').onclick = () => setView(true);
+  function setTheme(t) {
+    document.body.dataset.theme = t;
+    $('#tSignal').setAttribute('aria-pressed', t === 'signal');
+    $('#tDay').setAttribute('aria-pressed', t === 'daybreak');
+  }
+  $('#tSignal').onclick = () => setTheme('signal');
+  $('#tDay').onclick = () => setTheme('daybreak');
+
+  // a real narrow window starts in the phone layout (the app's 1024px boundary)
+  setView(window.matchMedia('(max-width: 1023px)').matches);
+</script>
+</body>
+</html>

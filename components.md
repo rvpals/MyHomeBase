@@ -81,6 +81,10 @@ belongs in `src/components/` as usual.
 | [`DayExpensesDialog`](#dayexpensesdialog) | **What was spent around one date**, across every card — the Journal's `$` buttons and Expense's `?date=` landing | [src/components/day-expenses-dialog.tsx](src/components/day-expenses-dialog.tsx) | yes |
 | [`FullscreenStage`](#fullscreenstage) | **A real fullscreen display** — chromeless black stage via the Fullscreen API | [src/components/fullscreen-stage.tsx](src/components/fullscreen-stage.tsx) | yes |
 | [`FloatingLayer`](#floatinglayer) | **A component that floats over the page** — puck in a corner, window card when opened | [src/components/floating-layer.tsx](src/components/floating-layer.tsx) | yes |
+| [`OneScreenFrame`](#onescreenframe) | **The chrome of a one-screen module**: hero, spin-out menu, tab bar, floating bell + profile. Via `OneScreenShell`, **not called directly** | [src/components/one-screen-frame.tsx](src/components/one-screen-frame.tsx) | yes |
+| [`ModuleMenuFan`](#modulemenufan) | The menu that spins out beside a one-screen module's name: Home, then its sections | [src/components/module-menu-fan.tsx](src/components/module-menu-fan.tsx) | yes |
+| [`ModuleTabBar` / `ModuleTabsProvider` / `useModuleTabs`](#moduletabbar--moduletabsprovider--usemoduletabs) | A one-screen module's closable section tabs; `useModuleTabs()` lets a page close its own tab | [src/components/module-tab-bar.tsx](src/components/module-tab-bar.tsx) | yes |
+| [`FloatingUtilityCluster`](#floatingutilitycluster) | The bell + profile menu pinned top-right on a one-screen module. **The one exception** to the closed floating list | [src/components/floating-utility-cluster.tsx](src/components/floating-utility-cluster.tsx) | yes |
 | [`ClockFace`](#clockface) | The clock itself — digital or analog, with date/weekday/weather toggles | [src/components/clock-face.tsx](src/components/clock-face.tsx) | yes |
 | [`CalculatorKeypad`](#calculatorkeypad) | A calculator's display and keypad — scientific keys, optional keyboard capture | [src/components/calculator-keypad.tsx](src/components/calculator-keypad.tsx) | yes |
 | [`ShipPicture`](#shippicture) | A flat side-on silhouette of a Battleship ship — carrier, battleship, cruiser, submarine, destroyer | [src/components/ship-picture.tsx](src/components/ship-picture.tsx) | no |
@@ -3144,6 +3148,11 @@ and on the first client render, so hydration is safe; the caller maps `null` to 
 `writeStoredValue(key, value)` writes it and re-renders every reader in this tab. Readers in
 other tabs follow through the `storage` event.
 
+Both take an optional last argument, `area`: `"local"` (the default) or `"session"`, for a
+value that should last for this browser window only (survives a reload, not a new window).
+[`ModuleTabBar`](#moduletabbar--moduletabsprovider--usemoduletabs) keeps a one-screen
+module's open tabs there.
+
 ```tsx
 const view: RegisterView = useStoredValue(VIEW_STORAGE_KEY) === "card" ? "card" : "list";
 function chooseView(next: RegisterView) {
@@ -3373,6 +3382,83 @@ rendered, so thousands of items stay smooth. The outermost arrive at opacity 0 a
 - The geometry is presentation maths and lives in the component, not `src/lib`.
 - A shrinking `items` list clamps the selection on read; it doesn't reset it.
 - Under reduced motion the covers jump instead of gliding; a drag still tracks the hand.
+
+---
+
+## OneScreenFrame
+
+**The chrome of a one-screen module** (full guide: [`new_module_ui.md`](new_module_ui.md)).
+Replaces [`TwoTierShell`](#twotiershell) for a converted module: no tree, no compact bottom
+bar, no breadcrumb header. Draws the hero (module icon, name, [`ModuleMenuFan`](#modulemenufan),
+description), the [`ModuleTabBar`](#moduletabbar--moduletabsprovider--usemoduletabs), the
+[`FloatingUtilityCluster`](#floatingutilitycluster), then the route's content. Sets
+`<html data-shell="one-screen">`.
+
+- **Source:** [src/components/one-screen-frame.tsx](src/components/one-screen-frame.tsx)
+- **Client component:** yes
+- **Not called directly.** A module's `*-shell.tsx` wraps
+  [`OneScreenShell`](<src/app/(protected)/one-screen-shell.tsx>), the server side, which
+  reads the reader, the module row and its texture and builds the menu items and tab routes
+  from the module's `sections` and `editorRoutes`.
+
+Narrow: the name drops to 24px, the hero leaves the floating cluster a row of its own above
+the name, the menu drops straight down with labels to the left, and the tab bar scrolls
+sideways. Nothing claims the bottom edge.
+
+**Used by:** Document Library.
+
+## ModuleMenuFan
+
+**The menu that spins out beside a one-screen module's name.** Home first (back to the
+application home screen, slot `chrome_module_menu_home`), then the module's sections, home
+excluded. Items are links; the tab bar reacts to the location. Esc, a click on the scrim or
+the `✕` closes it; arrow keys move through it.
+
+- **Source:** [src/components/module-menu-fan.tsx](src/components/module-menu-fan.tsx)
+- **Client component:** yes (open state, `useIsCompact()` for the geometry)
+
+| Prop | Type | Notes |
+|------|------|-------|
+| `moduleName` | `string` | Names the menu for screen readers. |
+| `homeHref` | `string` | The application home (`HOME_SECTION.href`). |
+| `items` | `ModuleMenuItem[]` | `{ id, label, hint?, href, icon? }` per section. |
+| `iconNamespace` | `string` | Each item draws its section's `<namespace>_section_<id>` slot. |
+
+Motion is the `.module-menu-*` classes in globals.css, with a reduced-motion branch (items
+fade in place). The geometry holds up to about 9 items.
+
+**Used by:** `OneScreenFrame`.
+
+## ModuleTabBar / ModuleTabsProvider / useModuleTabs
+
+**A one-screen module's section tabs.** The pinned home tab (no `✕`), then one tab per
+opened section or editor, each a link to its route. Every list rule lives in
+[`@/lib/module-tabs`](src/lib/module-tabs/tabs.ts); the list is kept in `sessionStorage`,
+per module.
+
+- **Source:** [src/components/module-tab-bar.tsx](src/components/module-tab-bar.tsx)
+- **Client component:** yes
+
+`ModuleTabsProvider` owns the list and wraps the frame; `ModuleTabBar` draws it.
+`useModuleTabs()` returns `{ state, routes, close, closeCurrentTab }`, or `null` outside a
+one-screen module. A page that should close its own tab when done (an editor's Save and
+Cancel) calls `closeCurrentTab()`, falling back to its old navigation when the hook gives
+`null`.
+
+**Used by:** `OneScreenFrame`; `closeCurrentTab` by the Document Library editor.
+
+## FloatingUtilityCluster
+
+**The bell and profile menu of a one-screen module**, pinned top-right
+(`.floating-utility-cluster`). **The one sanctioned exception** to the closed list of
+floating surfaces (approved 2026-12-24): it isn't a `FLOATING_COMPONENTS` entry, because
+those can be switched off and the profile menu is the way to log out. A puck docked
+top-right queues below it. **Don't reuse it for anything else.**
+
+- **Source:** [src/components/floating-utility-cluster.tsx](src/components/floating-utility-cluster.tsx)
+- **Client component:** yes
+
+**Used by:** `OneScreenFrame`.
 
 ---
 

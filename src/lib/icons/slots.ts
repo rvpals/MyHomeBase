@@ -1839,7 +1839,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "documents_section_tree",
     label: "Document Tree",
     group: "Document Library sections",
-    where: "Documents → section panel → Document Tree.",
+    where: "Documents → the menu beside the module name → Document Tree, and its tab once open; also its row in the navigation tree on other modules.",
     // `network` is the registry's branching-structure glyph, and the position drew
     // nothing before this slot existed — so the default has to be the mark the tree
     // row already shows in the nav, not a new one. There is no `tree` concept.
@@ -1851,7 +1851,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "documents_section_keywords",
     label: "Keywords",
     group: "Document Library sections",
-    where: "Documents → section panel → Keywords.",
+    where: "Documents → the menu beside the module name → Keywords, and its tab once open; also its row in the navigation tree on other modules.",
     // `search` is the registry's find-something mark, and this screen is the search
     // box turned inside out — it hands back the words instead of taking one. The
     // position drew nothing before this slot existed, so there is no earlier glyph
@@ -1864,7 +1864,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "documents_section_metadata",
     label: "Categories & Tags",
     group: "Document Library sections",
-    where: "Documents → section panel → Categories & Tags.",
+    where: "Documents → the menu beside the module name → Categories & Tags, and its tab once open; also its row in the navigation tree on other modules.",
     defaultConcept: "list",
     wired: true,
     namespace: "tree",
@@ -1873,7 +1873,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "documents_section_templates",
     label: "Prefill Templates",
     group: "Document Library sections",
-    where: "Documents → section panel → Prefill Templates.",
+    where: "Documents → the menu beside the module name → Prefill Templates, and its tab once open; also its row in the navigation tree on other modules.",
     // `copy` is the registry's take-a-copy-of-this mark, which is what a prefill
     // template is. The position drew nothing before this slot existed (the section is
     // new in migration 0169), so there is no earlier glyph the default has to match —
@@ -1886,7 +1886,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "documents_section_review",
     label: "Document Review",
     group: "Document Library sections",
-    where: "Documents → section panel → Document Review.",
+    where: "Documents → the menu beside the module name → Document Review, and its tab once open; also its row in the navigation tree on other modules.",
     // A checklist being worked through. The section is new, so there is no earlier
     // glyph the default has to match.
     defaultConcept: "clipboard",
@@ -1897,7 +1897,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "documents_section_recycled",
     label: "Recycled Documents",
     group: "Document Library sections",
-    where: "Documents → section panel → Recycled Documents.",
+    where: "Documents → the menu beside the module name → Recycled Documents, and its tab once open; also its row in the navigation tree on other modules.",
     // The bin, which is what the screen is. Migration 0163 — deleting a document
     // moves it here rather than destroying its index. Same concept as
     // `clips_section_recycled`, deliberately: two bins that look different would
@@ -1910,7 +1910,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "documents_section_configuration",
     label: "Configuration",
     group: "Document Library sections",
-    where: "Documents → section panel → Configuration.",
+    where: "Documents → the menu beside the module name → Configuration, and its tab once open; also its row in the navigation tree on other modules.",
     defaultConcept: "gear",
     wired: true,
     namespace: "tree",
@@ -3065,6 +3065,21 @@ export const ICON_SLOTS: IconSlot[] = [
     // `home`: there is no such tree concept, so this row's icon was silently
     // missing. (`home` IS a MODULE icon name, which is the collision that makes this
     // easy to get wrong; the two namespaces are checked separately.)
+    defaultConcept: "grid",
+    wired: true,
+    namespace: "tree",
+  },
+  {
+    // The way home from a ONE-SCREEN module (new_module_ui.md): the first item in the
+    // menu that spins out beside the module name. A different place from
+    // `chrome_tree_home` (a row in the tree, which a one-screen module doesn't draw),
+    // so a different slot; shared by every one-screen module, because it means the
+    // same thing in each. Same `grid` default as the tree's Home row.
+    id: "chrome_module_menu_home",
+    label: "Home (module menu)",
+    group: "Shared chrome",
+    where:
+      "Any one-screen module → the menu beside the module name → the first item, back to the home screen.",
     defaultConcept: "grid",
     wired: true,
     namespace: "tree",

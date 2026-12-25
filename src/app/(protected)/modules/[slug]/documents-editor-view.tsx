@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/button";
+import { useModuleTabs } from "@/components/module-tab-bar";
 import { notifyError, notifyResult, notifySuccess, notifyWarning } from "@/components/toast-notify";
 import { BusyOverlay } from "@/components/busy-overlay";
 import { FileUploaderZone, type AttachedFile } from "@/components/file-uploader-zone";
@@ -73,6 +74,13 @@ export function DocumentsEditorView({
   combos?: DocumentTaxonomyCombo[];
 }) {
   const router = useRouter();
+  // On the one-screen shell the editor is a tab: leaving it (Save, Cancel) closes the
+  // tab and returns to the one that opened it. Outside that shell, back to the list.
+  const moduleTabs = useModuleTabs();
+  function leaveEditor() {
+    if (moduleTabs) moduleTabs.closeCurrentTab();
+    else router.push("/modules/documents");
+  }
   const [isPending, startTransition] = useTransition();
 
   const [title, setTitle] = useState(document?.title ?? "");
@@ -263,7 +271,7 @@ export function DocumentsEditorView({
 
         notifySuccess(isEditing ? "Document saved" : "Document filed");
         setBusyMessage(undefined);
-        router.push("/modules/documents");
+        leaveEditor();
         router.refresh();
       } catch (caught) {
         setBusyMessage(undefined);
@@ -464,7 +472,7 @@ export function DocumentsEditorView({
         >
           {isEditing ? "Save changes" : "File document"}
         </Button>
-        <Button variant="secondary" disabled={isPending} href="/modules/documents">
+        <Button variant="secondary" disabled={isPending} onClick={leaveEditor}>
           Cancel
         </Button>
       </div>

@@ -80,6 +80,47 @@ export function toSectionNodes<Slug extends string>(
   }));
 }
 
+/**
+ * This module's background (migrations 0064, 0116, 0117): its own upload, a picture
+ * chosen from the app library, nothing, or (the default) the app-wide texture that the
+ * protected layout already drew. Shared by `ModuleShell` and `OneScreenShell`.
+ *
+ * All three reads are cheap: each derives `image IS NOT NULL` in SQL, so no picture
+ * bytes reach this render. The library lookup happens only when this module actually
+ * points at one.
+ */
+export function moduleTextureLayerFor(slug: string) {
+  const moduleTexture = getModuleTexture(deps.moduleTextureRepo, slug);
+  const libraryId = moduleTextureLibraryId(moduleTexture);
+  return moduleTextureLayer(
+    resolveAppTexture(
+      getDashboardTexture(deps.dashboardTextureRepo),
+      moduleTexture,
+      libraryId === undefined
+        ? undefined
+        : getDashboardTextureById(deps.dashboardTextureRepo, libraryId),
+    ),
+    moduleTexture,
+  );
+}
+
+/**
+ * The wrapper that announces a module's own texture layer, around the page content
+ * only. Its `::before` is `fixed`, so it still covers the viewport.
+ */
+export function ModuleTextureLayer({ slug, children }: { slug: string; children: ReactNode }) {
+  const layer = moduleTextureLayerFor(slug);
+  return (
+    <div
+      data-app-texture={layer.vars ? "" : undefined}
+      data-app-texture-override={layer.suppressesAppTexture ? "" : undefined}
+      style={layer.vars as CSSProperties | undefined}
+    >
+      {children}
+    </div>
+  );
+}
+
 export async function ModuleShell({
   slug,
   fallbackName,
@@ -106,26 +147,6 @@ export async function ModuleShell({
 
   // Both fields are admin-editable, so they're read rather than hardcoded.
   const appModule = getModuleBySlug(deps.moduleRepo, slug);
-
-  // This module's background (migrations 0064, 0116, 0117): its own upload, a
-  // picture chosen from the app library, nothing, or — the default — the
-  // app-wide texture that the protected layout already drew.
-  //
-  // All three reads are cheap: each derives `image IS NOT NULL` in SQL, so no
-  // picture bytes reach this render. The library lookup happens only when this
-  // module actually points at one.
-  const moduleTexture = getModuleTexture(deps.moduleTextureRepo, slug);
-  const libraryId = moduleTextureLibraryId(moduleTexture);
-  const layer = moduleTextureLayer(
-    resolveAppTexture(
-      getDashboardTexture(deps.dashboardTextureRepo),
-      moduleTexture,
-      libraryId === undefined
-        ? undefined
-        : getDashboardTextureById(deps.dashboardTextureRepo, libraryId),
-    ),
-    moduleTexture,
-  );
 
   return (
     <TwoTierShell
@@ -166,13 +187,7 @@ export async function ModuleShell({
           the module announces itself and the ancestor stands down. See
           `[data-app-texture]:has([data-app-texture-override])` in globals.css,
           and `moduleTextureLayer` for when each attribute is set. */}
-      <div
-        data-app-texture={layer.vars ? "" : undefined}
-        data-app-texture-override={layer.suppressesAppTexture ? "" : undefined}
-        style={layer.vars as CSSProperties | undefined}
-      >
-        {children}
-      </div>
+      <ModuleTextureLayer slug={slug}>{children}</ModuleTextureLayer>
     </TwoTierShell>
   );
 }

@@ -236,15 +236,17 @@ export async function DocumentsSection({
   const root = configuredDocumentRoot();
 
   return (
-    // The two-tier shell: the navigation tree on a wide screen, the shared bottom bar
-    // on a narrow one, both placed by `DocumentsShell`. See design.md, "Navigation:
-    // the tree (desktop) and the two-tier bar (compact)".
+    // The one-screen shell (new_module_ui.md): the hero names the module and the tab
+    // bar names the section, so `main` draws no heading of its own. Every other tab
+    // keeps its title and one-line description, which the tab label alone doesn't say.
     <DocumentsShell>
       <div>
-        <header className="mb-4">
-          <h1 className="font-display text-2xl text-ink">{info.label}</h1>
-          <p className="text-sm text-muted">{info.description}</p>
-        </header>
+        {view !== "main" && (
+          <header className="mb-4">
+            <h2 className="font-display text-xl text-ink">{info.label}</h2>
+            <p className="text-sm text-muted">{info.description}</p>
+          </header>
+        )}
 
         {view !== "new" && view !== "edit" && (
           <CollapsibleCard title="Instruction">

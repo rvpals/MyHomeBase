@@ -1134,6 +1134,18 @@ Adding a third arrangement means a catalogue entry in
 `src/lib/user-preferences/nav-style.ts`, a branch in `SectionPanel`'s compact fork and a
 case in `NavStylePreview` — not a new bar somewhere else.
 
+### One-screen modules: opt-in, one module at a time
+
+A module converted to the **one-screen UI** (full guide: `new_module_ui.md`) draws neither
+the tree nor the compact bar. Its shell is `OneScreenShell` → `OneScreenFrame`: the module
+name with a spin-out menu beside it, the description, and the sections as closable tabs.
+`<html data-shell="one-screen">` reserves no side column and no bottom bar, at either width.
+
+This is **not** a second navigation system next to the tree: on a converted module the
+tree isn't drawn at all, and the tree on every *other* module still lists the converted
+module's sections (following one opens its tab). Converted so far: **Document Library**.
+The list lives in `new_module_ui.md` → *Converted modules*.
+
 ### There is no second navigation system
 
 `TreeNav`, `AppChrome`, `SectionLayout`, the per-module `*-nav.tsx` files and `Puck` were
@@ -1254,6 +1266,14 @@ navigate, it belongs in a tier instead.
 three fits, the answer is to ask, not to add a fourth; this was that conversation, and
 the answer is a **layer**, so the next floating thing registers in `FLOATING_COMPONENTS`
 rather than inventing a fifth surface.
+
+**The one sanctioned exception: `FloatingUtilityCluster`** (approved 2026-12-24). A
+one-screen module has no header, so its bell and profile menu float as a small pill pinned
+top-right. It is deliberately *not* a `FLOATING_COMPONENTS` entry: those can be switched off
+on Account → Floating Components, and a profile menu that can be switched off leaves no way
+to log out. It holds whole-app utilities, not navigation, so the rule that nothing about
+*where you are* may float still holds. A puck docked top-right queues below it. This is not
+a precedent: anything else that wants to float still goes through the registry.
 
 ### Where it sits
 
