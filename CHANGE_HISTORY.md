@@ -1,5 +1,30 @@
 # Change History
 
+## 2026-12-24 (evening) — My Journal, Investments and Expense move to the one-screen UI
+
+No migration, no `DEFAULT_MODULES` change, no new npm dependency, no new icon slot (the Investments section slots keep their ids; only their `where` text changed).
+
+**My Journal**
+
+- **One screen, no tree, no bottom bar.** Home, then the six sections no group lists fill the two menu columns row by row, then Data Management and Configuration. An entry and a saved place's entries open as tabs that follow the reader record to record and close back to the tab that opened them; New Journal Entry's tab closes back to its opener too.
+
+**Investments**
+
+- **One screen, now in two groups.** Portfolio (Positions, Transactions, Accounts, Tax Lots, T-Bill, Import) and Research (Watch & Test, Charts, Heat Map, AI Export, Settings). `STOCK_SECTIONS` is reordered to group order, so the desktop tree on other modules shows the same two headings.
+
+**Expense**
+
+- **One screen, flat.** Home and seven sections in the spiral menu; links from Meta Data, Dashboard, Analysis and the Journal open the matching tab with their query string.
+
+**Shell**
+
+- `CompactDataGrid`'s sticky toolbar and header offset now respect `--shell-sticky-top`, so they clear the floating utility cluster on one-screen modules.
+- `module-tabs` (`tabs.ts`, `menu-layout.ts`) extended for record tabs and ungrouped sections beside groups, with tests.
+
+**Docs**
+
+- `new_module_ui.md`, `design.md`, `components.md`, `modules.md`, `CLAUDE.md` and `MyHomeBase_feature.md` updated to match.
+
 ## 2026-12-24 (later) — Video Library joins the one-screen UI; the menu learns groups
 
 No migration, no `DEFAULT_MODULES` change, no new npm dependency, no new icon slot (the Video Library section slots keep their ids; only their `where` text changed).

@@ -76,8 +76,8 @@ export function JournalHomeScreenView({ widgets }: { widgets: JournalHomeWidgetP
 
       {allHidden && (
         <p className="mt-3 text-sm text-brass-dark">
-          Every card is hidden — the home screen will show only its header and search. The
-          section panel still navigates, so this isn&apos;t a dead end.
+          Every card is hidden — the home screen will show only its search. The menu beside
+          the module name still navigates, so this isn&apos;t a dead end.
         </p>
       )}
       {error && <p className="mt-3 text-sm text-red-400">{error}</p>}

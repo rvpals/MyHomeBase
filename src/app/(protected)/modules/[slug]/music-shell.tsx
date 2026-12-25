@@ -2,8 +2,8 @@
 //
 // A server component, so it can read `deps` for the things the shell needs and
 // that only the server knows: the module list the reader can actually reach, the
-// current user, and whether they're an admin. Mirrors `stock-shell.tsx`; the
-// only differences are the slug and the section list.
+// current user, and whether they're an admin. Written as a copy of the old
+// `stock-shell.tsx`, which has since moved to the one-screen UI (2026-12-24).
 
 import { cookies } from "next/headers";
 import type { CSSProperties, ReactNode } from "react";

@@ -14,6 +14,7 @@
 
 import { useRouter } from "next/navigation";
 import { CollapsibleCard } from "@/components/collapsible-card";
+import { useModuleTabs } from "@/components/module-tab-bar";
 import type { DashboardTextureItem } from "@/lib/dashboard-texture";
 import {
   journalDraftStorageKey,
@@ -25,7 +26,10 @@ import {
 } from "@/lib/journal";
 import { JournalEntryEditor } from "./journal-entry-editor";
 
-/** Where Close and Save go: the Journal home. */
+/**
+ * Where Close and Save go when there is no tab to close: the Journal home. On the
+ * one-screen shell they close this tab instead, which lands on the tab that opened it.
+ */
 const JOURNAL_HOME_PATH = "/modules/journal";
 
 /** What `<input type="date">` accepts, and what the calendar's day cells emit. */
@@ -77,6 +81,7 @@ export function JournalNewEntryView({
   selectedDate?: string;
 }) {
   const router = useRouter();
+  const moduleTabs = useModuleTabs();
   // Only a plain ISO date reaches the form. `?date=` is a raw query string, so
   // it has to be checked here rather than trusted — the section deliberately
   // leaves it unvalidated, as the other Journal params are.
@@ -100,7 +105,9 @@ export function JournalNewEntryView({
     >
       <JournalEntryEditor
         mode="new"
-        onClose={() => router.push(JOURNAL_HOME_PATH)}
+        onClose={() =>
+          moduleTabs ? moduleTabs.closeCurrentTab() : router.push(JOURNAL_HOME_PATH)
+        }
         // Remounts the form when the reader clones a different entry from the
         // same screen. The form seeds its state in a lazy initialiser, which
         // runs once per mount -- without this key, navigating from ?clone=12 to
@@ -137,14 +144,20 @@ export function JournalNewEntryView({
         draftKey={cloneSeed ? undefined : journalDraftStorageKey(userId)}
         initialLocations={cloneSeed?.locations}
         initialPersons={clonePersons}
-        // Saving closes the screen and returns to the Journal home, the same
-        // place Close goes (Min, 2026-12-22). This used to apply only to clones;
-        // a plain save cleared the form for another entry.
+        // Saving closes the screen, the same as Close (Min, 2026-12-22). This used
+        // to apply only to clones; a plain save cleared the form for another
+        // entry. On the one-screen shell "closes" means this tab closes and the
+        // tab that opened it comes back (the Calendar, an entry, Home); with no
+        // tab bar it is the Journal home.
         //
         // `replace`, not `push`: the form has already been saved, so Back should
         // not land on it again. On a clone it would come back pre-filled and one
         // click away from writing the same entry a second time.
-        onSaved={() => router.replace(JOURNAL_HOME_PATH)}
+        onSaved={() =>
+          moduleTabs
+            ? moduleTabs.closeCurrentTab({ replace: true })
+            : router.replace(JOURNAL_HOME_PATH)
+        }
         categoryOptions={categoryOptions}
         tagOptions={tagOptions}
         preferences={preferences}

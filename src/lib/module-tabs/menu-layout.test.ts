@@ -90,10 +90,42 @@ describe("menuLayout", () => {
     expect(layout.labelMax).toBe(121);
   });
 
-  it("stacks extra lead entries before the headings", () => {
+  it("stacks extra lead entries before the headings when there is one column", () => {
     const layout = menuLayout({ leadCount: 3, groupSizes: [2], compact: false });
     expect(xy(layout.lead[2])).toEqual({ x: 104, y: 92 });
     expect(xy(layout.groups[0].heading)).toEqual({ x: 104, y: 144 });
+  });
+
+  it("fills the lead across the columns row by row (the Journal: Home + 6, groups of 5 and 4)", () => {
+    const layout = menuLayout({ leadCount: 7, groupSizes: [5, 4], compact: false });
+    expect(layout.lead.map(xy)).toEqual([
+      { x: 104, y: 0 },
+      { x: 344, y: 0 },
+      { x: 104, y: 46 },
+      { x: 344, y: 46 },
+      { x: 104, y: 92 },
+      { x: 344, y: 92 },
+      { x: 104, y: 138 },
+    ]);
+    // Four lead rows, then the headings: 3 × 46 + 52.
+    expect(xy(layout.groups[0].heading)).toEqual({ x: 104, y: 190 });
+    expect(xy(layout.groups[1].heading)).toEqual({ x: 344, y: 190 });
+    expect(xy(layout.groups[0].items[4])).toEqual({ x: 104, y: 414 });
+
+    const compact = menuLayout({
+      leadCount: 7,
+      groupSizes: [5, 4],
+      compact: true,
+      viewport: { buttonX: 250, width: 390 },
+    });
+    expect(xy(compact.lead[1])).toEqual({ x: 215 - 250, y: 58 });
+    expect(xy(compact.groups[0].heading)).toEqual({ x: 36 - 250, y: 58 + 3 * 46 + 52 });
+  });
+
+  it("leaves a single lead entry (Home alone) where it was", () => {
+    const layout = menuLayout({ leadCount: 1, groupSizes: [8, 6, 3], compact: false });
+    expect(xy(layout.lead[0])).toEqual({ x: 104, y: 0 });
+    expect(xy(layout.groups[2].heading)).toEqual({ x: 584, y: 52 });
   });
 
   it("falls back to a phone width before the button is measured", () => {

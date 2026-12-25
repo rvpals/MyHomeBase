@@ -96,6 +96,7 @@ import {
   musicSectionHref,
 } from "./modules/[slug]/music-sections";
 import {
+  STOCK_GROUP_LABELS,
   STOCK_SECTIONS,
   STOCK_SECTION_ICONS,
   STOCK_SECTION_INFO,
@@ -175,8 +176,16 @@ const CLASSROOM_GROUP_LABELS: Partial<Record<(typeof CLASSROOM_SECTIONS)[number]
  * migration 0108 renamed the module, not the files.
  */
 const SECTION_BUILDERS: Record<string, () => TreeSection[]> = {
+  // Two groups (Portfolio / Research), flattened to a label per section the way the
+  // Video Library's are. `main` carries none: it is the module root, above both.
   investments: () =>
-    toSections(STOCK_SECTIONS, STOCK_SECTION_INFO, STOCK_SECTION_ICONS, stockSectionHref),
+    toSections(
+      STOCK_SECTIONS,
+      STOCK_SECTION_INFO,
+      STOCK_SECTION_ICONS,
+      stockSectionHref,
+      STOCK_GROUP_LABELS,
+    ),
   journal: () =>
     toSections(
       JOURNAL_SECTIONS,

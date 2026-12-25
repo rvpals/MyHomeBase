@@ -3853,6 +3853,21 @@ html[data-shell="one-screen"] .floating-puck:is([data-corner="top-left"], [data-
   left: calc(1rem + env(safe-area-inset-left));
 }
 
+/* Where a `sticky` toolbar inside the page sticks. 0 on every other shell; on a
+   one-screen module it clears the floating cluster, which is fixed top-right and
+   would otherwise sit over the right end of a stuck toolbar (the compact entry list's
+   Sort/Filter, the compact Calendar's ⋯). Used as `top-[var(--shell-sticky-top,0px)]`. */
+:root {
+  --shell-sticky-top: 0px;
+}
+
+html[data-shell="one-screen"] {
+  --shell-sticky-top: calc(
+    1rem + env(safe-area-inset-top) + var(--toolbar-top-height, 0px) +
+      var(--floating-utility-cluster-height) + 0.5rem
+  );
+}
+
 /* --- The spin-out menu (`ModuleMenuFan`) --------------------------------- */
 
 /* Dims the page while the menu is open. Fixed, but inside the hero's stacking

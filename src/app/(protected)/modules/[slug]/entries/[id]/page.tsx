@@ -67,11 +67,11 @@ export default async function JournalEntryPage({
   const tagIcons = Object.fromEntries(journalTaxonomyIconUrlsByName("tag", tags));
 
   return (
-    // The same two-tier shell every other journal screen renders (see
-    // design.md, "Navigation: the two-tier shell"). Wrapped here rather than in
-    // a layout because navigation in this app is placed by each module's own
-    // shell, not by `(protected)/layout.tsx` — without this the entry screen
-    // rendered straight into `.app-main` with no rail, no panel and no header.
+    // The same one-screen shell every other journal screen renders
+    // (new_module_ui.md), where this page is the "Entry" tab. Wrapped here rather
+    // than in a layout because navigation in this app is placed by each module's
+    // own shell, not by `(protected)/layout.tsx`. Without this the entry screen
+    // would render straight into `.app-main` with no hero, no menu and no tabs.
     <JournalShell>
       <div className={PAGE_CONTAINER}>
         <JournalEntryFullViewer

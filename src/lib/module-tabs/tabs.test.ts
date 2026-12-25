@@ -42,6 +42,42 @@ describe("matchLocation", () => {
     expect(matchLocation(ROUTES, ROOT, "/modules/clips", "")).toBeUndefined();
     expect(matchLocation(ROUTES, ROOT, `${ROOT}/nope`, "")).toBeUndefined();
   });
+
+  describe("prefix routes (a record's own page)", () => {
+    const J = "/modules/journal";
+    const JOURNAL_ROUTES: TabRoute[] = [
+      { id: "entries", path: `${J}/entries` },
+      { id: "entry", path: `${J}/entries`, match: "prefix", returnsToOpener: true },
+    ];
+
+    it("leaves the prefix's own path to the section that owns it", () => {
+      expect(matchLocation(JOURNAL_ROUTES, J, `${J}/entries`, "")?.key).toBe("entries");
+    });
+
+    it("matches one segment under it as one tab, whatever the record", () => {
+      expect(matchLocation(JOURNAL_ROUTES, J, `${J}/entries/12`, "")).toEqual({ key: "entry", routeId: "entry" });
+      expect(matchLocation(JOURNAL_ROUTES, J, `${J}/entries/40`, "")?.key).toBe("entry");
+    });
+
+    it("matches neither an empty segment nor a deeper path", () => {
+      expect(matchLocation(JOURNAL_ROUTES, J, `${J}/entries/`, "")).toBeUndefined();
+      expect(matchLocation(JOURNAL_ROUTES, J, `${J}/entries/12/photos`, "")).toBeUndefined();
+    });
+
+    it("moves the one tab as the reader pages through records, and closes back to its opener", () => {
+      const step = (state: TabState, url: string) =>
+        syncLocation(state, JOURNAL_ROUTES, matchLocation(JOURNAL_ROUTES, J, url, ""), url);
+      let state = step(initialTabState(J), `${J}/entries`);
+      state = step(state, `${J}/entries/12`);
+      state = step(state, `${J}/entries/13`);
+      expect(state.tabs.map((tab) => [tab.key, tab.href])).toEqual([
+        ["main", J],
+        ["entries", `${J}/entries`],
+        ["entry", `${J}/entries/13`],
+      ]);
+      expect(closeTab(state, "entry").navigateTo).toBe(`${J}/entries`);
+    });
+  });
 });
 
 describe("syncLocation", () => {

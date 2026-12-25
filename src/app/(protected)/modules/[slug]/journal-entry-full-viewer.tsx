@@ -6,6 +6,7 @@ import { Button } from "@/components/button";
 import { EncryptionPrompt } from "@/components/encryption-prompt";
 import { JournalViewer } from "@/components/journal-viewer";
 import { Modal } from "@/components/modal";
+import { useModuleTabs } from "@/components/module-tab-bar";
 import type { DashboardTextureItem } from "@/lib/dashboard-texture";
 import {
   ENCRYPTED_TITLE_PLACEHOLDER,
@@ -189,6 +190,9 @@ export function JournalEntryFullViewer({
   canSeeExpense?: boolean;
 }) {
   const router = useRouter();
+  // The one-screen tab list, when this viewer is a page (the Entry tab). Null in a
+  // dialog's host that isn't one-screen, and unused in a dialog anyway.
+  const moduleTabs = useModuleTabs();
   /**
    * The whole of what `mode` changes:
    *
@@ -442,7 +446,12 @@ export function JournalEntryFullViewer({
         router.refresh();
         return;
       }
-      router.push(JOURNAL_MODULE_PATH);
+      // As a page it is the Entry tab: close it, which lands on the tab that opened
+      // it (the list or the Calendar month the reader came from). `replace`, so Back
+      // can't return to an entry that no longer exists. Off the one-screen shell, the
+      // Journal home as before.
+      if (moduleTabs) moduleTabs.closeCurrentTab({ replace: true });
+      else router.push(JOURNAL_MODULE_PATH);
     } finally {
       setIsBusy(false);
     }
@@ -463,8 +472,9 @@ export function JournalEntryFullViewer({
 
   const body = (
     <div className="flex flex-col gap-4">
-      {/* No "Back to My Journal" link: the page renders inside `JournalShell`
-          now, so the module rail and the section panel are the way back. */}
+      {/* No "Back to My Journal" link: the page renders inside `JournalShell`,
+          so the Entry tab's ✕ (back to the tab that opened it) and the menu are
+          the way back. */}
       {error && <p className="no-print text-sm text-red-400">{error}</p>}
 
       {/* A sealed entry shows the prompt in place of its body. Rendered inline

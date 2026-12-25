@@ -44,8 +44,9 @@ export default async function EntriesAtSavedLocationPage({
   const entries = listEntriesAtSavedLocation(deps.journalRepo, savedLocationId);
 
   return (
-    // The same two-tier shell every other journal screen renders — without it
-    // this would draw into `.app-main` with no rail, no panel and no header.
+    // The same one-screen shell every other journal screen renders, where this
+    // page is the "Saved location" tab. Without it this would draw into
+    // `.app-main` with no hero, no menu and no tabs.
     <JournalShell>
       <div className={PAGE_CONTAINER}>
         <EntriesAtLocationView

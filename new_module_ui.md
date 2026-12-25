@@ -120,13 +120,18 @@ tested), and the component hands the result to CSS.
 |---|---|---|---|
 | Flat | Desktop | Spiral sweeping right and down from the button, pills to the right | angle = `i × 13°`, radius = `104 + i × 32` px |
 | Flat | Compact | Straight drop under the button, pills growing **leftward** so nothing leaves a 390 px screen | angle = `90°`, radius = `58 + i × 46` px |
-| Grouped | Desktop | Home (and any ungrouped sections) stacked from the spiral's first spot; then one column per group, headings 52 px below | columns at x = `104 + c × 240` px; items 40 px under the heading, then every 46 px |
+| Grouped | Desktop | Home and any ungrouped sections fill the columns **row by row** from the spiral's first spot; then one column per group, headings 52 px below the last lead row | columns at x = `104 + c × 240` px; items 40 px under the heading, then every 46 px |
 | Grouped | Compact | The same columns, but lined up with the **screen**: the screen's width split evenly, 16 px margins, pills to the right | the button's position is measured when the menu opens |
 
 The flat shapes hold up to about 9 items. Past that, group the sections (the tree's
 groups are usually the right ones) rather than squeezing the spacing. A grouped column
 cuts a long label off with `…` at the column's width; the item's tooltip keeps it whole.
 Keyboard order is Home, the ungrouped sections, then each group's, top to bottom.
+
+**Ungrouped sections beside groups** (My Journal: six of them) fill the group columns row
+by row with Home, so they cost rows, not a tall first column. Stacked in one column the
+Journal's menu ran to ~725 px on a phone; row by row it is ~590 px. Prefer that to
+inventing a group for them: a third column leaves a phone ~60 px per label.
 
 **Motion:** a named class in `globals.css` with a `prefers-reduced-motion` branch (see
 `design.md` → *Motion*). Under reduced motion the items appear in place and only fade; the
@@ -142,6 +147,8 @@ button doesn't rotate.
 | Remembered href | Each tab remembers the **full URL it was last on**, query string included, so switching away and back restores its filters |
 | Closing | `✕` on the tab, or a middle-click. Closing the active tab moves to the tab on its right, else its left (browser behaviour) |
 | Editor routes | `new` / `edit` open as a tab ("New document", "Edit document") with `✕`. Saving or cancelling closes it and returns to the tab it came from: the editor calls `useModuleTabs()?.closeCurrentTab()`, falling back to its old navigation when the hook returns `null` |
+| Record pages | A record's own route, `<section>/<id>` (the Journal's `entries/12`, `saved-locations/4`), is an editor route with `match: "prefix"`: **one** tab ("Entry") that follows the reader from record to record (Previous/Next), and closes back to its opener. The section's own path still matches the section; exact routes always win |
+| Form sections | A section that is really a form (Journal → New Journal Entry) stays a section (menu item, slot), and `OneScreenShell`'s `openerSections` makes its tab close back to its opener. After a save, `closeCurrentTab({ replace: true })`, so Back doesn't land on the saved form |
 | Persistence | `sessionStorage`, keyed per module: survives a reload, belongs to that browser window, starts fresh in a new window |
 | Overflow | The bar scrolls sideways; the active tab scrolls into view |
 
@@ -217,3 +224,6 @@ and the tab. **Never rename the ids.**
 |---|---|---|
 | Document Library | `documents` | 2026-12-24 (pilot) |
 | Video Library | `video-library` | 2026-12-24. First grouped module: Watch (8) and Manage (6) as two menu columns. Editor tabs "File a video" (`new`, one tab the intake queue walks) and "Edit video" (`edit`, keyed by `?edit=`) |
+| My Journal | `journal` | 2026-12-24. Grouped with a lead: Home + six ungrouped sections row by row, then Data Management (5) and Configuration (4). Record tabs "Entry" (`entries/<id>`) and "Saved location" (`saved-locations/<id>`), both `match: "prefix"`. New Journal Entry is a section whose tab closes back to its opener. Edit happens inside the entry page, so no edit route. Its two compact-only screens (entry form, Calendar) render inside the frame |
+| Investments | `investments` (slot namespace `stock`) | 2026-12-24. Grouped, no lead: Home alone, then Portfolio (6) and Research (5). The groups are new with this change (the tree was flat); `STOCK_SECTIONS` was reordered to group order so the tree's headings don't repeat. The Dashboard keeps its controls row (search, favourites, refresh, Export for AI) without a title. No editor or record routes: every in-module link goes to a section |
+| Expense | `expense` | 2026-12-24. Flat: Home and seven sections in the spiral, no groups. The Home screen draws no heading and has no controls row, so it opens on its Instruction card. No editor or record routes: Meta Data, Dashboard and Analysis links land on Transactions or Analysis with their query string (`?groupBy=`, `?date=`, `?tab=`), and the Journal's `expenseDateHref` links open the Transactions tab |

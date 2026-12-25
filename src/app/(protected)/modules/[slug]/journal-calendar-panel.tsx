@@ -52,7 +52,7 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 // `async` because deciding whether to draw the day panel's $ button means
 // reading the session cookie, which `next/headers` only exposes as a promise —
-// the same reason `ExpenseShell` is async. Everything else here stays sync.
+// the same reason `OneScreenShell` is async. Everything else here stays sync.
 export async function JournalCalendarPanel({
   scope: rawScope,
   anchor: rawAnchor,

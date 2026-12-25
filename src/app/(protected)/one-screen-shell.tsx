@@ -39,6 +39,11 @@ export interface OneScreenEditorRoute {
   path: string;
   /** The query param that tells two open copies apart (`edit` in `?edit=12`). */
   keyParam?: string;
+  /**
+   * `"prefix"`: a record's own page, `path/<id>` (the Journal's entry viewer). One tab
+   * that follows the reader from record to record. See `TabRoute.match`.
+   */
+  match?: "exact" | "prefix";
   /** Tree-icon concept for its tab. */
   icon?: string;
 }
@@ -55,6 +60,13 @@ export interface OneScreenShellProps {
    */
   sections: (context: ModuleShellContext) => SectionNode[];
   editorRoutes?: OneScreenEditorRoute[];
+  /**
+   * Sections that behave like an editor when their tab closes: back to the tab that
+   * opened them, not to a neighbour. A section that is really a form (the Journal's New
+   * Entry) still sits in the menu and keeps its slot, but Save or Close lands you where
+   * you started writing.
+   */
+  openerSections?: readonly string[];
   children: ReactNode;
 }
 
@@ -65,6 +77,7 @@ export async function OneScreenShell({
   iconNamespace,
   sections,
   editorRoutes = [],
+  openerSections = [],
   children,
 }: OneScreenShellProps) {
   const cookieStore = await cookies();
@@ -89,6 +102,7 @@ export async function OneScreenShell({
       label: link.label,
       icon: link.icon,
       isSection: true,
+      ...(openerSections.includes(link.id) ? { returnsToOpener: true } : {}),
     })),
     ...editorRoutes.map((route) => ({ ...route, returnsToOpener: true })),
   ];

@@ -630,27 +630,21 @@ export async function JournalSection({
   const info = JOURNAL_SECTION_INFO[section] ?? JOURNAL_SECTION_INFO.main;
 
   // The Calendar section renders no heading row. Its own toolbar already states
-  // the period and the entry count directly above the grid, and the breadcrumb
-  // names the section, so the shared row only repeated that and pushed the grid
-  // down. The registry entry stays as it is: `label` and `description` still
-  // feed the nav tree, the compact bar and the breadcrumb.
+  // the period and the entry count directly above the grid, and the tab names
+  // the section, so the shared row only repeated that and pushed the grid down.
+  // The registry entry stays as it is: `label` and `description` still feed the
+  // menu, the tab and the tree on other modules.
   const hidesHeading = section === "calendar";
   const currentUser = await requireUser();
 
   return (
-    // The two-tier shell: a module rail, a section panel and a utility header,
-    // all placed by `JournalShell`. See design.md, "Navigation: the two-tier
-    // shell".
-    //
-    // `async` because the shell reads cookies for the session and the pinned
-    // layout, which `next/headers` only exposes as a promise.
+    // The one-screen shell: the hero, the spin-out menu and the tabs, all placed
+    // by `JournalShell`. See new_module_ui.md.
     <JournalShell>
-      {/* The home screen keeps its own header component for the search button
-          and the results panel it reveals. It no longer takes the body as
-          `children` — that was only so it could own the New Journal card's
-          open/closed state, and the card is its own section now. */}
+      {/* The home screen draws no title (the hero names the module), only its
+          search button and the form it reveals. */}
       {section === "main" ? (
-        <JournalHomeHeader label={info.label} description={info.description} />
+        <JournalHomeHeader />
       ) : hidesHeading ? null : (
         // Title on the left, the section's own action on the right. Wraps and
         // goes full-width under 1024px, so the button drops below the

@@ -34,7 +34,14 @@ function SearchIcon({ className = "" }: { className?: string }) {
 const HEADER_ICON_BUTTON_CLASS =
   "flex h-8 w-8 items-center justify-center rounded-full text-muted transition-colors hover:bg-brass-soft hover:text-brass-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass";
 
-export function JournalHomeHeader({ label, description }: { label: string; description: string }) {
+/**
+ * The search toggle above the Journal home screen, and the search form it reveals.
+ *
+ * No title and no description: on the one-screen shell the hero already names the
+ * module and says what it is for (new_module_ui.md §7, step 4), and the tab bar above
+ * draws the rule this used to.
+ */
+export function JournalHomeHeader() {
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const [term, setTerm] = useState("");
@@ -54,7 +61,6 @@ export function JournalHomeHeader({ label, description }: { label: string; descr
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="font-display text-2xl font-semibold text-ink">{label}</h2>
         <button
           type="button"
           onClick={() => setIsOpen((open) => !open)}
@@ -66,11 +72,9 @@ export function JournalHomeHeader({ label, description }: { label: string; descr
           <SearchIcon className="h-4 w-4" />
         </button>
       </div>
-      <p className="mt-1 text-sm text-muted">{description}</p>
-      <div className="mt-3 h-px w-full bg-line" />
 
       {isOpen && (
-        <form onSubmit={handleSearch} className="mt-6 flex flex-wrap items-center gap-2">
+        <form onSubmit={handleSearch} className="mt-3 flex flex-wrap items-center gap-2">
           <input
             ref={inputRef}
             type="text"

@@ -30,6 +30,20 @@ export interface TabRoute {
   path: string;
   keyParam?: string;
   returnsToOpener?: boolean;
+  /**
+   * `"prefix"`: the route is `path/<one segment>`, a record's own page such as the
+   * Journal's `/modules/journal/entries/12`. Never `path` itself, which may well be a
+   * section (Entries). One tab whatever the segment, so paging Previous/Next through
+   * records moves that tab rather than opening one per record.
+   */
+  match?: "exact" | "prefix";
+}
+
+/** Whether `pathname` is one segment under a prefix route's `path`. */
+function isUnderPrefix(path: string, pathname: string): boolean {
+  if (!pathname.startsWith(`${path}/`)) return false;
+  const rest = pathname.slice(path.length + 1);
+  return rest !== "" && !rest.includes("/");
 }
 
 export interface OpenTab {
@@ -74,7 +88,10 @@ export function matchLocation(
   search: string,
 ): LocationMatch | undefined {
   if (pathname === rootPath) return { key: PINNED_TAB_KEY, routeId: PINNED_TAB_KEY };
-  const route = routes.find((candidate) => candidate.path === pathname);
+  // Exact routes first: a prefix route's own path is usually a section's.
+  const route =
+    routes.find((candidate) => candidate.match !== "prefix" && candidate.path === pathname) ??
+    routes.find((candidate) => candidate.match === "prefix" && isUnderPrefix(candidate.path, pathname));
   if (!route) return undefined;
   if (!route.keyParam) return { key: route.id, routeId: route.id };
   const value = new URLSearchParams(search).get(route.keyParam);

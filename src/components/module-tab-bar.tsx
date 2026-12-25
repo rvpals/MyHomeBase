@@ -57,12 +57,20 @@ export interface ModuleTabRoute extends TabRoute {
 interface ModuleTabsContextValue {
   state: TabState;
   routes: ModuleTabRoute[];
-  close: (key: string) => void;
+  close: (key: string, options?: CloseTabOptions) => void;
   /**
    * Closes the tab the reader is on and goes where `closeTab` says: the opener for an
    * editor, else a neighbour. On the pinned tab (or off any tab) it goes to the root.
    */
-  closeCurrentTab: () => void;
+  closeCurrentTab: (options?: CloseTabOptions) => void;
+}
+
+export interface CloseTabOptions {
+  /**
+   * Replace the history entry instead of pushing one: after a save, so Back doesn't
+   * land on the form that was just saved (the Journal's New Entry, a clone above all).
+   */
+  replace?: boolean;
 }
 
 const ModuleTabsContext = createContext<ModuleTabsContextValue | null>(null);
@@ -114,21 +122,23 @@ export function ModuleTabsProvider({ moduleSlug, rootPath, routes, children }: M
   }, [serialized, raw, storageKey]);
 
   const value = useMemo<ModuleTabsContextValue>(() => {
-    function close(key: string) {
+    function close(key: string, options?: CloseTabOptions) {
       const result = closeTab(state, key);
       writeStoredValue(storageKey, serializeTabs(result.state), "session");
       if (result.navigateTo) {
         setJustClosed({ key, href });
-        router.push(result.navigateTo);
+        if (options?.replace) router.replace(result.navigateTo);
+        else router.push(result.navigateTo);
       }
     }
-    function closeCurrentTab() {
+    function closeCurrentTab(options?: CloseTabOptions) {
       const current = matchLocation(routes, rootPath, pathname, search);
       if (!current || current.key === PINNED_TAB_KEY) {
-        router.push(rootPath);
+        if (options?.replace) router.replace(rootPath);
+        else router.push(rootPath);
         return;
       }
-      close(current.key);
+      close(current.key, options);
     }
     return { state, routes, close, closeCurrentTab };
   }, [state, routes, rootPath, pathname, search, href, storageKey, router]);

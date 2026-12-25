@@ -990,6 +990,9 @@ using it is Journal → Entries.
 - **Source:** [src/components/compact-data-grid.tsx](src/components/compact-data-grid.tsx)
 - **Client component:** yes
 - **Mockup:** [docs/mockups/compact-data-grid-mockup.html](docs/mockups/compact-data-grid-mockup.html)
+- **Sticky toolbar:** sticks at `--shell-sticky-top` (globals.css), 0 on most shells and
+  clear of the floating bell + profile pill on a one-screen module; the group headers
+  stick that far down plus the toolbar's height.
 - **Used by:**
   - Journal → Entries, all four tabs
     ([journal-entries-view.tsx](src/app/(protected)/modules/[slug]/journal-entries-view.tsx),
@@ -3405,7 +3408,7 @@ Narrow: the name drops to 24px, the hero leaves the floating cluster a row of it
 the name, the menu drops straight down with labels to the left, and the tab bar scrolls
 sideways. Nothing claims the bottom edge.
 
-**Used by:** Document Library, Video Library.
+**Used by:** Document Library, Video Library, My Journal, Investments, Expense.
 
 ## ModuleMenuFan
 
@@ -3429,9 +3432,11 @@ Motion is the `.module-menu-*` classes in globals.css, with a reduced-motion bra
 fade in place). Two shapes, placed by `menuLayout` in `src/lib/module-tabs/`: a flat module
 gets the spiral (desktop) or straight drop (compact), which hold up to about 9 items; a
 module with `groups` gets one column per group under its heading, on both layouts, with
-labels cut off at the column width (the tooltip keeps the full label).
+labels cut off at the column width (the tooltip keeps the full label). With groups, Home and
+the ungrouped `items` fill those columns row by row above the headings (the Journal's six
+loose sections take three rows, not six).
 
-**Used by:** `OneScreenFrame`.
+**Used by:** `OneScreenFrame` (Document Library, Video Library, My Journal, Investments, Expense).
 
 ## ModuleTabBar / ModuleTabsProvider / useModuleTabs
 
@@ -3447,9 +3452,10 @@ per module.
 `useModuleTabs()` returns `{ state, routes, close, closeCurrentTab }`, or `null` outside a
 one-screen module. A page that should close its own tab when done (an editor's Save and
 Cancel) calls `closeCurrentTab()`, falling back to its old navigation when the hook gives
-`null`.
+`null`. After a save, pass `{ replace: true }` so Back doesn't land on the saved form.
 
-**Used by:** `OneScreenFrame`; `closeCurrentTab` by the Document Library editor.
+**Used by:** `OneScreenFrame`; `closeCurrentTab` by the Document Library editor, the Video
+Library editor, and the Journal's New Journal Entry (Close, Save) and entry page (Delete).
 
 ## FloatingUtilityCluster
 

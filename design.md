@@ -1143,10 +1143,17 @@ name with a spin-out menu beside it, the description, and the sections as closab
 
 This is **not** a second navigation system next to the tree: on a converted module the
 tree isn't drawn at all, and the tree on every *other* module still lists the converted
-module's sections (following one opens its tab). Converted so far: **Document Library**
-and **Video Library** (the first with groups: its menu draws Watch and Manage as two
-columns).
+module's sections (following one opens its tab). Converted so far: **Document Library**,
+**Video Library** (the first with groups: its menu draws Watch and Manage as two
+columns) and **My Journal** (groups plus six ungrouped sections, which fill the two
+columns row by row above the Data Management and Configuration headings) and
+**Investments** (two groups, Portfolio and Research) and **Expense** (flat: seven
+sections in the spiral).
 The list lives in `new_module_ui.md` → *Converted modules*.
+
+A `sticky` toolbar inside a one-screen page sticks at `top-[var(--shell-sticky-top,0px)]`,
+not `top-0`: the floating bell + profile pill is fixed top-right and would cover the
+toolbar's right end. The variable is 0 on every other shell.
 
 ### There is no second navigation system
 
@@ -1539,6 +1546,11 @@ different *set* of things in a different order, not a narrower copy of the deskt
 |---|---|---|---|
 | Journal entry form — New Entry, Edit entry, Review Data's merge draft | `journal-entry-editor-compact.tsx` (state: `use-journal-entry-form.tsx`, shared: `journal-entry-editor-parts.tsx`) | `useIsCompact()` in `JournalEntryEditor` — Edit renders inside the entry viewer, a client component | `docs/mockups/journal-new-entry-compact-mockup.html` |
 | Journal → Calendar | `journal-calendar-view-compact.tsx` (state: `use-journal-calendar.tsx`, shared: `journal-calendar-parts.tsx`; lib: `src/lib/journal/calendar-compact.ts`) | Server switch in `JournalCalendarPanel` (`resolveViewport`) — Calendar is a section. Compact has no 5 Weeks: `?scope=weeks` falls back to Month | `docs/mockups/journal-calendar-compact-mockup.html` |
+
+Both Journal screens now render inside the **one-screen** frame (Journal converted
+2026-12-24). The form's action strip still offsets by `--section-trigger-height`, which is
+0 there (no `SectionPanel` is mounted), so it sits just above the music player; the
+Calendar's sticky toolbar sticks at `--shell-sticky-top`, clear of the floating cluster.
 
 ### Collections size themselves — don't count columns per breakpoint
 

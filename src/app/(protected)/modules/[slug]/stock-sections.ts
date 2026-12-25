@@ -6,18 +6,24 @@
 // real objects, so a lookup like STOCK_SECTION_INFO[section] would come back
 // undefined. Same reasoning as expense-sections.ts.
 
+import type { TreeIconConcept } from "@/lib/icons/tree-icon-names";
+
+// In group order (`STOCK_GROUPS` below): the tree draws a group heading per run of
+// consecutive sections sharing a label, so an interleaved order would repeat a heading.
 export const STOCK_SECTIONS = [
   "main",
+  // Portfolio
   "positions",
   "transactions",
   "accounts",
+  "tax-lots",
+  "t-bill",
+  "import",
+  // Research
   "watch-test",
   "charts",
   "heat-map",
-  "tax-lots",
-  "t-bill",
   "ai-export",
-  "import",
   "settings",
 ] as const;
 
@@ -98,6 +104,45 @@ export const STOCK_SECTION_ICONS: Record<StockSection, string> = {
   import: "upload",
   settings: "sliders",
 };
+
+/**
+ * Eleven sections besides the Dashboard, in two groups (Min, 2026-12-24, when the module
+ * moved to the one-screen UI: past the ~9 a flat spin-out menu holds):
+ *
+ *   Portfolio — positions, transactions, accounts, tax-lots, t-bill, import  (what you own and how it got there)
+ *   Research  — watch-test, charts, heat-map, ai-export, settings             (tickers and the portfolio, studied)
+ *
+ * `main` is in neither: it is the pinned tab on the menu and the module root on the
+ * tree, above both headings. Group headings are labels, not destinations. The ids are
+ * permanent: each derives an icon slot id (`stock_section_<id>`).
+ */
+export const STOCK_GROUPS = [
+  {
+    id: "portfolio-group",
+    label: "Portfolio",
+    hint: "What you own and how it got there.",
+    icon: "money",
+    sections: ["positions", "transactions", "accounts", "tax-lots", "t-bill", "import"],
+  },
+  {
+    id: "research-group",
+    label: "Research",
+    hint: "Tickers and the portfolio, studied.",
+    icon: "chart",
+    sections: ["watch-test", "charts", "heat-map", "ai-export", "settings"],
+  },
+] as const satisfies readonly {
+  id: string;
+  label: string;
+  hint: string;
+  icon: TreeIconConcept;
+  sections: readonly StockSection[];
+}[];
+
+/** Each section's group label, for the desktop tree (which draws groups as labels). */
+export const STOCK_GROUP_LABELS: Partial<Record<StockSection, string>> = Object.fromEntries(
+  STOCK_GROUPS.flatMap((group) => group.sections.map((section) => [section, group.label])),
+);
 
 const BASE_PATH = "/modules/investments";
 

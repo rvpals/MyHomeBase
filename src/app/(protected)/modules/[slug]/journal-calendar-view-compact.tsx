@@ -401,7 +401,8 @@ function CompactHeader({
   return (
     // Sticky to the top of the content, as the compact list's toolbar is — never
     // a fixed bar: the bottom edge belongs to the section bar and the player.
-    <div className="sticky top-0 z-10 -mx-1 flex flex-col gap-2 border-b border-line bg-paper px-1 pb-2 pt-1">
+    // `--shell-sticky-top` keeps it clear of the one-screen floating cluster.
+    <div className="sticky top-[var(--shell-sticky-top,0px)] z-10 -mx-1 flex flex-col gap-2 border-b border-line bg-paper px-1 pb-2 pt-1">
       {selection ? (
         <SelectionBar selection={selection} onStop={onStopSelecting} onSelectAll={onSelectAll} />
       ) : (

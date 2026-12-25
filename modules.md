@@ -3966,15 +3966,19 @@ is mechanical:
    `tree`, `expandedModules`, `onExpandedChange`, `adminTreeModule`, the module links and
    the texture wrapper to `TwoTierShell` itself. A shell supplies only `slug`,
    `fallbackName`, `fallbackIcon`, `iconNamespace` and a `sections` builder. Copy
-   [tools-shell.tsx](src/app/(protected)/modules/[slug]/tools-shell.tsx) for a flat list,
-   or [journal-shell.tsx](src/app/(protected)/modules/[slug]/journal-shell.tsx) for a
-   grouped one.
+   [tools-shell.tsx](src/app/(protected)/modules/[slug]/tools-shell.tsx) for a flat list.
+   For a grouped one, build heading nodes (no `href`, sections as `children`) as
+   [video-library-shell.tsx](src/app/(protected)/modules/[slug]/video-library-shell.tsx)
+   does; `ModuleShell` takes the same `SectionNode` shape. (The Journal was the grouped
+   two-tier example until it moved to the one-screen shell, 2026-12-24.)
 
    **Or, for a one-screen module, an `OneScreenShell` wrapper**
    ([one-screen-shell.tsx](src/app/(protected)/one-screen-shell.tsx)): the same inputs
    plus any editor routes, and no tree or bottom bar. Copy
-   [documents-shell.tsx](src/app/(protected)/modules/[slug]/documents-shell.tsx) and
-   follow [`new_module_ui.md`](new_module_ui.md) → *Converting a module*. Step 2 still
+   [documents-shell.tsx](src/app/(protected)/modules/[slug]/documents-shell.tsx) (flat),
+   [video-library-shell.tsx](src/app/(protected)/modules/[slug]/video-library-shell.tsx)
+   (grouped) or [journal-shell.tsx](src/app/(protected)/modules/[slug]/journal-shell.tsx)
+   (grouped, with ungrouped sections and record-page tabs) and follow [`new_module_ui.md`](new_module_ui.md) → *Converting a module*. Step 2 still
    applies: the tree on other modules keeps listing the sections.
 
 So:

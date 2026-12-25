@@ -136,7 +136,7 @@ const FALLBACK_VIEWPORT = { buttonX: 260, width: 390 };
  *
  * No groups: the spiral on desktop and the drop on compact, exactly as before, so a
  * flat module (the Document Library) doesn't move a pixel. With groups: the lead
- * entries stack in the first column from the button's row (desktop) or just below it
+ * entries fill the columns row by row from the button's row (desktop) or just below it
  * (compact), then every group is a column under its heading, side by side.
  */
 export function menuLayout({ leadCount, groupSizes, compact, viewport }: MenuLayoutInput): MenuLayout {
@@ -161,8 +161,15 @@ export function menuLayout({ leadCount, groupSizes, compact, viewport }: MenuLay
     labelMax = DESKTOP_COLUMN - DOT_AND_GAP - 10;
   }
 
-  const lead = Array.from({ length: leadCount }, (_, index) => polar(columnX(0), firstY + index * ROW));
-  const headingY = firstY + Math.max(0, leadCount - 1) * ROW + HEADING_GAP;
+  // The lead fills the group columns row by row (Home, then the ungrouped sections), so
+  // a module with several loose sections (the Journal's six) spends rows, not a tall
+  // first column, before its headings. One lead entry (Home alone) is one row either way.
+  const columns = groupSizes.length;
+  const lead = Array.from({ length: leadCount }, (_, index) =>
+    polar(columnX(index % columns), firstY + Math.floor(index / columns) * ROW),
+  );
+  const leadRows = Math.ceil(leadCount / columns);
+  const headingY = firstY + Math.max(0, leadRows - 1) * ROW + HEADING_GAP;
   const groups = groupSizes.map((size, column) => ({
     heading: polar(columnX(column), headingY),
     items: Array.from({ length: size }, (_, index) =>

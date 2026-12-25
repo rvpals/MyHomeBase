@@ -1,11 +1,17 @@
-// Expense on the two-tier shell — the fourth module migrated off `TreeNav`.
+// Expense on the ONE-SCREEN shell (new_module_ui.md).
 //
-// Everything every module shares — the reader, the tree, the compact bar, the
-// background picture — is `ModuleShell`. This file supplies only what is Expense's
-// own: its slug, fallbacks, icon namespace and flat section list.
+// One screen: the module name with the spin-out menu beside it, the description, and
+// every section opening as a closable tab. No navigation tree and no compact bottom
+// bar for this module. The `SECTION_BUILDERS` entry in `module-sections.ts` stays,
+// because the tree on OTHER modules still lists these sections.
+//
+// Flat: seven sections plus Home fit the spiral. No editor or record routes: every
+// link inside Expense goes to a section (with its query string), so no
+// `editorRoutes` and no `openerSections`.
 
 import type { ReactNode } from "react";
-import { ModuleShell, toSectionNodes } from "../../module-shell";
+import { toSectionNodes } from "../../module-shell";
+import { OneScreenShell } from "../../one-screen-shell";
 import {
   EXPENSE_SECTIONS,
   EXPENSE_SECTION_ICONS,
@@ -15,9 +21,9 @@ import {
 
 const EXPENSE_MODULE_SLUG = "expense";
 
-export async function ExpenseShell({ children }: { children: ReactNode }) {
+export function ExpenseShell({ children }: { children: ReactNode }) {
   return (
-    <ModuleShell
+    <OneScreenShell
       slug={EXPENSE_MODULE_SLUG}
       fallbackName="Expense"
       fallbackIcon="wallet"
@@ -32,6 +38,6 @@ export async function ExpenseShell({ children }: { children: ReactNode }) {
       }
     >
       {children}
-    </ModuleShell>
+    </OneScreenShell>
   );
 }

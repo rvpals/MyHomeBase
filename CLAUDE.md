@@ -24,7 +24,9 @@ Strict layering: **all logic lives in `src/lib/`; the presentation layers
 - **A new module never builds its own navigation.** Declare `sections`, add one entry to
   `src/app/(protected)/module-sections.ts`, and write its `*-shell.tsx` as a thin
   `ModuleShell` wrapper (`src/app/(protected)/module-shell.tsx`). Copy `tools-shell.tsx`
-  for a flat section list, `journal-shell.tsx` for a grouped one. `ModuleShell` passes
+  for a flat section list. For a grouped one, build heading nodes (no `href`, sections as
+  `children`) the way `video-library-shell.tsx` does: the same `SectionNode` shape
+  `ModuleShell` takes. No two-tier shell is grouped any more. `ModuleShell` passes
   the tree, the expanded set and the module's texture itself; never hand-copy that
   block into a shell again. `iconNamespace` is required: never guess it from the slug.
   `sections` still feeds the compact bar and the

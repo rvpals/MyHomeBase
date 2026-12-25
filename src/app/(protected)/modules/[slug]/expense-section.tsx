@@ -1,4 +1,4 @@
-// Composes one Expense section: the section nav, a heading with the section's
+// Composes one Expense section inside the one-screen shell: a heading with the section's
 // description, and the section's own view. Data is loaded per section
 // rather than all at once, so opening the dashboard doesn't read every
 // transaction, rule and mapping.
@@ -255,21 +255,23 @@ export async function ExpenseSection({
   const info = EXPENSE_SECTION_INFO[section] ?? EXPENSE_SECTION_INFO.main;
 
   return (
-    // The two-tier shell: a module rail, a section panel and a utility header,
-    // all placed by `ExpenseShell`. See design.md, "Navigation: the two-tier
-    // shell".
-    //
-    // `async` because the shell reads cookies for the session and the pinned
-    // layout, which `next/headers` only exposes as a promise.
+    // The one-screen shell: the hero, the spin-out menu and the tabs, all placed
+    // by `ExpenseShell`. See new_module_ui.md.
     <ExpenseShell>
-      <h2 className="font-display text-2xl font-semibold text-ink">{info.label}</h2>
-      <p className="mt-1 text-sm text-muted">{info.description}</p>
-      <div className="mt-3 h-px w-full bg-line" />
+      {/* The Home screen draws no title (the hero names the module) and has no
+          controls row, so it starts straight at the Instruction card. */}
+      {section !== "main" && (
+        <>
+          <h2 className="font-display text-2xl font-semibold text-ink">{info.label}</h2>
+          <p className="mt-1 text-sm text-muted">{info.description}</p>
+          <div className="mt-3 h-px w-full bg-line" />
+        </>
+      )}
 
       {/* Each section gets only the guidance that applies to it — the whole
           document above every screen was noise between the heading and the
-          content. */}
-      <div className="mt-6">
+          content. No top margin on Home, where nothing sits above it. */}
+      <div className={section === "main" ? undefined : "mt-6"}>
         <CollapsibleCard title="Instruction">
           <ExpenseInstructions section={section} />
         </CollapsibleCard>

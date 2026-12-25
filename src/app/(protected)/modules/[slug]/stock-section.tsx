@@ -1,4 +1,4 @@
-// Composes one Investments section: the section nav, a heading with
+// Composes one Investments section inside the one-screen shell: a heading with
 // the section's description, and the section's own view. Data is loaded per section
 // rather than all at once, so opening the dashboard doesn't read every watch list
 // and analytics cache.
@@ -651,47 +651,45 @@ export async function StockSection({
     : undefined;
 
   return (
-    // The two-tier shell: a module rail, a section panel and a utility header,
-    // all placed by `StockShell`. This module is the first one off `TreeNav` —
-    // see design.md, "Navigation: the two-tier shell".
-    //
-    // `async` because the shell reads cookies for the session and the pinned
-    // layout, which `next/headers` only exposes as a promise.
+    // The one-screen shell: the hero, the spin-out menu and the tabs, all placed
+    // by `StockShell`. See new_module_ui.md.
     <StockShell>
       {/* Wraps the heading and the body together so the refresh icon's running
           total reaches the Portfolio Summary card, which is inside `SectionBody`
           and so can't be handed a prop from here. Harmless on other sections —
           nothing reads the context there. */}
       <StockRefreshProgressProvider>
-        {/* The three controls are icon-width closed, so they share the title's line
-            at 390px. `flex-wrap` is still what lets the progress strip (`basis-full`)
-            and an opened search field or menu take a line of their own. */}
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="font-display text-2xl font-semibold text-ink">{info.label}</h2>
-          {section === "main" && (
-            <>
-              <StockTickerSearch />
-              <StockFavoritesMenu />
-              <StockRefreshControl
-                lastSnapshotDate={snapshots[snapshots.length - 1]?.snapshotDate}
-                summary={seedSummary}
-              />
-              {/* The dashboard's way into the export screen. A link rather than a
-                  second copy of the dialog: one implementation, one place it can
-                  drift from. */}
-              <Button
-                href={stockSectionHref("ai-export")}
-                variant="secondary"
-                size="sm"
-                className="ml-auto"
-              >
-                Export for AI
-              </Button>
-            </>
-          )}
-        </div>
-        <p className="mt-1 text-sm text-muted">{info.description}</p>
-        <div className="mt-3 h-px w-full bg-line" />
+        {section === "main" ? (
+          // The Dashboard draws no title or description (the hero names the
+          // module), only its controls. They are icon-width closed; `flex-wrap`
+          // is what lets the progress strip (`basis-full`) and an opened search
+          // field or menu take a line of their own.
+          <div className="flex flex-wrap items-center gap-2">
+            <StockTickerSearch />
+            <StockFavoritesMenu />
+            <StockRefreshControl
+              lastSnapshotDate={snapshots[snapshots.length - 1]?.snapshotDate}
+              summary={seedSummary}
+            />
+            {/* The dashboard's way into the export screen. A link rather than a
+                second copy of the dialog: one implementation, one place it can
+                drift from. It opens the Export tab. */}
+            <Button
+              href={stockSectionHref("ai-export")}
+              variant="secondary"
+              size="sm"
+              className="ml-auto"
+            >
+              Export for AI
+            </Button>
+          </div>
+        ) : (
+          <>
+            <h2 className="font-display text-2xl font-semibold text-ink">{info.label}</h2>
+            <p className="mt-1 text-sm text-muted">{info.description}</p>
+            <div className="mt-3 h-px w-full bg-line" />
+          </>
+        )}
 
         {/* Each section gets only the guidance that applies to it — the whole
             document above every screen was noise between heading and content. */}

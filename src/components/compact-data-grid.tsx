@@ -315,7 +315,9 @@ export function CompactDataGrid<T>({
       {showToolbar && (
         <div
           ref={toolbarRef}
-          className="sticky top-0 z-10 -mx-1 mb-1 border-b border-line bg-paper px-1 pb-2 pt-1"
+          // `--shell-sticky-top`: 0, or clear of the one-screen shell's floating
+          // cluster (globals.css).
+          className="sticky top-[var(--shell-sticky-top,0px)] z-10 -mx-1 mb-1 border-b border-line bg-paper px-1 pb-2 pt-1"
         >
           {selectMode ? (
             <div className="flex min-h-11 items-center gap-2">
@@ -451,7 +453,9 @@ export function CompactDataGrid<T>({
                 // Sticks just under the toolbar, whose height is measured, so the
                 // two sticky layers stack instead of one sliding under the other.
                 <div
-                  style={{ top: showToolbar ? toolbarHeight : 0 }}
+                  style={{
+                    top: `calc(var(--shell-sticky-top, 0px) + ${showToolbar ? toolbarHeight : 0}px)`,
+                  }}
                   className="sticky z-[5] flex items-baseline justify-between gap-2 border-b border-line bg-paper-raised px-3 py-1.5 text-[11px] uppercase tracking-wide text-muted"
                 >
                   {/* `renderCompact` when set: a cell that says something about one
