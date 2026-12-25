@@ -12,12 +12,12 @@
 
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
-import type { ModuleMenuItem } from "@/components/module-menu-fan";
 import type { ModuleTabRoute } from "@/components/module-tab-bar";
 import { OneScreenFrame } from "@/components/one-screen-frame";
 import type { SectionNode } from "@/components/section-panel";
 import { SESSION_COOKIE_NAME, getCurrentUser } from "@/lib/auth";
 import { getModuleBySlug } from "@/lib/modules";
+import { splitMenuNodes } from "@/lib/module-tabs";
 import { HOME_SECTION } from "@/lib/navigation";
 import { isAdmin } from "@/lib/user";
 import { VIEWPORT_PINNED_COOKIE } from "@/lib/viewport";
@@ -49,7 +49,10 @@ export interface OneScreenShellProps {
   fallbackIcon: string;
   /** Required, never defaulted to the slug: see `ModuleShell`. */
   iconNamespace: string;
-  /** The module's sections, flat, its home (`main`) included. */
+  /**
+   * The module's sections, its home (`main`) included: flat, or grouped under heading
+   * nodes that have no href (one menu column per group).
+   */
   sections: (context: ModuleShellContext) => SectionNode[];
   editorRoutes?: OneScreenEditorRoute[];
   children: ReactNode;
@@ -73,28 +76,18 @@ export async function OneScreenShell({
 
   const admin = isAdmin(currentUser);
   const appModule = getModuleBySlug(deps.moduleRepo, slug);
-  // Flat lists only (new_module_ui.md §7): a node with no href is a group heading, which
-  // a one-screen module doesn't have, so it is dropped rather than drawn as a dead item.
-  const nodes = sections({ isAdmin: admin }).filter(
-    (node): node is SectionNode & { href: string } =>
-      node.id !== HOME_SECTION_ID && node.href !== undefined,
-  );
-
-  const menuItems: ModuleMenuItem[] = nodes.map((node) => ({
-    id: node.id,
-    label: node.label,
-    hint: node.hint,
-    href: node.href,
-    icon: node.icon,
-  }));
+  // Flat or grouped (new_module_ui.md §3): a node with no href is a group heading, and
+  // its children become one column of the menu. The home section is the pinned tab,
+  // never a menu item, even when a group lists it.
+  const menu = splitMenuNodes(sections({ isAdmin: admin }), HOME_SECTION_ID);
 
   // Editors return to the tab that opened them when they close (Save, Cancel, ✕).
   const tabRoutes: ModuleTabRoute[] = [
-    ...nodes.map((node) => ({
-      id: node.id,
-      path: node.href,
-      label: node.label,
-      icon: node.icon,
+    ...menu.links.map((link) => ({
+      id: link.id,
+      path: link.href,
+      label: link.label,
+      icon: link.icon,
       isSection: true,
     })),
     ...editorRoutes.map((route) => ({ ...route, returnsToOpener: true })),
@@ -110,7 +103,8 @@ export async function OneScreenShell({
       }}
       iconNamespace={iconNamespace}
       homeHref={HOME_SECTION.href}
-      menuItems={menuItems}
+      menuItems={menu.items}
+      menuGroups={menu.groups}
       tabRoutes={tabRoutes}
       currentUser={{
         id: currentUser.id,

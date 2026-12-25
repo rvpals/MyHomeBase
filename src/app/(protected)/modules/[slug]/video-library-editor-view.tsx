@@ -7,6 +7,7 @@ import { Button } from "@/components/button";
 import { CollapsibleCard } from "@/components/collapsible-card";
 import { FileDropzone } from "@/components/file-dropzone";
 import { Modal } from "@/components/modal";
+import { useModuleTabs } from "@/components/module-tab-bar";
 import { StarRating } from "@/components/star-rating";
 import { Tabs } from "@/components/tabs";
 import { isPlayableVideoFileName, UNPLAYABLE_VIDEO_NOTE, videoContainerOf } from "@/lib/video/formats";
@@ -265,6 +266,22 @@ export function VideoLibraryEditorView({
   autoEraseSourceFolder?: boolean;
 }) {
   const router = useRouter();
+  // On the one-screen shell the editor is a tab: leaving it (Save, File, Cancel) closes
+  // the tab and returns to the one that opened it. Outside that shell, to `fallback`.
+  const moduleTabs = useModuleTabs();
+  function leaveEditor(fallback: string) {
+    if (moduleTabs) moduleTabs.closeCurrentTab();
+    else router.push(fallback);
+  }
+  /**
+   * The intake queue's next step: the next item's form, in this same tab, or out of the
+   * editor once the queue is done (its tab closes back to Intake, which opened it).
+   */
+  function goToQueueNext(next: Parameters<typeof intakeQueueNextHref>[0]) {
+    const href = intakeQueueNextHref(next);
+    if (href === videoLibrarySectionHref("intake")) leaveEditor(href);
+    else router.push(href);
+  }
   const [isPending, startTransition] = useTransition();
   const isEditing = video !== undefined;
   // The intake queue (2026-12-17): when this New form is the running queue's current
@@ -446,8 +463,9 @@ export function VideoLibraryEditorView({
           setError(result.error ?? "Could not save that video.");
           return;
         }
-        // Saved: back to the module's home screen, like filing does (Min, 2026-12-15).
-        router.push(videoLibrarySectionHref("main"));
+        // Saved: the editor's tab closes back to the tab that opened it (Min, 2026-12-24;
+        // was always the home screen, 2026-12-15).
+        leaveEditor(videoLibrarySectionHref("main"));
         return;
       }
       if (!prefill) return;
@@ -536,10 +554,10 @@ export function VideoLibraryEditorView({
         const before = readIntakeQueue();
         const next = updateQueue((state) => finishCurrentIntakeQueueItem(state, "filed"));
         announceAutopilotDone(before, next);
-        router.push(intakeQueueNextHref(next));
+        goToQueueNext(next);
         return;
       }
-      router.push(videoLibrarySectionHref("main"));
+      leaveEditor(videoLibrarySectionHref("main"));
     });
   }
 
@@ -548,7 +566,7 @@ export function VideoLibraryEditorView({
     const before = readIntakeQueue();
     const next = updateQueue((state) => finishCurrentIntakeQueueItem(appendIntakeQueueLog(state, tone, text), "skipped"));
     announceAutopilotDone(before, next);
-    router.push(intakeQueueNextHref(next));
+    goToQueueNext(next);
   }
 
   // Autopilot (Min, 2026-12-22): once this form has filled from the parsed data, take two
@@ -930,7 +948,7 @@ export function VideoLibraryEditorView({
         <Button
           variant="secondary"
           disabled={isPending}
-          href={isEditing ? videoLibrarySectionHref("main") : videoLibrarySectionHref("intake")}
+          onClick={() => leaveEditor(isEditing ? videoLibrarySectionHref("main") : videoLibrarySectionHref("intake"))}
         >
           {isEditing ? "Back to videos" : "Cancel"}
         </Button>
@@ -1191,10 +1209,12 @@ function EditCollections({
  * Edit's Delete, with the same confirmation as the list's row action (Home and Library
  * Entries): unticked moves the entry to Recycled Videos and leaves the files; ticked
  * removes the entry, every part and its screenshots for good. Either way the form is
- * gone afterwards, so it returns to the module's home screen.
+ * gone afterwards, so its tab closes back to the one that opened it (the module's home
+ * screen outside the one-screen shell).
  */
 function DeleteVideoButton({ video, disabled }: { video: Video; disabled: boolean }) {
   const router = useRouter();
+  const moduleTabs = useModuleTabs();
   const [isPending, startTransition] = useTransition();
   const [isOpen, setIsOpen] = useState(false);
   const [alsoDeleteFile, setAlsoDeleteFile] = useState(false);
@@ -1211,7 +1231,8 @@ function DeleteVideoButton({ video, disabled }: { video: Video; disabled: boolea
       }
       // Files that could not be removed: the entry is gone, so say which stayed behind.
       if (result.message?.startsWith("Deleted, but")) notifyWarning(result.message);
-      router.push(videoLibrarySectionHref("main"));
+      if (moduleTabs) moduleTabs.closeCurrentTab();
+      else router.push(videoLibrarySectionHref("main"));
     });
   }
 

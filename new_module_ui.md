@@ -91,10 +91,17 @@ switching instant. That would mean loading the whole module on every visit.
 1. **Home**: back to the application home screen (`tree.home.href`). Always first. Drawn
    filled in the brass colour so it never reads as a section.
 2. Every section of the module, in `*_SECTIONS` order, **except `main`** (that is the
-   pinned tab).
+   pinned tab, even when a group lists it).
 
 Labels, hints and icons come from the module's existing `*_SECTION_INFO` and
 `*_SECTION_ICONS`. Don't write a second list.
+
+**Groups.** A module whose sections are grouped (`*_GROUPS`, as on the tree) passes the
+same heading nodes it gave `ModuleShell`: a node with no `href` and its sections as
+`children`. `splitMenuNodes` (`src/lib/module-tabs/`) turns them into menu groups; the
+menu draws each as a column under its heading. A heading is a label, not a destination,
+and draws the group's existing `<ns>_section_<group id>` slot. Sections no group lists
+still show, before the groups. One level only.
 
 **Behaviour:**
 
@@ -106,15 +113,20 @@ Labels, hints and icons come from the module's existing `*_SECTION_INFO` and
 | Keyboard | Focus moves to the first item on open; arrow keys move through items; `Enter` picks |
 | ARIA | Button has `aria-expanded` + `aria-controls`; the list is `role="menu"`, items `role="menuitem"` |
 
-**Geometry** is data, computed per item from its index:
+**Geometry** is data: `menuLayout` in `src/lib/module-tabs/` places every entry (pure,
+tested), and the component hands the result to CSS.
 
-| Layout | Shape | Formula |
-|---|---|---|
-| Desktop | Spiral sweeping right and down from the button, pills to the right | angle = `i × 13°`, radius = `104 + i × 32` px |
-| Compact | Straight drop under the button, pills growing **leftward** so nothing leaves a 390 px screen | angle = `90°`, radius = `58 + i × 46` px |
+| Module | Layout | Shape | Formula |
+|---|---|---|---|
+| Flat | Desktop | Spiral sweeping right and down from the button, pills to the right | angle = `i × 13°`, radius = `104 + i × 32` px |
+| Flat | Compact | Straight drop under the button, pills growing **leftward** so nothing leaves a 390 px screen | angle = `90°`, radius = `58 + i × 46` px |
+| Grouped | Desktop | Home (and any ungrouped sections) stacked from the spiral's first spot; then one column per group, headings 52 px below | columns at x = `104 + c × 240` px; items 40 px under the heading, then every 46 px |
+| Grouped | Compact | The same columns, but lined up with the **screen**: the screen's width split evenly, 16 px margins, pills to the right | the button's position is measured when the menu opens |
 
-These hold up to about 9 items. A module with more sections than that needs a different
-shape (two arcs, or grouped items). Raise it rather than squeezing the spacing.
+The flat shapes hold up to about 9 items. Past that, group the sections (the tree's
+groups are usually the right ones) rather than squeezing the spacing. A grouped column
+cuts a long label off with `…` at the column's width; the item's tooltip keeps it whole.
+Keyboard order is Home, the ungrouped sections, then each group's, top to bottom.
 
 **Motion:** a named class in `globals.css` with a `prefers-reduced-motion` branch (see
 `design.md` → *Motion*). Under reduced motion the items appear in place and only fade; the
@@ -171,12 +183,18 @@ and the tab. **Never rename the ids.**
 
 1. Read the module's `*-sections.ts`, `*-shell.tsx` and `*-section.tsx`.
 2. Make sure every section has a label, a description (it becomes the menu hint) and an
-   icon. Count the sections; more than 9 needs a design decision first (§3).
+   icon. Count the sections; more than 9 means the grouped shape (§3), so the module
+   needs groups. Use the ones its tree already has.
 3. Rewrite `*-shell.tsx` as a thin `OneScreenShell` wrapper (slug, fallback name/icon,
-   `iconNamespace`, sections). Same five inputs `ModuleShell` takes.
+   `iconNamespace`, sections). Same five inputs `ModuleShell` takes; grouped sections go
+   in as heading nodes with `children` (`video-library-shell.tsx` is the grouped example).
+   A module whose old shell was hand-built over `TwoTierShell` drops all of it: the
+   texture and reader reads are `OneScreenShell`'s.
 4. In `*-section.tsx`, drop the `<h1>` for `main` (the hero names the module). Keep each
    other section's heading and its Instruction card.
-5. Map the editor routes, if any, to tab labels.
+5. Map the editor routes, if any, to tab labels. Every place the editor navigates away
+   (Save, Cancel, Delete, a queue that finishes) calls `useModuleTabs()?.closeCurrentTab()`,
+   falling back to its old destination.
 6. Update the section slots' `where` text.
 7. Keep the module's `module-sections.ts` entry: the tree on other modules still needs it.
 8. Add the module to [Converted modules](#converted-modules), and to `design.md`'s list of
@@ -198,3 +216,4 @@ and the tab. **Never rename the ids.**
 | Module | Slug | Since |
 |---|---|---|
 | Document Library | `documents` | 2026-12-24 (pilot) |
+| Video Library | `video-library` | 2026-12-24. First grouped module: Watch (8) and Manage (6) as two menu columns. Editor tabs "File a video" (`new`, one tab the intake queue walks) and "Edit video" (`edit`, keyed by `?edit=`) |

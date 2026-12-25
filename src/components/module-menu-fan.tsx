@@ -8,72 +8,99 @@
 // ordinary link (sections are routes), and `ModuleTabBar` opens or switches to the
 // tab when the location changes.
 //
-// The geometry is computed per item from its index and handed to CSS as custom
-// properties (`--fan-angle`, `--fan-radius`, `--fan-delay`); the transition itself is
-// the named `.module-menu-item` class in globals.css, with its reduced-motion branch.
-// It reads `useIsCompact()` rather than `max-lg:` because the two layouts use
-// different numbers, not different classes: a spiral on desktop, a straight drop with
-// the labels to the left on a phone so nothing leaves a 390px screen.
+// Two shapes, chosen by `menuLayout` in `@/lib/module-tabs`:
+//   - a flat module (no `groups`): the spiral on desktop, a straight drop with the
+//     labels to the left on a phone so nothing leaves a 390px screen;
+//   - a grouped module: one column per group under its heading, side by side. On a
+//     phone the columns line up with the screen edges, so the button's position is
+//     measured when the menu opens.
+//
+// The geometry is handed to CSS as custom properties (`--fan-angle`, `--fan-radius`,
+// `--fan-delay`); the transition itself is the named `.module-menu-item` class in
+// globals.css, with its reduced-motion branch. It reads `useIsCompact()` rather than
+// `max-lg:` because the two layouts use different numbers, not different classes.
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { getIconSlot, sectionSlotId } from "@/lib/icons";
+import { menuLayout, type MenuGroup, type MenuLink, type MenuPoint } from "@/lib/module-tabs";
 import { SlotIcon } from "./slot-icon";
 import { TreeIcon } from "./tree-icons";
 import { useIsCompact } from "./viewport-context";
 
 const HOME_SLOT = getIconSlot("chrome_module_menu_home")!;
 
-export interface ModuleMenuItem {
-  /** The section slug, used for the icon slot and as the React key. */
-  id: string;
-  label: string;
-  /** One line shown as the item's tooltip. */
-  hint?: string;
-  href: string;
-  /** The tree-icon concept drawn when the section has no registered slot. */
-  icon?: string;
-}
+/** One destination: a section, with its id used for the icon slot and as the React key. */
+export type ModuleMenuItem = MenuLink;
+
+/** A group heading over its sections. Its icon is the `<ns>_section_<group id>` slot. */
+export type ModuleMenuGroup = MenuGroup;
 
 export interface ModuleMenuFanProps {
   /** Names the menu for screen readers ("Document Library menu"). */
   moduleName: string;
   /** The application home screen. */
   homeHref: string;
-  /** The module's sections, home excluded, in nav order. */
+  /** The module's ungrouped sections, home excluded, in nav order. */
   items: ModuleMenuItem[];
+  /** The module's grouped sections, home excluded. Omit for a flat module. */
+  groups?: ModuleMenuGroup[];
   /** The module's icon-slot namespace, so each item draws its section's slot. */
   iconNamespace: string;
   className?: string;
 }
 
-/** Where item `index` lands, in degrees and pixels from the button's centre. */
-function fanGeometry(index: number, compact: boolean): { angle: number; radius: number } {
-  return compact
-    ? { angle: 90, radius: 58 + index * 46 }
-    : { angle: index * 13, radius: 104 + index * 32 };
+interface Entry {
+  id: string;
+  label: string;
+  hint?: string;
+  href: string;
+  icon?: string;
+  home: boolean;
 }
 
 const OPEN_STAGGER_MS = 45;
 const CLOSE_STAGGER_MS = 25;
+const iconClass = "h-[1.125rem] w-[1.125rem]";
+
+function fanStyle(point: MenuPoint, delay: number): CSSProperties {
+  return {
+    "--fan-angle": `${point.angle}deg`,
+    "--fan-radius": `${point.radius}px`,
+    "--fan-delay": `${delay}ms`,
+  } as CSSProperties;
+}
 
 export function ModuleMenuFan({
   moduleName,
   homeHref,
   items,
+  groups = [],
   iconNamespace,
   className = "",
 }: ModuleMenuFanProps) {
   const [open, setOpen] = useState(false);
+  // The button's centre and the screen width, measured on open: compact columns line
+  // up with the screen, not with the button.
+  const [viewport, setViewport] = useState<{ buttonX: number; width: number }>();
   const isCompact = useIsCompact();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const itemRefs = useRef<(HTMLAnchorElement | null)[]>([]);
   const menuId = useId();
 
-  const entries = [
+  const lead: Entry[] = [
     { id: "__home", label: "Home", hint: "Back to the home screen", href: homeHref, home: true },
     ...items.map((item) => ({ ...item, home: false })),
   ];
+  const linkCount = lead.length + groups.reduce((sum, group) => sum + group.items.length, 0);
+  const layout = menuLayout({
+    leadCount: lead.length,
+    groupSizes: groups.map((group) => group.items.length),
+    compact: isCompact,
+    viewport,
+  });
+  // Everything that spins out (headings too), for the stagger.
+  const animatedCount = linkCount + groups.length;
 
   // Esc closes, and focus moves into the menu on open. Both are subscriptions to the
   // outside world (the document, the DOM), which is what an effect is for.
@@ -95,6 +122,16 @@ export function ModuleMenuFan({
     };
   }, [open]);
 
+  function toggle() {
+    if (!open && buttonRef.current) {
+      const rect = buttonRef.current.getBoundingClientRect();
+      setViewport({ buttonX: rect.left + rect.width / 2, width: document.documentElement.clientWidth });
+    }
+    setOpen((value) => !value);
+  }
+
+  // Arrow keys walk every destination in order: Home, the ungrouped ones, then each
+  // group's. (One list, not a grid: the simple version.)
   function onMenuKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const index = itemRefs.current.findIndex((element) => element === document.activeElement);
     const step =
@@ -105,15 +142,49 @@ export function ModuleMenuFan({
           : 0;
     if (step === 0) return;
     event.preventDefault();
-    const next = (index + step + entries.length) % entries.length;
+    const next = (index + step + linkCount) % linkCount;
     itemRefs.current[next]?.focus();
+  }
+
+  // `order` counts links and headings together for the stagger; `linkIndex` counts
+  // links only, for focus.
+  let order = 0;
+  let linkIndex = 0;
+  const delayFor = (position: number) =>
+    open ? position * OPEN_STAGGER_MS : (animatedCount - 1 - position) * CLOSE_STAGGER_MS;
+
+  function renderLink(entry: Entry, point: MenuPoint) {
+    const focusIndex = linkIndex++;
+    const style = fanStyle(point, delayFor(order++));
+    const slot = entry.home ? HOME_SLOT : getIconSlot(sectionSlotId(iconNamespace, entry.id));
+    return (
+      <Link
+        key={entry.id}
+        ref={(element) => {
+          itemRefs.current[focusIndex] = element;
+        }}
+        href={entry.href}
+        role="menuitem"
+        title={entry.hint ? `${entry.label}: ${entry.hint}` : entry.label}
+        onClick={() => setOpen(false)}
+        data-home={entry.home ? "" : undefined}
+        className="module-menu-item"
+        style={style}
+      >
+        <span className="module-menu-dot card-raised">
+          {slot ? <SlotIcon slot={slot} className={iconClass} /> : <TreeIcon name={entry.icon} className={iconClass} />}
+        </span>
+        <span className="module-menu-label card-raised">{entry.label}</span>
+      </Link>
+    );
   }
 
   return (
     <div
       className={`module-menu relative h-10 w-10 shrink-0 ${className}`}
       data-open={open ? "" : undefined}
-      data-layout={isCompact ? "compact" : "full"}
+      data-layout={layout.shape === "columns" ? "columns" : isCompact ? "compact" : "full"}
+      style={layout.labelMax === undefined ? undefined : ({ "--fan-label-max": `${layout.labelMax}px` } as CSSProperties)}
     >
       {/* The scrim: dims the page and closes the menu on a click. Always rendered so
           it can fade; `pointer-events` follow `data-open` in globals.css. */}
@@ -122,7 +193,7 @@ export function ModuleMenuFan({
       <button
         ref={buttonRef}
         type="button"
-        onClick={() => setOpen((value) => !value)}
+        onClick={toggle}
         aria-expanded={open}
         aria-controls={menuId}
         aria-label={`${open ? "Close" : "Open"} ${moduleName} menu`}
@@ -144,43 +215,29 @@ export function ModuleMenuFan({
         onKeyDown={onMenuKeyDown}
         inert={!open}
       >
-        {entries.map((entry, index) => {
-          const { angle, radius } = fanGeometry(index, isCompact);
-          const delay = open
-            ? index * OPEN_STAGGER_MS
-            : (entries.length - 1 - index) * CLOSE_STAGGER_MS;
-          const slot = entry.home
-            ? HOME_SLOT
-            : getIconSlot(sectionSlotId(iconNamespace, entry.id));
+        {lead.map((entry, index) => renderLink(entry, layout.lead[index]))}
+
+        {/* A group is an unpositioned wrapper, so its items still place themselves
+            from the fan's anchor. The heading is a label, not a destination. */}
+        {groups.map((group, groupIndex) => {
+          const points = layout.groups[groupIndex];
+          const headingId = `${menuId}-${group.id}`;
+          const headingSlot = getIconSlot(sectionSlotId(iconNamespace, group.id));
+          const headingStyle = fanStyle(points.heading, delayFor(order++));
           return (
-            <Link
-              key={entry.id}
-              ref={(element) => {
-                itemRefs.current[index] = element;
-              }}
-              href={entry.href}
-              role="menuitem"
-              title={entry.hint}
-              onClick={() => setOpen(false)}
-              data-home={entry.home ? "" : undefined}
-              className="module-menu-item"
-              style={
-                {
-                  "--fan-angle": `${angle}deg`,
-                  "--fan-radius": `${radius}px`,
-                  "--fan-delay": `${delay}ms`,
-                } as CSSProperties
-              }
-            >
-              <span className="module-menu-dot card-raised">
-                {slot ? (
-                  <SlotIcon slot={slot} className="h-[1.125rem] w-[1.125rem]" />
-                ) : (
-                  <TreeIcon name={"icon" in entry ? entry.icon : undefined} className="h-[1.125rem] w-[1.125rem]" />
-                )}
-              </span>
-              <span className="module-menu-label card-raised">{entry.label}</span>
-            </Link>
+            <div key={group.id} role="group" aria-labelledby={headingId}>
+              <div className="module-menu-heading" style={headingStyle} title={group.hint}>
+                <span className="module-menu-heading-pill card-raised">
+                  {headingSlot ? (
+                    <SlotIcon slot={headingSlot} className="h-3.5 w-3.5" />
+                  ) : (
+                    <TreeIcon name={group.icon} className="h-3.5 w-3.5" />
+                  )}
+                  <span id={headingId}>{group.label}</span>
+                </span>
+              </div>
+              {group.items.map((item, index) => renderLink({ ...item, home: false }, points.items[index]))}
+            </div>
           );
         })}
       </div>

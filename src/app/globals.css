@@ -3936,7 +3936,8 @@ html[data-shell="one-screen"] .floating-puck:is([data-corner="top-left"], [data-
    `ModuleMenuFan`. The transform rotates out to the angle, travels the radius, then
    rotates back so the pill stays upright; closed, it sits at the centre 220deg
    behind, so opening reads as a spin outward. Transform and opacity only. */
-.module-menu-item {
+.module-menu-item,
+.module-menu-heading {
   position: absolute;
   left: -20px;
   top: -20px;
@@ -3956,11 +3957,50 @@ html[data-shell="one-screen"] .floating-puck:is([data-corner="top-left"], [data-
     opacity 250ms ease var(--fan-delay, 0ms);
 }
 
-.module-menu[data-open] .module-menu-item {
+.module-menu[data-open] .module-menu-item,
+.module-menu[data-open] .module-menu-heading {
   transform: rotate(var(--fan-angle)) translateX(var(--fan-radius))
     rotate(calc(-1 * var(--fan-angle))) scale(1);
   opacity: 1;
   pointer-events: auto;
+}
+
+/* Columns (a module with groups, new_module_ui.md §3): labels to the right on both
+   layouts, cut off at the column's width; the full label is the item's tooltip. */
+.module-menu[data-layout="columns"] .module-menu-label {
+  max-width: var(--fan-label-max, 12rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A group heading: a label over its column, not a destination. Smaller and quieter
+   than an item, but on a raised pill so it stays legible over the scrim. */
+.module-menu-heading {
+  pointer-events: none;
+}
+
+.module-menu[data-open] .module-menu-heading {
+  pointer-events: none;
+}
+
+.module-menu-heading-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: 9999px;
+  border: 1px solid var(--line);
+  background-color: var(--paper-raised);
+  color: var(--muted);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.module-menu-heading-pill svg,
+.module-menu-heading-pill img {
+  color: var(--brass);
 }
 
 /* Compact: the items drop straight down with the label to the LEFT of the dot, so a
@@ -4142,7 +4182,9 @@ html[data-shell="one-screen"] .floating-puck:is([data-corner="top-left"], [data-
    simply appear. */
 @media (prefers-reduced-motion: reduce) {
   .module-menu-item,
-  .module-menu[data-open] .module-menu-item {
+  .module-menu[data-open] .module-menu-item,
+  .module-menu-heading,
+  .module-menu[data-open] .module-menu-heading {
     transform: rotate(var(--fan-angle)) translateX(var(--fan-radius))
       rotate(calc(-1 * var(--fan-angle)));
     transition: opacity 150ms ease;

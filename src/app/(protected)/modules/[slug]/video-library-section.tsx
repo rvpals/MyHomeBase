@@ -68,7 +68,11 @@ import { VideoLibraryMetadataView } from "./video-library-metadata-view";
 import { VideoLibraryRecycleView } from "./video-library-recycle-view";
 import { VideoLibraryShortsView } from "./video-library-shorts-view";
 import { videoLibraryFiles, videoLibrarySettings } from "./video-library-root";
-import { VIDEO_LIBRARY_SECTION_INFO, type VideoLibrarySection as VideoLibrarySectionName } from "./video-library-sections";
+import {
+  VIDEO_LIBRARY_EDITOR_INFO,
+  VIDEO_LIBRARY_SECTION_INFO,
+  type VideoLibrarySection as VideoLibrarySectionName,
+} from "./video-library-sections";
 import { VideoLibraryShell } from "./video-library-shell";
 
 // Composes one Video Library screen: the shell, a heading, and the body. A server
@@ -76,11 +80,6 @@ import { VideoLibraryShell } from "./video-library-shell";
 // Each screen loads only what it renders.
 
 export type VideoLibraryView = VideoLibrarySectionName | "new" | "edit";
-
-const EDITOR_INFO = {
-  new: { label: "File a video", description: "Catalogue intake files as one video and move them into the library." },
-  edit: { label: "Edit video", description: "Change the details, the parts, the thumbnail or the screenshots." },
-} as const;
 
 function errorText(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
@@ -142,7 +141,7 @@ export async function VideoLibrarySection({
   customViewId?: number;
   isAdmin?: boolean;
 }) {
-  const info = view === "new" || view === "edit" ? EDITOR_INFO[view] : VIDEO_LIBRARY_SECTION_INFO[view];
+  const info = view === "new" || view === "edit" ? VIDEO_LIBRARY_EDITOR_INFO[view] : VIDEO_LIBRARY_SECTION_INFO[view];
   const settings = videoLibrarySettings();
   const files = videoLibraryFiles();
   const isLibraryConfigured = settings.libraryFolder !== "";
@@ -360,14 +359,16 @@ export async function VideoLibrarySection({
   const comboGroups = view === "metadata" ? listVideoComboGroups(deps.videoLibraryRepo) : [];
 
   return (
-    // The two-tier shell: the navigation tree on a wide screen, the shared bottom bar on
-    // a narrow one. See design.md, "Navigation: the tree (desktop) and the two-tier bar".
+    // The one-screen shell: the module name, its spin-out menu and the tabs. See
+    // new_module_ui.md. Home has no heading of its own: the hero already names the module.
     <VideoLibraryShell>
       <div>
-        <header className="mb-4">
-          <h1 className="font-display text-2xl text-ink">{info.label}</h1>
-          <p className="text-sm text-muted">{info.description}</p>
-        </header>
+        {view !== "main" && (
+          <header className="mb-4">
+            <h1 className="font-display text-2xl text-ink">{info.label}</h1>
+            <p className="text-sm text-muted">{info.description}</p>
+          </header>
+        )}
 
         {view !== "new" && view !== "edit" && (
           <CollapsibleCard title="Instruction">

@@ -1143,7 +1143,9 @@ name with a spin-out menu beside it, the description, and the sections as closab
 
 This is **not** a second navigation system next to the tree: on a converted module the
 tree isn't drawn at all, and the tree on every *other* module still lists the converted
-module's sections (following one opens its tab). Converted so far: **Document Library**.
+module's sections (following one opens its tab). Converted so far: **Document Library**
+and **Video Library** (the first with groups: its menu draws Watch and Manage as two
+columns).
 The list lives in `new_module_ui.md` → *Converted modules*.
 
 ### There is no second navigation system

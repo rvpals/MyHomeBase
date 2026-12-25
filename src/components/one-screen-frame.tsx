@@ -20,7 +20,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { FloatingUtilityCluster } from "./floating-utility-cluster";
 import { ModuleIcon } from "./module-icons";
-import { ModuleMenuFan, type ModuleMenuItem } from "./module-menu-fan";
+import { ModuleMenuFan, type ModuleMenuGroup, type ModuleMenuItem } from "./module-menu-fan";
 import { ModuleTabBar, ModuleTabsProvider, type ModuleTabRoute } from "./module-tab-bar";
 import { UserMenu } from "./nav-menus";
 import { NavPendingProvider, NavProgressBar } from "./nav-pending";
@@ -37,8 +37,10 @@ export interface OneScreenFrameProps {
   iconNamespace: string;
   /** The application home screen, the menu's first item. */
   homeHref: string;
-  /** The sections the menu offers: every one except the module's home. */
+  /** The ungrouped sections the menu offers: every one except the module's home. */
   menuItems: ModuleMenuItem[];
+  /** The grouped sections, one column each in the menu. Empty for a flat module. */
+  menuGroups?: ModuleMenuGroup[];
   /** Every route a tab can stand for: those sections plus any editor routes. */
   tabRoutes: ModuleTabRoute[];
   currentUser: { id: number; fullName: string; avatarMimeType?: string; updatedAt?: string };
@@ -55,6 +57,7 @@ export function OneScreenFrame({
   iconNamespace,
   homeHref,
   menuItems,
+  menuGroups,
   tabRoutes,
   currentUser,
   showAdmin,
@@ -108,6 +111,7 @@ export function OneScreenFrame({
               moduleName={module.name}
               homeHref={homeHref}
               items={menuItems}
+              groups={menuGroups}
               iconNamespace={iconNamespace}
             />
           </div>

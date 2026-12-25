@@ -12,7 +12,7 @@ import { videoFilterQueryForName } from "@/lib/video-library/entry-filter-query"
 
 /**
  * The icon-slot namespace (`video_library`), derived once here and passed to
- * `TwoTierShell`, so the ids in src/lib/icons/slots.ts and the ones the panel derives
+ * `OneScreenShell`, so the ids in src/lib/icons/slots.ts and the ones the menu derives
  * can never drift apart. Same arrangement as `CODE_LIBRARY_ICON_NAMESPACE`.
  */
 export const VIDEO_LIBRARY_ICON_NAMESPACE = slotNamespaceFor("video-library");
@@ -104,6 +104,12 @@ export type VideoLibraryEditorRoute = (typeof VIDEO_LIBRARY_EDITOR_ROUTES)[numbe
 export function isVideoLibraryEditorRoute(value: string): value is VideoLibraryEditorRoute {
   return (VIDEO_LIBRARY_EDITOR_ROUTES as readonly string[]).includes(value);
 }
+
+/** The editor routes' heading and description; `label` is also the editor's tab. */
+export const VIDEO_LIBRARY_EDITOR_INFO: Record<VideoLibraryEditorRoute, { label: string; description: string }> = {
+  new: { label: "File a video", description: "Catalogue intake files as one video and move them into the library." },
+  edit: { label: "Edit video", description: "Change the details, the parts, the thumbnail or the screenshots." },
+};
 
 /** Title and one-line description, used in the nav and as the page heading. */
 export const VIDEO_LIBRARY_SECTION_INFO: Record<VideoLibrarySection, { label: string; description: string }> = {

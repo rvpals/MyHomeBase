@@ -30,7 +30,7 @@ The shell, the chrome and the services every module sits on.
 - **A two-tier bottom bar on a phone** (`SectionPanel`) — modules on one tier, the
   current module's sections on the other. The two layouts are deliberately different
   shapes rather than one responsive compromise.
-- **One-screen modules** (Documents first) draw neither the tree nor the bottom bar: a
+- **One-screen modules** (Documents, Video Library) draw neither the tree nor the bottom bar: a
   spin-out menu beside the module name and sections as closable tabs.
 - **One layout boundary at 1024px**, decided on the server so the first paint is right.
 - **Breadcrumbs**, section groups whose heading is a page in its own right, and a
@@ -737,6 +737,7 @@ A catalogue of the .mp4 videos on the NAS, modelled on Documents. Videos arrive 
 **intake folder** — dropped there on the NAS, or uploaded from the Intake screen — and
 filing one **moves** it into the **library folder**.
 
+- **One screen, no tree or bottom bar.** The menu beside the module name spins out as two columns — **Watch** and **Manage** — and a section opens as a closable tab; New and Edit video open as tabs too. On a phone the columns line up with the screen edges.
 - **Intake** has a **Source** switch: **Intake from a folder** (first, the default),
   **Pick files on the NAS**, or **Upload a file**, which sends one video file of at most **500 MB** from this device into
   the intake folder, with a progress bar and Cancel, then opens the New Video form for it.

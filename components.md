@@ -3405,7 +3405,7 @@ Narrow: the name drops to 24px, the hero leaves the floating cluster a row of it
 the name, the menu drops straight down with labels to the left, and the tab bar scrolls
 sideways. Nothing claims the bottom edge.
 
-**Used by:** Document Library.
+**Used by:** Document Library, Video Library.
 
 ## ModuleMenuFan
 
@@ -3421,11 +3421,15 @@ the `✕` closes it; arrow keys move through it.
 |------|------|-------|
 | `moduleName` | `string` | Names the menu for screen readers. |
 | `homeHref` | `string` | The application home (`HOME_SECTION.href`). |
-| `items` | `ModuleMenuItem[]` | `{ id, label, hint?, href, icon? }` per section. |
-| `iconNamespace` | `string` | Each item draws its section's `<namespace>_section_<id>` slot. |
+| `items` | `ModuleMenuItem[]` | `{ id, label, hint?, href, icon? }` per ungrouped section. |
+| `groups` | `ModuleMenuGroup[]?` | `{ id, label, hint?, icon?, items }` per group. Omit for a flat module. |
+| `iconNamespace` | `string` | Each item draws its section's `<namespace>_section_<id>` slot; a group heading draws `<namespace>_section_<group id>`. |
 
 Motion is the `.module-menu-*` classes in globals.css, with a reduced-motion branch (items
-fade in place). The geometry holds up to about 9 items.
+fade in place). Two shapes, placed by `menuLayout` in `src/lib/module-tabs/`: a flat module
+gets the spiral (desktop) or straight drop (compact), which hold up to about 9 items; a
+module with `groups` gets one column per group under its heading, on both layouts, with
+labels cut off at the column width (the tooltip keeps the full label).
 
 **Used by:** `OneScreenFrame`.
 

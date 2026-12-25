@@ -1,5 +1,22 @@
 # Change History
 
+## 2026-12-24 (later) — Video Library joins the one-screen UI; the menu learns groups
+
+No migration, no `DEFAULT_MODULES` change, no new npm dependency, no new icon slot (the Video Library section slots keep their ids; only their `where` text changed).
+
+**Video Library**
+
+- **One screen, no tree, no bottom bar.** The menu beside the module name spins out as two columns, **Watch** and **Manage**; a section opens as a closable tab. **File a video** and **Edit video** open as tabs too. On a phone the columns line up with the screen edges.
+
+**Shell**
+
+- **Grouped menus.** `ModuleMenuFan` takes `groups`: one column per group heading (a flat module keeps its spiral / straight drop). `OneScreenShell` now accepts grouped sections instead of dropping the headings.
+- New pure `src/lib/module-tabs/menu-layout.ts` (`splitMenuNodes`, `menuLayout`) with a colocated test.
+
+**Docs**
+
+- `new_module_ui.md`, `design.md`, `components.md` and `MyHomeBase_feature.md` updated to match.
+
 ## 2026-12-24 — Document Library becomes the first one-screen module
 
 No migration, no `DEFAULT_MODULES` change, no new npm dependency. **One new icon slot**, `chrome_module_menu_home` (shared chrome, "Home (module menu)"); the seven Documents section slots keep their ids and only their `where` text changed.
