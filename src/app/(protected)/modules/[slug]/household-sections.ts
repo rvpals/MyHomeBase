@@ -6,8 +6,9 @@
 // objects, so a lookup like HOUSEHOLD_SECTION_INFO[section] would come back
 // undefined. Same reasoning as tools-sections.ts and journal-sections.ts.
 
-// `configuration` is last on purpose: the shell draws Home first, then the two group
-// headings, then Configuration — the usual "settings at the bottom" place. It is
+// `configuration` is last on purpose: on the tree (other modules' navigation) it sits
+// after the group headings, the usual "settings at the bottom" place. The one-screen
+// menu puts ungrouped sections first, so there it shares the top row with Home. It is
 // admin-only; see household-section.tsx.
 export const HOUSEHOLD_SECTIONS = [
   "main",
@@ -73,7 +74,9 @@ export const HOUSEHOLD_SECTION_INFO: Record<
     description: "The recipe box — what to cook, and how you made it last time.",
   },
   "recipes-import": {
-    label: "Import",
+    // "Import recipes", not "Import" (2026-12-24): a one-screen tab shows only its
+    // label, and Products has an "Import" too. Label only; the slug and slot are fixed.
+    label: "Import recipes",
     description: "Bring recipes in from a CSV, mapping its columns onto the recipe fields.",
   },
   hsa: {
@@ -87,7 +90,8 @@ export const HOUSEHOLD_SECTION_INFO: Record<
     description: "What the household has bought: brand, model, serial number, where from and for how much.",
   },
   "products-import": {
-    label: "Import",
+    // See "recipes-import": two tabs both labelled "Import" can't be told apart.
+    label: "Import products",
     description: "Bring products in from a CSV, mapping its columns onto the product fields.",
   },
   "products-metadata": {

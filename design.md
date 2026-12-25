@@ -1148,7 +1148,8 @@ module's sections (following one opens its tab). Converted so far: **Document Li
 columns) and **My Journal** (groups plus six ungrouped sections, which fill the two
 columns row by row above the Data Management and Configuration headings) and
 **Investments** (two groups, Portfolio and Research) and **Expense** (flat: seven
-sections in the spiral).
+sections in the spiral) and **Household** (the first with three columns: Recipes, HSA
+Tracker and Home Products, with admin-only Configuration beside Home on the top row).
 The list lives in `new_module_ui.md` → *Converted modules*.
 
 A `sticky` toolbar inside a one-screen page sticks at `top-[var(--shell-sticky-top,0px)]`,

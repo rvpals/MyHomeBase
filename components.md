@@ -3408,7 +3408,7 @@ Narrow: the name drops to 24px, the hero leaves the floating cluster a row of it
 the name, the menu drops straight down with labels to the left, and the tab bar scrolls
 sideways. Nothing claims the bottom edge.
 
-**Used by:** Document Library, Video Library, My Journal, Investments, Expense.
+**Used by:** Document Library, Video Library, My Journal, Investments, Expense, Household.
 
 ## ModuleMenuFan
 
@@ -3436,7 +3436,7 @@ labels cut off at the column width (the tooltip keeps the full label). With grou
 the ungrouped `items` fill those columns row by row above the headings (the Journal's six
 loose sections take three rows, not six).
 
-**Used by:** `OneScreenFrame` (Document Library, Video Library, My Journal, Investments, Expense).
+**Used by:** `OneScreenFrame` (Document Library, Video Library, My Journal, Investments, Expense, Household).
 
 ## ModuleTabBar / ModuleTabsProvider / useModuleTabs
 

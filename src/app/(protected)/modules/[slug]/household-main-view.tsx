@@ -23,8 +23,8 @@ const PRODUCTS_SLOT = getIconSlot("household_section_products_group");
  *
  * Deliberately NOT a navigation component: these are content links on a page, the
  * same way the Tools dashboard lists its two utilities. The module's real
- * navigation is the shell's tree (desktop) and the shared bottom bar (compact),
- * and neither is rebuilt here — design.md, *There is no second navigation system*.
+ * navigation is the one-screen shell's spin-out menu and tabs (new_module_ui.md);
+ * each card is a link to a section, so following one opens that section's tab.
  */
 function HalfCard({
   href,

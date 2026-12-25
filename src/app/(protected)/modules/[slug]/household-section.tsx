@@ -78,18 +78,17 @@ export async function HouseholdSection({
     section === "recipes-import" ? listNamedMappings(deps.csvImportMappingRepo, "Recipe") : [];
 
   return (
-    // The two-tier shell: the navigation tree on a wide screen, the shared bottom
-    // bar on a narrow one, both placed by `HouseholdShell`. See design.md,
-    // "Navigation: the tree (desktop) and the two-tier bar (compact)".
-    //
-    // `async` because the shell reads cookies for the session and the pinned
-    // layout, which `next/headers` only exposes as a promise.
+    // The one-screen shell (new_module_ui.md): the module hero, the spin-out menu and
+    // the section tabs, all placed by `HouseholdShell`.
     <HouseholdShell>
       <div>
-        <header className="mb-4">
-          <h1 className="font-display text-2xl text-ink">{info.label}</h1>
-          <p className="text-sm text-muted">{info.description}</p>
-        </header>
+        {/* The home screen draws no heading: the hero above already names the module. */}
+        {section !== "main" && (
+          <header className="mb-4">
+            <h1 className="font-display text-2xl text-ink">{info.label}</h1>
+            <p className="text-sm text-muted">{info.description}</p>
+          </header>
+        )}
 
         <CollapsibleCard title="Instruction">
           <HouseholdInstructions section={section} />

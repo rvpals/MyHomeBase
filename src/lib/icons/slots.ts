@@ -1416,7 +1416,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "household_section_main",
     label: "Home screen",
     group: "Household sections",
-    where: "Household → section panel → Home screen.",
+    where: "Household's Home screen: its row in the navigation tree on other modules. On the module's own screen it is the pinned tab, which wears the module's icon instead.",
     defaultConcept: "grid",
     wired: true,
     namespace: "tree",
@@ -1425,7 +1425,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "household_section_recipes_group",
     label: "Recipes",
     group: "Household sections",
-    where: "Household → section panel → the Recipes group heading.",
+    where: "Household → the menu beside the module name → the Recipes column heading; also the group header in the navigation tree on other modules.",
     // `recipe`, a concept added with this module: a chef's hat. Deliberately not
     // `note` (a page of text — which is what a recipe's *content* is, not what the
     // section *is*) and not `list`, which the child row below already uses.
@@ -1437,7 +1437,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "household_section_recipes",
     label: "Recipes",
     group: "Household sections",
-    where: "Household → section panel → Recipes → Recipes.",
+    where: "Household → the menu beside the module name → Recipes → Recipes. Its tab once open; also its row in the navigation tree on other modules.",
     // `list` rather than another `recipe`: this row is the recipe *list*, and it sits
     // directly under the heading that already wears the hat. Two identical glyphs one
     // above the other would make the nesting harder to read, not easier.
@@ -1453,9 +1453,9 @@ export const ICON_SLOTS: IconSlot[] = [
     // registering the slot changes nothing on screen and makes the position
     // replaceable like its siblings.
     id: "household_section_recipes_import",
-    label: "Import",
+    label: "Import recipes",
     group: "Household sections",
-    where: "Household → section panel → Recipes → Import.",
+    where: "Household → the menu beside the module name → Recipes → Import recipes. Its tab once open; also its row in the navigation tree on other modules.",
     // `upload`, matching HOUSEHOLD_SECTION_ICONS — a slot's default must render what
     // the position rendered before it was slotted, or registering it is a visible
     // change rather than an invisible one.
@@ -1467,7 +1467,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "household_section_hsa_group",
     label: "HSA Tracker",
     group: "Household sections",
-    where: "Household → section panel → the HSA Tracker group heading.",
+    where: "Household → the menu beside the module name → the HSA Tracker column heading; also the group header in the navigation tree on other modules.",
     // `receipt`, one of this module's two new concepts. NOT `wallet`, which was the
     // first choice and is wrong: `wallet` is a MODULE icon concept (Expense's), and
     // these slots resolve against `TREE_ICON_NAMES`, which has no such key. A slot
@@ -1481,7 +1481,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "household_section_hsa",
     label: "Receipts",
     group: "Household sections",
-    where: "Household → section panel → HSA Tracker → Receipts.",
+    where: "Household → the menu beside the module name → HSA Tracker → Receipts. Its tab once open; also its row in the navigation tree on other modules.",
     // `clipboard` rather than a second `receipt`: the heading above now wears the
     // till slip, and a row repeating its parent's glyph makes the nesting harder to
     // read. Same reasoning as Recipes' `list` under the chef's hat.
@@ -1495,7 +1495,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "household_section_products_group",
     label: "Home Products",
     group: "Household sections",
-    where: "Household → section panel → the Home Products group heading.",
+    where: "Household → the menu beside the module name → the Home Products column heading; also the group header in the navigation tree on other modules.",
     // `box`, a concept added with this group: a cardboard box, "a thing that was bought".
     defaultConcept: "box",
     wired: true,
@@ -1505,7 +1505,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "household_section_products",
     label: "Products",
     group: "Household sections",
-    where: "Household → section panel → Home Products → Products.",
+    where: "Household → the menu beside the module name → Home Products → Products. Its tab once open; also its row in the navigation tree on other modules.",
     // `list`, as Recipes' own list row is under its heading.
     defaultConcept: "list",
     wired: true,
@@ -1513,9 +1513,9 @@ export const ICON_SLOTS: IconSlot[] = [
   },
   {
     id: "household_section_products_import",
-    label: "Import",
+    label: "Import products",
     group: "Household sections",
-    where: "Household → section panel → Home Products → Import.",
+    where: "Household → the menu beside the module name → Home Products → Import products. Its tab once open; also its row in the navigation tree on other modules.",
     defaultConcept: "upload",
     wired: true,
     namespace: "tree",
@@ -1524,7 +1524,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "household_section_products_metadata",
     label: "Types, Brands, Vendors & Tags",
     group: "Household sections",
-    where: "Household → section panel → Home Products → Types, Brands, Vendors & Tags.",
+    where: "Household → the menu beside the module name → Home Products → Types, Brands, Vendors & Tags. Its tab once open; also its row in the navigation tree on other modules.",
     defaultConcept: "sliders",
     wired: true,
     namespace: "tree",
@@ -1536,7 +1536,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "household_section_configuration",
     label: "Configuration",
     group: "Household sections",
-    where: "Household → section panel → Configuration.",
+    where: "Household → the menu beside the module name → Configuration (admins only). Its tab once open; also its row in the navigation tree on other modules.",
     defaultConcept: "gear",
     wired: true,
     namespace: "tree",
