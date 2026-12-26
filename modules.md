@@ -3965,12 +3965,12 @@ is mechanical:
    ([module-shell.tsx](src/app/(protected)/module-shell.tsx)). `ModuleShell` passes
    `tree`, `expandedModules`, `onExpandedChange`, `adminTreeModule`, the module links and
    the texture wrapper to `TwoTierShell` itself. A shell supplies only `slug`,
-   `fallbackName`, `fallbackIcon`, `iconNamespace` and a `sections` builder. Copy
-   [tools-shell.tsx](src/app/(protected)/modules/[slug]/tools-shell.tsx) for a flat list.
-   For a grouped one, build heading nodes (no `href`, sections as `children`) as
-   [video-library-shell.tsx](src/app/(protected)/modules/[slug]/video-library-shell.tsx)
-   does; `ModuleShell` takes the same `SectionNode` shape. (The Journal was the grouped
-   two-tier example until it moved to the one-screen shell, 2026-12-24.)
+   `fallbackName`, `fallbackIcon`, `iconNamespace` and a `sections` builder. Every
+   module has since moved to the one-screen shell (Tools, the last flat one, 2026-12-25),
+   so the live examples are the `OneScreenShell` wrappers below:
+   [expense-shell.tsx](src/app/(protected)/modules/[slug]/expense-shell.tsx) for a flat
+   list and [journal-shell.tsx](src/app/(protected)/modules/[slug]/journal-shell.tsx) for
+   a grouped one. `ModuleShell` takes the same `SectionNode` shape.
 
    **Or, for a one-screen module, an `OneScreenShell` wrapper**
    ([one-screen-shell.tsx](src/app/(protected)/one-screen-shell.tsx)): the same inputs

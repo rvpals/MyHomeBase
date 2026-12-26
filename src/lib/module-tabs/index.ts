@@ -3,6 +3,7 @@ export {
   closeTab,
   initialTabState,
   matchLocation,
+  moveTab,
   parseStoredTabs,
   serializeTabs,
   syncLocation,

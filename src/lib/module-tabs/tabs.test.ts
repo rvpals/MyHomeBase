@@ -4,6 +4,7 @@ import {
   closeTab,
   initialTabState,
   matchLocation,
+  moveTab,
   parseStoredTabs,
   serializeTabs,
   syncLocation,
@@ -207,5 +208,42 @@ describe("parseStoredTabs", () => {
       activeKey: "main",
     });
     expect(parseStoredTabs(raw, ROUTES, ROOT).tabs[0].href).toBe(`${ROOT}?search=tax`);
+  });
+});
+
+describe("moveTab", () => {
+  // main, tree, keywords, edit:12 — with keywords active.
+  function fourTabs(): TabState {
+    let state = initialTabState(ROOT);
+    for (const url of [`${ROOT}/tree`, `${ROOT}/edit?edit=12`, `${ROOT}/keywords`]) state = visit(state, url);
+    return moveTab(state, "keywords", 2);
+  }
+  const keys = (state: TabState) => state.tabs.map((tab) => tab.key);
+
+  it("moves a tab to the given position, keeping the active tab and every href", () => {
+    const state = fourTabs();
+    expect(keys(state)).toEqual(["main", "tree", "keywords", "edit:12"]);
+    const moved = moveTab(state, "edit:12", 1);
+    expect(keys(moved)).toEqual(["main", "edit:12", "tree", "keywords"]);
+    expect(moved.activeKey).toBe("keywords");
+    expect(moved.tabs.find((tab) => tab.key === "edit:12")).toEqual(
+      state.tabs.find((tab) => tab.key === "edit:12"),
+    );
+    expect(keys(moveTab(state, "tree", 3))).toEqual(["main", "keywords", "edit:12", "tree"]);
+  });
+
+  it("never moves the pinned tab, and never puts anything in front of it", () => {
+    const state = fourTabs();
+    expect(moveTab(state, PINNED_TAB_KEY, 3)).toBe(state);
+    expect(keys(moveTab(state, "keywords", 0))).toEqual(["main", "keywords", "tree", "edit:12"]);
+    expect(keys(moveTab(state, "keywords", -5))).toEqual(["main", "keywords", "tree", "edit:12"]);
+  });
+
+  it("clamps past the end and leaves the list alone for a no-op or an unknown key", () => {
+    const state = fourTabs();
+    expect(keys(moveTab(state, "tree", 99))).toEqual(["main", "keywords", "edit:12", "tree"]);
+    expect(moveTab(state, "tree", 1)).toBe(state);
+    expect(moveTab(state, "nope", 1)).toBe(state);
+    expect(moveTab(state, "tree", Number.NaN)).toBe(state);
   });
 });

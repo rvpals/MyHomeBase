@@ -1,11 +1,17 @@
-// Tools on the two-tier shell.
+// Tools on the ONE-SCREEN shell (new_module_ui.md), converted 2026-12-25.
 //
-// Everything every module shares — the reader, the tree, the compact bar, the
-// background picture — is `ModuleShell`. This file supplies only what is Tools'
-// own: its slug, fallbacks, icon namespace and flat section list.
+// One screen: the module name with the spin-out menu beside it, the description, and
+// every section opening as a closable tab. No navigation tree and no compact bottom
+// bar for this module. The `SECTION_BUILDERS` entry in `module-sections.ts` stays,
+// because the tree on OTHER modules still lists these sections.
+//
+// Flat: six sections besides the Dashboard fit the spiral. No editor or record routes:
+// every Tools screen is a section (the Dashboard's "Open" cards link to them), so no
+// `editorRoutes` and no `openerSections`.
 
 import type { ReactNode } from "react";
-import { ModuleShell, toSectionNodes } from "../../module-shell";
+import { toSectionNodes } from "../../module-shell";
+import { OneScreenShell } from "../../one-screen-shell";
 import {
   TOOLS_SECTIONS,
   TOOLS_SECTION_ICONS,
@@ -15,9 +21,9 @@ import {
 
 const TOOLS_MODULE_SLUG = "tools";
 
-export async function ToolsShell({ children }: { children: ReactNode }) {
+export function ToolsShell({ children }: { children: ReactNode }) {
   return (
-    <ModuleShell
+    <OneScreenShell
       slug={TOOLS_MODULE_SLUG}
       fallbackName="Tools"
       fallbackIcon="tool"
@@ -27,6 +33,6 @@ export async function ToolsShell({ children }: { children: ReactNode }) {
       }
     >
       {children}
-    </ModuleShell>
+    </OneScreenShell>
   );
 }

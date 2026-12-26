@@ -30,8 +30,8 @@ The shell, the chrome and the services every module sits on.
 - **A two-tier bottom bar on a phone** (`SectionPanel`) — modules on one tier, the
   current module's sections on the other. The two layouts are deliberately different
   shapes rather than one responsive compromise.
-- **One-screen modules** (Documents, Video Library, My Journal, Investments, Expense) draw neither the tree nor the bottom bar: a
-  spin-out menu beside the module name and sections as closable tabs.
+- **One-screen modules** (every module: Documents, Video Library, My Journal, Investments, Expense, Household, Tools, Games, Clips, Code Library, CSV Analysis, Picture Gallery, Music Library, Classroom; only Home and Admin keep the tree and bottom bar) draw neither the tree nor the bottom bar: a
+  spin-out menu beside the module name and sections as closable tabs. The tabs are raised buttons with a blue home dot, and on desktop they can be dragged into a new order.
 - **One layout boundary at 1024px**, decided on the server so the first paint is right.
 - **Breadcrumbs**, section groups whose heading is a page in its own right, and a
   section panel that reads as cards.

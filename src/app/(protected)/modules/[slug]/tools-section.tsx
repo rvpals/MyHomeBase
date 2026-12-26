@@ -17,7 +17,7 @@ import { ToolsCsvBrowserView } from "./tools-csv-browser-view";
 import { ToolsSqliteBrowserView } from "./tools-sqlite-browser-view";
 import { TOOLS_SECTION_INFO, type ToolsSection as ToolsSectionName } from "./tools-sections";
 
-// Composes one Tools section: the section nav, a heading, and the section's own
+// Composes one Tools section: a heading (none on the Dashboard), and the section's own
 // view. A server component, so it can read `deps` directly and hand plain data to
 // the client views. Mirrors csv-section.tsx.
 
@@ -26,17 +26,19 @@ export async function ToolsSection({ section }: { section: ToolsSectionName }) {
   const maxUploadBytes = getMaxUploadBytes(deps.moduleRepo, deps.moduleSettingsRepo);
 
   return (
-    // The two-tier shell: a module rail, a section panel and a utility header,
-    // all placed by `ToolsShell`. See design.md, "Navigation: the two-tier shell".
-    //
-    // `async` because the shell reads cookies for the session and the pinned
-    // layout, which `next/headers` only exposes as a promise.
+    // The one-screen shell: the hero, the spin-out menu and the tab bar, placed by
+    // `ToolsShell`. See new_module_ui.md.
     <ToolsShell>
       <div>
-        <header className="mb-4">
-          <h1 className="font-display text-2xl text-ink">{info.label}</h1>
-          <p className="text-sm text-muted">{info.description}</p>
-        </header>
+        {/* The Dashboard draws no title (the hero names the module) and has no
+            controls row, so it starts straight at the Instruction card. `h2`
+            elsewhere: the hero's module name is the page's `h1`. */}
+        {section !== "main" && (
+          <header className="mb-4">
+            <h2 className="font-display text-2xl text-ink">{info.label}</h2>
+            <p className="text-sm text-muted">{info.description}</p>
+          </header>
+        )}
 
         <CollapsibleCard title="Instruction">
           <ToolsInstructions section={section} maxUploadBytes={maxUploadBytes} />

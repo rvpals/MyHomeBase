@@ -1151,14 +1151,21 @@ columns) and **My Journal** (groups plus six ungrouped sections, which fill the 
 columns row by row above the Data Management and Configuration headings) and
 **Investments** (two groups, Portfolio and Research) and **Expense** (flat: seven
 sections in the spiral) and **Household** (the first with three columns: Recipes, HSA
-Tracker and Home Products, with admin-only Configuration alone on the top row).
+Tracker and Home Products, with admin-only Configuration alone on the top row) and
+**Tools** (flat: six sections in the spiral) and **Games** (flat: two sections; a game
+plays in a full-size Modal, so the floating cluster and the hero step down to z-index 0
+while any Modal is open) and, all flat, **Clips**, **Code Library**, **CSV Analysis**,
+**Picture Gallery** and **Music Library**, and last **Classroom** (two groups,
+Attendance and Exam, headings on the first row). Every module is now converted; only
+Home and Admin still draw the two-tier shell.
 The list lives in `new_module_ui.md` → *Converted modules*.
 
-The tab bar (2026-12-25): every tab is a **raised button**, opaque `--paper-raised` with a
+The tab bar (2026-12-25) is [`OnePageUiTab`](components.md#onepageuitab-1page_ui_tab)
+(1PAGE_UI_TAB), reusable on any one-page screen. Every tab is a **raised button**, opaque `--paper-raised` with a
 border all round and `.card-raised`, so the module's texture never blends into it; the
 active tab wears a brass border. Before the tabs, a small **blue dot** goes back to the
 application home screen, which is why the menu has no Home item. The dot's blue is a
-literal (`.module-home-dot`), the same exception semantic red/green take: it is meant to
+literal (`.one-page-ui-tab-home-dot`), the same exception semantic red/green take: it is meant to
 be blue on every theme, and none of the nine tokens is a hue. A `--paper-raised` ring keeps
 it legible on light and dark themes.
 

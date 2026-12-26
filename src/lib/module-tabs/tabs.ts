@@ -154,6 +154,25 @@ export function closeTab(
   return { state: { tabs, activeKey: next.key }, navigateTo: next.href };
 }
 
+/**
+ * Moves `key` so it ends up at `toIndex` in the list (the reader dragged it there).
+ *
+ * The pinned tab never moves and nothing goes in front of it, so `toIndex` is clamped
+ * to 1..last. An unknown key, the pinned tab, or a move to where the tab already is
+ * returns the same object, so a caller can skip a storage write. The active tab and
+ * every tab's href and opener are unchanged: only the order is.
+ */
+export function moveTab(state: TabState, key: string, toIndex: number): TabState {
+  const from = state.tabs.findIndex((tab) => tab.key === key);
+  if (from <= 0 || !Number.isFinite(toIndex)) return state;
+  const to = Math.min(Math.max(Math.trunc(toIndex), 1), state.tabs.length - 1);
+  if (to === from) return state;
+  const tabs = [...state.tabs];
+  const [moving] = tabs.splice(from, 1);
+  tabs.splice(to, 0, moving);
+  return { tabs, activeKey: state.activeKey };
+}
+
 const storedTabSchema = z.object({
   key: z.string().min(1),
   routeId: z.string().min(1),

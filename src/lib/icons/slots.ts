@@ -1175,7 +1175,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "csv_section_main",
     label: "Dashboard",
     group: "CSV Analysis sections",
-    where: "CSV Data Analysis → section panel → Dashboard.",
+    where: "CSV Data Analysis's Dashboard (home screen): its row in the navigation tree on other modules. On the module's own screen it is the pinned tab, which wears the module's icon instead.",
     defaultConcept: "grid",
     wired: true,
     namespace: "tree",
@@ -1184,7 +1184,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "csv_section_views",
     label: "Custom Views",
     group: "CSV Analysis sections",
-    where: "CSV Data Analysis → section panel → Custom Views.",
+    where: "CSV Data Analysis → the menu beside the module name → Custom Views. Its tab once open; also its row in the navigation tree on other modules.",
     defaultConcept: "sliders",
     wired: true,
     namespace: "tree",
@@ -1193,7 +1193,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "csv_section_import",
     label: "Import Files",
     group: "CSV Analysis sections",
-    where: "CSV Data Analysis → section panel → Import Files.",
+    where: "CSV Data Analysis → the menu beside the module name → Import Files. Its tab once open; also its row in the navigation tree on other modules.",
     defaultConcept: "upload",
     wired: true,
     namespace: "tree",
@@ -1202,7 +1202,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "csv_section_compare",
     label: "Compare Sources",
     group: "CSV Analysis sections",
-    where: "CSV Data Analysis → section panel → Compare.",
+    where: "CSV Data Analysis → the menu beside the module name → Compare. Its tab once open; also its row in the navigation tree on other modules.",
     defaultConcept: "chart",
     wired: true,
     namespace: "tree",
@@ -1211,7 +1211,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "csv_section_configuration",
     label: "Configuration",
     group: "CSV Analysis sections",
-    where: "CSV Data Analysis → section panel → Configuration.",
+    where: "CSV Data Analysis → the menu beside the module name → Configuration. Its tab once open; also its row in the navigation tree on other modules.",
     defaultConcept: "gear",
     wired: true,
     namespace: "tree",
@@ -1224,7 +1224,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "games_section_main",
     label: "Arcade",
     group: "Games sections",
-    where: "Games & Puzzles → section panel → Arcade.",
+    where: "Games & Puzzles' Arcade (home screen): its row in the navigation tree on other modules. On the module's own screen it is the pinned tab, which wears the module's icon instead.",
     defaultConcept: "grid",
     wired: true,
     namespace: "tree",
@@ -1233,7 +1233,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "games_section_scores",
     label: "Scores",
     group: "Games sections",
-    where: "Games & Puzzles → section panel → Scores.",
+    where: "Games & Puzzles → the menu beside the module name → Scores. Its tab once open; also its row in the navigation tree on other modules.",
     defaultConcept: "chart",
     wired: true,
     namespace: "tree",
@@ -1242,7 +1242,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "games_section_configuration",
     label: "Configuration",
     group: "Games sections",
-    where: "Games & Puzzles → section panel → Configuration.",
+    where: "Games & Puzzles → the menu beside the module name → Configuration. Its tab once open; also its row in the navigation tree on other modules.",
     defaultConcept: "gear",
     wired: true,
     namespace: "tree",
@@ -1255,7 +1255,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "gallery_section_main",
     label: "Home screen",
     group: "Picture Gallery sections",
-    where: "My Picture Gallery → section panel → Home screen.",
+    where: "My Picture Gallery's Home screen: its row in the navigation tree on other modules. On the module's own screen it is the pinned tab, which wears the module's icon instead.",
     defaultConcept: "photo",
     wired: true,
     namespace: "tree",
@@ -1264,7 +1264,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "gallery_section_favorites",
     label: "Favorite photos",
     group: "Picture Gallery sections",
-    where: "My Picture Gallery → section panel → Favorite photos.",
+    where: "My Picture Gallery → the menu beside the module name → Favorite photos. Its tab once open; also its row in the navigation tree on other modules.",
     defaultConcept: "heart-filled",
     wired: true,
     namespace: "tree",
@@ -1273,7 +1273,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "gallery_section_albums",
     label: "Albums",
     group: "Picture Gallery sections",
-    where: "My Picture Gallery → section panel → Albums.",
+    where: "My Picture Gallery → the menu beside the module name → Albums. Its tab once open; also its row in the navigation tree on other modules.",
     // `album`, a glyph drawn for this section — a bound book with a picture on its
     // cover. Not `photo-folder`, which means "where on disk these are"; an album is
     // the opposite idea, pictures gathered by hand from any number of folders.
@@ -1288,7 +1288,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "gallery_section_magic_list",
     label: "Magic List",
     group: "Picture Gallery sections",
-    where: "My Picture Gallery → section panel → Magic List.",
+    where: "My Picture Gallery → the menu beside the module name → Magic List. Its tab once open; also its row in the navigation tree on other modules.",
     // `magic`, the same magician's hat as Music Magic. Both sections mean "conjure me
     // a set from some criteria", and sharing the concept is what makes them read as
     // the same idea in two modules.
@@ -1304,7 +1304,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "tools_section_main",
     label: "Dashboard",
     group: "Tools sections",
-    where: "Tools → section panel → Dashboard.",
+    where: "Tools' Dashboard (home screen): its row in the navigation tree on other modules. On the module's own screen it is the pinned tab, which wears the module's icon instead.",
     defaultConcept: "grid",
     wired: true,
     namespace: "tree",
@@ -1316,7 +1316,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "tools_section_todo",
     label: "TODO Lists",
     group: "Tools sections",
-    where: "Tools → section panel → TODO Lists.",
+    where: "Tools → the menu beside the module name → TODO Lists. Its tab once open; also its row in the navigation tree on other modules.",
     // `clipboard` — a checklist on a board. Deliberately not `list`, which is the home
     // screen's one-column layout button and reads as "rows of something" rather than
     // "things to tick off".
@@ -1331,7 +1331,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "tools_section_sqlite_browser",
     label: "SQLite File Browser",
     group: "Tools sections",
-    where: "Tools → section panel → SQLite File Browser.",
+    where: "Tools → the menu beside the module name → SQLite File Browser. Its tab once open; also its row in the navigation tree on other modules.",
     // `database`, already a TREE_ICONS concept — the same glyph the admin SQL
     // Explorer's nav entry uses, which is the point: both screens mean "look
     // inside a database file", and sharing the concept makes them read alike.
@@ -1346,7 +1346,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "tools_section_csv_browser",
     label: "CSV File Browser",
     group: "Tools sections",
-    where: "Tools → section panel → CSV File Browser.",
+    where: "Tools → the menu beside the module name → CSV File Browser. Its tab once open; also its row in the navigation tree on other modules.",
     // `csv-file`, a concept added with this section: a page with a small table ruled
     // into it. Deliberately not `database` — that is the SQLite browser's, and the two
     // sit adjacent in the same panel, where one glyph for both would make them
@@ -1363,7 +1363,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "tools_section_camera_roll_sorter",
     label: "Camera Roll Sorter",
     group: "Tools sections",
-    where: "Tools → section panel → Camera Roll Sorter, and its Dashboard card.",
+    where: "Tools → the menu beside the module name → Camera Roll Sorter, and its Dashboard card. Its tab once open; also its row in the navigation tree on other modules.",
     // `photo-stack`, an existing concept: a pile of pictures is what a camera roll is.
     // Not `photo-folder` — the tool takes folders in and out, but what it works on is
     // the photographs.
@@ -1377,7 +1377,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "tools_section_file_center",
     label: "File Center",
     group: "Tools sections",
-    where: "Tools → section panel → File Center, and its Dashboard card.",
+    where: "Tools → the menu beside the module name → File Center, and its Dashboard card. Its tab once open; also its row in the navigation tree on other modules.",
     // `folder`, a concept added with this section (proposed in the plan Min approved,
     // 2026-12-15).
     // Not `photo-folder`, which means "a folder of photos"; File Center holds anything.
@@ -1392,7 +1392,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "tools_section_video_library_prep",
     label: "Video Library Preparation",
     group: "Tools sections",
-    where: "Tools → section panel → Video Library Preparation, and its Dashboard card.",
+    where: "Tools → the menu beside the module name → Video Library Preparation, and its Dashboard card. Its tab once open; also its row in the navigation tree on other modules.",
     // `player`, an existing concept: there is no video glyph, and a play button reads
     // as "videos".
     defaultConcept: "player",
@@ -1557,7 +1557,7 @@ export const ICON_SLOTS: IconSlot[] = [
     group: "Clips sections",
     // The module's one working screen since it absorbed All Clips: both tabs, the
     // filter box and the editor live behind this row.
-    where: "Clips → section panel → Home screen.",
+    where: "Clips' Home screen: its row in the navigation tree on other modules. On the module's own screen it is the pinned tab, which wears the module's icon instead.",
     defaultConcept: "grid",
     wired: true,
     namespace: "tree",
@@ -1566,7 +1566,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "clips_section_metadata",
     label: "Categories & Tags",
     group: "Clips sections",
-    where: "Clips → section panel → Categories & Tags.",
+    where: "Clips → the menu beside the module name → Categories & Tags. Its tab once open; also its row in the navigation tree on other modules.",
     defaultConcept: "list",
     wired: true,
     namespace: "tree",
@@ -1575,7 +1575,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "clips_section_recycled",
     label: "Recycled Clips",
     group: "Clips sections",
-    where: "Clips → section panel → Recycled Clips.",
+    where: "Clips → the menu beside the module name → Recycled Clips. Its tab once open; also its row in the navigation tree on other modules.",
     // The bin, which is what the screen is. Migration 0161 — deleting a clip
     // moves it here rather than destroying it.
     defaultConcept: "trash",
@@ -1586,7 +1586,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "clips_section_configuration",
     label: "Configuration",
     group: "Clips sections",
-    where: "Clips → section panel → Configuration.",
+    where: "Clips → the menu beside the module name → Configuration. Its tab once open; also its row in the navigation tree on other modules.",
     defaultConcept: "gear",
     wired: true,
     namespace: "tree",
@@ -1603,7 +1603,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "code_library_section_main",
     label: "Code Library home",
     group: "Code Library sections",
-    where: "Code Library → section panel → Home screen.",
+    where: "Code Library's Home screen: its row in the navigation tree on other modules. On the module's own screen it is the pinned tab, which wears the module's icon instead.",
     // `grid`, matching the Clips home row: a list of cards is what both screens
     // are. There is no `code` concept in TREE_ICON_NAMES, and adding one means
     // drawing it for the classic set and naming it in all twelve candidate maps in
@@ -1616,7 +1616,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "code_library_section_metadata",
     label: "Categories & Tags",
     group: "Code Library sections",
-    where: "Code Library → section panel → Categories & Tags.",
+    where: "Code Library → the menu beside the module name → Categories & Tags. Its tab once open; also its row in the navigation tree on other modules.",
     // `list`, matching the Clips row of the same name: both screens are two
     // managed vocabularies side by side.
     defaultConcept: "list",
@@ -1627,7 +1627,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "code_library_section_recycled",
     label: "Recycled Snippets",
     group: "Code Library sections",
-    where: "Code Library → section panel → Recycled Snippets.",
+    where: "Code Library → the menu beside the module name → Recycled Snippets. Its tab once open; also its row in the navigation tree on other modules.",
     // The bin, which is what the screen is — migration 0183. Deleting a snippet
     // moves it here rather than destroying it.
     defaultConcept: "trash",
@@ -2175,8 +2175,8 @@ export const ICON_SLOTS: IconSlot[] = [
      Classroom — nav sections.
 
      Renamed from `attendance_*` by migration 0143, which folded Attendance into
-     Classroom as one of its two section groups. `SectionPanel` derives each id from
-     `sectionSlotId(iconNamespace, section.id)`, and the shell now passes
+     Classroom as one of its two section groups. The menu, the tabs and the tree
+     derive each id from `sectionSlotId(iconNamespace, section.id)`, and the shell passes
      `iconNamespace="classroom"` — so these ids and the section slugs in
      `classroom-sections.ts` are locked together, and renaming either without the
      other silently stops matching and orphans any uploaded override.
@@ -2190,7 +2190,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "classroom_section_main",
     label: "Home screen",
     group: "Classroom sections",
-    where: "Classroom → section panel → Home screen.",
+    where: "Classroom's Home screen: its row in the navigation tree on other modules. On the module's own screen it is the pinned tab, which wears the module's icon instead.",
     defaultConcept: "grid",
     wired: true,
     namespace: "tree",
@@ -2199,7 +2199,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "classroom_section_rosters",
     label: "Rosters",
     group: "Classroom sections",
-    where: "Classroom → section panel → Rosters.",
+    where: "Classroom → the menu beside the module name → Attendance → Rosters. Its tab once open; also its row in the navigation tree on other modules.",
     defaultConcept: "users",
     wired: true,
     namespace: "tree",
@@ -2208,7 +2208,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "classroom_section_classes",
     label: "Classes",
     group: "Classroom sections",
-    where: "Classroom → section panel → Classes.",
+    where: "Classroom → the menu beside the module name → Attendance → Classes. Its tab once open; also its row in the navigation tree on other modules.",
     defaultConcept: "classroom",
     wired: true,
     namespace: "tree",
@@ -2217,7 +2217,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "classroom_section_actions",
     label: "Student actions",
     group: "Classroom sections",
-    where: "Classroom → section panel → Student actions.",
+    where: "Classroom → the menu beside the module name → Attendance → Student actions. Its tab once open; also its row in the navigation tree on other modules.",
     defaultConcept: "sliders",
     wired: true,
     namespace: "tree",
@@ -2226,7 +2226,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "classroom_section_edit",
     label: "Edit records",
     group: "Classroom sections",
-    where: "Classroom → section panel → Edit records.",
+    where: "Classroom → the menu beside the module name → Attendance → Edit records. Its tab once open; also its row in the navigation tree on other modules.",
     defaultConcept: "pencil",
     wired: true,
     namespace: "tree",
@@ -2235,7 +2235,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "classroom_section_report",
     label: "Report",
     group: "Classroom sections",
-    where: "Classroom → section panel → Report.",
+    where: "Classroom → the menu beside the module name → Attendance → Report. Its tab once open; also its row in the navigation tree on other modules.",
     defaultConcept: "chart",
     wired: true,
     namespace: "tree",
@@ -2244,7 +2244,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "classroom_section_configuration",
     label: "Configuration",
     group: "Classroom sections",
-    where: "Classroom → section panel → Configuration.",
+    where: "Classroom → the menu beside the module name → Attendance → Configuration. Its tab once open; also its row in the navigation tree on other modules.",
     defaultConcept: "gear",
     wired: true,
     namespace: "tree",
@@ -2253,7 +2253,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "classroom_section_exam",
     label: "Exams",
     group: "Classroom sections",
-    where: "Classroom → section panel → Exam group → Exams.",
+    where: "Classroom → the menu beside the module name → Exam → Exams. Its tab once open; also its row in the navigation tree on other modules.",
     // `clipboard`, a test paper on a board. Deliberately not `pencil` (Edit records
     // holds that) nor `chart` (Report does). There is no `check` or `exam` tree
     // concept — an unknown key renders nothing rather than falling back.
@@ -2265,7 +2265,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "classroom_section_exam_maker",
     label: "Exam Maker",
     group: "Classroom sections",
-    where: "Classroom → section panel → Exam group → Exam Maker.",
+    where: "Classroom → the menu beside the module name → Exam → Exam Maker. Its tab once open; also its row in the navigation tree on other modules.",
     // `note`, "a jotting you start from" — which is what the maker is. Keeps the
     // exam LIST (clipboard) and the exam EDITOR distinct in one nav.
     defaultConcept: "note",
@@ -2276,7 +2276,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "classroom_section_exam_grader",
     label: "Grader",
     group: "Classroom sections",
-    where: "Classroom → section panel → Exam group → Grader.",
+    where: "Classroom → the menu beside the module name → Exam → Grader. Its tab once open; also its row in the navigation tree on other modules.",
     // `magic`: a stack of scans in, grades out. Shared with Music Magic and the
     // gallery's Magic List, which is what makes it read as one idea across modules.
     defaultConcept: "magic",
@@ -2289,7 +2289,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "classroom_section_attendance_group",
     label: "Attendance",
     group: "Classroom sections",
-    where: "Classroom → section panel → Attendance group heading.",
+    where: "Classroom → the menu beside the module name → the Attendance column heading; also the group header in the navigation tree on other modules.",
     // `calendar`: attendance is a per-day register. Not `roster` (a MODULE icon name,
     // which nothing here resolves against) and not `classroom` (the Classes section
     // owns it, drawn precisely so Classes and Rosters don't read alike).
@@ -2301,7 +2301,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "classroom_section_exam_group",
     label: "Exam",
     group: "Classroom sections",
-    where: "Classroom → section panel → Exam group heading.",
+    where: "Classroom → the menu beside the module name → the Exam column heading; also the group header in the navigation tree on other modules.",
     defaultConcept: "clipboard",
     wired: true,
     namespace: "tree",
@@ -2365,7 +2365,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "music_section_main",
     label: "Library",
     group: "Music Library sections",
-    where: "My Music Library → section panel → Library.",
+    where: "My Music Library's Library (home screen): its row in the navigation tree on other modules. On the module's own screen it is the pinned tab, which wears the module's icon instead.",
     defaultConcept: "grid",
     wired: true,
     namespace: "tree",
@@ -2374,7 +2374,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "music_section_magic",
     label: "Magic Playlist",
     group: "Music Library sections",
-    where: "My Music Library → section panel → Magic Playlist.",
+    where: "My Music Library → the menu beside the module name → Magic Playlist. Its tab once open; also its row in the navigation tree on other modules.",
     defaultConcept: "magic",
     wired: true,
     namespace: "tree",
@@ -2383,7 +2383,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "music_section_player",
     label: "Player",
     group: "Music Library sections",
-    where: "My Music Library → section panel → Player.",
+    where: "My Music Library → the menu beside the module name → Player. Its tab once open; also its row in the navigation tree on other modules.",
     defaultConcept: "player",
     wired: true,
     namespace: "tree",
@@ -2392,7 +2392,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "music_section_queue",
     label: "Queue",
     group: "Music Library sections",
-    where: "My Music Library → section panel → Queue.",
+    where: "My Music Library → the menu beside the module name → Queue. Its tab once open; also its row in the navigation tree on other modules.",
     defaultConcept: "list",
     wired: true,
     namespace: "tree",
@@ -2401,7 +2401,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "music_section_scan",
     label: "Scan Music",
     group: "Music Library sections",
-    where: "My Music Library → section panel → Scan Music.",
+    where: "My Music Library → the menu beside the module name → Scan Music. Its tab once open; also its row in the navigation tree on other modules.",
     defaultConcept: "upload",
     wired: true,
     namespace: "tree",
@@ -2410,7 +2410,7 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "music_section_configuration",
     label: "Configuration",
     group: "Music Library sections",
-    where: "My Music Library → section panel → Configuration.",
+    where: "My Music Library → the menu beside the module name → Configuration. Its tab once open; also its row in the navigation tree on other modules.",
     defaultConcept: "gear",
     wired: true,
     namespace: "tree",

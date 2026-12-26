@@ -68,15 +68,18 @@ export async function ClipsSection({
   const tags = section === "main" || section === "metadata" ? listClipTags(deps.clipsRepo) : [];
 
   return (
-    // The two-tier shell: the navigation tree on a wide screen, the shared bottom
-    // bar on a narrow one, both placed by `ClipsShell`. See design.md,
-    // "Navigation: the tree (desktop) and the two-tier bar (compact)".
+    // The one-screen shell: the hero, the spin-out menu and the tab bar, placed by
+    // `ClipsShell`. See new_module_ui.md.
     <ClipsShell>
       <div>
-        <header className="mb-4">
-          <h1 className="font-display text-2xl text-ink">{info.label}</h1>
-          <p className="text-sm text-muted">{info.description}</p>
-        </header>
+        {/* The Home screen draws no title (the hero names the module) and has no
+            controls row. `h2` elsewhere: the hero's module name is the page's `h1`. */}
+        {section !== "main" && (
+          <header className="mb-4">
+            <h2 className="font-display text-2xl text-ink">{info.label}</h2>
+            <p className="text-sm text-muted">{info.description}</p>
+          </header>
+        )}
 
         <CollapsibleCard title="Instruction">
           <ClipsInstructions section={section} />

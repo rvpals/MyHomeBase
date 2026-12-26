@@ -98,7 +98,7 @@ export function OneScreenFrame({
             above the menu's own scrim's reach. The top padding on compact leaves the
             floating cluster its own row above the name; on desktop the right padding
             keeps the name clear of it instead. */}
-        <section className="relative z-[26] pt-8 pr-32 max-lg:pt-16 max-lg:pr-0">
+        <section className="one-screen-hero relative z-[26] pt-8 pr-32 max-lg:pt-16 max-lg:pr-0">
           <div className="flex min-w-0 items-center gap-3.5 max-lg:gap-2.5">
             {/* `relative z-[1]` on the icon and the name keeps both above the menu's
                 scrim (z-0), so the module stays named while the menu is open. */}

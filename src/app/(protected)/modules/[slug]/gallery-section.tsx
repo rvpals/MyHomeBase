@@ -15,7 +15,7 @@ import {
   type GallerySection as GallerySectionName,
 } from "./gallery-sections";
 
-// Composes one Picture Gallery section: the section nav, a heading, the instruction
+// Composes one Picture Gallery section: a heading (none on the Home screen), the instruction
 // card, and the section's own view. A server component, so it can read `deps` directly
 // and hand plain data to the client views. Mirrors games-section.tsx.
 //
@@ -35,14 +35,18 @@ export async function GallerySection({ section }: { section: GallerySectionName 
   const info = GALLERY_SECTION_INFO[section];
 
   return (
-    // The two-tier shell: a module rail, a section panel and a utility header, all
-    // placed by `GalleryShell`. See design.md, "Navigation: the two-tier shell".
+    // The one-screen shell: the hero, the spin-out menu and the tab bar, placed by
+    // `GalleryShell`. See new_module_ui.md.
     <GalleryShell>
       <div>
-        <header className="mb-4">
-          <h1 className="font-display text-2xl text-ink">{info.label}</h1>
-          <p className="text-sm text-muted">{info.description}</p>
-        </header>
+        {/* The Home screen draws no title (the hero names the module) and has no
+            controls row. `h2` elsewhere: the hero's module name is the page's `h1`. */}
+        {section !== "main" && (
+          <header className="mb-4">
+            <h2 className="font-display text-2xl text-ink">{info.label}</h2>
+            <p className="text-sm text-muted">{info.description}</p>
+          </header>
+        )}
 
         <CollapsibleCard title="Instruction">
           <GalleryInstructions section={section} />

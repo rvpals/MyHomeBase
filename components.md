@@ -83,7 +83,8 @@ belongs in `src/components/` as usual.
 | [`FloatingLayer`](#floatinglayer) | **A component that floats over the page** — puck in a corner, window card when opened | [src/components/floating-layer.tsx](src/components/floating-layer.tsx) | yes |
 | [`OneScreenFrame`](#onescreenframe) | **The chrome of a one-screen module**: hero, spin-out menu, tab bar, floating bell + profile. Via `OneScreenShell`, **not called directly** | [src/components/one-screen-frame.tsx](src/components/one-screen-frame.tsx) | yes |
 | [`ModuleMenuFan`](#modulemenufan) | The menu that spins out beside a one-screen module's name: its sections (no Home item; the tab bar's blue dot goes home) | [src/components/module-menu-fan.tsx](src/components/module-menu-fan.tsx) | yes |
-| [`ModuleTabBar` / `ModuleTabsProvider` / `useModuleTabs`](#moduletabbar--moduletabsprovider--usemoduletabs) | A one-screen module's closable section tabs; `useModuleTabs()` lets a page close its own tab | [src/components/module-tab-bar.tsx](src/components/module-tab-bar.tsx) | yes |
+| [`OnePageUiTab` (1PAGE_UI_TAB)](#onepageuitab-1page_ui_tab) | **The tab strip of a one-page screen**: blue home dot, raised-button tabs, desktop drag-to-reorder. Pure presentation | [src/components/one-page-ui-tab.tsx](src/components/one-page-ui-tab.tsx) | yes |
+| [`ModuleTabBar` / `ModuleTabsProvider` / `useModuleTabs`](#moduletabbar--moduletabsprovider--usemoduletabs) | A one-screen module's closable section tabs, drawn with `OnePageUiTab`; `useModuleTabs()` lets a page close its own tab | [src/components/module-tab-bar.tsx](src/components/module-tab-bar.tsx) | yes |
 | [`FloatingUtilityCluster`](#floatingutilitycluster) | The bell + profile menu pinned top-right on a one-screen module. **The one exception** to the closed floating list | [src/components/floating-utility-cluster.tsx](src/components/floating-utility-cluster.tsx) | yes |
 | [`ClockFace`](#clockface) | The clock itself — digital or analog, with date/weekday/weather toggles | [src/components/clock-face.tsx](src/components/clock-face.tsx) | yes |
 | [`CalculatorKeypad`](#calculatorkeypad) | A calculator's display and keypad — scientific keys, optional keyboard capture | [src/components/calculator-keypad.tsx](src/components/calculator-keypad.tsx) | yes |
@@ -3408,7 +3409,7 @@ Narrow: the name drops to 24px, the hero leaves the floating cluster a row of it
 the name, the menu drops straight down with labels to the left, and the tab bar scrolls
 sideways. Nothing claims the bottom edge.
 
-**Used by:** Document Library, Video Library, My Journal, Investments, Expense, Household.
+**Used by:** Document Library, Video Library, My Journal, Investments, Expense, Household, Tools, Games, Clips, Code Library, CSV Analysis, Picture Gallery, Music Library, Classroom.
 
 ## ModuleMenuFan
 
@@ -3436,25 +3437,62 @@ labels cut off at the column width (the tooltip keeps the full label). With grou
 ungrouped `items` fill those columns row by row above the headings (the Journal's six loose
 sections take three rows, not six); with none, the headings take the first row.
 
-**Used by:** `OneScreenFrame` (Document Library, Video Library, My Journal, Investments, Expense, Household).
+**Used by:** `OneScreenFrame` (Document Library, Video Library, My Journal, Investments, Expense, Household, Tools, Games, Clips, Code Library, CSV Analysis, Picture Gallery, Music Library, Classroom).
+
+## OnePageUiTab (1PAGE_UI_TAB)
+
+**The tab strip of a one-page screen.** A small blue dot (one click back to the
+application home screen), then the screen's tabs as raised buttons: opaque
+`--paper-raised`, a border all round, `.card-raised` / `.card-raised-hover` for the lift,
+brass border when active, so a background texture never shows through one. The dot sits
+outside the strip that scrolls sideways, so it stays put on a phone; it is a link, not a
+tab, and has no icon slot (a coloured dot, its blue a documented literal: `design.md`).
+
+**Drag to reorder, desktop only.** Press a tab and drag it sideways: it lifts, its
+neighbours slide aside, and dropping raises `onMove(key, toIndex)`. A press that moves
+less than 5px is a click; a drag never also opens the tab. The pinned tab never moves and
+nothing goes in front of it. Near either end the strip scrolls while the pointer moves.
+Below 1024px, and for touch pointers, there is no dragging: a swipe scrolls the strip.
+Under reduced motion the neighbours jump instead of sliding. No keyboard reordering.
+
+- **Source:** [src/components/one-page-ui-tab.tsx](src/components/one-page-ui-tab.tsx)
+- **Client component:** yes (drag state, `useIsCompact()`)
+- **Import:** `import { OnePageUiTab, type OnePageUiTabItem } from "@/components/one-page-ui-tab";`
+- **Styles:** the `.one-page-ui-tab*` classes in globals.css
+
+| Prop | Type | Notes |
+|------|------|-------|
+| `tabs` | `OnePageUiTabItem[]` | `{ key, label, href, icon?, title?, pinned? }`, in display order. Tabs are links. `pinned`: no `✕`, not draggable, always first |
+| `activeKey` | `string` | The tab drawn active (and kept scrolled into view) |
+| `homeHref` | `string` | Where the blue dot goes: the application home screen |
+| `onClose` | `(key) => void`? | Raised by a tab's `✕` or a middle-click. Omit and tabs have no `✕` |
+| `onMove` | `(key, toIndex) => void`? | Raised by a drop. Omit and nothing can be dragged. `moveTab` in `@/lib/module-tabs` is the rule the modules apply |
+| `ariaLabel` | `string`? | Names the strip. Default "Open screens" |
+| `className` | `string`? | On the row, merged last |
+
+Pure presentation: the caller owns the list and where it is kept. It shows a dropped order
+at once and keeps showing it until the caller's `tabs` catch up, so a caller that applies
+the move a render later (a storage write) doesn't flash the old order.
+
+**Used by:** `ModuleTabBar`, so every one-screen module: Document Library, Video Library,
+My Journal, Investments, Expense, Household, Tools, Games, Clips, Code Library, CSV Analysis,
+Picture Gallery, Music Library, Classroom.
 
 ## ModuleTabBar / ModuleTabsProvider / useModuleTabs
 
-**A one-screen module's section tabs.** A small blue dot (one click back to the
-application home screen, `homeHref`), the pinned home tab (no `✕`), then one tab per
-opened section or editor, each a link to its route. Every tab is a raised button: opaque
-`--paper-raised`, a border all round, `.card-raised` / `.card-raised-hover` for the lift,
-brass border when active, so the module's texture never shows through. The dot sits
-outside the strip that scrolls sideways, so it stays put on a phone; it is a link, not a
-tab, and has no icon slot (a coloured dot, its blue a documented literal: `design.md`). Every list rule lives in
-[`@/lib/module-tabs`](src/lib/module-tabs/tabs.ts); the list is kept in `sessionStorage`,
-per module.
+**A one-screen module's section tabs**, drawn with [`OnePageUiTab`](#onepageuitab-1page_ui_tab):
+the blue home dot, the pinned home tab (no `✕`), then one tab per opened section or
+editor, each a link to its route, each draggable on desktop. This wrapper maps the module's
+tabs onto the strip (labels, section icon slots, the module icon on the pinned tab) and
+applies a close or a move. Every list rule lives in
+[`@/lib/module-tabs`](src/lib/module-tabs/tabs.ts); the list, order included, is kept in
+`sessionStorage`, per module and per browser window.
 
 - **Source:** [src/components/module-tab-bar.tsx](src/components/module-tab-bar.tsx)
 - **Client component:** yes
 
 `ModuleTabsProvider` owns the list and wraps the frame; `ModuleTabBar` draws it.
-`useModuleTabs()` returns `{ state, routes, close, closeCurrentTab }`, or `null` outside a
+`useModuleTabs()` returns `{ state, routes, close, closeCurrentTab, move }`, or `null` outside a
 one-screen module. A page that should close its own tab when done (an editor's Save and
 Cancel) calls `closeCurrentTab()`, falling back to its old navigation when the hook gives
 `null`. After a save, pass `{ replace: true }` so Back doesn't land on the saved form.

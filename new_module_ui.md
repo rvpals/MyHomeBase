@@ -140,7 +140,12 @@ inventing a group for them: a third column leaves a phone ~60 px per label.
 `design.md` → *Motion*). Under reduced motion the items appear in place and only fade; the
 button doesn't rotate.
 
-## 4. Tabs (`ModuleTabBar`)
+## 4. Tabs (`ModuleTabBar`, drawn with `OnePageUiTab`)
+
+The strip itself (the dot, the button look, the drag) is the reusable
+[`OnePageUiTab`](components.md#onepageuitab-1page_ui_tab), registered as **1PAGE_UI_TAB**;
+`ModuleTabBar` maps a module's tabs onto it. Another one-page screen uses `OnePageUiTab`
+directly and gets the same dot and tabs.
 
 | Rule | Detail |
 |---|---|
@@ -156,6 +161,7 @@ button doesn't rotate.
 | Form sections | A section that is really a form (Journal → New Journal Entry) stays a section (menu item, slot), and `OneScreenShell`'s `openerSections` makes its tab close back to its opener. After a save, `closeCurrentTab({ replace: true })`, so Back doesn't land on the saved form |
 | Persistence | `sessionStorage`, keyed per module: survives a reload, belongs to that browser window, starts fresh in a new window |
 | Overflow | The bar scrolls sideways; the active tab scrolls into view |
+| Reordering | **Desktop only:** drag a tab sideways to a new place (`moveTab` in `src/lib/module-tabs/`). The pinned tab never moves and nothing goes before it. The order is kept with the list, per browser window. On a phone a swipe scrolls the bar instead, so there is no dragging there |
 
 **Logic lives in `src/lib/module-tabs/`, not in the component:** opening, closing and
 choosing the next active tab, remembering a tab's href, and cleaning up a stored list
@@ -231,5 +237,13 @@ and the tab. **Never rename the ids.**
 | Video Library | `video-library` | 2026-12-24. First grouped module: Watch (8) and Manage (6) as two menu columns. Editor tabs "File a video" (`new`, one tab the intake queue walks) and "Edit video" (`edit`, keyed by `?edit=`) |
 | My Journal | `journal` | 2026-12-24. Grouped with a lead: six ungrouped sections row by row, then Data Management (5) and Configuration (4). Record tabs "Entry" (`entries/<id>`) and "Saved location" (`saved-locations/<id>`), both `match: "prefix"`. New Journal Entry is a section whose tab closes back to its opener. Edit happens inside the entry page, so no edit route. Its two compact-only screens (entry form, Calendar) render inside the frame |
 | Investments | `investments` (slot namespace `stock`) | 2026-12-24. Grouped, no lead: Portfolio (6) and Research (5). The groups are new with this change (the tree was flat); `STOCK_SECTIONS` was reordered to group order so the tree's headings don't repeat. The Dashboard keeps its controls row (search, favourites, refresh, Export for AI) without a title. No editor or record routes: every in-module link goes to a section |
-| Expense | `expense` | 2026-12-24. Flat: Home and seven sections in the spiral, no groups. The Home screen draws no heading and has no controls row, so it opens on its Instruction card. No editor or record routes: Meta Data, Dashboard and Analysis links land on Transactions or Analysis with their query string (`?groupBy=`, `?date=`, `?tab=`), and the Journal's `expenseDateHref` links open the Transactions tab |
+| Expense | `expense` | 2026-12-24. Flat: seven sections in the spiral, no groups. The Home screen draws no heading and has no controls row, so it opens on its Instruction card. No editor or record routes: Meta Data, Dashboard and Analysis links land on Transactions or Analysis with their query string (`?groupBy=`, `?date=`, `?tab=`), and the Journal's `expenseDateHref` links open the Transactions tab |
 | Household | `household` | 2026-12-24. Grouped with a lead, and the first with **three** columns: Configuration (admins only) alone on the first row (for everyone else the headings take it), then Recipes (2), HSA Tracker (1) and Home Products (3), the tree's existing groups and heading slots. On a phone a column's label gets ~70 px, so "Types, Brands, Vendors & Tags" is cut off with `…`. The two Import sections were relabelled "Import recipes" and "Import products" (slugs and slots unchanged), because a tab shows only its label. No editor or record routes: the HSA, product and document editors are dialogs inside their section. The Home screen draws no heading and has no controls row |
+| Tools | `tools` | 2026-12-25. Flat: six sections in the spiral, no groups. The Dashboard draws no heading and has no controls row; its "Open" cards link to sections, so they open tabs. No editor or record routes |
+| Games | `games` | 2026-12-25. Flat: Scores and Configuration. The old shell was hand-built over `TwoTierShell`; all of it went. The Arcade draws no heading (its view switch lives in the view, not a controls row). A game plays in a `Modal size="full"`, not a route, so no editor routes. While any Modal is open, `html[data-shell="one-screen"]:has(.modal-layer)` drops the floating cluster and the hero to z-index 0: with a module texture, the Modal is trapped in `[data-app-texture]`'s stacking context and the cluster used to paint over its close button. Applies to every one-screen module |
+| Clips | `clips` | 2026-12-25. Flat: three sections. The editor and viewer are dialogs (the viewer a `Modal size="window"`); the filters only change the query string, which the tab remembers. No editor or record routes. The Home screen draws no heading |
+| Code Library | `code-library` (slot namespace `code_library`) | 2026-12-25. Flat: two sections. The snippet editor is a dialog and the filters live in the query string. No editor or record routes. The Home screen draws no heading |
+| CSV Analysis | `csv-analysis` (slot namespace `csv`) | 2026-12-25. Flat: four sections. No editor or record routes. The Dashboard draws no heading and has no Instruction card, so it opens on its view |
+| Picture Gallery | `picture-gallery` (slot namespace `gallery`) | 2026-12-25. Flat: three sections. The full-screen `PhotoViewer` portals into `document.body` at z-50, so it clears the floating cluster without the Modal rule. No editor or record routes |
+| Music Library | `music-library` (slot namespace `music`) | 2026-12-25. Flat: five sections. The Library's nine views live in `?view=`, which the tab remembers. The Library had no Instruction card, so with its heading gone it opens on a **small intro card** (a closed `CollapsibleCard`) instead of straight on the track list. Magic Playlist keeps its Instruction chip beside its heading |
+| Classroom | `classroom` | 2026-12-25. The last module, and the last hand-built `TwoTierShell`; all of it went. Grouped, no lead: Attendance (6) and Exam (3), the tree's existing groups and heading slots, headings on the first row. No editor or record routes: Exam Maker's `?edit=<id|new>` is a query string on its section, which the tab remembers (saving a new exam stays in the tab), and "Back to exams" is a link that opens the Exams tab. The roster import and student record live inside Rosters. The Home screen draws no heading but keeps its Instruction **chip** in a row of its own above the register. Every other `router.push` (class picker, Edit records, Report) stays inside its own section |

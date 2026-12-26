@@ -20,9 +20,11 @@
 // Before this, the fourteen shells were ~110 identical lines each, copied in a chain
 // (each one's header said which other shell it "mirrored").
 //
-// A new module: write `<name>-shell.tsx` as a ModuleShell wrapper — see
-// `tools-shell.tsx` for a flat section list, `journal-shell.tsx` for a grouped one —
-// and register its sections in `module-sections.ts` for the tree. `modules.md` step 7.
+// A new module: write `<name>-shell.tsx` as a ModuleShell wrapper and register its
+// sections in `module-sections.ts` for the tree. `modules.md` step 7. Since Tools moved
+// to the one-screen UI (2026-12-25) no module shell renders ModuleShell; the
+// one-screen shells (`expense-shell.tsx` flat, `journal-shell.tsx` grouped) are the
+// live examples, and `toSectionNodes` here is still what they use.
 
 import { cookies } from "next/headers";
 import type { CSSProperties, ReactNode } from "react";

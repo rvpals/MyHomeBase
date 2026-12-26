@@ -444,43 +444,40 @@ export async function ClassroomSection({
   const info = CLASSROOM_SECTION_INFO[section] ?? CLASSROOM_SECTION_INFO.main;
 
   return (
-    // The two-tier shell: a module rail, a section panel and a utility header,
-    // all placed by `ClassroomShell`. See design.md, "Navigation: the two-tier
-    // shell".
-    //
-    // `async` because the shell reads cookies for the session and the pinned
-    // layout, which `next/headers` only exposes as a promise.
+    // The one-screen shell (new_module_ui.md): the hero, the spin-out menu and
+    // the tabs, all placed by `ClassroomShell`.
     <ClassroomShell>
-      <h2 className="flex items-center gap-2 font-display text-2xl font-semibold text-ink">
-        {info.label}
-        {/* On the home screen the instruction rides beside the title as a chip
-            rather than filling a card above the register. The register is the
-            reason a teacher is on this screen every morning, and after the first
-            week the guidance is read once and then in the way — a chip costs a
-            line of nothing and keeps the register at the top of the page. Every
-            other section keeps the card, where the copy is genuinely reference
-            material rather than a reminder. */}
-        {section === "main" && (
+      {section === "main" ? (
+        // The home screen draws no heading: the hero above already names the
+        // module. The instruction stays a chip rather than a card above the
+        // register. The register is the reason a teacher is on this screen every
+        // morning, and after the first week the guidance is read once and then in
+        // the way, so a chip keeps the register at the top of the page.
+        <div className="flex items-center">
           <Comments
             title="Instruction"
             content={<AttendanceInstructions section={section} />}
           />
-        )}
-      </h2>
-      <p className="mt-1 text-sm text-muted">{info.description}</p>
-      <div className="mt-3 h-px w-full bg-line" />
-
-      {/* No `no-print` needed: everything outside `.print-sheet` is already
-          hidden by the @media print block in globals.css. */}
-      {section !== "main" && (
-        <div className="mt-6">
-          <CollapsibleCard title="Instruction">
-            <AttendanceInstructions section={section} />
-          </CollapsibleCard>
         </div>
+      ) : (
+        <>
+          <h2 className="font-display text-2xl font-semibold text-ink">{info.label}</h2>
+          <p className="mt-1 text-sm text-muted">{info.description}</p>
+          <div className="mt-3 h-px w-full bg-line" />
+
+          {/* Every other section keeps the card, where the copy is reference
+              material rather than a reminder. No `no-print` needed: everything
+              outside `.print-sheet` is already hidden by the @media print block
+              in globals.css. */}
+          <div className="mt-6">
+            <CollapsibleCard title="Instruction">
+              <AttendanceInstructions section={section} />
+            </CollapsibleCard>
+          </div>
+        </>
       )}
 
-      <div className="mt-6">
+      <div className={section === "main" ? "mt-4" : "mt-6"}>
         <SectionBody
           section={section}
           requestedClassId={requestedClassId}

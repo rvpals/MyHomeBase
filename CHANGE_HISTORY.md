@@ -1,5 +1,26 @@
 # Change History
 
+## 2026-12-25 (evening) — The last eight modules move to the one-screen UI; tabs become a reusable strip you can drag
+
+No migration, no `DEFAULT_MODULES` change, no new npm dependency, no new icon slot (the section slots keep their ids; only their `where` text changed).
+
+**Modules**
+
+- **Tools, Games, Clips, Code Library, CSV Analysis, Picture Gallery, Music Library and Classroom** now draw no tree and no bottom bar: a spin-out menu beside the module name and sections as closable tabs. Every module is on the one-screen UI; only Home and Admin keep the two-tier shell.
+- **Flat or grouped as before.** Tools, Games, Clips, Code Library, CSV Analysis, Picture Gallery and Music Library are flat; Classroom keeps its Attendance and Exam groups, headings on the first row.
+- **Games' hand-built shell is gone**, as is Classroom's, the last hand-built `TwoTierShell`. A game still plays in a full-size Modal; while any Modal is open the floating cluster and the hero step down to z-index 0 so they can't paint over its close button.
+- **Music Library** opens on a small collapsed intro card now that its heading is gone.
+
+**Tabs**
+
+- **`OnePageUiTab` (1PAGE_UI_TAB)** is the tab strip pulled out of `ModuleTabBar` as a reusable, presentation-only component: the blue home dot plus raised-button tabs. Any one-page screen can use it.
+- **Drag to reorder, desktop only.** Press a tab and drag it sideways; neighbours slide aside and the strip scrolls near its edges. The pinned tab never moves. A phone swipes the strip instead. The order is kept with the list, per browser window.
+- **`moveTab`** in `@/lib/module-tabs` is the reorder rule (pinned tab fixed, index clamped), with tests.
+
+**Docs**
+
+- `components.md`, `design.md`, `new_module_ui.md`, `modules.md`, `CLAUDE.md` and `MyHomeBase_feature.md` updated to match; the "copy `tools-shell.tsx`" pointers now name `expense-shell.tsx` and `journal-shell.tsx`.
+
 ## 2026-12-25 — One-screen tabs become raised buttons; Home leaves the menu for a blue dot
 
 No migration, no `DEFAULT_MODULES` change, no new npm dependency, no new icon slot. The `chrome_module_menu_home` slot is retired in its label and `where` text only; its id is kept so an uploaded icon isn't orphaned.

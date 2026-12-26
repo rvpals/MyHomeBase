@@ -23,10 +23,11 @@ Strict layering: **all logic lives in `src/lib/`; the presentation layers
   screen. Same trap as `TreeNav`.
 - **A new module never builds its own navigation.** Declare `sections`, add one entry to
   `src/app/(protected)/module-sections.ts`, and write its `*-shell.tsx` as a thin
-  `ModuleShell` wrapper (`src/app/(protected)/module-shell.tsx`). Copy `tools-shell.tsx`
-  for a flat section list. For a grouped one, build heading nodes (no `href`, sections as
-  `children`) the way `video-library-shell.tsx` does: the same `SectionNode` shape
-  `ModuleShell` takes. No two-tier shell is grouped any more. `ModuleShell` passes
+  `ModuleShell` wrapper (`src/app/(protected)/module-shell.tsx`). Every module is now
+  one-screen, so copy `expense-shell.tsx` (an `OneScreenShell` wrapper) for a flat section
+  list and `journal-shell.tsx` for a grouped one (heading nodes, no `href`, sections as
+  `children`): the same `SectionNode` shape `ModuleShell` takes. No module shell renders
+  `ModuleShell` since Tools moved (2026-12-25); only Home and Admin draw the two-tier shell. `ModuleShell` passes
   the tree, the expanded set and the module's texture itself; never hand-copy that
   block into a shell again. `iconNamespace` is required: never guess it from the slug.
   `sections` still feeds the compact bar and the
