@@ -183,24 +183,38 @@
   .phone .grid { grid-template-columns:1fr; }
   .phone .doc { min-height:0; }
 
-  /* the built-in "back to the application home" item: filled, so it never reads as a section */
-  .fan-item.home-item .fan-dot { background:var(--brass); color:var(--paper); border-color:var(--brass); }
-  .fan-item.home-item .fan-label { border-style:dashed; }
-
   /* ---- Tabs: each section opens as a closable tab on this screen ---- */
+  /* the row: the blue home dot, then the tabs, over a rule (2026-12-25) */
+  .tabs-row { display:flex; align-items:center; gap:6px; margin:26px 0 0; border-bottom:1px solid var(--line); }
+  /* back to the application home screen; blue on every theme, ringed in paper-raised */
+  .home-dot {
+    flex:none; width:32px; height:32px; margin-bottom:6px; display:grid; place-items:center;
+    border:0; padding:0; background:transparent; border-radius:50%; cursor:pointer;
+  }
+  .home-dot span {
+    width:10px; height:10px; border-radius:50%; background:#3b82f6;
+    box-shadow:0 0 0 2px var(--paper-raised), 0 0 0 3px rgba(59,130,246,.45); transition:transform .15s ease;
+  }
+  .home-dot:hover span, .home-dot:focus-visible span { transform:scale(1.3); }
   .tabs {
-    display:flex; gap:4px; align-items:flex-end; margin:26px 0 0; border-bottom:1px solid var(--line);
+    display:flex; gap:6px; align-items:center; flex:1 1 auto; min-width:0; padding:4px 4px 10px;
     overflow-x:auto; scrollbar-width:none;
   }
   .tabs::-webkit-scrollbar { display:none; }
+  /* raised buttons: opaque, bordered all round, lifted, so a texture never shows through */
   .tab {
     display:flex; align-items:center; gap:8px; height:38px; padding:0 8px 0 12px; flex:none;
-    border:1px solid transparent; border-bottom:0; border-radius:10px 10px 0 0; margin-bottom:-1px;
-    color:var(--muted); font-size:13.5px; font-weight:600; cursor:pointer; background:transparent;
+    border:1px solid color-mix(in srgb, var(--ink) 22%, var(--line)); border-radius:10px;
+    background:var(--paper-raised);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.1), 0 0 0 1px rgba(0,0,0,.22), 0 4px 12px -4px rgba(0,0,0,.3);
+    color:var(--muted); font-size:13.5px; font-weight:600; cursor:pointer;
     animation: tabIn .32s cubic-bezier(.2,1.2,.4,1) both; transform-origin:bottom left;
   }
-  .tab:hover { color:var(--ink); }
-  .tab.active { background:var(--paper-raised); border-color:var(--line); color:var(--ink); }
+  .tab:hover {
+    color:var(--ink); border-color:color-mix(in srgb, var(--ink) 38%, var(--line));
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.1), 0 0 0 1px rgba(0,0,0,.26), 0 8px 20px -6px rgba(0,0,0,.38);
+  }
+  .tab.active { background:color-mix(in srgb, var(--brass) 8%, var(--paper-raised)); border-color:var(--brass); color:var(--ink); }
   .tab.active .tab-ico { color:var(--brass); }
   .tab .tab-ico { display:grid; place-items:center; }
   .tab.pinned { padding-right:12px; }
@@ -266,6 +280,8 @@
     .menu-btn, .open .menu-btn { transform:none; }
     .menu-anchor::after { animation:none; }
     .tab, .view.active, .tab.closing { animation:none; }
+    .home-dot span { transition:none; }
+    .home-dot:hover span, .home-dot:focus-visible span { transform:none; box-shadow:0 0 0 2px var(--paper-raised), 0 0 0 4px #3b82f6; }
   }
 </style>
 </head>
@@ -302,7 +318,10 @@
           for everything else.</p>
       </section>
 
-      <nav class="tabs" id="tabs" role="tablist" aria-label="Open screens"></nav>
+      <div class="tabs-row">
+        <button class="home-dot" id="homeDot" aria-label="Home" title="Home: back to the application home screen"><span></span></button>
+        <nav class="tabs" id="tabs" role="tablist" aria-label="Open screens"></nav>
+      </div>
 
       <div class="view active" id="view-main" role="tabpanel">
       <div class="toolbar">
@@ -325,8 +344,8 @@
 
       <div class="note">
         <b>What this mockup proposes.</b> The module is one screen. No navigation column on desktop and no bottom section bar
-        on a phone. Everything else lives behind the button next to the name: <b>MyHomeBase Home</b> (back to the
-        application home screen) first, then the seven sections. Picking a section opens it as a tab under the
+        on a phone. Everything else lives behind the button next to the name: the seven sections. The small
+        <b>blue dot</b> before the tabs goes back to the application home screen. Picking a section opens it as a tab under the
         description; its <b>✕</b> closes it, and the <b>Document Library</b> tab is pinned and can't be closed.
         Picking a section that is already open jumps to its tab. <kbd>Esc</kbd> or a click on the dimmed page closes the menu.
       </div>
@@ -357,7 +376,6 @@
 
   // Labels and descriptions copied from DOCUMENTS_SECTION_INFO, same order as DOCUMENTS_SECTIONS.
   const SECTIONS = [
-    { id:'apphome',       label:'MyHomeBase Home',    icon:'house',     desc:'Leave the Document Library for the application home screen.', home:true },
     { id:'tree',          label:'Document Tree',      icon:'network',   desc:'Browse by category, narrow by tag, and read a document beside the list.' },
     { id:'keywords',      label:'Keywords',           icon:'search',    desc:'The words your documents actually contain, ranked — pick one to see them.' },
     { id:'metadata',      label:'Categories & Tags',  icon:'list',      desc:'The two lists a document is filed under, and their icons.' },
@@ -389,7 +407,7 @@
     </article>`).join('');
 
   fan.innerHTML = SECTIONS.map((s,i) => `
-    <button class="fan-item${s.id==='recycled'?' danger-ish':''}${s.home?' home-item':''}" role="menuitem" data-i="${i}" data-id="${s.id}" title="${s.desc}" tabindex="-1">
+    <button class="fan-item${s.id==='recycled'?' danger-ish':''}" role="menuitem" data-i="${i}" data-id="${s.id}" title="${s.desc}" tabindex="-1">
       <span class="fan-dot">${svg(s.icon)}</span><span class="fan-label">${s.label}</span>
     </button>`).join('');
   const items = [...fan.querySelectorAll('.fan-item')];
@@ -532,9 +550,10 @@
   }
 
   items.forEach(el => el.addEventListener('click', () => {
-    if (el.dataset.id === 'apphome') { setOpen(false); toast('→ Would go to the MyHomeBase home screen ( / )'); return; }
     openTab(el.dataset.id);
   }));
+
+  $('#homeDot').addEventListener('click', () => toast('→ Would go to the MyHomeBase home screen ( / )'));
 
   tabsEl.innerHTML = tabHtml('main');
   activate('main');

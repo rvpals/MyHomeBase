@@ -659,7 +659,8 @@ Filed household paperwork — leases, warranties, manuals — with the files the
 on a folder on the NAS.
 
 - **One screen, no tree or bottom bar** — the first module on the one-screen UI. The module
-  name carries a menu that spins out beside it (Home, then every section); a section opens
+  name carries a menu that spins out beside it (every section; a small blue dot before the
+  tabs goes back to the home screen); a section opens
   as a closable tab under the description, and editor pages open in the same tab area. Open
   tabs are remembered per device. The bell and profile menu float top-right as a small pill.
 - **Home screen** — every document with its attachment count and size, a filter box (text,

@@ -3,8 +3,9 @@
 // The spin-out menu beside a one-screen module's name (new_module_ui.md, §3).
 //
 // The button sits next to the module name. Clicking it dims the page and spins the
-// menu items out of it one after another: Home first (back to the application home
-// screen), then every section of the module except its home. Picking an item is an
+// menu items out of it one after another: every section of the module except its home
+// (the pinned tab). The way back to the application home screen is the blue dot before
+// the tabs (`ModuleTabBar`), not a menu item. Picking an item is an
 // ordinary link (sections are routes), and `ModuleTabBar` opens or switches to the
 // tab when the location changes.
 //
@@ -28,8 +29,6 @@ import { SlotIcon } from "./slot-icon";
 import { TreeIcon } from "./tree-icons";
 import { useIsCompact } from "./viewport-context";
 
-const HOME_SLOT = getIconSlot("chrome_module_menu_home")!;
-
 /** One destination: a section, with its id used for the icon slot and as the React key. */
 export type ModuleMenuItem = MenuLink;
 
@@ -39,8 +38,6 @@ export type ModuleMenuGroup = MenuGroup;
 export interface ModuleMenuFanProps {
   /** Names the menu for screen readers ("Document Library menu"). */
   moduleName: string;
-  /** The application home screen. */
-  homeHref: string;
   /** The module's ungrouped sections, home excluded, in nav order. */
   items: ModuleMenuItem[];
   /** The module's grouped sections, home excluded. Omit for a flat module. */
@@ -56,7 +53,6 @@ interface Entry {
   hint?: string;
   href: string;
   icon?: string;
-  home: boolean;
 }
 
 const OPEN_STAGGER_MS = 45;
@@ -73,7 +69,6 @@ function fanStyle(point: MenuPoint, delay: number): CSSProperties {
 
 export function ModuleMenuFan({
   moduleName,
-  homeHref,
   items,
   groups = [],
   iconNamespace,
@@ -88,10 +83,7 @@ export function ModuleMenuFan({
   const itemRefs = useRef<(HTMLAnchorElement | null)[]>([]);
   const menuId = useId();
 
-  const lead: Entry[] = [
-    { id: "__home", label: "Home", hint: "Back to the home screen", href: homeHref, home: true },
-    ...items.map((item) => ({ ...item, home: false })),
-  ];
+  const lead: Entry[] = items;
   const linkCount = lead.length + groups.reduce((sum, group) => sum + group.items.length, 0);
   const layout = menuLayout({
     leadCount: lead.length,
@@ -130,7 +122,7 @@ export function ModuleMenuFan({
     setOpen((value) => !value);
   }
 
-  // Arrow keys walk every destination in order: Home, the ungrouped ones, then each
+  // Arrow keys walk every destination in order: the ungrouped ones, then each
   // group's. (One list, not a grid: the simple version.)
   function onMenuKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const index = itemRefs.current.findIndex((element) => element === document.activeElement);
@@ -140,7 +132,7 @@ export function ModuleMenuFan({
         : event.key === "ArrowUp" || event.key === "ArrowLeft"
           ? -1
           : 0;
-    if (step === 0) return;
+    if (step === 0 || linkCount === 0) return;
     event.preventDefault();
     const next = (index + step + linkCount) % linkCount;
     itemRefs.current[next]?.focus();
@@ -156,7 +148,7 @@ export function ModuleMenuFan({
   function renderLink(entry: Entry, point: MenuPoint) {
     const focusIndex = linkIndex++;
     const style = fanStyle(point, delayFor(order++));
-    const slot = entry.home ? HOME_SLOT : getIconSlot(sectionSlotId(iconNamespace, entry.id));
+    const slot = getIconSlot(sectionSlotId(iconNamespace, entry.id));
     return (
       <Link
         key={entry.id}
@@ -167,7 +159,6 @@ export function ModuleMenuFan({
         role="menuitem"
         title={entry.hint ? `${entry.label}: ${entry.hint}` : entry.label}
         onClick={() => setOpen(false)}
-        data-home={entry.home ? "" : undefined}
         className="module-menu-item"
         style={style}
       >
@@ -236,7 +227,7 @@ export function ModuleMenuFan({
                   <span id={headingId}>{group.label}</span>
                 </span>
               </div>
-              {group.items.map((item, index) => renderLink({ ...item, home: false }, points.items[index]))}
+              {group.items.map((item, index) => renderLink(item, points.items[index]))}
             </div>
           );
         })}

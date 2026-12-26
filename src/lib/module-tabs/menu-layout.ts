@@ -83,7 +83,7 @@ export interface MenuPoint {
 }
 
 export interface MenuLayoutInput {
-  /** Entries before any group: Home plus the ungrouped destinations. */
+  /** Entries before any group: the ungrouped destinations. Zero is allowed. */
   leadCount: number;
   /** How many destinations each group holds, in order. Empty: no groups. */
   groupSizes: readonly number[];
@@ -117,7 +117,10 @@ function polar(x: number, y: number): MenuPoint {
 
 /** Vertical spacing, the same on both layouts. */
 const ROW = 46;
-/** A heading sits this far below the last lead entry; its first item this far below it. */
+/**
+ * A heading sits this far below the last lead entry (or on the first row when there is
+ * no lead); its first item this far below the heading.
+ */
 const HEADING_GAP = 52;
 const HEADING_TO_ITEM = 40;
 /** Desktop columns: the first at the spiral's first position, then this far apart. */
@@ -161,15 +164,16 @@ export function menuLayout({ leadCount, groupSizes, compact, viewport }: MenuLay
     labelMax = DESKTOP_COLUMN - DOT_AND_GAP - 10;
   }
 
-  // The lead fills the group columns row by row (Home, then the ungrouped sections), so
-  // a module with several loose sections (the Journal's six) spends rows, not a tall
-  // first column, before its headings. One lead entry (Home alone) is one row either way.
+  // The lead (the ungrouped sections) fills the group columns row by row, so a module
+  // with several loose sections (the Journal's six) spends rows, not a tall first
+  // column, before its headings. With no lead (the Video Library, Investments) the
+  // headings take the first row themselves: a gap there would point at nothing.
   const columns = groupSizes.length;
   const lead = Array.from({ length: leadCount }, (_, index) =>
     polar(columnX(index % columns), firstY + Math.floor(index / columns) * ROW),
   );
   const leadRows = Math.ceil(leadCount / columns);
-  const headingY = firstY + Math.max(0, leadRows - 1) * ROW + HEADING_GAP;
+  const headingY = leadRows === 0 ? firstY : firstY + (leadRows - 1) * ROW + HEADING_GAP;
   const groups = groupSizes.map((size, column) => ({
     heading: polar(columnX(column), headingY),
     items: Array.from({ length: size }, (_, index) =>

@@ -6,7 +6,7 @@
 // because the tree on OTHER modules still lists these sections.
 //
 // Grouped, like the Video Library, but with a lead: the six sections no group lists
-// (New Journal Entry through Report) come first, after Home, and `menuLayout` fills
+// (New Journal Entry through Report) come first, and `menuLayout` fills
 // them across the two columns row by row. Then Data Management and Configuration, one
 // column each. The heading ids are the ones the tree already used, so their icon slots
 // (`journal_section_import_group`, `journal_section_configuration_group`) carry over.

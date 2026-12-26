@@ -6,7 +6,8 @@
 // compact bottom bar, no breadcrumb header. In their place:
 //
 //   hero       module icon, name, the spin-out menu (`ModuleMenuFan`), description
-//   tab bar    `ModuleTabBar`: the pinned home tab, then one closable tab per section
+//   tab bar    `ModuleTabBar`: the blue home dot (back to the application home screen),
+//              the pinned home tab, then one closable tab per section
 //   cluster    `FloatingUtilityCluster`: bell + profile menu, pinned top-right
 //
 // then the current route's content. What this does NOT replace: the floating layer,
@@ -35,7 +36,7 @@ export interface OneScreenFrameProps {
   };
   /** The module's icon-slot namespace. Required, never guessed from the slug. */
   iconNamespace: string;
-  /** The application home screen, the menu's first item. */
+  /** The application home screen: the blue dot before the tabs. */
   homeHref: string;
   /** The ungrouped sections the menu offers: every one except the module's home. */
   menuItems: ModuleMenuItem[];
@@ -109,7 +110,6 @@ export function OneScreenFrame({
             </h1>
             <ModuleMenuFan
               moduleName={module.name}
-              homeHref={homeHref}
               items={menuItems}
               groups={menuGroups}
               iconNamespace={iconNamespace}
@@ -127,6 +127,7 @@ export function OneScreenFrame({
           moduleName={module.name}
           moduleIcon={module.icon}
           iconNamespace={iconNamespace}
+          homeHref={homeHref}
           className="mt-6 max-lg:mt-4"
         />
 

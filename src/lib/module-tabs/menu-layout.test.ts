@@ -96,8 +96,8 @@ describe("menuLayout", () => {
     expect(xy(layout.groups[0].heading)).toEqual({ x: 104, y: 144 });
   });
 
-  it("fills the lead across the columns row by row (the Journal: Home + 6, groups of 5 and 4)", () => {
-    const layout = menuLayout({ leadCount: 7, groupSizes: [5, 4], compact: false });
+  it("fills the lead across the columns row by row (the Journal: 6 loose, groups of 5 and 4)", () => {
+    const layout = menuLayout({ leadCount: 6, groupSizes: [5, 4], compact: false });
     expect(layout.lead.map(xy)).toEqual([
       { x: 104, y: 0 },
       { x: 344, y: 0 },
@@ -105,27 +105,41 @@ describe("menuLayout", () => {
       { x: 344, y: 46 },
       { x: 104, y: 92 },
       { x: 344, y: 92 },
-      { x: 104, y: 138 },
     ]);
-    // Four lead rows, then the headings: 3 × 46 + 52.
-    expect(xy(layout.groups[0].heading)).toEqual({ x: 104, y: 190 });
-    expect(xy(layout.groups[1].heading)).toEqual({ x: 344, y: 190 });
-    expect(xy(layout.groups[0].items[4])).toEqual({ x: 104, y: 414 });
+    // Three lead rows, then the headings: 2 × 46 + 52.
+    expect(xy(layout.groups[0].heading)).toEqual({ x: 104, y: 144 });
+    expect(xy(layout.groups[1].heading)).toEqual({ x: 344, y: 144 });
+    expect(xy(layout.groups[0].items[4])).toEqual({ x: 104, y: 368 });
 
     const compact = menuLayout({
-      leadCount: 7,
+      leadCount: 6,
       groupSizes: [5, 4],
       compact: true,
       viewport: { buttonX: 250, width: 390 },
     });
     expect(xy(compact.lead[1])).toEqual({ x: 215 - 250, y: 58 });
-    expect(xy(compact.groups[0].heading)).toEqual({ x: 36 - 250, y: 58 + 3 * 46 + 52 });
+    expect(xy(compact.groups[0].heading)).toEqual({ x: 36 - 250, y: 58 + 2 * 46 + 52 });
   });
 
-  it("leaves a single lead entry (Home alone) where it was", () => {
-    const layout = menuLayout({ leadCount: 1, groupSizes: [8, 6, 3], compact: false });
-    expect(xy(layout.lead[0])).toEqual({ x: 104, y: 0 });
-    expect(xy(layout.groups[2].heading)).toEqual({ x: 584, y: 52 });
+  it("puts the headings on the first row when there is no lead (Video Library, Investments)", () => {
+    const layout = menuLayout({ leadCount: 0, groupSizes: [8, 6, 3], compact: false });
+    expect(layout.lead).toEqual([]);
+    expect(xy(layout.groups[0].heading)).toEqual({ x: 104, y: 0 });
+    expect(xy(layout.groups[2].heading)).toEqual({ x: 584, y: 0 });
+    expect(xy(layout.groups[0].items[0])).toEqual({ x: 104, y: 40 });
+
+    const compact = menuLayout({
+      leadCount: 0,
+      groupSizes: [6, 5],
+      compact: true,
+      viewport: { buttonX: 250, width: 390 },
+    });
+    // Just below the button, where the first lead row would have been.
+    expect(xy(compact.groups[1].heading)).toEqual({ x: 215 - 250, y: 58 });
+  });
+
+  it("keeps a flat menu with no entries empty rather than failing", () => {
+    expect(menuLayout({ leadCount: 0, groupSizes: [], compact: false }).lead).toEqual([]);
   });
 
   it("falls back to a phone width before the button is measured", () => {

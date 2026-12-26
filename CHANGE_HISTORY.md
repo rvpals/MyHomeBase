@@ -1,5 +1,19 @@
 # Change History
 
+## 2026-12-25 — One-screen tabs become raised buttons; Home leaves the menu for a blue dot
+
+No migration, no `DEFAULT_MODULES` change, no new npm dependency, no new icon slot. The `chrome_module_menu_home` slot is retired in its label and `where` text only; its id is kept so an uploaded icon isn't orphaned.
+
+**Shell (every one-screen module)**
+
+- **Home is a blue dot.** The spin-out menu no longer carries a Home item; a small blue dot before the tabs goes back to the application home screen. It stays put while the tabs scroll sideways on a phone.
+- **Tabs are raised buttons.** Each tab is opaque, bordered all round and lifted like a card; the active one takes a brass border and tint. The rule under the row is the row's own border.
+- **Menus without a lead.** With no ungrouped sections (Video Library, Investments) the group headings take the menu's first row instead of leaving a gap. `menuLayout` accepts a zero lead, with tests.
+
+**Docs**
+
+- `new_module_ui.md`, `design.md`, `components.md`, `MyHomeBase_feature.md` and the Document Library mockup updated to match.
+
 ## 2026-12-24 (evening) — My Journal, Investments and Expense move to the one-screen UI
 
 No migration, no `DEFAULT_MODULES` change, no new npm dependency, no new icon slot (the Investments section slots keep their ids; only their `where` text changed).

@@ -101,7 +101,9 @@ near-black card are the same rule, with no branching.
 The hue itself is a literal inside that mix, because there is no theme token for
 "red" — the nine tokens are structural roles, not a palette. That is the same
 exception semantic red/green already takes: the hue identifies the record, and a
-reader who filed a clip under "rose" expects it to stay rose across themes.
+reader who filed a clip under "rose" expects it to stay rose across themes. The
+one-screen tab bar's home dot is the other such literal (a fixed blue, see *One-screen
+modules*).
 
 Two things to keep:
 
@@ -1149,8 +1151,16 @@ columns) and **My Journal** (groups plus six ungrouped sections, which fill the 
 columns row by row above the Data Management and Configuration headings) and
 **Investments** (two groups, Portfolio and Research) and **Expense** (flat: seven
 sections in the spiral) and **Household** (the first with three columns: Recipes, HSA
-Tracker and Home Products, with admin-only Configuration beside Home on the top row).
+Tracker and Home Products, with admin-only Configuration alone on the top row).
 The list lives in `new_module_ui.md` → *Converted modules*.
+
+The tab bar (2026-12-25): every tab is a **raised button**, opaque `--paper-raised` with a
+border all round and `.card-raised`, so the module's texture never blends into it; the
+active tab wears a brass border. Before the tabs, a small **blue dot** goes back to the
+application home screen, which is why the menu has no Home item. The dot's blue is a
+literal (`.module-home-dot`), the same exception semantic red/green take: it is meant to
+be blue on every theme, and none of the nine tokens is a hue. A `--paper-raised` ring keeps
+it legible on light and dark themes.
 
 A `sticky` toolbar inside a one-screen page sticks at `top-[var(--shell-sticky-top,0px)]`,
 not `top-0`: the floating bell + profile pill is fixed top-right and would cover the

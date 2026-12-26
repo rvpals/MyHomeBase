@@ -6,7 +6,7 @@
 // because the tree on OTHER modules still lists these sections.
 //
 // Grouped, with a lead: Configuration is the one section no group lists, so it sits
-// beside Home on the menu's first row (admins only), then Recipes, HSA Tracker and Home
+// alone on the menu's first row (admins only), then Recipes, HSA Tracker and Home
 // Products as one column each. The heading ids are the ones the tree already used, so
 // their icon slots (`household_section_<group>_group`) carry over.
 //

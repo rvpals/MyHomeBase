@@ -82,7 +82,7 @@ belongs in `src/components/` as usual.
 | [`FullscreenStage`](#fullscreenstage) | **A real fullscreen display** — chromeless black stage via the Fullscreen API | [src/components/fullscreen-stage.tsx](src/components/fullscreen-stage.tsx) | yes |
 | [`FloatingLayer`](#floatinglayer) | **A component that floats over the page** — puck in a corner, window card when opened | [src/components/floating-layer.tsx](src/components/floating-layer.tsx) | yes |
 | [`OneScreenFrame`](#onescreenframe) | **The chrome of a one-screen module**: hero, spin-out menu, tab bar, floating bell + profile. Via `OneScreenShell`, **not called directly** | [src/components/one-screen-frame.tsx](src/components/one-screen-frame.tsx) | yes |
-| [`ModuleMenuFan`](#modulemenufan) | The menu that spins out beside a one-screen module's name: Home, then its sections | [src/components/module-menu-fan.tsx](src/components/module-menu-fan.tsx) | yes |
+| [`ModuleMenuFan`](#modulemenufan) | The menu that spins out beside a one-screen module's name: its sections (no Home item; the tab bar's blue dot goes home) | [src/components/module-menu-fan.tsx](src/components/module-menu-fan.tsx) | yes |
 | [`ModuleTabBar` / `ModuleTabsProvider` / `useModuleTabs`](#moduletabbar--moduletabsprovider--usemoduletabs) | A one-screen module's closable section tabs; `useModuleTabs()` lets a page close its own tab | [src/components/module-tab-bar.tsx](src/components/module-tab-bar.tsx) | yes |
 | [`FloatingUtilityCluster`](#floatingutilitycluster) | The bell + profile menu pinned top-right on a one-screen module. **The one exception** to the closed floating list | [src/components/floating-utility-cluster.tsx](src/components/floating-utility-cluster.tsx) | yes |
 | [`ClockFace`](#clockface) | The clock itself — digital or analog, with date/weekday/weather toggles | [src/components/clock-face.tsx](src/components/clock-face.tsx) | yes |
@@ -3412,9 +3412,10 @@ sideways. Nothing claims the bottom edge.
 
 ## ModuleMenuFan
 
-**The menu that spins out beside a one-screen module's name.** Home first (back to the
-application home screen, slot `chrome_module_menu_home`), then the module's sections, home
-excluded. Items are links; the tab bar reacts to the location. Esc, a click on the scrim or
+**The menu that spins out beside a one-screen module's name.** The module's sections, its
+home excluded (that is the pinned tab). No Home item since 2026-12-25: the way back to the
+application home screen is the blue dot before the tabs (`ModuleTabBar`); the
+`chrome_module_menu_home` slot is retired. Items are links; the tab bar reacts to the location. Esc, a click on the scrim or
 the `✕` closes it; arrow keys move through it.
 
 - **Source:** [src/components/module-menu-fan.tsx](src/components/module-menu-fan.tsx)
@@ -3423,7 +3424,6 @@ the `✕` closes it; arrow keys move through it.
 | Prop | Type | Notes |
 |------|------|-------|
 | `moduleName` | `string` | Names the menu for screen readers. |
-| `homeHref` | `string` | The application home (`HOME_SECTION.href`). |
 | `items` | `ModuleMenuItem[]` | `{ id, label, hint?, href, icon? }` per ungrouped section. |
 | `groups` | `ModuleMenuGroup[]?` | `{ id, label, hint?, icon?, items }` per group. Omit for a flat module. |
 | `iconNamespace` | `string` | Each item draws its section's `<namespace>_section_<id>` slot; a group heading draws `<namespace>_section_<group id>`. |
@@ -3432,16 +3432,21 @@ Motion is the `.module-menu-*` classes in globals.css, with a reduced-motion bra
 fade in place). Two shapes, placed by `menuLayout` in `src/lib/module-tabs/`: a flat module
 gets the spiral (desktop) or straight drop (compact), which hold up to about 9 items; a
 module with `groups` gets one column per group under its heading, on both layouts, with
-labels cut off at the column width (the tooltip keeps the full label). With groups, Home and
-the ungrouped `items` fill those columns row by row above the headings (the Journal's six
-loose sections take three rows, not six).
+labels cut off at the column width (the tooltip keeps the full label). With groups, the
+ungrouped `items` fill those columns row by row above the headings (the Journal's six loose
+sections take three rows, not six); with none, the headings take the first row.
 
 **Used by:** `OneScreenFrame` (Document Library, Video Library, My Journal, Investments, Expense, Household).
 
 ## ModuleTabBar / ModuleTabsProvider / useModuleTabs
 
-**A one-screen module's section tabs.** The pinned home tab (no `✕`), then one tab per
-opened section or editor, each a link to its route. Every list rule lives in
+**A one-screen module's section tabs.** A small blue dot (one click back to the
+application home screen, `homeHref`), the pinned home tab (no `✕`), then one tab per
+opened section or editor, each a link to its route. Every tab is a raised button: opaque
+`--paper-raised`, a border all round, `.card-raised` / `.card-raised-hover` for the lift,
+brass border when active, so the module's texture never shows through. The dot sits
+outside the strip that scrolls sideways, so it stays put on a phone; it is a link, not a
+tab, and has no icon slot (a coloured dot, its blue a documented literal: `design.md`). Every list rule lives in
 [`@/lib/module-tabs`](src/lib/module-tabs/tabs.ts); the list is kept in `sessionStorage`,
 per module.
 

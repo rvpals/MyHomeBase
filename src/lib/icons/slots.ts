@@ -3091,16 +3091,15 @@ export const ICON_SLOTS: IconSlot[] = [
     namespace: "tree",
   },
   {
-    // The way home from a ONE-SCREEN module (new_module_ui.md): the first item in the
-    // menu that spins out beside the module name. A different place from
-    // `chrome_tree_home` (a row in the tree, which a one-screen module doesn't draw),
-    // so a different slot; shared by every one-screen module, because it means the
-    // same thing in each. Same `grid` default as the tree's Home row.
+    // Retired 2026-12-25 (Min): the one-screen menu no longer carries a Home item; the
+    // way home is the blue dot before the tabs, which is a plain dot and has no slot.
+    // Kept so an uploaded icon isn't orphaned — slot ids are permanent. It was the
+    // first item in the menu that spins out beside the module name.
     id: "chrome_module_menu_home",
-    label: "Home (module menu)",
+    label: "Home (module menu, retired)",
     group: "Shared chrome",
     where:
-      "Any one-screen module → the menu beside the module name → the first item, back to the home screen.",
+      "No longer drawn — was the first item (Home) in the menu beside a one-screen module's name.",
     defaultConcept: "grid",
     wired: true,
     namespace: "tree",

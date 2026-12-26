@@ -5,7 +5,8 @@ its sections opening as closable tabs. This replaces the desktop navigation colu
 phone bottom bar *for that module only*.
 
 - **Pilot:** Document Library (`documents`).
-- **Reference mockup:** `docs/mockups/document-library-one-screen.html`. Open it in a
+- **Reference mockup:** `docs/mockups/document-library-one-screen.html` (updated 2026-12-25
+  for the raised tabs, the blue home dot and the menu without Home). Open it in a
   browser; it shows the motion, the tabs and the phone layout.
 - **Status:** opt-in, one module at a time. A module not converted keeps the two-tier
   shell exactly as `design.md` → *Navigation* describes. Every converted module is listed
@@ -24,7 +25,7 @@ different about a one-screen module.
 │ [icon] Module Name [≡]                           ╭(bell) (you)╮  │  ← hero + floating cluster
 │ One or two lines saying what this module is for.                 │
 │                                                                  │
-│ [▦ Module Name] [◎ Section A ✕] [◎ Section B ✕]                  │  ← tab bar
+│ • [▦ Module Name] [◎ Section A ✕] [◎ Section B ✕]                │  ← home dot + tab bar
 │ ──────────────────────────────────────────────────────────────── │
 │                                                                  │
 │   the active tab's content: the section's own route              │  ← tab body
@@ -37,7 +38,8 @@ different about a one-screen module.
 | **Hero** | Module icon, module name, the menu button `≡`, the description | `sys_modules` (name, icon, description), read server-side by `OneScreenShell` |
 | **Floating cluster** | Message bell (admins only) + profile menu in a small pill **pinned top-right**; stays put while the page scrolls | `FloatingUtilityCluster`. See §1a |
 | **Menu button** | Opens the spin-out menu. Turns into `✕` while open | `ModuleMenuFan` |
-| **Tab bar** | The pinned home tab, then one tab per opened section, each with `✕` | `ModuleTabBar` |
+| **Home dot** | A small blue dot before the tabs: one click back to the application home screen. The menu has no Home item | `ModuleTabBar` (`homeHref`) |
+| **Tab bar** | The pinned home tab, then one tab per opened section, each with `✕`. Every tab is a raised button, opaque over the texture | `ModuleTabBar` |
 | **Tab body** | Whatever the current route renders: `main` for the home tab, the section otherwise | The module's existing `*-section.tsx`, unchanged |
 
 What a one-screen module **does not** draw: the `NavTree` column, `SectionPanel` / the
@@ -88,10 +90,11 @@ switching instant. That would mean loading the whole module on every visit.
 
 **Items, in order:**
 
-1. **Home**: back to the application home screen (`tree.home.href`). Always first. Drawn
-   filled in the brass colour so it never reads as a section.
-2. Every section of the module, in `*_SECTIONS` order, **except `main`** (that is the
-   pinned tab, even when a group lists it).
+Every section of the module, in `*_SECTIONS` order, **except `main`** (that is the
+pinned tab, even when a group lists it).
+
+**No Home item** (since 2026-12-25). The way back to the application home screen is the
+blue dot before the tabs (§4), always in view, so the menu carries only the module.
 
 Labels, hints and icons come from the module's existing `*_SECTION_INFO` and
 `*_SECTION_ICONS`. Don't write a second list.
@@ -120,16 +123,16 @@ tested), and the component hands the result to CSS.
 |---|---|---|---|
 | Flat | Desktop | Spiral sweeping right and down from the button, pills to the right | angle = `i × 13°`, radius = `104 + i × 32` px |
 | Flat | Compact | Straight drop under the button, pills growing **leftward** so nothing leaves a 390 px screen | angle = `90°`, radius = `58 + i × 46` px |
-| Grouped | Desktop | Home and any ungrouped sections fill the columns **row by row** from the spiral's first spot; then one column per group, headings 52 px below the last lead row | columns at x = `104 + c × 240` px; items 40 px under the heading, then every 46 px |
+| Grouped | Desktop | Any ungrouped sections fill the columns **row by row** from the spiral's first spot; then one column per group, headings 52 px below the last lead row, or **on the first row** when nothing is ungrouped | columns at x = `104 + c × 240` px; items 40 px under the heading, then every 46 px |
 | Grouped | Compact | The same columns, but lined up with the **screen**: the screen's width split evenly, 16 px margins, pills to the right | the button's position is measured when the menu opens |
 
 The flat shapes hold up to about 9 items. Past that, group the sections (the tree's
 groups are usually the right ones) rather than squeezing the spacing. A grouped column
 cuts a long label off with `…` at the column's width; the item's tooltip keeps it whole.
-Keyboard order is Home, the ungrouped sections, then each group's, top to bottom.
+Keyboard order is the ungrouped sections, then each group's, top to bottom.
 
 **Ungrouped sections beside groups** (My Journal: six of them) fill the group columns row
-by row with Home, so they cost rows, not a tall first column. Stacked in one column the
+by row, so they cost rows, not a tall first column. Stacked in one column the
 Journal's menu ran to ~725 px on a phone; row by row it is ~590 px. Prefer that to
 inventing a group for them: a third column leaves a phone ~60 px per label.
 
@@ -141,7 +144,9 @@ button doesn't rotate.
 
 | Rule | Detail |
 |---|---|
-| Pinned tab | The module's home (`main`). Module icon + module name, **no `✕`**. Always first |
+| Home dot | A small **blue dot** before the pinned tab: one click goes to the application home screen. It sits outside the strip that scrolls sideways, so a phone never scrolls it away. A link, not a tab (it leaves the module); about 10 px in a 32 px target. Its blue is a literal, the one documented exception to theme tokens here (`design.md`) |
+| Look | Every tab is a **raised button**: opaque `--paper-raised`, a border all round, `.card-raised` / `.card-raised-hover`, a gap between tabs. The active tab has a brass border. Opaque, so the module's texture never blends into a tab. A rule runs under the row, with a gap above it |
+| Pinned tab | The module's home (`main`). Module icon + module name, **no `✕`**. Always the first tab |
 | Opening | From the menu, or by arriving at a section URL directly (link, bookmark, tree on another module). Arriving at a section that has no tab adds one |
 | Dedupe | One tab per section. Picking an open section switches to it |
 | Remembered href | Each tab remembers the **full URL it was last on**, query string included, so switching away and back restores its filters |
@@ -179,7 +184,7 @@ separate: the reservations must never stack.
 | Place | Slot |
 |---|---|
 | A section's menu item and its tab | The section's **existing** `<ns>_section_<id>` slot. It is the same place (the section's navigation mark) drawn in the module's new navigation, so a user's upload carries over |
-| The menu's Home item | `chrome_module_menu_home`, shared by every one-screen module (default concept `grid`, like `chrome_tree_home`) |
+| The home dot | **No slot.** A coloured dot, not an icon: an uploaded picture would stop it being the dot. `chrome_module_menu_home` (the old menu Home item) is retired, kept registered so an upload isn't orphaned |
 | The pinned tab and the hero icon | The module's own icon (`sys_modules.icon`). Not a slot, per `coding-guide.md` |
 | `≡` / `✕` on the menu button, `✕` on a tab | Actions, not places: plain glyphs, no slot |
 
@@ -224,7 +229,7 @@ and the tab. **Never rename the ids.**
 |---|---|---|
 | Document Library | `documents` | 2026-12-24 (pilot) |
 | Video Library | `video-library` | 2026-12-24. First grouped module: Watch (8) and Manage (6) as two menu columns. Editor tabs "File a video" (`new`, one tab the intake queue walks) and "Edit video" (`edit`, keyed by `?edit=`) |
-| My Journal | `journal` | 2026-12-24. Grouped with a lead: Home + six ungrouped sections row by row, then Data Management (5) and Configuration (4). Record tabs "Entry" (`entries/<id>`) and "Saved location" (`saved-locations/<id>`), both `match: "prefix"`. New Journal Entry is a section whose tab closes back to its opener. Edit happens inside the entry page, so no edit route. Its two compact-only screens (entry form, Calendar) render inside the frame |
-| Investments | `investments` (slot namespace `stock`) | 2026-12-24. Grouped, no lead: Home alone, then Portfolio (6) and Research (5). The groups are new with this change (the tree was flat); `STOCK_SECTIONS` was reordered to group order so the tree's headings don't repeat. The Dashboard keeps its controls row (search, favourites, refresh, Export for AI) without a title. No editor or record routes: every in-module link goes to a section |
+| My Journal | `journal` | 2026-12-24. Grouped with a lead: six ungrouped sections row by row, then Data Management (5) and Configuration (4). Record tabs "Entry" (`entries/<id>`) and "Saved location" (`saved-locations/<id>`), both `match: "prefix"`. New Journal Entry is a section whose tab closes back to its opener. Edit happens inside the entry page, so no edit route. Its two compact-only screens (entry form, Calendar) render inside the frame |
+| Investments | `investments` (slot namespace `stock`) | 2026-12-24. Grouped, no lead: Portfolio (6) and Research (5). The groups are new with this change (the tree was flat); `STOCK_SECTIONS` was reordered to group order so the tree's headings don't repeat. The Dashboard keeps its controls row (search, favourites, refresh, Export for AI) without a title. No editor or record routes: every in-module link goes to a section |
 | Expense | `expense` | 2026-12-24. Flat: Home and seven sections in the spiral, no groups. The Home screen draws no heading and has no controls row, so it opens on its Instruction card. No editor or record routes: Meta Data, Dashboard and Analysis links land on Transactions or Analysis with their query string (`?groupBy=`, `?date=`, `?tab=`), and the Journal's `expenseDateHref` links open the Transactions tab |
-| Household | `household` | 2026-12-24. Grouped with a lead, and the first with **three** columns: Home and Configuration (admins only) on the first row, then Recipes (2), HSA Tracker (1) and Home Products (3), the tree's existing groups and heading slots. On a phone a column's label gets ~70 px, so "Types, Brands, Vendors & Tags" is cut off with `…`. The two Import sections were relabelled "Import recipes" and "Import products" (slugs and slots unchanged), because a tab shows only its label. No editor or record routes: the HSA, product and document editors are dialogs inside their section. The Home screen draws no heading and has no controls row |
+| Household | `household` | 2026-12-24. Grouped with a lead, and the first with **three** columns: Configuration (admins only) alone on the first row (for everyone else the headings take it), then Recipes (2), HSA Tracker (1) and Home Products (3), the tree's existing groups and heading slots. On a phone a column's label gets ~70 px, so "Types, Brands, Vendors & Tags" is cut off with `…`. The two Import sections were relabelled "Import recipes" and "Import products" (slugs and slots unchanged), because a tab shows only its label. No editor or record routes: the HSA, product and document editors are dialogs inside their section. The Home screen draws no heading and has no controls row |
