@@ -81,7 +81,6 @@ import { JournalEntriesPanel } from "./journal-entries-panel";
 import { locationTaxonomyIconMap } from "@/app/(protected)/admin/locations/icon-map";
 import { JournalSavedLocationsView } from "./journal-saved-locations-view";
 import { JournalShell } from "./journal-shell";
-import { JournalHomeHeader } from "./journal-search-view";
 import { JournalCorrectPanel } from "./journal-correct-panel";
 import { JournalCalendarImportView } from "./journal-calendar-import-view";
 import { JournalImportView } from "./journal-import-view";
@@ -634,18 +633,16 @@ export async function JournalSection({
   // the section, so the shared row only repeated that and pushed the grid down.
   // The registry entry stays as it is: `label` and `description` still feed the
   // menu, the tab and the tree on other modules.
-  const hidesHeading = section === "calendar";
+  // The home screen draws none either: the hero names the module, and its search
+  // moved up into the hero beside the menu (2026-12-26).
+  const hidesHeading = section === "calendar" || section === "main";
   const currentUser = await requireUser();
 
   return (
     // The one-screen shell: the hero, the spin-out menu and the tabs, all placed
     // by `JournalShell`. See new_module_ui.md.
     <JournalShell>
-      {/* The home screen draws no title (the hero names the module), only its
-          search button and the form it reveals. */}
-      {section === "main" ? (
-        <JournalHomeHeader />
-      ) : hidesHeading ? null : (
+      {hidesHeading ? null : (
         // Title on the left, the section's own action on the right. Wraps and
         // goes full-width under 1024px, so the button drops below the
         // description rather than squeezing the heading. Sections with no

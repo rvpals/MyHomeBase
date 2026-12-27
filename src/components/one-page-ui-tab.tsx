@@ -2,8 +2,7 @@
 
 // OnePageUiTab (1PAGE_UI_TAB): the tab strip of a one-page screen.
 //
-// A small blue dot that goes back to the application home screen, then the screen's
-// tabs drawn as raised buttons (opaque, bordered, lifted, so a background texture never
+// The screen's tabs drawn as raised buttons (opaque, bordered, lifted, so a background texture never
 // shows through one). On desktop a tab can be dragged sideways to a new place; on a
 // phone a sideways swipe scrolls the strip instead, so there is no dragging there.
 //
@@ -42,8 +41,6 @@ export interface OnePageUiTabItem {
 export interface OnePageUiTabProps {
   tabs: OnePageUiTabItem[];
   activeKey: string;
-  /** The application home screen: where the blue dot goes. */
-  homeHref: string;
   /** Close a tab (its ✕, or a middle-click). Omit and tabs have no ✕. */
   onClose?: (key: string) => void;
   /**
@@ -112,7 +109,6 @@ function dropIndex(drag: DragState): number {
 export function OnePageUiTab({
   tabs,
   activeKey,
-  homeHref,
   onClose,
   onMove,
   ariaLabel = "Open screens",
@@ -238,18 +234,9 @@ export function OnePageUiTab({
   }
 
   return (
-    // The dot sits OUTSIDE the scrolling strip, so on a phone it stays put while the
-    // tabs scroll sideways under it. A link, not a tab: it leaves the screen, so it
-    // stays out of the tablist.
+    // The way home left this row 2026-12-26: it is the Home button in the floating
+    // cluster now, so the row is only the strip.
     <div className={`one-page-ui-tab-row ${className}`}>
-      <Link
-        href={homeHref}
-        aria-label="Home"
-        title="Home: back to the application home screen"
-        className="one-page-ui-tab-home focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass"
-      >
-        <span className="one-page-ui-tab-home-dot" aria-hidden />
-      </Link>
       <nav
         ref={stripRef}
         aria-label={ariaLabel}

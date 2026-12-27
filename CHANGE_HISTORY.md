@@ -1,5 +1,26 @@
 # Change History
 
+## 2026-12-26 — One-screen hero becomes one row; Home moves to the floating cluster; Journal gets search, a glance line and + New entry
+
+No migration, no `DEFAULT_MODULES` change, no new npm dependency, no new icon slot (the Home button reuses `chrome_tree_home`; its `where` text changed).
+
+**Shell (every one-screen module)**
+
+- **The hero is one row.** Icon, name, the module's description behind a green hint dot titled "About <module>", the `≡` menu button, then optional hero actions; at the right end a one-line summary and a primary action. On a phone the summary drops under the name and an open hero search takes its own line.
+- **Home moves into the floating cluster**, before the bell, replacing the blue dot before the tabs. `OnePageUiTab` and `ModuleTabBar` lose their `homeHref` prop.
+- **Inactive tabs are greyed back** (sunken fill, fainter border, dimmed icon, theme tokens only) and return to full strength on hover.
+- **`OneScreenShell`** takes three new optional props: `heroActions`, `heroSummary`, `heroPrimaryAction`.
+
+**My Journal**
+
+- **Search** beside the menu on every tab: the field opens in place and lands on Entries with the results.
+- **At a glance**: "8,361 entries · last written today", composed in `src/lib/journal/glance.ts` (`getJournalGlance`, `describeJournalGlance`) with tests.
+- **+ New entry** button at the hero's right end (the label hides on a phone).
+
+**Docs**
+
+- `CLAUDE.md`, `new_module_ui.md`, `modules.md`, `design.md`, `components.md`, `compact-screen-coding-guide.md` and `MyHomeBase_feature.md` updated to match: every module is one-screen, new modules are built that way from the start, compact screens render as tab body inside the frame.
+
 ## 2026-12-25 (evening) — The last eight modules move to the one-screen UI; tabs become a reusable strip you can drag
 
 No migration, no `DEFAULT_MODULES` change, no new npm dependency, no new icon slot (the section slots keep their ids; only their `where` text changed).

@@ -101,9 +101,7 @@ near-black card are the same rule, with no branching.
 The hue itself is a literal inside that mix, because there is no theme token for
 "red" — the nine tokens are structural roles, not a palette. That is the same
 exception semantic red/green already takes: the hue identifies the record, and a
-reader who filed a clip under "rose" expects it to stay rose across themes. The
-one-screen tab bar's home dot is the other such literal (a fixed blue, see *One-screen
-modules*).
+reader who filed a clip under "rose" expects it to stay rose across themes.
 
 Two things to keep:
 
@@ -1136,9 +1134,13 @@ Adding a third arrangement means a catalogue entry in
 `src/lib/user-preferences/nav-style.ts`, a branch in `SectionPanel`'s compact fork and a
 case in `NavStylePreview` — not a new bar somewhere else.
 
-### One-screen modules: opt-in, one module at a time
+### One-screen modules: every module, and every new one
 
-A module converted to the **one-screen UI** (full guide: `new_module_ui.md`) draws neither
+Since 2026-12-25 **every module is one-screen**, and a new module is built that way from
+the start (`new_module_ui.md` → *§7 Building a new module*). Only Home and Admin draw
+the two-tier shell described above.
+
+A module on the **one-screen UI** (full guide: `new_module_ui.md`) draws neither
 the tree nor the compact bar. Its shell is `OneScreenShell` → `OneScreenFrame`: the module
 name with a spin-out menu beside it, the description, and the sections as closable tabs.
 `<html data-shell="one-screen">` reserves no side column and no bottom bar, at either width.
@@ -1163,14 +1165,22 @@ The list lives in `new_module_ui.md` → *Converted modules*.
 The tab bar (2026-12-25) is [`OnePageUiTab`](components.md#onepageuitab-1page_ui_tab)
 (1PAGE_UI_TAB), reusable on any one-page screen. Every tab is a **raised button**, opaque `--paper-raised` with a
 border all round and `.card-raised`, so the module's texture never blends into it; the
-active tab wears a brass border. Before the tabs, a small **blue dot** goes back to the
-application home screen, which is why the menu has no Home item. The dot's blue is a
-literal (`.one-page-ui-tab-home-dot`), the same exception semantic red/green take: it is meant to
-be blue on every theme, and none of the nine tokens is a hue. A `--paper-raised` ring keeps
-it legible on light and dark themes.
+active tab wears a brass border. **Inactive tabs are greyed back** (2026-12-26): a sunken
+fill of `--ink` 6% into `--paper`, a fainter border and a dimmed icon, tokens only so it
+holds on every theme; hover brings a tab back to the raised look.
+
+The way back to the application home screen is the **Home** button in the floating
+cluster (before the bell; slot `chrome_tree_home`), which is why the menu has no Home
+item. It replaced a blue dot before the tabs on 2026-12-26.
+
+**The hero is one row** (2026-12-26): icon, name, the module's description behind a
+green [`PopUpHint`](components.md#popuphint) dot, `≡`, then the module's optional
+`heroActions`, and at the right end its `heroSummary` line and `heroPrimaryAction`
+(`new_module_ui.md` §1c). The description is no longer a paragraph under the name. On a
+phone the summary drops under the name and an open hero search takes its own line.
 
 A `sticky` toolbar inside a one-screen page sticks at `top-[var(--shell-sticky-top,0px)]`,
-not `top-0`: the floating bell + profile pill is fixed top-right and would cover the
+not `top-0`: the floating Home + bell + profile pill is fixed top-right and would cover the
 toolbar's right end. The variable is 0 on every other shell.
 
 ### There is no second navigation system
@@ -1552,8 +1562,11 @@ different *set* of things in a different order, not a narrower copy of the deskt
   that both need move into a shared hook (`use-<name>.tsx`); pieces both draw move into a
   shared `-parts.tsx` or `src/components/`. The compact file never imports private
   pieces from the desktop file, and logic stays in `src/lib/` as always.
-- **Content only.** The compact screen replaces the page content. The header, the
-  section bar, the music player and the floating layer stay the shared shell's.
+- **Content only.** The compact screen replaces the page content. Everything else
+  stays the shared shell's: in a one-screen module (every module) that is the hero,
+  the menu, the tab bar, the floating cluster, the music player and the floating layer.
+  Two-tier screens (Home, Admin) also keep the header and the section bar. See
+  `new_module_ui.md` → *§5a Compact-only screens render inside the frame*.
 - **The desktop file is not restyled** to make room — the point is that full stays
   provably as it was.
 - **List it below** in the same change, so "which screens fork?" has one answer.

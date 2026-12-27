@@ -31,7 +31,7 @@ The shell, the chrome and the services every module sits on.
   current module's sections on the other. The two layouts are deliberately different
   shapes rather than one responsive compromise.
 - **One-screen modules** (every module: Documents, Video Library, My Journal, Investments, Expense, Household, Tools, Games, Clips, Code Library, CSV Analysis, Picture Gallery, Music Library, Classroom; only Home and Admin keep the tree and bottom bar) draw neither the tree nor the bottom bar: a
-  spin-out menu beside the module name and sections as closable tabs. The tabs are raised buttons with a blue home dot, and on desktop they can be dragged into a new order.
+  spin-out menu beside the module name and sections as closable tabs. The tabs are raised buttons, inactive ones greyed back, and on desktop they can be dragged into a new order. The module's description hides behind a green hint dot beside its name, and Home, the bell and the profile menu float top-right.
 - **One layout boundary at 1024px**, decided on the server so the first paint is right.
 - **Breadcrumbs**, section groups whose heading is a page in its own right, and a
   section panel that reads as cards.
@@ -174,6 +174,10 @@ detection and ticker logos cached per symbol.
 ## Journal
 
 The largest module — fifteen sections.
+
+- **The header row, on every tab:** a search button beside the menu (its field opens in
+  place and lands on Entries with the results), the journal at a glance ("8,361 entries ·
+  last written today") and a **+ New entry** button.
 
 ### Writing
 
@@ -659,10 +663,10 @@ Filed household paperwork — leases, warranties, manuals — with the files the
 on a folder on the NAS.
 
 - **One screen, no tree or bottom bar** — the first module on the one-screen UI. The module
-  name carries a menu that spins out beside it (every section; a small blue dot before the
-  tabs goes back to the home screen); a section opens
-  as a closable tab under the description, and editor pages open in the same tab area. Open
-  tabs are remembered per device. The bell and profile menu float top-right as a small pill.
+  name carries a menu that spins out beside it (every section); a section opens
+  as a closable tab under the name, and editor pages open in the same tab area. Open
+  tabs are remembered per device. Home, the bell and the profile menu float top-right as a
+  small pill.
 - **Home screen** — every document with its attachment count and size, a filter box (text,
   category, tag), the links into filing and editing a document, and **bulk edit**: tick
   several documents and add or remove categories and tags, or recycle them, in one step.

@@ -1,7 +1,8 @@
 "use client";
 
-// The bell and the profile menu of a one-screen module, pinned to the top-right
-// corner (new_module_ui.md, §1; design.md → "The floating layer").
+// Home, the bell and the profile menu of a one-screen module, pinned to the top-right
+// corner (new_module_ui.md, §1; design.md → "The floating layer"). Home joined
+// 2026-12-26, replacing the blue dot before the tabs.
 //
 // **The one sanctioned exception to the closed list of floating surfaces.** A
 // one-screen module draws no header, and the profile menu is the way to log out, so it
@@ -17,7 +18,7 @@
 import type { ReactNode } from "react";
 
 export interface FloatingUtilityClusterProps {
-  /** The message bell (`MessageQueueHost`, renders nothing for a non-admin) and the profile menu. */
+  /** Home, the message bell (`MessageQueueHost`, renders nothing for a non-admin) and the profile menu. */
   children: ReactNode;
   className?: string;
 }

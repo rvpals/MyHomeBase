@@ -62,8 +62,9 @@ That cost only pays off when the phone version really is a different design.
    file never imports the compact file's, except the one switch that picks between them.
    Anything both use moves to a shared hook, a shared `-parts.tsx` file, or
    `src/components/`.
-6. **Content only.** The compact screen replaces the page body. The header, the section
-   bar, the music player and the floating layer stay the shell's (§6).
+6. **Content only.** The compact screen replaces the page body. The one-screen
+   frame (hero, menu, tabs, floating cluster), the music player and the floating layer
+   stay the shell's (§6).
 7. **Register it.** Add a row to the table in design.md → *Compact-only screens* in the
    same change.
 8. **Never render both and hide one** (`max-lg:hidden` + `lg:hidden`). Both trees mount,
@@ -230,16 +231,25 @@ Use these rather than hand-rolling phone UI.
 
 ## 6. The shell: what you must not touch
 
-The compact screen is **page content**. These belong to the shell and are shared:
+The compact screen is **page content**. Every module is one-screen (`new_module_ui.md`),
+so a module's compact screen renders as **tab body** inside `OneScreenFrame`. These
+belong to the shell and are shared:
 
-- **The header** (profile menu).
-- **The bottom section bar** (`SectionPanel`): module and section navigation.
+- **The one-screen frame:** the hero (module name, hint dot, menu button, hero actions,
+  summary), the spin-out menu, the tab bar, and the floating Home + bell + profile cluster
+  (`FloatingUtilityCluster`). This is the module's navigation.
 - **The music player** bar.
 - **The floating layer** (`FloatingLayer`).
+- On the two-tier screens only (Home, Admin): **the header** and **the bottom section
+  bar** (`SectionPanel`).
+
+See `new_module_ui.md` → *§5a Compact-only screens render inside the frame*.
 
 So:
-- **No new `fixed bottom-0` bar.** The bottom edge is already taken by the section bar and
-  the music player. A sticky action bar sits *above* them:
+- **No new `fixed bottom-0` bar.** The bottom edge is already taken by the music player
+  (and by the section bar on a two-tier screen). A sticky action bar sits *above* them.
+  In a one-screen module `--section-trigger-height` is 0, so the same formula works on
+  both shells; keep it:
 
   ```tsx
   const stripPosition = inDialog
@@ -251,9 +261,12 @@ So:
   Use `sticky`, not `fixed`, so it stays in the page flow (never covering the last field)
   but pins while the content is taller than the screen. `z-20` keeps it under the shell
   (`z-30`) and dialogs (`z-50`).
+- **A sticky toolbar sticks at `top-[var(--shell-sticky-top,0px)]`**, not `top-0`, so
+  the floating cluster doesn't cover its right end (0 on the two-tier shell).
 - **No module or section navigation in the screen.** No tab rows pretending to be sections,
-  no back-to-home bars. Navigation belongs to `SectionPanel` (see design.md →
-  *Navigation*).
+  no back-to-home bars. Navigation belongs to the one-screen menu and tab bar (or to
+  `SectionPanel` on a two-tier screen). To leave a record or a form, call
+  `useModuleTabs()?.closeCurrentTab()`.
 - **Nothing about where you are may float.** That belongs to a navigation tier (design.md →
   *The floating layer*).
 - Inside a dialog (`inDialog`), the bar sticks to the dialog's own bottom, because the
@@ -367,8 +380,8 @@ apply ([coding-guide.md → *Icons: use a slot*](coding-guide.md)):
 |---|---|---|
 | Copying the desktop handlers into the compact file | Two save paths drift; a fix lands in one | Lift into a hook (§4) |
 | `max-lg:hidden` / `lg:hidden` around two trees | Both mount and both fetch; charts measure 0px | One switch (§3) |
-| A new `fixed bottom-0` action bar | Collides with the section bar and music player | `sticky` above them (§6) |
-| A tab row or back bar in the screen | Navigation belongs to the shell | `sections` + `SectionPanel` |
+| A new `fixed bottom-0` action bar | Collides with the music player (and the section bar on a two-tier screen) | `sticky` above them (§6) |
+| A tab row or back bar in the screen | Navigation belongs to the shell | The one-screen menu and tabs; `useModuleTabs()?.closeCurrentTab()` to leave |
 | Restyling the desktop file "while you're there" | Full can no longer be shown to be unchanged | Leave it; only lift logic out |
 | Field state inside a sheet | Lost when the sheet closes | State in the hook |
 | A sheet opening a sheet | Hard to navigate on a phone; Escape order gets confusing | Close one, then open the other |

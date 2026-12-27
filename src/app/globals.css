@@ -4087,7 +4087,7 @@ html[data-shell="one-screen"] {
 
 /* --- The tab bar: `OnePageUiTab` (1PAGE_UI_TAB), which `ModuleTabBar` wraps ---------------------------------------- */
 
-/* The row: the home dot, then the strip of tabs, over a rule. Since 2026-12-25 the
+/* The row: the strip of tabs, over a rule. Since 2026-12-25 the
    tabs are raised buttons, so none of them merges into the rule any more: it is the
    row's own border, with a gap above it. */
 .one-page-ui-tab-row {
@@ -4107,38 +4107,6 @@ html[data-shell="one-screen"] {
   padding: 0.25rem 0.25rem 0.625rem;
   overflow-x: auto;
   scrollbar-width: none;
-}
-
-/* The way back to the application home screen: a small dot in a 32px target. The
-   blue is a literal on purpose. The nine theme tokens are structural roles, not a
-   palette, and this dot is meant to be blue on every theme: the same exception
-   semantic red/green take (design.md → The token system). The `--paper-raised` ring
-   keeps it legible on light and dark paper alike. The bottom margin lines its centre
-   up with the tabs', which sit above the strip's deeper bottom padding. */
-.one-page-ui-tab-home {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 2rem;
-  height: 2rem;
-  margin-bottom: 0.375rem;
-  border-radius: 9999px;
-}
-
-.one-page-ui-tab-home-dot {
-  width: 0.625rem;
-  height: 0.625rem;
-  border-radius: 9999px;
-  background-color: #3b82f6;
-  box-shadow:
-    0 0 0 2px var(--paper-raised),
-    0 0 0 3px color-mix(in srgb, #3b82f6 45%, transparent);
-  transition: transform 150ms ease;
-}
-
-.one-page-ui-tab-home:hover .one-page-ui-tab-home-dot,
-.one-page-ui-tab-home:focus-visible .one-page-ui-tab-home-dot {
-  transform: scale(1.3);
 }
 
 .one-page-ui-tab-strip::-webkit-scrollbar {
@@ -4172,9 +4140,27 @@ html[data-shell="one-screen"] {
   padding-right: 0;
 }
 
+/* Inactive tabs are greyed back (2026-12-26): a sunken grey fill, a fainter border,
+   a dimmer icon, so the one brass tab is the only one that reads as "here". Tokens
+   only, so it holds on light and dark themes: `--ink` mixed into `--paper` greys
+   toward whichever way the theme runs. Hover brings a tab back up to full strength. */
+.one-page-ui-tab:not([data-active]) {
+  background-color: color-mix(in srgb, var(--ink) 6%, var(--paper));
+  border-color: color-mix(in srgb, var(--ink) 12%, var(--line));
+}
+
+.one-page-ui-tab:not([data-active]) .one-page-ui-tab-icon {
+  opacity: 0.55;
+}
+
 .one-page-ui-tab:hover {
+  background-color: var(--paper-raised);
   border-color: color-mix(in srgb, var(--ink) 38%, var(--line));
   color: var(--ink);
+}
+
+.one-page-ui-tab:hover .one-page-ui-tab-icon {
+  opacity: 1;
 }
 
 .one-page-ui-tab[data-active] {
@@ -4286,17 +4272,6 @@ html[data-shell="one-screen"] {
   }
   .one-page-ui-tab-strip[data-dragging] .one-page-ui-tab {
     transition: none;
-  }
-  /* The dot still answers hover, by its ring rather than by growing. */
-  .one-page-ui-tab-home-dot {
-    transition: none;
-  }
-  .one-page-ui-tab-home:hover .one-page-ui-tab-home-dot,
-  .one-page-ui-tab-home:focus-visible .one-page-ui-tab-home-dot {
-    transform: none;
-    box-shadow:
-      0 0 0 2px var(--paper-raised),
-      0 0 0 4px #3b82f6;
   }
 }
 

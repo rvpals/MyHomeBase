@@ -4,17 +4,34 @@ How to build a module as **one screen**: the module's name, a spin-out menu besi
 its sections opening as closable tabs. This replaces the desktop navigation column and the
 phone bottom bar *for that module only*.
 
-- **Pilot:** Document Library (`documents`).
+- **Status (2026-12-25): every module is one-screen.** All fourteen modules use it (list
+  in [Converted modules](#converted-modules)). **A new module is built one-screen from the
+  start** ([§7](#7-building-a-new-module)); it never gets a `ModuleShell` / two-tier
+  shell. Only **Home** and **Admin** still draw the two-tier shell (`TwoTierShell` with
+  the `NavTree` column and the compact `SectionPanel` bar), and they are not modules.
+- **First built:** Document Library (`documents`, 2026-12-24), the pilot; its shell is
+  still the simplest example to copy.
 - **Reference mockup:** `docs/mockups/document-library-one-screen.html` (updated 2026-12-25
-  for the raised tabs, the blue home dot and the menu without Home). Open it in a
-  browser; it shows the motion, the tabs and the phone layout.
-- **Status:** opt-in, one module at a time. A module not converted keeps the two-tier
-  shell exactly as `design.md` → *Navigation* describes. Every converted module is listed
-  in [Converted modules](#converted-modules) at the bottom.
+  for the raised tabs and the menu without Home). Open it in a browser; it shows the
+  motion, the tabs and the phone layout. It predates the 2026-12-26 hero row (hint dot,
+  Home in the cluster, hero actions), so trust §1 over it where they differ.
 
 Read this together with `ARCHITECTURE.md` (layering), `design.md` (tokens, motion,
 phone/desktop) and `coding-guide.md` (icon slots). This guide only covers what is
 different about a one-screen module.
+
+### What changed on 2026-12-26 (the hero row)
+
+Four changes, made from a review of the Journal screen. The first three live in the
+shared frame (`OneScreenFrame` / `OnePageUiTab`), so **every one-screen module already
+has them; there is nothing to do per module.** The fourth is opt-in, module by module.
+
+| # | Change | Before | After | Per-module work |
+|---|---|---|---|---|
+| 1 | **Module description** | A paragraph under the name | A green [`PopUpHint`](components.md#popuphint) dot right after the name, before `≡`, titled "About <module>". Hover on desktop, tap on a phone. No description in `sys_modules`, no dot | None. The text is still `sys_modules.description`, edited in Admin → Modules |
+| 2 | **Home button** | A blue dot before the tabs | The first button in the floating cluster, before the bell (§1b). Slot `chrome_tree_home` | None |
+| 3 | **Inactive tabs** | Same raised look as the active one, muted text | Greyed back: sunken grey fill, fainter border, icon at 55%. Hover restores; the active tab keeps its brass border (§4) | None |
+| 4 | **The empty space on the hero row** | Blank between `≡` and the cluster | Three optional slots: `heroActions` (search), `heroSummary` (an at-a-glance line), `heroPrimaryAction` (the main "+ New" button) (§1c) | **Opt-in.** Recipe in §7c; progress in [Hero row adoption](#hero-row-adoption) |
 
 ---
 
@@ -22,10 +39,9 @@ different about a one-screen module.
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
-│ [icon] Module Name [≡]                           ╭(bell) (you)╮  │  ← hero + floating cluster
-│ One or two lines saying what this module is for.                 │
-│                                                                  │
-│ • [▦ Module Name] [◎ Section A ✕] [◎ Section B ✕]                │  ← home dot + tab bar
+│ [icon] Module Name ● [≡] [⌕] ···· 12 items · today [+ New]       │  ← hero row
+│                                                ╭(⌂)(bell)(you)╮  │  ← floating cluster
+│ [▦ Module Name] [◎ Section A ✕] [◎ Section B ✕]                  │  ← tab bar
 │ ──────────────────────────────────────────────────────────────── │
 │                                                                  │
 │   the active tab's content: the section's own route              │  ← tab body
@@ -35,11 +51,10 @@ different about a one-screen module.
 
 | Part | What it is | Where it comes from |
 |---|---|---|
-| **Hero** | Module icon, module name, the menu button `≡`, the description | `sys_modules` (name, icon, description), read server-side by `OneScreenShell` |
-| **Floating cluster** | Message bell (admins only) + profile menu in a small pill **pinned top-right**; stays put while the page scrolls | `FloatingUtilityCluster`. See §1a |
+| **Hero** | One row: module icon, module name, the description as a green `PopUpHint` dot (`●`, none when the module has no description), the menu button `≡`, then the module's optional hero slots (§1c) | `sys_modules` (name, icon, description), read server-side by `OneScreenShell` |
+| **Floating cluster** | **Home** (back to the application home screen), message bell (admins only) and profile menu in a small pill **pinned top-right**; stays put while the page scrolls. The menu has no Home item | `FloatingUtilityCluster`, filled by `OneScreenFrame`. See §1b |
 | **Menu button** | Opens the spin-out menu. Turns into `✕` while open | `ModuleMenuFan` |
-| **Home dot** | A small blue dot before the tabs: one click back to the application home screen. The menu has no Home item | `ModuleTabBar` (`homeHref`) |
-| **Tab bar** | The pinned home tab, then one tab per opened section, each with `✕`. Every tab is a raised button, opaque over the texture | `ModuleTabBar` |
+| **Tab bar** | The pinned home tab, then one tab per opened section, each with `✕`. Every tab is a raised button, opaque over the texture; inactive tabs are greyed back | `ModuleTabBar` |
 | **Tab body** | Whatever the current route renders: `main` for the home tab, the section otherwise | The module's existing `*-section.tsx`, unchanged |
 
 What a one-screen module **does not** draw: the `NavTree` column, `SectionPanel` / the
@@ -56,7 +71,49 @@ the reader, the module row and its texture, and hands `OneScreenFrame`
 `ModuleMenuFan`, `ModuleTabBar` and `FloatingUtilityCluster`. A module's `*-shell.tsx` is
 a thin `OneScreenShell` wrapper; `documents-shell.tsx` is the one to copy.
 
-### 1a. The floating cluster is the one exception
+### 1a. `OneScreenShell` props
+
+`OneScreenShellProps` in `src/app/(protected)/one-screen-shell.tsx`. A shell passes only
+these; the reader, the admin check, the `sys_modules` row, the texture and the bell's
+message queue are read by `OneScreenShell` itself.
+
+| Prop | Type | Required | What it does |
+|---|---|---|---|
+| `slug` | `string` | yes | The module's **full** `sys_modules` slug (`code-library`, not `code`). Reads the module row and the texture; keys the tabs' `sessionStorage` (`tabStorageKey`) |
+| `fallbackName` | `string` | yes | Hero and pinned-tab name if the `sys_modules` row is missing. Normally `shortName` from the row wins |
+| `fallbackIcon` | `string` | yes | Tree-icon concept used when the row has no `icon` |
+| `iconNamespace` | `string` | yes | Prefix of the section slots, `<ns>_section_<id>`. **Never guess it from the slug**: Investments is `stock`, Code Library `code_library`, CSV `csv`, Gallery `gallery`, Music `music` |
+| `sections` | `(ctx: { isAdmin: boolean }) => SectionNode[]` | yes | Every section, `main` included. Flat: `toSectionNodes(SECTIONS, INFO, ICONS, hrefFn)`. Grouped: heading nodes (no `href`) with sections as `children` (§3). Use `ctx.isAdmin` to leave out admin-only sections or groups (Household's Configuration). `main` becomes the pinned tab and is dropped from the menu |
+| `editorRoutes` | `OneScreenEditorRoute[]` | no, default `[]` | Routes that open as a tab but are not sections. Each **always** closes back to its opener |
+| `openerSections` | `readonly string[]` | no, default `[]` | Section ids whose tab closes back to the tab that opened it rather than to a neighbour (a section that is really a form: Journal → New Journal Entry) |
+| `heroActions` | `ReactNode` | no | Controls right after `≡`, on every tab (§1c) |
+| `heroSummary` | `string` | no | One at-a-glance line at the hero's right (§1c) |
+| `heroPrimaryAction` | `ReactNode` | no | The module's main action at the hero row's right end (§1c) |
+| `children` | `ReactNode` | yes | The route's content (the `*-section.tsx` output) |
+
+`OneScreenEditorRoute`:
+
+| Field | Type | Required | What it does |
+|---|---|---|---|
+| `id` | `string` | yes | Tab id. Unique within the module, must not clash with a section id |
+| `label` | `string` | yes | The tab's text ("New document", "Entry") |
+| `path` | `string` | yes | The route, `/modules/<slug>/<path>` |
+| `keyParam` | `string` | no | Query param that tells two open copies apart: `edit` makes `?edit=12` and `?edit=13` two tabs. Without it, one tab per route |
+| `match` | `"exact" \| "prefix"` | no, default `"exact"` | `"prefix"` for a record's own page, exactly one segment under `path` (`path/<id>`, never `path` itself, which may be a section): one tab that follows the reader from record to record. Exact routes always win |
+| `icon` | `string` | no | Tree-icon concept for the tab. **No slot**: an editor is not a place |
+
+Pages talk back through `useModuleTabs()` (`src/components/module-tab-bar.tsx`). It
+returns `null` outside a one-screen frame, so always call it with `?.` and keep a
+fallback:
+
+| Member | What it does |
+|---|---|
+| `closeCurrentTab(options?)` | Close the active tab and go back to its opener (editor or opener section) or its neighbour. `{ replace: true }` replaces the history entry, so Back doesn't land on a saved form |
+| `close(key, options?)` | Close a given tab; same `options` |
+| `move(key, toIndex)` | Reorder (the desktop drag uses it) |
+| `state`, `routes` | The current tab list and the route table, read-only |
+
+### 1b. The floating cluster is the one exception
 
 The closed list of floating surfaces (`design.md` → *The floating layer*) has **one**
 sanctioned exception: `FloatingUtilityCluster`. A one-screen module has no header, and the
@@ -66,8 +123,37 @@ profile menu is the way to log out, so it floats top-right where it can't be los
   menu that can be switched off is a screen with no way to log out.
 - A floating puck docked top-right queues **below** it (globals.css).
 - On a phone the hero starts a row lower, so the cluster has its own row above the name.
+- It holds exactly three things: **Home**, the bell, the profile menu. Home joined
+  2026-12-26, replacing the blue dot that sat before the tabs.
 - **Not a precedent.** Anything else that wants to float still registers in
   `FLOATING_COMPONENTS`.
+
+### 1c. The hero row's optional slots (2026-12-26)
+
+The hero is one row, and the space between `≡` and the floating cluster is the module's
+to use. Three optional props fill it; a module that passes none gets name, dot and menu,
+as before. **Journal** is the first to use all three; copy `journal-shell.tsx`.
+
+| Slot | Where | Journal's | Rules |
+|---|---|---|---|
+| `heroActions` | Right after `≡` | The search magnifier (`JournalHeroSearch`). Its field opens inline, growing into the free space | Rendered as flex items of the row. A fragment's parts place themselves: a form that should drop to its own line on a phone takes `max-lg:order-last max-lg:basis-full`. Match the `≡` button's square (`h-10 w-10 rounded-xl border`) |
+| `heroSummary` | Right end, before the primary action; under the name on a phone | "8,361 entries · last written today" | A plain string, **composed in `src/lib/`** (`describeJournalGlance` in `src/lib/journal/glance.ts`), read by the module's shell server-side. Keep the reads cheap: it renders on every tab |
+| `heroPrimaryAction` | The row's right end | `+ New entry` (`Button size="sm"`, `href` to the section) | One action, the module's most common. On a phone hide the label (`max-lg:hidden`) and keep the glyph, with `title` and `ariaLabel` set |
+
+A shell that reads the summary becomes the place that reads it: `JournalShell` calls
+`getJournalGlance(deps.journalRepo, todayIsoLocal())` itself, so every page that wraps
+itself in `JournalShell` gets the line with no extra wiring.
+
+**Each slot is optional on its own.** Use only the ones the module has a real answer
+for; an empty hero row is better than a filler. Desktop layout, left to right:
+
+```
+[icon] Name ● [≡] [⌕ heroActions……(open search grows here)……]   heroSummary  [+ Primary]   ╭⌂ 🔔 you╮
+```
+
+On a phone (under 1024 px) the row keeps icon, name, dot, `≡`, the action buttons and
+the primary action's glyph; `heroSummary` moves to a line under the name, and an open
+search form takes its own line.
 
 ## 2. The rule that makes this cheap: sections stay routes
 
@@ -94,7 +180,8 @@ Every section of the module, in `*_SECTIONS` order, **except `main`** (that is t
 pinned tab, even when a group lists it).
 
 **No Home item** (since 2026-12-25). The way back to the application home screen is the
-blue dot before the tabs (§4), always in view, so the menu carries only the module.
+Home button in the floating cluster (§1), always in view, so the menu carries only the
+module.
 
 Labels, hints and icons come from the module's existing `*_SECTION_INFO` and
 `*_SECTION_ICONS`. Don't write a second list.
@@ -142,15 +229,14 @@ button doesn't rotate.
 
 ## 4. Tabs (`ModuleTabBar`, drawn with `OnePageUiTab`)
 
-The strip itself (the dot, the button look, the drag) is the reusable
+The strip itself (the button look, the drag) is the reusable
 [`OnePageUiTab`](components.md#onepageuitab-1page_ui_tab), registered as **1PAGE_UI_TAB**;
 `ModuleTabBar` maps a module's tabs onto it. Another one-page screen uses `OnePageUiTab`
-directly and gets the same dot and tabs.
+directly and gets the same tabs.
 
 | Rule | Detail |
 |---|---|
-| Home dot | A small **blue dot** before the pinned tab: one click goes to the application home screen. It sits outside the strip that scrolls sideways, so a phone never scrolls it away. A link, not a tab (it leaves the module); about 10 px in a 32 px target. Its blue is a literal, the one documented exception to theme tokens here (`design.md`) |
-| Look | Every tab is a **raised button**: opaque `--paper-raised`, a border all round, `.card-raised` / `.card-raised-hover`, a gap between tabs. The active tab has a brass border. Opaque, so the module's texture never blends into a tab. A rule runs under the row, with a gap above it |
+| Look | Every tab is a **raised button**: opaque, a border all round, `.card-raised` / `.card-raised-hover`, a gap between tabs. The active tab is `--paper-raised` with a brass border and tint. **Inactive tabs are greyed back** (2026-12-26): a sunken grey fill (`--ink` 6% into `--paper`), a fainter border, the icon at 55%; hover brings one back to full strength. Opaque either way, so the module's texture never blends into a tab. A rule runs under the row, with a gap above it. No home dot any more: the way home is the cluster's Home button |
 | Pinned tab | The module's home (`main`). Module icon + module name, **no `✕`**. Always the first tab |
 | Opening | From the menu, or by arriving at a section URL directly (link, bookmark, tree on another module). Arriving at a section that has no tab adds one |
 | Dedupe | One tab per section. Picking an open section switches to it |
@@ -176,7 +262,7 @@ geometry reads `useIsCompact()`, because it is computed numbers, not CSS.
 
 | | Desktop | Compact |
 |---|---|---|
-| Hero | Name 34px, description up to ~640px wide; right padding keeps the name clear of the cluster | Name 24px, icon 40px; starts a row lower so the cluster has its own row |
+| Hero | Name 34px, one row; the summary and primary action sit at its right end; right padding (`pr-44`) keeps the row clear of the cluster. An open hero search grows into the space between the menu and the right-hand block | Name 24px, icon 40px; starts a row lower so the cluster has its own row. The summary drops to a line under the name; an open search form takes its own line (`order-last basis-full`); a primary action hides its label and keeps its glyph |
 | Menu | Spiral, pills to the right | Straight drop, pills to the left |
 | Tabs | Full labels | Same, horizontally scrollable |
 | Bottom edge | Free | **Free**: no bottom bar. The music player keeps its place |
@@ -185,31 +271,103 @@ geometry reads `useIsCompact()`, because it is computed numbers, not CSS.
 value next to `two-tier`, `tree` and `horizontal`, for the reason those three are
 separate: the reservations must never stack.
 
+### 5a. Compact-only screens render inside the frame
+
+A screen with its own phone layout (a `-compact` file, `compact-screen-coding-guide.md`)
+is **tab body**, like any other content. It replaces the section's content only. The
+hero, the menu, the tab bar and the floating cluster stay the frame's, and the compact
+screen must not hide, restyle or duplicate them. In a one-screen module:
+
+- **There is no bottom section bar.** `--section-trigger-height` is 0 (no `SectionPanel`
+  is mounted), so a sticky action strip written with the shared
+  `bottom-[calc(var(--section-trigger-height)+var(--music-player-height,0px)+env(safe-area-inset-bottom))]`
+  sits just above the music player. Keep that formula: don't hard-code `bottom-0`.
+- **A sticky toolbar sticks at `top-[var(--shell-sticky-top,0px)]`**, not `top-0`, so the
+  floating cluster doesn't cover its right end.
+- **No back bar or tab row in the screen.** Leaving a record or a form is
+  `useModuleTabs()?.closeCurrentTab()`; moving between sections is the menu.
+- The two live examples are the Journal's entry form and Calendar (design.md →
+  *Compact-only screens*). Both render inside the frame.
+
 ## 6. Icons
 
 | Place | Slot |
 |---|---|
 | A section's menu item and its tab | The section's **existing** `<ns>_section_<id>` slot. It is the same place (the section's navigation mark) drawn in the module's new navigation, so a user's upload carries over |
-| The home dot | **No slot.** A coloured dot, not an icon: an uploaded picture would stop it being the dot. `chrome_module_menu_home` (the old menu Home item) is retired, kept registered so an upload isn't orphaned |
+| The cluster's Home button | **`chrome_tree_home`**, the same "way home" slot the navigation tree's Home row draws (2026-12-26; the blue dot it replaced had none). `chrome_module_menu_home` (the old menu Home item) is retired, kept registered so an upload isn't orphaned |
+| The hint dot | Not an icon: `PopUpHint`'s green dot |
 | The pinned tab and the hero icon | The module's own icon (`sys_modules.icon`). Not a slot, per `coding-guide.md` |
 | `≡` / `✕` on the menu button, `✕` on a tab | Actions, not places: plain glyphs, no slot |
 
-When converting a module, update the `where` text of its section slots to name the menu
+When building or converting a module, write (or update) the `where` text of its section slots to name the menu
 and the tab. **Never rename the ids.**
 
-## 7. Converting a module: checklist
+## 7. Building a new module
+
+The data, migration, `DEFAULT_MODULES`, repository, routes, CLI and access steps are
+`modules.md` → *Creating a new module*, steps 1–11 (plan first, per `CLAUDE.md`). This
+section covers only the navigation and chrome, which is the one-screen shell. It replaces
+the `ModuleShell` wrapper that `modules.md` step 7 still mentions.
+
+1. **`<module>-sections.ts`**: `<NS>_SECTIONS` (with `main` first), `<NS>_SECTION_INFO`
+   (a label and a description for every section; the description becomes the menu hint),
+   `<NS>_SECTION_ICONS`, and a `<ns>SectionHref(slug)` helper. Copy
+   `documents-sections.ts`. Keep labels short and distinct, because a tab shows only its
+   label (Household had to rename two "Import" sections).
+2. **Count the sections, `main` excluded.** Up to about 9: flat. More: grouped (§3). Give
+   each group a heading node with a `<ns>_section_<group id>` slot. Ungrouped sections
+   beside groups fill the columns row by row; don't invent a group just to hold them.
+3. **Register in `module-sections.ts`** (`SECTION_BUILDERS`, keyed by the full slug). The
+   module draws no tree, but the tree on Home and Admin lists its sections, and the
+   breadcrumb and the compact bar there read the same builder.
+4. **Write `<module>-shell.tsx` as a thin `OneScreenShell` wrapper** (§1a). Copy:
+   - flat, with editor tabs: `documents-shell.tsx`
+   - flat, no editors: `expense-shell.tsx` or `tools-shell.tsx`
+   - grouped: `video-library-shell.tsx`
+   - grouped with ungrouped sections, record pages and a form section:
+     `journal-shell.tsx`
+   - grouped with an admin-only group: `household-shell.tsx`
+   Nothing else goes in the shell: no reads, no texture, no `TwoTierShell`. The one
+   exception is the hero row's summary read (§1c): decide the three hero slots in the
+   plan (§7c step 1) and add the module to [Hero row adoption](#hero-row-adoption).
+5. **`<module>-section.tsx`** (server) wraps everything it returns in the shell:
+   `<FooShell>…</FooShell>` (the module's own `*-shell.tsx` export), as `documents-section.tsx` and
+   `expense-section.tsx` do. The route has no shell of its own. For `main`, follow
+   [§8 Rules](#8-rules-and-donts): no heading, and an Instruction card or a small intro
+   card. Every other section keeps its heading and its Instruction card.
+6. **Editors and record pages.** List any `new` / `edit` / `<section>/<id>` route in
+   `editorRoutes`, and any form-like section in `openerSections`. Every place such a page
+   navigates away calls `useModuleTabs()?.closeCurrentTab()`, falling back to a plain
+   navigation when the hook returns `null`. Prefer a dialog inside the section to a new
+   editor route when the form is short (Household, Clips and Code Library do this).
+7. **Icon slots** (§6): one `<ns>_section_<id>` per section and per group heading. Their
+   `where` text names the menu and the tab. Propose the ids with the plan, and never
+   rename them later.
+8. **Add the module** to [Converted modules](#converted-modules) and to `design.md`'s
+   one-screen list.
+9. **Check by eye** on a desktop and at phone width: the menu shape (spiral, drop or
+   columns), long labels in grouped columns, the tab bar scrolling, and any dialog
+   against the floating cluster.
+
+### 7b. Converting an existing two-tier shell
+
+Every module is already converted, so this is history. It applies only if a module
+comes back from an old branch on `ModuleShell` / `TwoTierShell`. Don't build anything
+new that way.
 
 1. Read the module's `*-sections.ts`, `*-shell.tsx` and `*-section.tsx`.
 2. Make sure every section has a label, a description (it becomes the menu hint) and an
    icon. Count the sections; more than 9 means the grouped shape (§3), so the module
    needs groups. Use the ones its tree already has.
 3. Rewrite `*-shell.tsx` as a thin `OneScreenShell` wrapper (slug, fallback name/icon,
-   `iconNamespace`, sections). Same five inputs `ModuleShell` takes; grouped sections go
-   in as heading nodes with `children` (`video-library-shell.tsx` is the grouped example).
+   `iconNamespace`, sections), plus `editorRoutes` / `openerSections` where needed (§1a).
+   The first five are the inputs `ModuleShell` took; grouped sections go in as heading
+   nodes with `children` (`video-library-shell.tsx` is the grouped example).
    A module whose old shell was hand-built over `TwoTierShell` drops all of it: the
    texture and reader reads are `OneScreenShell`'s.
-4. In `*-section.tsx`, drop the `<h1>` for `main` (the hero names the module). Keep each
-   other section's heading and its Instruction card.
+4. In `*-section.tsx`, apply the `main` rules in §8: drop its heading, and make sure it
+   still opens on an Instruction card or a small intro card. Keep each other section's
+   heading and its Instruction card.
 5. Map the editor routes, if any, to tab labels. Every place the editor navigates away
    (Save, Cancel, Delete, a queue that finishes) calls `useModuleTabs()?.closeCurrentTab()`,
    falling back to its old destination.
@@ -220,7 +378,89 @@ and the tab. **Never rename the ids.**
 9. Check both layouts by eye: desktop and a phone-width window (or a pinned compact
    layout).
 
-## 8. Don'ts
+### 7c. Adding the hero row to a module
+
+Items 1–3 of the 2026-12-26 changes are already on every module. This recipe is for
+item 4: filling the hero's empty space (§1c). Do one module per change, and plan it
+first like any multi-file change (`CLAUDE.md`). Journal is the reference:
+`journal-shell.tsx`, `journal-search-view.tsx`, `src/lib/journal/glance.ts`.
+
+1. **Decide each slot, and say so in the plan.** For each of the three, either name
+   what goes there or write "none". The questions:
+   - *Search (`heroActions`)*: does the module have a search the reader uses from more
+     than one tab? It lands on the section that already shows results (Journal → Entries
+     with `?search=`). Don't build a new search backend for the hero.
+   - *Primary action (`heroPrimaryAction`)*: what does the reader **create** most often?
+     It is a link to the section or editor route that already does it (Journal → New
+     Journal Entry; a module with a `new` editor route uses that). One button, never
+     two. If creating happens in a dialog inside a section, link to that section rather
+     than opening the dialog from the hero.
+   - *Summary (`heroSummary`)*: one fact worth seeing from every tab, a count and a
+     recency at most ("312 documents · last filed 3 days ago"). Not a second dashboard:
+     the Statistics cards on `main` stay where they are.
+2. **Summary: write the library function first.** In `src/lib/<module>/glance.ts`:
+   `get<Module>Glance(repo, today)` returning data, and `describe<Module>Glance(glance)`
+   returning the line. Narrow the repository type with `Pick<…>` to the methods it
+   reads, use one `COUNT` plus one newest-row read, and inject `today`
+   (`todayIsoLocal()` at the call site). Colocated Vitest test: the normal line, today /
+   yesterday / N days, a future date, an empty module. Export both from the module's
+   `index.ts`. If two modules end up with the same day-phrasing, move it to
+   `src/lib/shared/` and test it there.
+3. **Search: reuse, don't copy.** `JournalHeroSearch` is Journal-only today. The
+   **second** module to want a hero search promotes it to a reusable component
+   (proposed name `HeroSearch`, props: `targetHref`, `placeholder`, `label`) in
+   `src/components/`, registers it in `components.md`, and moves Journal onto it: ask
+   before creating it, per `CLAUDE.md`. Either way its button matches `≡` (`h-10 w-10
+   rounded-xl border border-line bg-paper-raised`), it opens a field inline, Escape
+   closes it, and on a phone the form takes `max-lg:order-last max-lg:basis-full`.
+4. **Wire the shell.** In `<module>-shell.tsx`, pass the three props to
+   `OneScreenShell` (§1a). The shell reads the summary itself (it is a server
+   component), so every page wrapped in it gets the line. The primary action is a
+   `Button size="sm" href=…` with `title` and `ariaLabel`, its label wrapped in
+   `<span className="max-lg:hidden">` so a phone shows only the glyph.
+5. **Remove what moved.** If `main` had a controls row whose only job was the search or
+   the "+ New" button, delete it (and its now-unused component), and set `main` to draw
+   no heading row (Journal: `hidesHeading` includes `"main"`). A controls row that still
+   does other work (Investments' favourites, refresh, Export for AI) stays, minus what
+   moved. Fix any text that named the old place.
+6. **Icons.** The search and "+" buttons are actions: plain glyphs, **no slot** (§6). No
+   new slots are needed for the hero row.
+7. **Docs.** Fill in the module's row in [Hero row adoption](#hero-row-adoption), add the
+   hero line to the module's section in `MyHomeBase_feature.md`, and mention any new
+   lib function in `ARCHITECTURE.md` only if it adds a new pattern.
+8. **Gates** (ask first, per `CLAUDE.md`): typecheck, lint on the changed files,
+   lib-boundary, and the new glance test (`npx vitest run src/lib/<module>/glance.test.ts
+   --pool=vmThreads`).
+9. **Check by eye**, desktop and phone width: the search field opening into the free
+   space and closing on Escape, the summary not colliding with the cluster (the hero's
+   `pr-44`), a long module name with all three slots on a phone, and the hero while the
+   spin-out menu is open (the slots sit under its scrim).
+
+## 8. Rules and don'ts
+
+### The module's home (`main`)
+
+- **No heading.** The hero already names the module, so `main` draws no `<h1>` / `<h2>`
+  and no title-only controls row. A controls row that does real work (Investments'
+  search, favourites, refresh, Export for AI) stays, without the title, until the
+  module adopts the hero row (§7c): then its search and "+ New" move up into the hero.
+- **It must still open on an explanation.** If `main` already has an Instruction card
+  or chip, keep it. Classroom keeps its chip in a row of its own above the register.
+  **If it has none**, add a small intro card: a `CollapsibleCard title="Instruction"`,
+  closed by default, with the section's description and one or two lines on how the
+  screen works. Music Library (`music-section.tsx`) is the example. Don't let a heading
+  removal leave a screen that opens straight on a bare list.
+- **Exception:** a dashboard whose view explains itself may open on the view (CSV
+  Analysis). Say so in the module's row in [Converted modules](#converted-modules).
+
+### Other sections
+
+- Every section other than `main` keeps its own heading and its Instruction card. A
+  tab shows only the label, so the heading is where the reader sees the full name.
+- Labels must be unique and specific within the module ("Import recipes", not
+  "Import").
+
+### Don'ts
 
 - Don't build a module's own tab or menu. Use `ModuleMenuFan` and `ModuleTabBar`.
 - Don't render section content client-side to dodge a navigation. Tabs are links (§2).
@@ -228,6 +468,10 @@ and the tab. **Never rename the ids.**
 - Don't put module logic in the tab bar. Tab-list rules go in `src/lib/module-tabs/`.
 - Don't hard-code colours in the fan or the tabs. Tokens only, both light and dark themes.
 - Don't skip the reduced-motion branch.
+- Don't bring back the description paragraph, the blue home dot, or a full-strength
+  inactive tab: they were replaced on purpose (2026-12-26).
+- Hero row: no navigation in it (sections belong to the menu and the tabs), at most one
+  primary action, and no summary text built in a `.tsx`: it comes from `src/lib/`.
 
 ## Converted modules
 
@@ -247,3 +491,27 @@ and the tab. **Never rename the ids.**
 | Picture Gallery | `picture-gallery` (slot namespace `gallery`) | 2026-12-25. Flat: three sections. The full-screen `PhotoViewer` portals into `document.body` at z-50, so it clears the floating cluster without the Modal rule. No editor or record routes |
 | Music Library | `music-library` (slot namespace `music`) | 2026-12-25. Flat: five sections. The Library's nine views live in `?view=`, which the tab remembers. The Library had no Instruction card, so with its heading gone it opens on a **small intro card** (a closed `CollapsibleCard`) instead of straight on the track list. Magic Playlist keeps its Instruction chip beside its heading |
 | Classroom | `classroom` | 2026-12-25. The last module, and the last hand-built `TwoTierShell`; all of it went. Grouped, no lead: Attendance (6) and Exam (3), the tree's existing groups and heading slots, headings on the first row. No editor or record routes: Exam Maker's `?edit=<id|new>` is a query string on its section, which the tab remembers (saving a new exam stays in the tab), and "Back to exams" is a link that opens the Exams tab. The roster import and student record live inside Rosters. The Home screen draws no heading but keeps its Instruction **chip** in a row of its own above the register. Every other `router.push` (class picker, Edit records, Report) stays inside its own section |
+
+## Hero row adoption
+
+Which modules fill the hero's empty space (§1c, recipe §7c). Items 1–3 of the
+2026-12-26 changes (hint dot, Home in the cluster, grey inactive tabs) need no row here:
+every module has them. "Leads" are starting points drawn from what each module already
+has, not decisions; settle each slot in the module's plan.
+
+| Module | Search | Summary | Primary action | Status / leads |
+|---|---|---|---|---|
+| My Journal | `JournalHeroSearch` → Entries `?search=` | `describeJournalGlance`: "8,361 entries · last written today" | `+ New entry` → New Journal Entry | **Done 2026-12-26.** The home tab's search-only row was removed |
+| Document Library | — | — | — | Not yet. Lead: has a `new` editor route ("New document") for the primary action |
+| Video Library | — | — | — | Not yet. Lead: has a `new` editor route ("File a video") for the primary action |
+| Investments | — | — | — | Not yet. Lead: the Dashboard's controls row has a search, a candidate for `heroActions`; favourites, refresh and Export for AI stay in the row |
+| Expense | — | — | — | Not yet |
+| Household | — | — | — | Not yet. Lead: its editors are dialogs inside sections, so a primary action would link to the section |
+| Tools | — | — | — | Not yet |
+| Games | — | — | — | Not yet |
+| Clips | — | — | — | Not yet. Lead: filters live in the query string; editor is a dialog |
+| Code Library | — | — | — | Not yet. Lead: filters live in the query string; editor is a dialog |
+| CSV Analysis | — | — | — | Not yet |
+| Picture Gallery | — | — | — | Not yet |
+| Music Library | — | — | — | Not yet |
+| Classroom | — | — | — | Not yet |

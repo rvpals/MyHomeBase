@@ -3944,64 +3944,58 @@ There is **no central nav picker to register with** — an earlier version of th
 document pointed at a `section-layout.tsx`, which does not exist. Each module's
 `<module>-section.tsx` renders its own shell directly (see
 [csv-section.tsx](src/app/(protected)/modules/[slug]/csv-section.tsx)), and the shell
-hands `sections` to `TwoTierShell`, which renders `SectionPanel`. Nor is a
-`<module>-nav.tsx` needed: no module ships one, because the section panel is
+hands `sections` to `OneScreenShell`, which draws the spin-out menu and the tab bar.
+Nor is a `<module>-nav.tsx` needed: no module ships one, because the menu and tabs are
 data-driven from the list above.
 
-**A new module gets both layouts for free, and must not build its own.**
-Declaring `sections` is *almost* the entire job — there is now one more step, and it
-is mechanical:
+**Every module is one-screen, and a new one is built that way from the start.** The
+full recipe for this step is [`new_module_ui.md`](new_module_ui.md) → *§7 Building a
+new module*; the props are in its §1a. In short:
 
-1. **`sections` still feeds the compact bottom bar** and the breadcrumb, in whichever
-   of the two arrangements the reader chose (design.md → *The bar has two
-   arrangements*).
+1. **`sections` feeds the menu and the tabs**, and also the tree, the breadcrumb and
+   the compact bar on the two-tier screens (Home, Admin), through step 2.
 2. **Register the module in
    [`module-sections.ts`](src/app/(protected)/module-sections.ts)** — one entry in
    `SECTION_BUILDERS`, keyed by the module's `sys_modules` slug. That is what puts it
    in the desktop navigation tree. A module with no entry still renders, as a heading
    that expands to nothing: obviously unfinished rather than invisible, which is the
    intended failure.
-3. **Write the module's `*-shell.tsx` as a `ModuleShell` wrapper**
-   ([module-shell.tsx](src/app/(protected)/module-shell.tsx)). `ModuleShell` passes
-   `tree`, `expandedModules`, `onExpandedChange`, `adminTreeModule`, the module links and
-   the texture wrapper to `TwoTierShell` itself. A shell supplies only `slug`,
-   `fallbackName`, `fallbackIcon`, `iconNamespace` and a `sections` builder. Every
-   module has since moved to the one-screen shell (Tools, the last flat one, 2026-12-25),
-   so the live examples are the `OneScreenShell` wrappers below:
-   [expense-shell.tsx](src/app/(protected)/modules/[slug]/expense-shell.tsx) for a flat
-   list and [journal-shell.tsx](src/app/(protected)/modules/[slug]/journal-shell.tsx) for
-   a grouped one. `ModuleShell` takes the same `SectionNode` shape.
-
-   **Or, for a one-screen module, an `OneScreenShell` wrapper**
-   ([one-screen-shell.tsx](src/app/(protected)/one-screen-shell.tsx)): the same inputs
-   plus any editor routes, and no tree or bottom bar. Copy
-   [documents-shell.tsx](src/app/(protected)/modules/[slug]/documents-shell.tsx) (flat),
+3. **Write the module's `*-shell.tsx` as an `OneScreenShell` wrapper**
+   ([one-screen-shell.tsx](src/app/(protected)/one-screen-shell.tsx)). A shell supplies
+   `slug`, `fallbackName`, `fallbackIcon`, `iconNamespace`, a `sections` builder, and
+   `editorRoutes` / `openerSections` when it has editors or form sections. The reader,
+   the module row and the texture are `OneScreenShell`'s. Copy
+   [documents-shell.tsx](src/app/(protected)/modules/[slug]/documents-shell.tsx) (flat,
+   with editor tabs), [expense-shell.tsx](src/app/(protected)/modules/[slug]/expense-shell.tsx)
+   (flat),
    [video-library-shell.tsx](src/app/(protected)/modules/[slug]/video-library-shell.tsx)
    (grouped) or [journal-shell.tsx](src/app/(protected)/modules/[slug]/journal-shell.tsx)
-   (grouped, with ungrouped sections and record-page tabs) and follow [`new_module_ui.md`](new_module_ui.md) → *Converting a module*. Step 2 still
-   applies: the tree on other modules keeps listing the sections.
+   (grouped, with ungrouped sections and record-page tabs). **Never write a new
+   `ModuleShell` wrapper**: `ModuleShell` / `TwoTierShell` now serve only Home and
+   Admin.
 
 So:
 
 - **Never** add a `fixed` bar, a bottom tab row, or a compact-only nav component
-  to a module. The bottom edge is already claimed by the shared bar and the music
-  player, both of which publish heights; a hand-rolled bar lands on top of one of
-  them. This is the single most likely way to break a phone layout here.
-- **Nest with `children`** when a module has more than ~6 sections. Groups render
-  as kept headings on the phone and as labels between rows in the desktop tree, so
-  nesting costs a reader nothing on either layout and earns real structure — a group
-  heading needs no `href` and isn't a destination. (The desktop accordion they used
-  to render as is gone with the section panel's column: the tree spends its one level
-  of nesting on the module itself.)
+  to a module. The menu and the tab bar are its navigation, and the bottom edge
+  belongs to the music player, which publishes its height; a hand-rolled bar lands
+  on top of it. This is the single most likely way to break a phone layout here.
+- **Group with `children`** when a module has more than ~9 sections (`main`
+  excluded). Each group becomes one column of the spin-out menu, and a heading in the
+  tree on Home and Admin. A group heading needs no `href` and isn't a destination.
+  See `new_module_ui.md` §3.
+- **Write the `main` screen to the rules** in `new_module_ui.md` §8: no heading, and
+  it still opens on an Instruction card or a small intro card.
 - **Say how it behaves narrow** when you ship the module, per design.md. For a
-  module that only declares sections, "sections in the shared bottom bar,
-  nothing custom" is the whole answer and is the one you want to be able to give.
+  module that only declares sections, "the one-screen menu drops straight down and the
+  tabs scroll sideways, nothing custom" is the whole answer, and it's the one you want
+  to be able to give.
 
-**Then register the section icon slots.** Add one `ICON_SLOTS` entry per section in
-[src/lib/icons/slots.ts](src/lib/icons/slots.ts), with the id derived as
-`<slug>_section_<section>` (hyphens → underscores), and pass
-`iconNamespace="<slug>"` to `TwoTierShell` in the module's shell. That is the whole
-wiring — `SectionPanel` derives the rest, so there is nothing per-section to edit.
+**Then register the section icon slots.** Add one `ICON_SLOTS` entry per section (and
+per group heading) in [src/lib/icons/slots.ts](src/lib/icons/slots.ts), with the id
+derived as `<ns>_section_<section>` (hyphens → underscores), and pass
+`iconNamespace="<ns>"` to `OneScreenShell` in the module's shell. That is the whole
+wiring: the menu and the tabs derive the rest, so there is nothing per-section to edit.
 Extend the section list in `src/lib/icons/slots.test.ts` so a later rename can't
 silently orphan an override.
 

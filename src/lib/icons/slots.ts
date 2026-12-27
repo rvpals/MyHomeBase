@@ -3080,8 +3080,10 @@ export const ICON_SLOTS: IconSlot[] = [
     id: "chrome_tree_home",
     label: "Home (navigation)",
     group: "Shared chrome",
+    // Since 2026-12-26 also the Home button in a one-screen module's floating cluster
+    // (before the bell): the same "way home", so the same slot.
     where:
-      "The navigation tree → the Home row at the very top, above the modules; and the horizontal tab row → the leading Home tab.",
+      "The navigation tree → the Home row at the very top, above the modules; the horizontal tab row → the leading Home tab; and a one-screen module → the Home button top-right, before the bell.",
     // `grid`, the dashboard glyph — the Home row leads to the module grid. NOT
     // `home`: there is no such tree concept, so this row's icon was silently
     // missing. (`home` IS a MODULE icon name, which is the collision that makes this
@@ -3091,8 +3093,9 @@ export const ICON_SLOTS: IconSlot[] = [
     namespace: "tree",
   },
   {
-    // Retired 2026-12-25 (Min): the one-screen menu no longer carries a Home item; the
-    // way home is the blue dot before the tabs, which is a plain dot and has no slot.
+    // Retired 2026-12-25 (Min): the one-screen menu no longer carries a Home item. The
+    // way home was then a blue dot before the tabs, and since 2026-12-26 is the Home
+    // button in the floating cluster, which draws `chrome_tree_home`.
     // Kept so an uploaded icon isn't orphaned — slot ids are permanent. It was the
     // first item in the menu that spins out beside the module name.
     id: "chrome_module_menu_home",

@@ -653,6 +653,7 @@ export {
   type JournalDraftFields,
   type JournalDraftLocation,
 } from "./draft";
+export { describeJournalGlance, getJournalGlance, type JournalGlance } from "./glance";
 export { PINNED_ENTRY_LIMIT, listPinnedEntries } from "./pinned-entries";
 export {
   RECENTLY_EDITED_ENTRY_LIMIT,

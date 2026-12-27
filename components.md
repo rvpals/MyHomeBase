@@ -82,8 +82,8 @@ belongs in `src/components/` as usual.
 | [`FullscreenStage`](#fullscreenstage) | **A real fullscreen display** — chromeless black stage via the Fullscreen API | [src/components/fullscreen-stage.tsx](src/components/fullscreen-stage.tsx) | yes |
 | [`FloatingLayer`](#floatinglayer) | **A component that floats over the page** — puck in a corner, window card when opened | [src/components/floating-layer.tsx](src/components/floating-layer.tsx) | yes |
 | [`OneScreenFrame`](#onescreenframe) | **The chrome of a one-screen module**: hero, spin-out menu, tab bar, floating bell + profile. Via `OneScreenShell`, **not called directly** | [src/components/one-screen-frame.tsx](src/components/one-screen-frame.tsx) | yes |
-| [`ModuleMenuFan`](#modulemenufan) | The menu that spins out beside a one-screen module's name: its sections (no Home item; the tab bar's blue dot goes home) | [src/components/module-menu-fan.tsx](src/components/module-menu-fan.tsx) | yes |
-| [`OnePageUiTab` (1PAGE_UI_TAB)](#onepageuitab-1page_ui_tab) | **The tab strip of a one-page screen**: blue home dot, raised-button tabs, desktop drag-to-reorder. Pure presentation | [src/components/one-page-ui-tab.tsx](src/components/one-page-ui-tab.tsx) | yes |
+| [`ModuleMenuFan`](#modulemenufan) | The menu that spins out beside a one-screen module's name: its sections (no Home item; the floating cluster's Home button goes home) | [src/components/module-menu-fan.tsx](src/components/module-menu-fan.tsx) | yes |
+| [`OnePageUiTab` (1PAGE_UI_TAB)](#onepageuitab-1page_ui_tab) | **The tab strip of a one-page screen**: raised-button tabs (inactive ones greyed back), desktop drag-to-reorder. Pure presentation | [src/components/one-page-ui-tab.tsx](src/components/one-page-ui-tab.tsx) | yes |
 | [`ModuleTabBar` / `ModuleTabsProvider` / `useModuleTabs`](#moduletabbar--moduletabsprovider--usemoduletabs) | A one-screen module's closable section tabs, drawn with `OnePageUiTab`; `useModuleTabs()` lets a page close its own tab | [src/components/module-tab-bar.tsx](src/components/module-tab-bar.tsx) | yes |
 | [`FloatingUtilityCluster`](#floatingutilitycluster) | The bell + profile menu pinned top-right on a one-screen module. **The one exception** to the closed floating list | [src/components/floating-utility-cluster.tsx](src/components/floating-utility-cluster.tsx) | yes |
 | [`ClockFace`](#clockface) | The clock itself — digital or analog, with date/weekday/weather toggles | [src/components/clock-face.tsx](src/components/clock-face.tsx) | yes |
@@ -2005,7 +2005,8 @@ Also every short note that used to be a `Comments` mark (2026-12-22): the Random
 card, Journal → Calendar Import and Log entries *About*, Investments → Daily Glance,
 the refresh control and the dashboard stat tiles, Admin → Locations manager (both notes),
 Attendance home, and every DataGrid column `hint` (wide header and all three compact
-layouts).
+layouts). And `OneScreenFrame`'s hero (2026-12-26): every one-screen module's description
+sits behind a dot beside its name, titled "About <module>".
 
 **Behaviour, by input:**
 - **Mouse:** enter opens, leave closes. Leaving the dot closes the bubble **even when the
@@ -3415,8 +3416,8 @@ sideways. Nothing claims the bottom edge.
 
 **The menu that spins out beside a one-screen module's name.** The module's sections, its
 home excluded (that is the pinned tab). No Home item since 2026-12-25: the way back to the
-application home screen is the blue dot before the tabs (`ModuleTabBar`); the
-`chrome_module_menu_home` slot is retired. Items are links; the tab bar reacts to the location. Esc, a click on the scrim or
+application home screen is the Home button in the floating cluster (since 2026-12-26;
+before that a blue dot before the tabs); the `chrome_module_menu_home` slot is retired. Items are links; the tab bar reacts to the location. Esc, a click on the scrim or
 the `✕` closes it; arrow keys move through it.
 
 - **Source:** [src/components/module-menu-fan.tsx](src/components/module-menu-fan.tsx)
@@ -3441,12 +3442,13 @@ sections take three rows, not six); with none, the headings take the first row.
 
 ## OnePageUiTab (1PAGE_UI_TAB)
 
-**The tab strip of a one-page screen.** A small blue dot (one click back to the
-application home screen), then the screen's tabs as raised buttons: opaque
-`--paper-raised`, a border all round, `.card-raised` / `.card-raised-hover` for the lift,
-brass border when active, so a background texture never shows through one. The dot sits
-outside the strip that scrolls sideways, so it stays put on a phone; it is a link, not a
-tab, and has no icon slot (a coloured dot, its blue a documented literal: `design.md`).
+**The tab strip of a one-page screen.** The screen's tabs as raised buttons: opaque, a
+border all round, `.card-raised` / `.card-raised-hover` for the lift, so a background
+texture never shows through one. The active tab is `--paper-raised` with a brass border;
+**inactive tabs are greyed back** (a sunken `--ink`-into-`--paper` fill, a fainter border,
+a dimmed icon) and come back to full strength on hover. The blue home dot that led the
+row was removed 2026-12-26 (with its `homeHref` prop): a one-screen module's way home is
+the Home button in `FloatingUtilityCluster`.
 
 **Drag to reorder, desktop only.** Press a tab and drag it sideways: it lifts, its
 neighbours slide aside, and dropping raises `onMove(key, toIndex)`. A press that moves
@@ -3464,7 +3466,6 @@ Under reduced motion the neighbours jump instead of sliding. No keyboard reorder
 |------|------|-------|
 | `tabs` | `OnePageUiTabItem[]` | `{ key, label, href, icon?, title?, pinned? }`, in display order. Tabs are links. `pinned`: no `✕`, not draggable, always first |
 | `activeKey` | `string` | The tab drawn active (and kept scrolled into view) |
-| `homeHref` | `string` | Where the blue dot goes: the application home screen |
 | `onClose` | `(key) => void`? | Raised by a tab's `✕` or a middle-click. Omit and tabs have no `✕` |
 | `onMove` | `(key, toIndex) => void`? | Raised by a drop. Omit and nothing can be dragged. `moveTab` in `@/lib/module-tabs` is the rule the modules apply |
 | `ariaLabel` | `string`? | Names the strip. Default "Open screens" |
@@ -3481,7 +3482,7 @@ Picture Gallery, Music Library, Classroom.
 ## ModuleTabBar / ModuleTabsProvider / useModuleTabs
 
 **A one-screen module's section tabs**, drawn with [`OnePageUiTab`](#onepageuitab-1page_ui_tab):
-the blue home dot, the pinned home tab (no `✕`), then one tab per opened section or
+the pinned home tab (no `✕`), then one tab per opened section or
 editor, each a link to its route, each draggable on desktop. This wrapper maps the module's
 tabs onto the strip (labels, section icon slots, the module icon on the pinned tab) and
 applies a close or a move. Every list rule lives in
@@ -3502,7 +3503,8 @@ Library editor, and the Journal's New Journal Entry (Close, Save) and entry page
 
 ## FloatingUtilityCluster
 
-**The bell and profile menu of a one-screen module**, pinned top-right
+**Home, the bell and the profile menu of a one-screen module** (Home joined
+2026-12-26, replacing the tab bar's blue dot), pinned top-right
 (`.floating-utility-cluster`). **The one sanctioned exception** to the closed list of
 floating surfaces (approved 2026-12-24): it isn't a `FLOATING_COMPONENTS` entry, because
 those can be switched off and the profile menu is the way to log out. A puck docked

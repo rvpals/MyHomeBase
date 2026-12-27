@@ -13,7 +13,7 @@
 //   - `ModuleTabsProvider` owns it. It wraps the whole one-screen frame, so a page
 //     inside can ask to close its own tab (the editor's Save and Cancel do).
 //   - `ModuleTabBar` draws it through `OnePageUiTab` (1PAGE_UI_TAB), the reusable
-//     strip: the blue home dot, the raised-button tabs, desktop drag-to-reorder. This
+//     strip: the raised-button tabs, desktop drag-to-reorder. This
 //     file only maps the module's tabs onto it (labels, icon slots) and applies a
 //     close or a move.
 // `useModuleTabs()` returns `null` outside a provider, so a view shared with a module
@@ -153,8 +153,6 @@ export interface ModuleTabBarProps {
   /** The module's own icon (`sys_modules.icon`), for the pinned tab. */
   moduleIcon: string;
   iconNamespace: string;
-  /** The application home screen: where the blue dot before the tabs goes. */
-  homeHref: string;
   className?: string;
 }
 
@@ -165,7 +163,6 @@ export function ModuleTabBar({
   moduleName,
   moduleIcon,
   iconNamespace,
-  homeHref,
   className = "",
 }: ModuleTabBarProps) {
   const context = useModuleTabs();
@@ -201,7 +198,6 @@ export function ModuleTabBar({
     <OnePageUiTab
       tabs={tabs}
       activeKey={state.activeKey}
-      homeHref={homeHref}
       onClose={(key) => close(key)}
       onMove={move}
       className={className}

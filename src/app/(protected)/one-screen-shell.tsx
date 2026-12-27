@@ -67,6 +67,15 @@ export interface OneScreenShellProps {
    * you started writing.
    */
   openerSections?: readonly string[];
+  /** Controls right after the menu button, on every tab (the Journal's search). */
+  heroActions?: ReactNode;
+  /**
+   * One line at a glance on the hero's right ("8,361 entries · last written today").
+   * Composed in `src/lib/` (a `describe…Glance` function), never in the shell.
+   */
+  heroSummary?: string;
+  /** The module's main action at the hero's right end ("+ New entry"). */
+  heroPrimaryAction?: ReactNode;
   children: ReactNode;
 }
 
@@ -78,6 +87,9 @@ export async function OneScreenShell({
   sections,
   editorRoutes = [],
   openerSections = [],
+  heroActions,
+  heroSummary,
+  heroPrimaryAction,
   children,
 }: OneScreenShellProps) {
   const cookieStore = await cookies();
@@ -130,6 +142,9 @@ export async function OneScreenShell({
       logoutAction={logoutAction}
       viewportPinned={cookieStore.get(VIEWPORT_PINNED_COOKIE)?.value === "1"}
       utilityActions={<MessageQueueHost />}
+      heroActions={heroActions}
+      heroSummary={heroSummary}
+      heroPrimaryAction={heroPrimaryAction}
     >
       <ModuleTextureLayer slug={slug}>{children}</ModuleTextureLayer>
     </OneScreenFrame>

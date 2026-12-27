@@ -5,10 +5,13 @@
 // Replaces `TwoTierShell` for a module that has been converted: no navigation tree, no
 // compact bottom bar, no breadcrumb header. In their place:
 //
-//   hero       module icon, name, the spin-out menu (`ModuleMenuFan`), description
-//   tab bar    `ModuleTabBar`: the blue home dot (back to the application home screen),
-//              the pinned home tab, then one closable tab per section
-//   cluster    `FloatingUtilityCluster`: bell + profile menu, pinned top-right
+//   hero       one row: module icon, name, the description as a `PopUpHint` green dot,
+//              the spin-out menu (`ModuleMenuFan`), the module's own `heroActions`
+//              (Journal's search), and on the right its `heroSummary` line and
+//              `heroPrimaryAction` button (2026-12-26)
+//   tab bar    `ModuleTabBar`: the pinned home tab, then one closable tab per section
+//   cluster    `FloatingUtilityCluster`: Home (back to the application home screen),
+//              bell, profile menu, pinned top-right
 //
 // then the current route's content. What this does NOT replace: the floating layer,
 // the music player, toasts and personal toolbars all live above the shell and carry on.
@@ -17,27 +20,48 @@
 // bottom bar: a fourth value next to `two-tier`, `tree` and `horizontal`, for the same
 // reason those are separate (the reservations must never stack).
 
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
+import { getIconSlot } from "@/lib/icons";
 import { FloatingUtilityCluster } from "./floating-utility-cluster";
 import { ModuleIcon } from "./module-icons";
 import { ModuleMenuFan, type ModuleMenuGroup, type ModuleMenuItem } from "./module-menu-fan";
 import { ModuleTabBar, ModuleTabsProvider, type ModuleTabRoute } from "./module-tab-bar";
 import { UserMenu } from "./nav-menus";
 import { NavPendingProvider, NavProgressBar } from "./nav-pending";
+import { PopUpHint } from "./popup-hint";
+import { SlotIcon } from "./slot-icon";
+
+/**
+ * "The way home", the same slot the navigation tree's Home row uses: one slot for
+ * one meaning, whatever shape the navigation takes (see its note in slots.ts).
+ */
+const HOME_SLOT = getIconSlot("chrome_tree_home")!;
 
 export interface OneScreenFrameProps {
   module: {
     slug: string;
     name: string;
     icon: string;
-    /** The hero's description: one or two lines on what the module is for. */
+    /** What the module is for: the green hint dot beside the name. None, no dot. */
     description?: string;
   };
   /** The module's icon-slot namespace. Required, never guessed from the slug. */
   iconNamespace: string;
-  /** The application home screen: the blue dot before the tabs. */
+  /** The application home screen: the Home button in the floating cluster. */
   homeHref: string;
+  /**
+   * Module-specific controls right after the menu button, on every tab (the Journal's
+   * search). Rendered as flex items of the hero row: a fragment's pieces can each
+   * place themselves, e.g. a form that takes `max-lg:order-last max-lg:basis-full`
+   * to drop to its own line on a phone.
+   */
+  heroActions?: ReactNode;
+  /** One muted line at a glance, right of the row on desktop, under the name on a phone. */
+  heroSummary?: string;
+  /** The module's main action, at the row's right end ("+ New entry"). */
+  heroPrimaryAction?: ReactNode;
   /** The ungrouped sections the menu offers: every one except the module's home. */
   menuItems: ModuleMenuItem[];
   /** The grouped sections, one column each in the menu. Empty for a flat module. */
@@ -65,6 +89,9 @@ export function OneScreenFrame({
   logoutAction,
   viewportPinned,
   utilityActions,
+  heroActions,
+  heroSummary,
+  heroPrimaryAction,
   children,
 }: OneScreenFrameProps) {
   const pathname = usePathname();
@@ -83,6 +110,16 @@ export function OneScreenFrame({
       <NavProgressBar />
 
       <FloatingUtilityCluster>
+        {/* Home first: it leaves the module, the other two act on the reader. Sized
+            like the bell beside it. Replaced the blue dot before the tabs 2026-12-26. */}
+        <Link
+          href={homeHref}
+          aria-label="Home"
+          title="Home: back to the application home screen"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-line/60 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass"
+        >
+          <SlotIcon slot={HOME_SLOT} className="h-4 w-4" />
+        </Link>
         {utilityActions}
         <UserMenu
           currentUser={currentUser}
@@ -97,9 +134,14 @@ export function OneScreenFrame({
         {/* `relative z-[26]` lifts the hero, and with it the menu, above the page and
             above the menu's own scrim's reach. The top padding on compact leaves the
             floating cluster its own row above the name; on desktop the right padding
-            keeps the name clear of it instead. */}
-        <section className="one-screen-hero relative z-[26] pt-8 pr-32 max-lg:pt-16 max-lg:pr-0">
-          <div className="flex min-w-0 items-center gap-3.5 max-lg:gap-2.5">
+            keeps the row clear of it instead (Home + bell + profile, about 9.5rem).
+
+            One row, wrapping only when it must: on a phone an open search form
+            drops to its own line (`order-last basis-full`) rather than squeezing
+            the name. The right-hand block takes `ml-auto`, so the empty space
+            between the menu and it is what an open search field grows into. */}
+        <section className="one-screen-hero relative z-[26] pt-8 pr-44 max-lg:pt-16 max-lg:pr-0">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3.5 gap-y-3 max-lg:gap-x-2.5">
             {/* `relative z-[1]` on the icon and the name keeps both above the menu's
                 scrim (z-0), so the module stays named while the menu is open. */}
             <span className="relative z-[1] grid h-[3.25rem] w-[3.25rem] shrink-0 place-items-center rounded-2xl bg-brass-soft text-brass max-lg:h-10 max-lg:w-10 max-lg:rounded-xl">
@@ -108,18 +150,28 @@ export function OneScreenFrame({
             <h1 className="relative z-[1] min-w-0 truncate font-display text-[2.125rem] leading-tight text-ink max-lg:text-2xl">
               {module.name}
             </h1>
+            {/* The description, behind the green dot (2026-12-26): it was a paragraph
+                under the name, read once and then only in the way. */}
+            {module.description && (
+              <PopUpHint title={`About ${module.name}`} content={module.description} className="relative z-[1]" />
+            )}
             <ModuleMenuFan
               moduleName={module.name}
               items={menuItems}
               groups={menuGroups}
               iconNamespace={iconNamespace}
             />
+            {heroActions}
+            {(heroSummary || heroPrimaryAction) && (
+              <div className="ml-auto flex shrink-0 items-center gap-4">
+                {heroSummary && (
+                  <p className="text-sm text-muted tabular-nums max-lg:hidden">{heroSummary}</p>
+                )}
+                {heroPrimaryAction}
+              </div>
+            )}
           </div>
-          {module.description && (
-            <p className="mt-3 max-w-2xl text-[0.9375rem] leading-relaxed text-muted max-lg:mt-2 max-lg:text-sm">
-              {module.description}
-            </p>
-          )}
+          {heroSummary && <p className="mt-1.5 text-sm text-muted tabular-nums lg:hidden">{heroSummary}</p>}
         </section>
 
         <ModuleTabBar
@@ -127,7 +179,6 @@ export function OneScreenFrame({
           moduleName={module.name}
           moduleIcon={module.icon}
           iconNamespace={iconNamespace}
-          homeHref={homeHref}
           className="mt-6 max-lg:mt-4"
         />
 

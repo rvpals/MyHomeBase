@@ -21,20 +21,19 @@ Strict layering: **all logic lives in `src/lib/`; the presentation layers
   in `two-tier-shell.tsx`, renders it only when a shell passes no `tree` — and all
   fifteen shells pass one. It is kept as a cheap revert; restyling it will not change any
   screen. Same trap as `TreeNav`.
-- **A new module never builds its own navigation.** Declare `sections`, add one entry to
-  `src/app/(protected)/module-sections.ts`, and write its `*-shell.tsx` as a thin
-  `ModuleShell` wrapper (`src/app/(protected)/module-shell.tsx`). Every module is now
-  one-screen, so copy `expense-shell.tsx` (an `OneScreenShell` wrapper) for a flat section
-  list and `journal-shell.tsx` for a grouped one (heading nodes, no `href`, sections as
-  `children`): the same `SectionNode` shape `ModuleShell` takes. No module shell renders
-  `ModuleShell` since Tools moved (2026-12-25); only Home and Admin draw the two-tier shell. `ModuleShell` passes
-  the tree, the expanded set and the module's texture itself; never hand-copy that
-  block into a shell again. `iconNamespace` is required: never guess it from the slug.
-  `sections` still feeds the compact bar and the
-  breadcrumb; the tree feeds the desktop column; **both are required.** Read
-  `./design.md` → *What compact does differently* and `./modules.md` → step 7. Adding a
-  bottom tab row or a compact-only nav to a module is the fastest way to break a phone
-  layout here: the bottom edge is already claimed by the shared bar and the music player.
+- **A new module never builds its own navigation.** Every module is one-screen, and a new
+  one is built one-screen from the start: follow `./new_module_ui.md` → *§7 Building a
+  new module*. Declare `sections`, add one entry to `src/app/(protected)/module-sections.ts`
+  (the tree on Home and Admin still lists the sections, so **both are required**), and
+  write its `*-shell.tsx` as a thin `OneScreenShell` wrapper (props: `new_module_ui.md`
+  §1a). Copy `documents-shell.tsx` or `expense-shell.tsx` for a flat section list and
+  `journal-shell.tsx` for a grouped one (heading nodes, no `href`, sections as
+  `children`). Never write a new `ModuleShell` wrapper: no module shell has rendered it
+  since Tools moved (2026-12-25), and only Home and Admin draw the two-tier shell. Never
+  hand-copy reader, texture or tree reads into a shell. `iconNamespace` is required:
+  never guess it from the slug. Adding a bottom bar, a tab row or a compact-only nav to
+  a module is the fastest way to break a phone layout: the menu and the tab bar are the
+  module's only navigation.
 - **Before adding anything that floats over the page** (a clock, a calculator, a
   now-playing accessory): read `./design.md` → *The floating layer* and `./coding-guide.md`
   → *The floating layer*. The shell's four surfaces are a **closed list** — a new floating
@@ -42,8 +41,8 @@ Strict layering: **all logic lives in `src/lib/`; the presentation layers
   a fifth surface or a fresh `fixed bottom-0`. Nothing about *where you are* may float;
   that belongs in a navigation tier. **Floating ids are permanent once shipped** (they're
   persisted in the enabled list and in each reader's state rows) — same rule as icon slots.
-- **Before converting a module to the one-screen UI, or touching a converted one:** read
-  `./new_module_ui.md`. A one-screen module (Document Library first) draws no tree and
+- **Before building a module or touching any module's shell, menu, tabs or `main`
+  screen:** read `./new_module_ui.md`. Every module is one-screen. A one-screen module draws no tree and
   no bottom bar: the module name carries a spin-out menu and sections open as closable
   tabs, via `OneScreenShell`. The bell and profile float top-right in
   `FloatingUtilityCluster`, the one sanctioned exception to the closed floating list.
