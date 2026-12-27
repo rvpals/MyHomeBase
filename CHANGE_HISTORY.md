@@ -1,5 +1,27 @@
 # Change History
 
+## 2026-12-26 (night) — Every one-screen module gets its hero search, at-a-glance line and primary action
+
+No migration, no `DEFAULT_MODULES` change, no new npm dependency, no new icon slot (one missed registration added: `admin_section_display_settings_taxonomy_chips`).
+
+**Shell**
+
+- **`HeroSearch`** (`src/components/hero-search.tsx`): the Journal's hero search, generalised. A magnifier beside `≡` opens a field in place; Enter navigates to the section that shows results.
+- **`src/lib/shared/glance.ts`**: shared count and recency wording ("1 entry", "yesterday", "N days ago"), so every module's summary reads the same.
+
+**Modules**
+
+- **Documents, Video Library, Clips, Code Library, Music Library, Expense, CSV Analysis, Investments, Attendance, Classroom and Picture Gallery** each gain a one-line summary in the hero, composed in the module's own `glance.ts` with tests (e.g. "312 documents · last filed 3 days ago").
+- **Search** in the hero for Documents, Video Library, Clips, Code Library, Music Library and Investments (ticker search).
+- **Primary action** in the hero: + File document, + File videos, + New clip, + New snippet, + Scan music, + Add transaction, + New entry (CSV Analysis).
+- Repository ports gain small aggregate reads for the tallies (Video Library `getVideoTally`, and the Documents, Clips, Code Library and Expense equivalents).
+- The Journal's own search view is replaced by the shared `HeroSearch`.
+
+**Docs**
+
+- `MyHomeBase_feature.md`, `components.md` and `new_module_ui.md` updated to match.
+
+
 ## 2026-12-26 — One-screen hero becomes one row; Home moves to the floating cluster; Journal gets search, a glance line and + New entry
 
 No migration, no `DEFAULT_MODULES` change, no new npm dependency, no new icon slot (the Home button reuses `chrome_tree_home`; its `where` text changed).

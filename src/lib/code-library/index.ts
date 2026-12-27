@@ -78,3 +78,4 @@ export { highlightCode, type CodeToken, type CodeTokenKind } from "./highlight";
 export { dealIntoColumns, estimateSnippetCardHeight } from "./board";
 
 export { SqliteCodeLibraryRepository } from "./repository";
+export { describeCodeLibraryGlance, getCodeLibraryGlance, type CodeLibraryGlance } from "./glance";

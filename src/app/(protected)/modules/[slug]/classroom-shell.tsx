@@ -17,9 +17,15 @@
 //
 // Was `attendance-shell.tsx` until migration 0143, which renamed the module to
 // Classroom and made Attendance one of its two section groups.
+//
+// The hero row (2026-12-26, new_module_ui.md §1c): only the summary, "6 classes · 84
+// students · 12 exams". No search (nothing here searches text) and no primary action
+// (Min): taking attendance is the home tab's register.
 
 import type { ReactNode } from "react";
 import type { SectionNode } from "@/components/section-panel";
+import { describeClassroomGlance, getClassroomGlance } from "@/lib/attendance";
+import { deps } from "@/lib/wiring";
 import { OneScreenShell } from "../../one-screen-shell";
 import {
   CLASSROOM_ATTENDANCE_SECTIONS,
@@ -60,6 +66,7 @@ function classroomSectionNodes(): SectionNode[] {
 }
 
 export function ClassroomShell({ children }: { children: ReactNode }) {
+  const glance = getClassroomGlance(deps.attendanceRepo, deps.examRepo);
   return (
     <OneScreenShell
       slug={CLASSROOM_MODULE_SLUG}
@@ -69,6 +76,7 @@ export function ClassroomShell({ children }: { children: ReactNode }) {
       fallbackIcon="roster"
       iconNamespace="classroom"
       sections={classroomSectionNodes}
+      heroSummary={describeClassroomGlance(glance)}
     >
       {children}
     </OneScreenShell>

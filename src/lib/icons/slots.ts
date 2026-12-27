@@ -2698,6 +2698,19 @@ export const ICON_SLOTS: IconSlot[] = [
     namespace: "tree",
   },
   {
+    // Derived by `sectionSlotId` from the `adminNav` row id `display-settings-taxonomy-chips`
+    // (confirmed with the plan 2026-12-13). The nav row shipped then; this registration
+    // was missed and added 2026-12-26, so `menu-item-source.test.ts` caught it.
+    id: "admin_section_display_settings_taxonomy_chips",
+    label: "Tags & Categories",
+    group: "Admin navigation",
+    where: "Admin → Display Settings → Tags & Categories.",
+    // `palette`, as the nav row and Script Fonts use: an appearance choice.
+    defaultConcept: "palette",
+    wired: true,
+    namespace: "tree",
+  },
+  {
     id: "admin_section_user_management",
     label: "User Management",
     group: "Admin navigation",

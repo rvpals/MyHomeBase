@@ -379,6 +379,13 @@ export class SqliteCodeLibraryRepository implements CodeLibraryRepository {
     return move();
   }
 
+  getSnippetTally(): { count: number; newestCreatedAt?: string } {
+    const row = this.db
+      .prepare("SELECT COUNT(*) AS count, MAX(created_at) AS newest FROM cod_snippets")
+      .get() as { count: number; newest: string | null };
+    return row.newest === null ? { count: row.count } : { count: row.count, newestCreatedAt: row.newest };
+  }
+
   listRecycledSnippets(previewLines: number): RecycledSnippet[] {
     const rows = this.db
       .prepare(

@@ -99,3 +99,4 @@ export { shuffle, type RandomSource } from "@/lib/shared/random";
 //     SqlitePhotoIndexRepository,
 //     SqlitePhotoMagicListRepository,
 //   } from "@/lib/photo-magic/repository";
+export { describeGalleryGlance, getGalleryGlance, type GalleryGlance } from "./glance";

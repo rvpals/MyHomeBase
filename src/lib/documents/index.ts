@@ -346,3 +346,4 @@ export {
   splitPrefillList,
   type DocumentPrefillFormState,
 } from "./prefill";
+export { describeDocumentsGlance, getDocumentsGlance, type DocumentsGlance } from "./glance";

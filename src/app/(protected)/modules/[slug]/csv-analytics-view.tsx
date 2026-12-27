@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/button";
 import { CHART_CHROME, CHART_REFERENCE_COLORS } from "@/components/chart-colors";
 import { ChartXY, type ChartType } from "@/components/chart-xy";
@@ -47,6 +47,7 @@ import {
   updateCsvAnalyticsEntryAction,
 } from "./csv-analytics-actions";
 import { readFileAsText } from "@/components/read-file";
+import { csvSectionHref } from "./csv-sections";
 
 const NUMERIC_COLUMN_TYPES: CsvColumnType[] = ["integer", "real", "boolean"];
 const CHART_TYPES: ChartType[] = ["line", "bar", "scatter", "area"];
@@ -1536,8 +1537,31 @@ export function CsvAnalyticsView({
   customViews?: CsvCustomView[];
 }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [showNewForm, setShowNewForm] = useState(false);
   const [editingId, setEditingId] = useState<number | undefined>(undefined);
+
+  // `?new=1` is the hero's "+ New entry" (2026-12-26): open the New CSV Analytic Entry
+  // form. Adjusted during render so it is open on the first paint, and again when the
+  // link is followed while the Dashboard is already showing.
+  const wantsNew = searchParams.get("new") === "1";
+  const [handledNew, setHandledNew] = useState(false);
+  if (wantsNew && !handledNew) {
+    setHandledNew(true);
+    setEditingId(undefined);
+    setShowNewForm(true);
+  } else if (!wantsNew && handledNew) {
+    setHandledNew(false);
+  }
+  // Then drop the param: the tab remembers its full URL, and a `?new=1` left behind
+  // would reopen the form every time the reader came back. Other params survive.
+  useEffect(() => {
+    if (!wantsNew) return;
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("new");
+    const query = params.toString();
+    router.replace(`${csvSectionHref("main")}${query ? `?${query}` : ""}`, { scroll: false });
+  }, [wantsNew, searchParams, router]);
   const [activePanel, setActivePanel] = useState<{ entryId: number; mode: "data" | "chart" } | undefined>(undefined);
   const [panelData, setPanelData] = useState<CsvEntryData | undefined>(undefined);
   const [panelLoading, setPanelLoading] = useState(false);
@@ -1707,14 +1731,11 @@ export function CsvAnalyticsView({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between gap-4">
-        <p className="text-sm text-muted">
-          Define a CSV Analytic entry to load a CSV file into its own table for analysis.
-        </p>
-        <Button size="sm" onClick={() => setShowNewForm((value) => !value)}>
-          {showNewForm ? "Close" : "New Entry"}
-        </Button>
-      </div>
+      {/* The "New Entry" button moved up to the hero's "+ New entry" (2026-12-26);
+          the sentence stays, because it says what an entry is. */}
+      <p className="text-sm text-muted">
+        Define a CSV Analytic entry to load a CSV file into its own table for analysis.
+      </p>
 
       {showNewForm && (
         <CollapsibleCard title="New CSV Analytic Entry" defaultOpen>

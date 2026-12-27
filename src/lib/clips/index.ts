@@ -182,3 +182,4 @@ export { SharpClipImageProcessor } from "./image-processor";
 // failure. The implementation is shared with the Journal — see
 // `@/lib/shared/encryption`.
 export { MalformedCipherTextError, WrongPasswordError } from "@/lib/shared/encryption";
+export { describeClipsGlance, getClipsGlance, type ClipsGlance } from "./glance";

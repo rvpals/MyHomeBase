@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { BulkConfirm } from "@/components/bulk-confirm";
@@ -674,6 +674,28 @@ export function ExpenseTransactionsView({
   // user seeing it. Scrolled to on edit, which is also what makes the change of
   // focus legible rather than the page appearing not to react.
   const formCardRef = useRef<HTMLDivElement>(null);
+
+  // `?new=1` is the hero's "+ Add transaction" (2026-12-26): open the card as a fresh
+  // Add. Adjusted during render (not in an effect) so the card is open on the first
+  // paint, and again when the link is followed while this tab is already showing.
+  const wantsNew = searchParams.get("new") === "1";
+  const [handledNew, setHandledNew] = useState(false);
+  if (wantsNew && !handledNew) {
+    setHandledNew(true);
+    setEditing(undefined);
+    setIsFormOpen(true);
+  } else if (!wantsNew && handledNew) {
+    setHandledNew(false);
+  }
+  // Then drop the param. The tab remembers its full URL, so leaving it would reopen
+  // the form every time the reader came back to this tab. Other params survive.
+  useEffect(() => {
+    if (!wantsNew) return;
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("new");
+    const query = params.toString();
+    router.replace(`${expenseSectionHref("transactions")}${query ? `?${query}` : ""}`, { scroll: false });
+  }, [wantsNew, searchParams, router]);
 
   /** Loads one row into the form, opens the card, and brings it into view. */
   function startEditing(row: ExpenseTransaction) {

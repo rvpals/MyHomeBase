@@ -118,6 +118,11 @@ their own spot and can reset it from the Account screen.
 
 Formerly *Stocks & ETFs*. Twelve sections covering holdings, trading history and analysis.
 
+- **The header row, on every tab:** the ticker search beside the menu (suggests symbols
+  you hold or watch and opens the ticker viewer) and the portfolio at a glance ("14
+  holdings · last captured today"). No money figures there: the totals stay on the
+  Dashboard.
+
 ### Dashboard
 
 Choosable, re-orderable widgets — **Portfolio Summary** (whose total climbs as prices
@@ -339,6 +344,9 @@ preferences, and a **Home screen layout** section choosing the module's own card
 
 Attendance and exams, as two section groups.
 
+- **The header row, on every tab:** the classroom at a glance ("6 classes · 84 students
+  · 12 exams").
+
 ### Attendance
 
 Take the register on a phone. **One register per class per day** (originally two), with
@@ -363,6 +371,9 @@ The CSV export follows the same choices.
 
 Import a CSV and analyse it.
 
+- **The header row, on every tab:** the datasets at a glance ("4 datasets · 182,340
+  rows") and a **+ New entry** button that opens the Dashboard's New CSV Analytic Entry
+  form.
 - **Import Files** — drop many at once, automatic import from a folder, append or
   truncate, and **custom columns added without re-importing**.
 - **Compare** across pooled datasets, and a dashboard chart that **splits by source**.
@@ -374,6 +385,9 @@ Import a CSV and analyse it.
 
 Credit-card spending by category.
 
+- **The header row, on every tab:** spending at a glance ("1,240 transactions · latest
+  dated 2 days ago · 12 awaiting rules", the last part only while the rules queue has
+  rows) and a **+ Add transaction** button that opens Transactions with its Add form open.
 - **Dashboard** with "Interesting stats" and top-10 cards that link through. Categories can be
   **excluded from the statistics** (totals, top vendors and categories, charts) on
   Configuration; the Transactions list still shows every row.
@@ -408,6 +422,10 @@ Credit-card spending by category.
 
 Stream ~20,000 songs off the NAS.
 
+- **The header row, on every tab:** a search button beside the menu (lands on the
+  Library's All Songs, whose search is now kept in the address so the tab remembers it),
+  the library at a glance ("4,210 tracks · last scanned 3 days ago", or "scanning now"
+  while a scan runs) and a **+ Scan music** button.
 - **Library** and an **Albums** view; a visible **play queue**; **Magic Playlists**.
 - **Player** with a spectrum analyser under the cover art, a **Lyrics / Story** tab pair
   (lyrics read from the file's own tags before going online), the song on **YouTube**,
@@ -507,6 +525,8 @@ against three bots), **Pac-Man**, **Bridge**, **Pictionary**, **Word Wizard**,
 
 ## Picture Gallery
 
+- **The header row, on every tab:** the gallery at a glance ("41,206 photos indexed · 12
+  albums"), which also shows how far the Magic List scan has got.
 - **Home screen** browsing of the photo archive, which is read-only by design.
 - **One photo viewer everywhere**, with capture timestamp, location, a favourite heart
   and a `+` menu on every photograph.
@@ -627,6 +647,9 @@ against three bots), **Pac-Man**, **Bridge**, **Pictionary**, **Word Wizard**,
 Rich-text notes that stand on their own — paste an email, keep a reference, jot something
 down.
 
+- **The header row, on every tab:** a search button beside the menu (lands on the home
+  screen's results), clips at a glance ("214 clips · last kept yesterday") and a **+ New
+  clip** button that opens the composer on the home screen.
 - **Home screen** — four tabs, **Most recent**, **All clips**, **Drawing** (clips with a
   drawing; an encrypted clip's drawing stays hidden, so it isn't listed) and **Checklist**
   (clips with tickable lines); a clip with both shows in both. A filtering card (text,
@@ -667,6 +690,9 @@ on a folder on the NAS.
   as a closable tab under the name, and editor pages open in the same tab area. Open
   tabs are remembered per device. Home, the bell and the profile menu float top-right as a
   small pill.
+- **The header row, on every tab:** a search button beside the menu (its field opens in
+  place and lands on the home screen's results), the library at a glance ("312 documents ·
+  last filed 3 days ago") and a **+ File document** button.
 - **Home screen** — every document with its attachment count and size, a filter box (text,
   category, tag), the links into filing and editing a document, and **bulk edit**: tick
   several documents and add or remove categories and tags, or recycle them, in one step.
@@ -721,6 +747,9 @@ on a folder on the NAS.
 
 A shelf of reusable code snippets, kept as plain text so a snippet comes back byte for byte.
 
+- **The header row, on every tab:** a search button beside the menu (lands on the home
+  screen's results), the library at a glance ("87 snippets · last added 5 days ago") and
+  a **+ New snippet** button that opens the editor right where you are.
 - **Home screen** of cards (or a list, remembered per reader), each a syntax-highlighted
   block with a **Copy** button that copies the whole snippet, its language, search and
   category/tag filters. When a card's preview is cut short, **double-clicking** the code
@@ -743,6 +772,9 @@ A catalogue of the .mp4 videos on the NAS, modelled on Documents. Videos arrive 
 filing one **moves** it into the **library folder**.
 
 - **One screen, no tree or bottom bar.** The menu beside the module name spins out as two columns — **Watch** and **Manage** — and a section opens as a closable tab; New and Edit video open as tabs too. On a phone the columns line up with the screen edges.
+- **The header row, on every tab:** a search button beside the menu (lands on the home
+  screen's results), the library at a glance ("862 videos · 342 short · last filed 2 days
+  ago", short videos counted apart) and a **+ File videos** button that opens Intake.
 - **Intake** has a **Source** switch: **Intake from a folder** (first, the default),
   **Pick files on the NAS**, or **Upload a file**, which sends one video file of at most **500 MB** from this device into
   the intake folder, with a progress bar and Cancel, then opens the New Video form for it.

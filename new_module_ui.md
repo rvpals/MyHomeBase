@@ -136,7 +136,7 @@ as before. **Journal** is the first to use all three; copy `journal-shell.tsx`.
 
 | Slot | Where | Journal's | Rules |
 |---|---|---|---|
-| `heroActions` | Right after `≡` | The search magnifier (`JournalHeroSearch`). Its field opens inline, growing into the free space | Rendered as flex items of the row. A fragment's parts place themselves: a form that should drop to its own line on a phone takes `max-lg:order-last max-lg:basis-full`. Match the `≡` button's square (`h-10 w-10 rounded-xl border`) |
+| `heroActions` | Right after `≡` | The search magnifier ([`HeroSearch`](components.md#herosearch)). Its field opens inline, growing into the free space | Rendered as flex items of the row. A fragment's parts place themselves: a form that should drop to its own line on a phone takes `max-lg:order-last max-lg:basis-full`. Match the `≡` button's square (`h-10 w-10 rounded-xl border`) |
 | `heroSummary` | Right end, before the primary action; under the name on a phone | "8,361 entries · last written today" | A plain string, **composed in `src/lib/`** (`describeJournalGlance` in `src/lib/journal/glance.ts`), read by the module's shell server-side. Keep the reads cheap: it renders on every tab |
 | `heroPrimaryAction` | The row's right end | `+ New entry` (`Button size="sm"`, `href` to the section) | One action, the module's most common. On a phone hide the label (`max-lg:hidden`) and keep the glyph, with `title` and `ariaLabel` set |
 
@@ -383,7 +383,8 @@ new that way.
 Items 1–3 of the 2026-12-26 changes are already on every module. This recipe is for
 item 4: filling the hero's empty space (§1c). Do one module per change, and plan it
 first like any multi-file change (`CLAUDE.md`). Journal is the reference:
-`journal-shell.tsx`, `journal-search-view.tsx`, `src/lib/journal/glance.ts`.
+`journal-shell.tsx`, `src/lib/journal/glance.ts`; and Documents (`documents-shell.tsx`,
+`src/lib/documents/glance.ts`) for a summary read from a UTC `created_at` stamp.
 
 1. **Decide each slot, and say so in the plan.** For each of the three, either name
    what goes there or write "none". The questions:
@@ -393,8 +394,10 @@ first like any multi-file change (`CLAUDE.md`). Journal is the reference:
    - *Primary action (`heroPrimaryAction`)*: what does the reader **create** most often?
      It is a link to the section or editor route that already does it (Journal → New
      Journal Entry; a module with a `new` editor route uses that). One button, never
-     two. If creating happens in a dialog inside a section, link to that section rather
-     than opening the dialog from the hero.
+     two. If creating happens in a card or dialog inside a section, link to that
+     section with `?new=1` and have the view open the form during render, then drop
+     the param with `router.replace` (the tab remembers its full URL, so a param left
+     behind reopens the form on every return). Expense's Transactions is the example.
    - *Summary (`heroSummary`)*: one fact worth seeing from every tab, a count and a
      recency at most ("312 documents · last filed 3 days ago"). Not a second dashboard:
      the Statistics cards on `main` stay where they are.
@@ -404,15 +407,19 @@ first like any multi-file change (`CLAUDE.md`). Journal is the reference:
    reads, use one `COUNT` plus one newest-row read, and inject `today`
    (`todayIsoLocal()` at the call site). Colocated Vitest test: the normal line, today /
    yesterday / N days, a future date, an empty module. Export both from the module's
-   `index.ts`. If two modules end up with the same day-phrasing, move it to
-   `src/lib/shared/` and test it there.
-3. **Search: reuse, don't copy.** `JournalHeroSearch` is Journal-only today. The
-   **second** module to want a hero search promotes it to a reusable component
-   (proposed name `HeroSearch`, props: `targetHref`, `placeholder`, `label`) in
-   `src/components/`, registers it in `components.md`, and moves Journal onto it: ask
-   before creating it, per `CLAUDE.md`. Either way its button matches `≡` (`h-10 w-10
-   rounded-xl border border-line bg-paper-raised`), it opens a field inline, Escape
-   closes it, and on a phone the form takes `max-lg:order-last max-lg:basis-full`.
+   `index.ts`. Phrase it with `src/lib/shared/glance.ts`: `formatCount`,
+   `describeDaysAgo`, `daysBetweenIsoDates`, and `localDateOfUtcStamp` for a
+   `datetime('now')` column (a row written at 11 p.m. must not read as tomorrow). If
+   the repository has no count-plus-newest read, add one aggregate method
+   (`SELECT COUNT(*), MAX(created_at)`, Documents' `getDocumentTally`) and give the
+   module's test fake the same method.
+3. **Search: use [`HeroSearch`](components.md#herosearch)** (`src/components/hero-search.tsx`,
+   since 2026-12-26), never a copy: `targetHref` (the page that shows results),
+   `param` (default `search`), `extraParams`, `placeholder`, `label`. It only
+   navigates, so the target must already read the param from the URL. **If the target
+   keeps the term in a local `useState` seeded from the prop, make it follow the URL**,
+   or a hero search made while that tab is open changes the results but leaves the old
+   text in the box (Documents' `syncedSearch` is the pattern).
 4. **Wire the shell.** In `<module>-shell.tsx`, pass the three props to
    `OneScreenShell` (§1a). The shell reads the summary itself (it is a server
    component), so every page wrapped in it gets the line. The primary action is a
@@ -425,6 +432,10 @@ first like any multi-file change (`CLAUDE.md`). Journal is the reference:
    moved. Fix any text that named the old place.
 6. **Icons.** The search and "+" buttons are actions: plain glyphs, **no slot** (§6). No
    new slots are needed for the hero row.
+   **A hero control that opens a `Modal` must portal it** (`createPortal(…,
+   document.body)`). The hero is its own stacking context, and globals.css drops it to
+   z-index 0 while any Modal is open, so a Modal rendered inside it paints under a
+   textured page. Investments' ticker viewer is the example.
 7. **Docs.** Fill in the module's row in [Hero row adoption](#hero-row-adoption), add the
    hero line to the module's section in `MyHomeBase_feature.md`, and mention any new
    lib function in `ARCHITECTURE.md` only if it adds a new pattern.
@@ -442,8 +453,9 @@ first like any multi-file change (`CLAUDE.md`). Journal is the reference:
 
 - **No heading.** The hero already names the module, so `main` draws no `<h1>` / `<h2>`
   and no title-only controls row. A controls row that does real work (Investments'
-  search, favourites, refresh, Export for AI) stays, without the title, until the
-  module adopts the hero row (§7c): then its search and "+ New" move up into the hero.
+  favourites, refresh, Export for AI) stays, without the title. Once the module adopts
+  the hero row (§7c), its search and "+ New" move up into the hero (Investments' ticker
+  search did, 2026-12-26).
 - **It must still open on an explanation.** If `main` already has an Instruction card
   or chip, keep it. Classroom keeps its chip in a row of its own above the register.
   **If it has none**, add a small intro card: a `CollapsibleCard title="Instruction"`,
@@ -480,7 +492,7 @@ first like any multi-file change (`CLAUDE.md`). Journal is the reference:
 | Document Library | `documents` | 2026-12-24 (pilot) |
 | Video Library | `video-library` | 2026-12-24. First grouped module: Watch (8) and Manage (6) as two menu columns. Editor tabs "File a video" (`new`, one tab the intake queue walks) and "Edit video" (`edit`, keyed by `?edit=`) |
 | My Journal | `journal` | 2026-12-24. Grouped with a lead: six ungrouped sections row by row, then Data Management (5) and Configuration (4). Record tabs "Entry" (`entries/<id>`) and "Saved location" (`saved-locations/<id>`), both `match: "prefix"`. New Journal Entry is a section whose tab closes back to its opener. Edit happens inside the entry page, so no edit route. Its two compact-only screens (entry form, Calendar) render inside the frame |
-| Investments | `investments` (slot namespace `stock`) | 2026-12-24. Grouped, no lead: Portfolio (6) and Research (5). The groups are new with this change (the tree was flat); `STOCK_SECTIONS` was reordered to group order so the tree's headings don't repeat. The Dashboard keeps its controls row (search, favourites, refresh, Export for AI) without a title. No editor or record routes: every in-module link goes to a section |
+| Investments | `investments` (slot namespace `stock`) | 2026-12-24. Grouped, no lead: Portfolio (6) and Research (5). The groups are new with this change (the tree was flat); `STOCK_SECTIONS` was reordered to group order so the tree's headings don't repeat. The Dashboard keeps its controls row (favourites, refresh, Export for AI; the ticker search moved to the hero 2026-12-26) without a title. No editor or record routes: every in-module link goes to a section |
 | Expense | `expense` | 2026-12-24. Flat: seven sections in the spiral, no groups. The Home screen draws no heading and has no controls row, so it opens on its Instruction card. No editor or record routes: Meta Data, Dashboard and Analysis links land on Transactions or Analysis with their query string (`?groupBy=`, `?date=`, `?tab=`), and the Journal's `expenseDateHref` links open the Transactions tab |
 | Household | `household` | 2026-12-24. Grouped with a lead, and the first with **three** columns: Configuration (admins only) alone on the first row (for everyone else the headings take it), then Recipes (2), HSA Tracker (1) and Home Products (3), the tree's existing groups and heading slots. On a phone a column's label gets ~70 px, so "Types, Brands, Vendors & Tags" is cut off with `…`. The two Import sections were relabelled "Import recipes" and "Import products" (slugs and slots unchanged), because a tab shows only its label. No editor or record routes: the HSA, product and document editors are dialogs inside their section. The Home screen draws no heading and has no controls row |
 | Tools | `tools` | 2026-12-25. Flat: six sections in the spiral, no groups. The Dashboard draws no heading and has no controls row; its "Open" cards link to sections, so they open tabs. No editor or record routes |
@@ -501,17 +513,17 @@ has, not decisions; settle each slot in the module's plan.
 
 | Module | Search | Summary | Primary action | Status / leads |
 |---|---|---|---|---|
-| My Journal | `JournalHeroSearch` → Entries `?search=` | `describeJournalGlance`: "8,361 entries · last written today" | `+ New entry` → New Journal Entry | **Done 2026-12-26.** The home tab's search-only row was removed |
-| Document Library | — | — | — | Not yet. Lead: has a `new` editor route ("New document") for the primary action |
-| Video Library | — | — | — | Not yet. Lead: has a `new` editor route ("File a video") for the primary action |
-| Investments | — | — | — | Not yet. Lead: the Dashboard's controls row has a search, a candidate for `heroActions`; favourites, refresh and Export for AI stay in the row |
-| Expense | — | — | — | Not yet |
-| Household | — | — | — | Not yet. Lead: its editors are dialogs inside sections, so a primary action would link to the section |
-| Tools | — | — | — | Not yet |
-| Games | — | — | — | Not yet |
-| Clips | — | — | — | Not yet. Lead: filters live in the query string; editor is a dialog |
-| Code Library | — | — | — | Not yet. Lead: filters live in the query string; editor is a dialog |
-| CSV Analysis | — | — | — | Not yet |
-| Picture Gallery | — | — | — | Not yet |
-| Music Library | — | — | — | Not yet |
-| Classroom | — | — | — | Not yet |
+| My Journal | `HeroSearch` → Entries `?search=` | `describeJournalGlance`: "8,361 entries · last written today" | `+ New entry` → New Journal Entry | **Done 2026-12-26.** The home tab's search-only row was removed |
+| Document Library | `HeroSearch` → home tab `?search=` | `describeDocumentsGlance`: "312 documents · last filed 3 days ago" (newest `created_at`, read as a local date) | `+ File document` → `/modules/documents/new` | **Done 2026-12-26.** The filter row's "File a document" button was removed; the home search box now follows the URL |
+| Video Library | `HeroSearch` → home tab `?search=` | `describeVideoLibraryGlance`: "862 videos · 342 short · last filed 2 days ago" (short videos counted apart, Min 2026-12-26; newest `created_at` of either kind) | `+ File videos` → Intake (not `/new`, which needs files already picked) | **Done 2026-12-26.** The home tab's "File from intake" button was removed and its three empty-list messages reworded; the home search box now follows the URL |
+| Investments | `StockTickerSearch` (route-local: a typeahead that opens the ticker viewer, not a results page), moved up from the Dashboard's controls row | `describeInvestmentsGlance`: "14 holdings · last captured today" (distinct tickers with shares left; newest daily snapshot). **No money**, on purpose (Min 2026-12-26) | none: recording a transaction is a card in Transactions | **Done 2026-12-26.** The viewer is now portalled to `<body>`: a Modal rendered inside the hero sits in its stacking context, which drops to z-index 0 while a Modal is open. **Any hero action that opens a Modal must portal it** |
+| Expense | none: Transactions searches inside its grid, not the URL | `describeExpenseGlance`: "1,240 transactions · latest dated 2 days ago · 12 awaiting rules" (newest `transaction_date`; the rules queue only when non-zero) | `+ Add transaction` → Transactions `?new=1`, which opens the Add card and then drops the param | **Done 2026-12-26.** The pattern for a create form that lives in a card or dialog: a `?new=1` the view reads during render and removes with `router.replace`, because the tab remembers its full URL |
+| Household | — | — | — | **Skipped by decision (Min, 2026-12-26).** Three unrelated record types (Recipes, HSA, Home Products): only Recipes searches by URL, every create is a dialog in its own tab, and the home tiles already carry each area's count, so any slot would cover a third of the module or repeat the tiles |
+| Tools | — | — | — | **Skipped by decision (Min, 2026-12-26).** Six separate utilities, no main record, no URL search; the Dashboard's "Open" cards already are the module's front door. Considered and declined: an open to-do count with a "+ To-do" link |
+| Games | — | — | — | **Skipped by decision (Min, 2026-12-26).** No search (the Arcade is a catalogue), no create route (a game is a `Modal`). Considered and declined: "Last played Mahjong (Skylar) · 2 days ago", which would have needed one read across `gam_scores` and `gam_chess_results` and still missed games that record no result |
+| Clips | `HeroSearch` → home tab `?search=` | `describeClipsGlance`: "214 clips · last kept yesterday" (newest `created_at`, local date) | `+ New clip` → home tab `?new=1`, which opens the composer on a plain note and drops the param | **Done 2026-12-26.** The home tab's "Clips kept N" box was removed (it counted the filtered list); the Filtering card's search box stays (it combines with category and tag) and now follows the URL; the quick-compose bar stays for its checklist and drawing shortcuts |
+| Code Library | `HeroSearch` → home tab `?search=` (its filter box already followed the URL) | `describeCodeLibraryGlance`: "87 snippets · last added 5 days ago" (newest `created_at`, local date) | `NewSnippetButton variant="hero"`: opens the editor dialog in place, on any tab, portalled to `<body>` | **Done 2026-12-26.** The pattern for a self-contained create dialog: reuse its button in the hero rather than a `?new=1`. The count row's button was removed; its count stays (it says how many match a filter); the empty library keeps its own button |
+| CSV Analysis | none: nothing searches across datasets | `describeCsvAnalysisGlance`: "4 datasets · 182,340 rows" (from `listEntries`, the metadata table; no new repository read, no recency) | `+ New entry` → Dashboard `?new=1`, which opens the New CSV Analytic Entry form and drops the param (Min chose it over "+ Import files") | **Done 2026-12-26.** The Dashboard's "New Entry" toggle was removed; its intro sentence stays; the form closes with its own Cancel |
+| Picture Gallery | none: the gallery has no text search | `describeGalleryGlance`: "41,206 photos indexed · 12 albums" (`countIndexed` on the Magic List index, `listSummaries` for albums; no NAS walk) | none: nothing is uploaded; New album is a dialog in Albums | **Done 2026-12-26.** Summary only (Min) |
+| Music Library | `HeroSearch` (`param="q"`, `extraParams={{ view: "all-songs" }}`) → Library, All Songs | `describeMusicGlance`: "4,210 tracks · last scanned 3 days ago" (newest *completed* scan run's `finished_at`; "scanning now" while the newest is running; no new repository read) | `+ Scan music` → Scan Music | **Done 2026-12-26.** All Songs' search moved from component state to `?q=` (read and written, `replace`), so the URL is the one truth; Albums, Artists and Folders keep their own client-side boxes |
+| Classroom | none: nothing searches text | `describeClassroomGlance`: "6 classes · 84 students · 12 exams" (three existing lists; zero exams left out; no recency) | none (Min): taking attendance is the home tab's register; "+ New exam" was considered and declined | **Done 2026-12-26.** Summary only |

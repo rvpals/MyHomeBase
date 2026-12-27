@@ -87,6 +87,12 @@ export interface ClipsRepository {
   emptyClipsRecycleBin(): number;
   /** How many clips the bin holds — the number the confirmations quote. */
   countRecycledClips(): number;
+  /**
+   * How many live clips there are, and the newest one's `created_at` stamp (UTC,
+   * `datetime('now')` shape; absent when there are none). One aggregate row: the hero's
+   * at-a-glance line reads it on every tab (`getClipsGlance`).
+   */
+  getClipTally(): { count: number; newestCreatedAt?: string };
 
   // Encryption
   /** Writes the sealed form and blanks the plaintext columns, in one transaction. */

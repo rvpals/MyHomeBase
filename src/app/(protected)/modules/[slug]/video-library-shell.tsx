@@ -11,9 +11,19 @@
 // shows, ungrouped, rather than vanishing.
 //
 // The editor routes open as tabs too, and close back to the tab that opened them.
+//
+// The hero row (2026-12-26, new_module_ui.md §1c): search beside the menu button
+// (lands on the home tab's `?search=`), then "862 videos · 342 short · last filed 2
+// days ago" and "+ File videos", which opens Intake: `/new` only works with files
+// already picked, and Intake is where they are picked.
 
 import type { ReactNode } from "react";
+import { Button } from "@/components/button";
+import { HeroSearch } from "@/components/hero-search";
 import type { SectionNode } from "@/components/section-panel";
+import { todayIsoLocal } from "@/lib/shared/date";
+import { describeVideoLibraryGlance, getVideoLibraryGlance } from "@/lib/video-library";
+import { deps } from "@/lib/wiring";
 import { OneScreenShell, type OneScreenEditorRoute } from "../../one-screen-shell";
 import {
   VIDEO_LIBRARY_EDITOR_INFO,
@@ -71,6 +81,7 @@ function videoLibrarySectionNodes(): SectionNode[] {
 }
 
 export function VideoLibraryShell({ children }: { children: ReactNode }) {
+  const glance = getVideoLibraryGlance(deps.videoLibraryRepo, todayIsoLocal());
   return (
     <OneScreenShell
       slug={VIDEO_LIBRARY_MODULE_SLUG}
@@ -79,6 +90,20 @@ export function VideoLibraryShell({ children }: { children: ReactNode }) {
       iconNamespace={VIDEO_LIBRARY_ICON_NAMESPACE}
       sections={videoLibrarySectionNodes}
       editorRoutes={VIDEO_LIBRARY_EDITOR_TABS}
+      heroActions={
+        <HeroSearch
+          targetHref={videoLibrarySectionHref("main")}
+          placeholder="Video ID, title, description or actor…"
+          label="Search videos"
+        />
+      }
+      heroSummary={describeVideoLibraryGlance(glance)}
+      heroPrimaryAction={
+        // The label hides on a phone; the "+" stays, and title/aria-label say what it does.
+        <Button href={videoLibrarySectionHref("intake")} size="sm" title="File videos from intake" ariaLabel="File videos from intake">
+          +<span className="max-lg:hidden"> File videos</span>
+        </Button>
+      }
     >
       {children}
     </OneScreenShell>

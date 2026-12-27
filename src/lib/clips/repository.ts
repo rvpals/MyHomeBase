@@ -769,6 +769,14 @@ export class SqliteClipsRepository implements ClipsRepository {
     return row.n;
   }
 
+  getClipTally(): { count: number; newestCreatedAt?: string } {
+    const row = this.db.prepare("SELECT COUNT(*) AS n, MAX(created_at) AS newest FROM clp_clips").get() as {
+      n: number;
+      newest: string | null;
+    };
+    return row.newest === null ? { count: row.n } : { count: row.n, newestCreatedAt: row.newest };
+  }
+
   // Board
 
   setClipPinned(id: number, isPinned: boolean): Clip {

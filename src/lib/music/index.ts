@@ -272,3 +272,4 @@ export {
 //   import { SqliteMusicRepository } from "@/lib/music/repository";
 //   import { LrclibLyricsClient } from "@/lib/music/lrclib-client";
 //   import { SongfactsStoryClient } from "@/lib/music/songfacts-client";
+export { describeMusicGlance, getMusicGlance, type MusicGlance } from "./glance";

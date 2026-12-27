@@ -136,6 +136,7 @@ function fakeSnapshotRepo(behavior: "ok" | "throw" = "ok"): DailySnapshotReposit
     savedDates,
     listSnapshots: () => [],
     getSnapshot: () => undefined,
+    getLatestSnapshotDate: () => undefined,
     upsertSnapshot(input, totals) {
       if (behavior === "throw") throw new Error("disk full");
       savedDates.push(input.snapshotDate);

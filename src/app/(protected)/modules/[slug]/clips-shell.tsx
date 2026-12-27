@@ -9,8 +9,18 @@
 // editor and viewer are dialogs, and the filters only change the query string (which
 // the tab remembers). The reader, texture and module reads the old hand-built
 // `TwoTierShell` did are `OneScreenShell`'s now.
+//
+// The hero row (2026-12-26, new_module_ui.md §1c): search beside the menu button
+// (lands on the home tab's `?search=`), then "214 clips · last kept yesterday" and
+// "+ New clip", which opens the home tab's composer (`?new=1`, read and then dropped by
+// the view).
 
 import type { ReactNode } from "react";
+import { Button } from "@/components/button";
+import { HeroSearch } from "@/components/hero-search";
+import { describeClipsGlance, getClipsGlance } from "@/lib/clips";
+import { todayIsoLocal } from "@/lib/shared/date";
+import { deps } from "@/lib/wiring";
 import { toSectionNodes } from "../../module-shell";
 import { OneScreenShell } from "../../one-screen-shell";
 import { CLIPS_SECTIONS, CLIPS_SECTION_ICONS, CLIPS_SECTION_INFO, clipsSectionHref } from "./clips-sections";
@@ -18,6 +28,7 @@ import { CLIPS_SECTIONS, CLIPS_SECTION_ICONS, CLIPS_SECTION_INFO, clipsSectionHr
 const CLIPS_MODULE_SLUG = "clips";
 
 export function ClipsShell({ children }: { children: ReactNode }) {
+  const glance = getClipsGlance(deps.clipsRepo, todayIsoLocal());
   return (
     <OneScreenShell
       slug={CLIPS_MODULE_SLUG}
@@ -26,6 +37,16 @@ export function ClipsShell({ children }: { children: ReactNode }) {
       iconNamespace="clips"
       sections={() =>
         toSectionNodes(CLIPS_SECTIONS, CLIPS_SECTION_INFO, CLIPS_SECTION_ICONS, clipsSectionHref)
+      }
+      heroActions={
+        <HeroSearch targetHref={clipsSectionHref("main")} placeholder="Title or body text…" label="Search clips" />
+      }
+      heroSummary={describeClipsGlance(glance)}
+      heroPrimaryAction={
+        // The label hides on a phone; the "+" stays, and title/aria-label say what it does.
+        <Button href={`${clipsSectionHref("main")}?new=1`} size="sm" title="New clip" ariaLabel="New clip">
+          +<span className="max-lg:hidden"> New clip</span>
+        </Button>
       }
     >
       {children}

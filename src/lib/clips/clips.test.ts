@@ -241,6 +241,11 @@ export class FakeClipsRepository implements ClipsRepository {
     return this.recycled.length;
   }
 
+  getClipTally(): { count: number; newestCreatedAt?: string } {
+    const newest = [...this.clips.values()].map((clip) => clip.createdAt).sort().at(-1);
+    return newest === undefined ? { count: this.clips.size } : { count: this.clips.size, newestCreatedAt: newest };
+  }
+
   setClipPinned(id: number, isPinned: boolean): Clip {
     const updated: Clip = { ...this.clips.get(id)!, isPinned };
     this.clips.set(id, updated);

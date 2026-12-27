@@ -95,6 +95,13 @@ export interface CodeLibraryRepository {
    */
   recycleSnippet(id: number): boolean;
 
+  /**
+   * How many live snippets there are, and the newest one's `created_at` stamp (UTC,
+   * `datetime('now')` shape; absent when there are none). One aggregate row: the hero's
+   * at-a-glance line reads it on every tab (`getCodeLibraryGlance`).
+   */
+  getSnippetTally(): { count: number; newestCreatedAt?: string };
+
   /** The bin, most recently deleted first. */
   listRecycledSnippets(previewLines: number): RecycledSnippet[];
 

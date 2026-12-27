@@ -1,8 +1,13 @@
 "use client";
 
-// The dashboard heading's ticker search: a magnifier that opens a small field,
-// suggests symbols the system already knows, and opens the ticker viewer on the
-// one you pick.
+// Investments' ticker search, in the one-screen hero beside the menu button (moved up
+// from the Dashboard's controls row 2026-12-26, so it works from every tab): a
+// magnifier that opens a small field, suggests symbols the system already knows, and
+// opens the ticker viewer on the one you pick.
+//
+// The viewer is portalled to <body>. Rendered in place it would sit inside the hero's
+// stacking context, which globals.css drops to z-index 0 while any Modal is open
+// (`:has(.modal-layer)`), so on a textured page the viewer would paint under the page.
 //
 // Route-local rather than a registered component, for the same reason
 // `TickerCell` is: it calls this module's server action and it owns a
@@ -14,6 +19,7 @@
 // empty cards there, so it lands on the provider tab instead.
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useDismissable } from "@/components/use-dismissable";
 import { TickerLogo } from "@/components/ticker-logo";
 import { TreeIcon } from "@/components/tree-icons";
@@ -124,14 +130,15 @@ export function StockTickerSearch() {
 
   return (
     <>
-      {/* `relative` anchors the desktop dropdown. On a narrow screen the wrapper
-          takes the whole line *only once open* (the heading row is `flex-wrap`),
-          so the list becomes a block below the field rather than a popover that
-          could overflow the viewport. Closed it stays icon-width, or it would
-          push the heading's other controls onto lines of their own. */}
+      {/* `relative` anchors the desktop dropdown; `z-[1]` keeps it above the menu's
+          scrim, like the hero's other controls. On a narrow screen the wrapper
+          takes a whole line of its own *only once open* (the hero row is
+          `flex-wrap`; `order-last` sends it below the name), so the list becomes a
+          block below the field rather than a popover that could overflow the
+          viewport. Closed it stays icon-width beside the menu button. */}
       <div
         ref={containerRef}
-        className={`relative ${isOpen ? "max-lg:w-full" : ""}`}
+        className={`relative z-[1] ${isOpen ? "max-lg:order-last max-lg:basis-full" : ""}`}
       >
         {!isOpen ? (
           <button
@@ -139,12 +146,13 @@ export function StockTickerSearch() {
             onClick={openField}
             title="Search for ticker"
             aria-label="Search for ticker"
-            className="rounded-md p-1 text-brass hover:text-brass-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass"
+            // The same square as the menu button beside it (`HeroSearch` matches it too).
+            className="grid h-10 w-10 place-items-center rounded-xl border border-line bg-paper-raised text-ink transition-colors hover:border-brass hover:text-brass focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass"
           >
-            <TreeIcon name="search" className="h-5 w-5" />
+            <TreeIcon name="search" className="h-[1.125rem] w-[1.125rem]" />
           </button>
         ) : (
-          <div className="flex items-center gap-2 max-lg:w-full">
+          <div className="flex h-10 items-center gap-2 max-lg:w-full">
             <TreeIcon name="search" className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
             <input
               ref={inputRef}
@@ -206,13 +214,15 @@ export function StockTickerSearch() {
         )}
       </div>
 
-      {request && (
-        <TickerViewerHost
-          ticker={request.ticker}
-          initialGroup={request.group}
-          onClose={() => setRequest(undefined)}
-        />
-      )}
+      {request &&
+        createPortal(
+          <TickerViewerHost
+            ticker={request.ticker}
+            initialGroup={request.group}
+            onClose={() => setRequest(undefined)}
+          />,
+          document.body,
+        )}
     </>
   );
 }

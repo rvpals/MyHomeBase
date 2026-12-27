@@ -6,8 +6,17 @@
 // because the tree on OTHER modules still lists these sections.
 //
 // The editor routes open as tabs too, and close back to the tab that opened them.
+//
+// The hero row (2026-12-26, new_module_ui.md §1c): search beside the menu button
+// (lands on the home tab's `?search=`), then "312 documents · last filed 3 days ago"
+// and "+ File document" on the right.
 
 import type { ReactNode } from "react";
+import { Button } from "@/components/button";
+import { HeroSearch } from "@/components/hero-search";
+import { describeDocumentsGlance, getDocumentsGlance } from "@/lib/documents";
+import { todayIsoLocal } from "@/lib/shared/date";
+import { deps } from "@/lib/wiring";
 import { toSectionNodes } from "../../module-shell";
 import { OneScreenShell, type OneScreenEditorRoute } from "../../one-screen-shell";
 import {
@@ -25,6 +34,7 @@ const DOCUMENTS_EDITOR_TABS: OneScreenEditorRoute[] = [
 ];
 
 export function DocumentsShell({ children }: { children: ReactNode }) {
+  const glance = getDocumentsGlance(deps.documentsRepo, todayIsoLocal());
   return (
     <OneScreenShell
       slug="documents"
@@ -40,6 +50,20 @@ export function DocumentsShell({ children }: { children: ReactNode }) {
         )
       }
       editorRoutes={DOCUMENTS_EDITOR_TABS}
+      heroActions={
+        <HeroSearch
+          targetHref={documentsSectionHref("main")}
+          placeholder="Search titles and descriptions…"
+          label="Search documents"
+        />
+      }
+      heroSummary={describeDocumentsGlance(glance)}
+      heroPrimaryAction={
+        // The label hides on a phone; the "+" stays, and title/aria-label say what it does.
+        <Button href={documentsEditorHref()} size="sm" title="File a document" ariaLabel="File a document">
+          +<span className="max-lg:hidden"> File document</span>
+        </Button>
+      }
     >
       {children}
     </OneScreenShell>

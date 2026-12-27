@@ -26,7 +26,7 @@ import { describeJournalGlance, getJournalGlance } from "@/lib/journal";
 import { todayIsoLocal } from "@/lib/shared/date";
 import { deps } from "@/lib/wiring";
 import { OneScreenShell, type OneScreenEditorRoute } from "../../one-screen-shell";
-import { JournalHeroSearch } from "./journal-search-view";
+import { HeroSearch } from "@/components/hero-search";
 import {
   JOURNAL_CONFIGURATION_SECTIONS,
   JOURNAL_DATA_MANAGEMENT_SECTIONS,
@@ -96,7 +96,13 @@ export function JournalShell({ children }: { children: ReactNode }) {
       sections={journalSectionNodes}
       editorRoutes={JOURNAL_RECORD_TABS}
       openerSections={JOURNAL_OPENER_SECTIONS}
-      heroActions={<JournalHeroSearch />}
+      heroActions={
+        <HeroSearch
+          targetHref={journalSectionHref("entries")}
+          placeholder="Search titles, content, categories, tags, or places…"
+          label="Search journal entries"
+        />
+      }
       heroSummary={describeJournalGlance(glance)}
       heroPrimaryAction={
         // The label hides on a phone, where the row has no room for it; the "+"

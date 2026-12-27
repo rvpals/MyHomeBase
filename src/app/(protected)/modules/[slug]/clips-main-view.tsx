@@ -38,6 +38,7 @@ import { ClipsCard } from "./clips-card";
 import { TintPicker } from "@/components/tint-picker";
 import { TreeIcon, type TreeIconName } from "@/components/tree-icons";
 import { ClipsEditor, type ClipsEditorMode } from "./clips-editor";
+import { clipsSectionHref } from "./clips-sections";
 import { ClipsViewer } from "./clips-viewer";
 import {
   deleteClipAction,
@@ -102,6 +103,34 @@ export function ClipsMainView({
   const [editing, setEditing] = useState<number | undefined>(undefined);
   const [viewing, setViewing] = useState<number | undefined>(undefined);
   const [searchText, setSearchText] = useState(search);
+  // The hero's search (2026-12-26) changes `?search=` while this view stays mounted,
+  // so the box follows the URL whenever the URL's term changes under it.
+  const [syncedSearch, setSyncedSearch] = useState(search);
+  if (search !== syncedSearch) {
+    setSyncedSearch(search);
+    setSearchText(search);
+  }
+  // `?new=1` is the hero's "+ New clip": open the composer on a plain note, as "Take a
+  // note…" does. Adjusted during render so it is open on the first paint, and again
+  // when the link is followed while this tab is already showing.
+  const wantsNew = params.get("new") === "1";
+  const [handledNew, setHandledNew] = useState(false);
+  if (wantsNew && !handledNew) {
+    setHandledNew(true);
+    setEditing(undefined);
+    setWriting("text");
+  } else if (!wantsNew && handledNew) {
+    setHandledNew(false);
+  }
+  // Then drop the param: the tab remembers its full URL, and a `?new=1` left behind
+  // would reopen the composer every time the reader came back. Filters survive.
+  useEffect(() => {
+    if (!wantsNew) return;
+    const next = new URLSearchParams(params.toString());
+    next.delete("new");
+    const query = next.toString();
+    router.replace(`${clipsSectionHref("main")}${query ? `?${query}` : ""}`, { scroll: false });
+  }, [wantsNew, params, router]);
   const [recolouring, setRecolouring] = useState<number | undefined>(undefined);
 
   // Board is the default; the device's stored choice replaces it once known (the
@@ -197,11 +226,8 @@ export function ClipsMainView({
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border border-line p-4">
-        <p className="text-xs font-medium uppercase tracking-wide text-muted">Clips kept</p>
-        <p className="font-display text-xl text-ink">{clips.length}</p>
-      </div>
-
+      {/* The "Clips kept N" box went 2026-12-26: the hero's line says it for the whole
+          module, and the box counted the filtered list, so a search read "Clips kept 3". */}
       {/* Open by default: locating a clip quickly is what this screen is for, and a
           search box one click away is a search box most readers never find. */}
       <CollapsibleCard title="Filtering" defaultOpen>

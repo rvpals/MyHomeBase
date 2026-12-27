@@ -70,7 +70,6 @@ import {
 } from "./stock-tax-lots-view";
 import { StockTBillView } from "./stock-tbill-view";
 import { StockFavoritesMenu } from "./stock-favorites-menu";
-import { StockTickerSearch } from "./stock-ticker-search";
 import { StockTransactionsView } from "./stock-transactions-view";
 import { StockWatchlistView, type WatchListEntry } from "./stock-watchlist-view";
 
@@ -662,10 +661,10 @@ export async function StockSection({
         {section === "main" ? (
           // The Dashboard draws no title or description (the hero names the
           // module), only its controls. They are icon-width closed; `flex-wrap`
-          // is what lets the progress strip (`basis-full`) and an opened search
-          // field or menu take a line of their own.
+          // is what lets the progress strip (`basis-full`) and an opened menu take
+          // a line of their own. The ticker search moved up into the hero
+          // (2026-12-26), so it works from every tab.
           <div className="flex flex-wrap items-center gap-2">
-            <StockTickerSearch />
             <StockFavoritesMenu />
             <StockRefreshControl
               lastSnapshotDate={snapshots[snapshots.length - 1]?.snapshotDate}

@@ -103,7 +103,8 @@ export function CodeLibraryHomeView({
           {snippets.length} {snippets.length === 1 ? "snippet" : "snippets"}
           {isFiltered && " matching"}
         </p>
-        <NewSnippetButton />
+        {/* "New snippet" moved up to the hero (2026-12-26); the count stays, because
+            under a filter it says how many match, which the hero's line cannot. */}
       </div>
 
       {/* The cards are rendered here, on the server, and handed to the client

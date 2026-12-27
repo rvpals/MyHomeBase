@@ -261,3 +261,4 @@ export {
   type ExpenseImportOptions,
   type ExpenseImportSummary,
 } from "./csv-import";
+export { describeExpenseGlance, getExpenseGlance, type ExpenseGlance } from "./glance";

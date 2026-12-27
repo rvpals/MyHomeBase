@@ -86,3 +86,4 @@ export {
   TRANSACTION_IMPORT_FIELDS,
   calculatePeriodChanges,
 } from "./stock-positions";
+export { describeInvestmentsGlance, getInvestmentsGlance, type InvestmentsGlance } from "./glance";

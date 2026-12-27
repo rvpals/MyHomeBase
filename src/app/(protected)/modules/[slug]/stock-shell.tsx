@@ -13,10 +13,19 @@
 // No editor routes: every screen Investments navigates to is a section, so each one is
 // a tab of its own. The slug is `investments`; the icon-slot namespace stays `stock`
 // (migration 0108 renamed the module, not its slots).
+//
+// The hero row (2026-12-26, new_module_ui.md §1c): the ticker search beside the menu
+// button, moved up from the Dashboard's controls row so it works from every tab, and
+// "14 holdings · last captured today" on the right. No primary action: recording a
+// transaction is a card inside the Transactions tab, not a route.
 
 import type { ReactNode } from "react";
 import type { SectionNode } from "@/components/section-panel";
+import { todayIsoLocal } from "@/lib/shared/date";
+import { describeInvestmentsGlance, getInvestmentsGlance } from "@/lib/stock-positions";
+import { deps } from "@/lib/wiring";
 import { OneScreenShell } from "../../one-screen-shell";
+import { StockTickerSearch } from "./stock-ticker-search";
 import {
   STOCK_GROUPS,
   STOCK_SECTIONS,
@@ -56,6 +65,7 @@ function stockSectionNodes(): SectionNode[] {
 }
 
 export function StockShell({ children }: { children: ReactNode }) {
+  const glance = getInvestmentsGlance(deps.stockPositionRepo, deps.stockDailySnapshotRepo, todayIsoLocal());
   return (
     <OneScreenShell
       slug={INVESTMENTS_MODULE_SLUG}
@@ -63,6 +73,8 @@ export function StockShell({ children }: { children: ReactNode }) {
       fallbackIcon="chart"
       iconNamespace="stock"
       sections={stockSectionNodes}
+      heroActions={<StockTickerSearch />}
+      heroSummary={describeInvestmentsGlance(glance)}
     >
       {children}
     </OneScreenShell>

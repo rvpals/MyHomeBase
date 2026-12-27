@@ -1090,6 +1090,13 @@ export class SqliteDocumentsRepository implements DocumentsRepository {
     return row.count;
   }
 
+  getDocumentTally(): { count: number; newestCreatedAt?: string } {
+    const row = this.db
+      .prepare(`SELECT COUNT(*) AS count, MAX(created_at) AS newest FROM doc_documents`)
+      .get() as { count: number; newest: string | null };
+    return row.newest === null ? { count: row.count } : { count: row.count, newestCreatedAt: row.newest };
+  }
+
   /**
    * Removes one bin row and its three children.
    *

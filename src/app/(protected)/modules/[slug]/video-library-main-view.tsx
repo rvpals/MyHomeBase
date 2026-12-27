@@ -28,7 +28,7 @@ import { VideoLibraryCoverFlow } from "./video-library-cover-flow";
 import { VideoLibraryPlayButtons } from "./video-library-play-buttons";
 import { VideoLibraryRandomPanel } from "./video-library-random-panel";
 import { VideoResumeLabel } from "./video-library-resume";
-import { videoLibraryEditHref, videoLibrarySectionHref } from "./video-library-sections";
+import { videoLibraryEditHref } from "./video-library-sections";
 
 // Video Library → Home screen: every video, filtered by the URL (so a filtered list
 // survives a refresh and can be bookmarked), each playable in place. Mirrors the
@@ -156,6 +156,13 @@ export function VideoLibraryMainView({
   const viewMode: VideoLibraryViewMode = isCompact && storedViewMode === "cards" ? "list" : storedViewMode;
   const [isPending, startTransition] = useTransition();
   const [searchText, setSearchText] = useState(search);
+  // The hero's search (2026-12-26) changes `?search=` while this view stays mounted,
+  // so the box follows the URL whenever the URL's term changes under it.
+  const [syncedSearch, setSyncedSearch] = useState(search);
+  if (search !== syncedSearch) {
+    setSyncedSearch(search);
+    setSearchText(search);
+  }
   const [pendingDelete, setPendingDelete] = useState<Video>();
   const [alsoDeleteFile, setAlsoDeleteFile] = useState(false);
   const [error, setError] = useState<string>();
@@ -527,9 +534,7 @@ export function VideoLibraryMainView({
             <Button variant="secondary" onClick={() => setIsRandomOpen((open) => !open)} ariaExpanded={isRandomOpen}>
               🎲 Random video
             </Button>
-            <Button variant="primary" href={videoLibrarySectionHref("intake")}>
-              File from intake
-            </Button>
+            {/* "File from intake" moved up to the hero's "+ File videos" (2026-12-26). */}
           </div>
         </div>
 
@@ -562,7 +567,7 @@ export function VideoLibraryMainView({
         {viewMode === "coverflow" ? (
           videos.length === 0 ? (
             <p className="rounded-md border border-line bg-paper px-3 py-6 text-center text-sm text-muted">
-              {isFiltered ? "No videos match these filters." : "No videos yet. Use “File from intake” to add the first one."}
+              {isFiltered ? "No videos match these filters." : "No videos yet. Use “+ File videos” at the top to add the first one."}
             </p>
           ) : (
             <VideoLibraryCoverFlow
@@ -578,7 +583,7 @@ export function VideoLibraryMainView({
           // album stay on the List view. Order is the server's, as the list's default.
           videos.length === 0 ? (
             <p className="rounded-md border border-line bg-paper px-3 py-6 text-center text-sm text-muted">
-              {isFiltered ? "No videos match these filters." : "No videos yet. Use “File from intake” to add the first one."}
+              {isFiltered ? "No videos match these filters." : "No videos yet. Use “+ File videos” at the top to add the first one."}
             </p>
           ) : (
             <ul className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-4">
@@ -605,7 +610,7 @@ export function VideoLibraryMainView({
             getRowKey={(row) => row.id}
             storageKey="video-library-list"
             emptyMessage={
-              isFiltered ? "No videos match these filters." : "No videos yet. Use “File from intake” to add the first one."
+              isFiltered ? "No videos match these filters." : "No videos yet. Use “+ File videos” at the top to add the first one."
             }
             exportFileName="videos"
             enableSelection

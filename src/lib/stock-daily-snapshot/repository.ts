@@ -56,6 +56,13 @@ export class SqliteDailySnapshotRepository implements DailySnapshotRepository {
     return rows.map(toDomain);
   }
 
+  getLatestSnapshotDate(): string | undefined {
+    const row = this.db.prepare("SELECT MAX(snapshot_date) AS latest FROM inv_daily_snapshots").get() as {
+      latest: string | null;
+    };
+    return row.latest ?? undefined;
+  }
+
   getSnapshot(snapshotDate: string): DailySnapshot | undefined {
     const row = this.db
       .prepare("SELECT * FROM inv_daily_snapshots WHERE snapshot_date = ?")

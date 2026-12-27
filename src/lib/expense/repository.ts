@@ -666,6 +666,13 @@ export class SqliteExpenseRepository implements ExpenseRepository {
     return row.count;
   }
 
+  getTransactionTally(): { count: number; latestTransactionDate?: string } {
+    const row = this.db
+      .prepare("SELECT COUNT(*) AS count, MAX(transaction_date) AS latest FROM exp_transactions")
+      .get() as { count: number; latest: string | null };
+    return row.latest === null ? { count: row.count } : { count: row.count, latestTransactionDate: row.latest };
+  }
+
   applyProcessingResult(
     id: number,
     assignments: Partial<Record<RuleActionField, string>>,

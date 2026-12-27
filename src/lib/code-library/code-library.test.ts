@@ -82,6 +82,8 @@ function fakeRepo(snippets: SnippetSummary[] = []) {
     getSnippetById(id) {
       return id === 1 ? stored() : undefined;
     },
+    // Not exercised here: the line is covered by glance.test.ts with its own stub.
+    getSnippetTally: () => ({ count: snippets.length }),
     createSnippet(input, createdBy) {
       writes.created.push({ input, createdBy });
       return stored({ ...input, id: 2 });

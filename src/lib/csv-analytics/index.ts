@@ -146,3 +146,4 @@ export {
   type AggregateReferenceLine,
   type ComputeAggregatesInput,
 } from "./aggregates";
+export { describeCsvAnalysisGlance, getCsvAnalysisGlance, type CsvAnalysisGlance } from "./glance";

@@ -90,6 +90,7 @@ belongs in `src/components/` as usual.
 | [`CalculatorKeypad`](#calculatorkeypad) | A calculator's display and keypad — scientific keys, optional keyboard capture | [src/components/calculator-keypad.tsx](src/components/calculator-keypad.tsx) | yes |
 | [`ShipPicture`](#shippicture) | A flat side-on silhouette of a Battleship ship — carrier, battleship, cruiser, submarine, destroyer | [src/components/ship-picture.tsx](src/components/ship-picture.tsx) | no |
 | [`Comments`](#comments) | A note/instruction parked beside a feature, behind a small accent glyph | [src/components/comments.tsx](src/components/comments.tsx) | yes |
+| [`HeroSearch`](#herosearch) | The search button in a one-screen module's hero row: opens a field inline, Enter navigates to the section that shows results | [src/components/hero-search.tsx](src/components/hero-search.tsx) | yes |
 | [`PopUpHint`](#popuphint) | A short hint behind a small 3D green dot — pops up on hover, gone the moment the pointer leaves; a long one ends in "More…" → dialog (the hover twin of `Comments`) | [src/components/popup-hint.tsx](src/components/popup-hint.tsx) | yes |
 | [`CollapsibleCard`](#collapsiblecard) | A titled section that expands/collapses | [src/components/collapsible-card.tsx](src/components/collapsible-card.tsx) | yes |
 | [`CullControls`](#cullcontrols) | **Photo culling controls** — the Cull button, keep-best-N, the keeper/set-aside counts and the dim toggle | [src/components/cull-controls.tsx](src/components/cull-controls.tsx) | yes |
@@ -1966,6 +1967,44 @@ All three glyphs come from [`tree-icons.tsx`](src/components/tree-icons.tsx) —
 already there for Admin's About page; `note` and `clip` were added alongside this component
 rather than living in it, so they're available to `SectionPanel` and anything else using
 `TreeIcon` and the app keeps exactly one glyph registry.
+
+---
+
+## HeroSearch
+
+**The search button in a one-screen module's hero row**, right after `≡` (the
+`heroActions` slot, `new_module_ui.md` §1c). The magnifier opens a field inline that grows
+into the hero's free space; Enter navigates to `targetHref?<param>=<term>`, so results land
+on the section that already shows them. It never searches anything itself. Escape or the
+magnifier again closes it. Created 2026-12-26 from the Journal's own search, which it
+replaced.
+
+- **Source:** [src/components/hero-search.tsx](src/components/hero-search.tsx)
+- **Import:** `import { HeroSearch } from "@/components/hero-search";`
+- **Client component:** yes (open state, `useRouter`)
+
+| Prop | Type | Notes |
+|------|------|-------|
+| `targetHref` | `string` | The results page, no query string: `/modules/documents`. |
+| `param` | `string`? | The query param the target reads. Default `"search"`. |
+| `extraParams` | `Record<string, string>`? | Params the target needs alongside the term (`{ view: "all-songs" }`). |
+| `placeholder` | `string` | Say what gets searched. |
+| `label` | `string` | Accessible name and tooltip: "Search documents". |
+
+```tsx
+<HeroSearch targetHref="/modules/documents" placeholder="Search titles and descriptions…" label="Search documents" />
+```
+
+Returns a **fragment**: the button and the form are separate flex items of the hero row, so
+on a phone the open form alone drops to its own line (`max-lg:order-last
+max-lg:basis-full`) while the button stays beside the name. Use it only inside
+`OneScreenFrame`'s hero, through `OneScreenShell`'s `heroActions`.
+
+**The target must follow the URL.** If its search box keeps the term in a `useState` seeded
+from a prop, a hero search made while that tab is open changes the results but leaves the
+old text showing; resync on prop change (Documents' `syncedSearch`).
+
+**Used by:** My Journal (→ Entries), Document Library (→ home tab), Video Library (→ home tab), Clips (→ home tab), Code Library (→ home tab), Music Library (→ All Songs, `param="q"`).
 
 ---
 

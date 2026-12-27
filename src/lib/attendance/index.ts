@@ -129,3 +129,4 @@ export {
   splitFullName,
   type RosterImportResult,
 } from "./csv-import";
+export { describeClassroomGlance, getClassroomGlance, type ClassroomGlance } from "./glance";

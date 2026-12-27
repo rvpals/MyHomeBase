@@ -1,27 +1,41 @@
 "use client";
 
-// The Journal's search, in the one-screen hero beside the menu button (2026-12-26),
-// on every Journal tab. It used to be a row of its own above the home screen only.
+// HeroSearch: the search button in a one-screen module's hero row, right after the
+// menu button (new_module_ui.md §1c, the `heroActions` slot). Generalised from the
+// Journal's own on 2026-12-26.
 //
-// The magnifier opens a field inline, growing into the empty space between the menu
-// and the hero's right-hand block. Submitting navigates to the Entries section with
-// ?search=<term>, so results land in the standard DataGrid with checkboxes, bulk
-// actions, and everything else the Entries tabs carry. Escape or the magnifier again
-// closes it.
+// The magnifier opens a field inline, growing into the free space between the menu
+// and the hero's right-hand block. Submitting navigates to `targetHref` with the term
+// in `param` (`/modules/documents?search=lease`), so results land on the section that
+// already shows search results: this never searches anything itself. Escape or the
+// magnifier again closes it.
 //
 // Returns a fragment on purpose: the button and the form are separate flex items of
 // the hero row, so on a phone the form alone drops to its own line
 // (`max-lg:order-last max-lg:basis-full`) while the button stays beside the name.
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/button";
+import { Button } from "./button";
 
-const SEARCH_INPUT_CLASS =
+export interface HeroSearchProps {
+  /** The page that shows results, without a query string: `/modules/documents`. */
+  targetHref: string;
+  /** The query param the target reads the term from. Default `"search"`. */
+  param?: string;
+  /** Other params the target needs alongside the term (`{ view: "all-songs" }`). */
+  extraParams?: Record<string, string>;
+  /** Placeholder in the field: say what gets searched. */
+  placeholder: string;
+  /** The button's and the field's accessible name: "Search documents". */
+  label: string;
+}
+
+const INPUT_CLASS =
   "min-w-0 flex-1 rounded-md border border-line bg-paper px-3 py-1.5 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass";
 
 // Matches the menu button beside it (`ModuleMenuFan`): same square, same border.
-const SEARCH_BUTTON_CLASS =
+const BUTTON_CLASS =
   "relative z-[1] grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-line bg-paper-raised text-ink transition-colors hover:border-brass hover:text-brass focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass data-[open]:border-brass data-[open]:text-brass";
 
 function SearchIcon({ className = "" }: { className?: string }) {
@@ -42,8 +56,9 @@ function SearchIcon({ className = "" }: { className?: string }) {
   );
 }
 
-export function JournalHeroSearch() {
+export function HeroSearch({ targetHref, param = "search", extraParams, placeholder, label }: HeroSearchProps) {
   const router = useRouter();
+  const formId = useId();
   const [isOpen, setIsOpen] = useState(false);
   const [term, setTerm] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
@@ -56,8 +71,10 @@ export function JournalHeroSearch() {
     event.preventDefault();
     const query = term.trim();
     if (query === "") return;
+    const params = new URLSearchParams(extraParams);
+    params.set(param, query);
     setIsOpen(false);
-    router.push(`/modules/journal/entries?search=${encodeURIComponent(query)}`);
+    router.push(`${targetHref}?${params.toString()}`);
   }
 
   return (
@@ -65,19 +82,19 @@ export function JournalHeroSearch() {
       <button
         type="button"
         onClick={() => setIsOpen((open) => !open)}
-        aria-label={isOpen ? "Hide journal search" : "Search journal entries"}
-        title="Search journal entries"
+        aria-label={isOpen ? `Hide ${label.toLowerCase()}` : label}
+        title={label}
         aria-expanded={isOpen}
-        aria-controls="journal-hero-search"
+        aria-controls={formId}
         data-open={isOpen ? "" : undefined}
-        className={SEARCH_BUTTON_CLASS}
+        className={BUTTON_CLASS}
       >
         <SearchIcon className="h-[1.125rem] w-[1.125rem]" />
       </button>
 
       {isOpen && (
         <form
-          id="journal-hero-search"
+          id={formId}
           role="search"
           onSubmit={handleSearch}
           onKeyDown={(event) => {
@@ -90,9 +107,9 @@ export function JournalHeroSearch() {
             type="search"
             value={term}
             onChange={(event) => setTerm(event.target.value)}
-            placeholder="Search titles, content, categories, tags, or places…"
-            aria-label="Search journal entries"
-            className={SEARCH_INPUT_CLASS}
+            placeholder={placeholder}
+            aria-label={label}
+            className={INPUT_CLASS}
           />
           <Button type="submit" size="sm" disabled={term.trim() === ""}>
             Search

@@ -119,6 +119,12 @@ export interface ExpenseRepository {
   listUnprocessed(limit: number): ExpenseTransaction[];
   countUnprocessed(): number;
   /**
+   * How many transactions there are, and the newest `transaction_date`
+   * ("YYYY-MM-DD", the statement's date; absent when there are none). One aggregate
+   * row: the hero's at-a-glance line reads it on every tab (`getExpenseGlance`).
+   */
+  getTransactionTally(): { count: number; latestTransactionDate?: string };
+  /**
    * Writes a rule's assignments and marks the row processed, in one statement.
    * An empty `assignments` map just marks it processed.
    */

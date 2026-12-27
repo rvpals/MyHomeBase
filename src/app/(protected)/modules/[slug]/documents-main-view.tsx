@@ -121,6 +121,13 @@ export function DocumentsMainView({
   // The filter boxes are local only while being typed; the URL is the state, so a
   // filtered list survives a refresh and can be bookmarked.
   const [searchText, setSearchText] = useState(search);
+  // The hero's search (2026-12-26) changes `?search=` while this view stays mounted,
+  // so the box follows the URL whenever the URL's term changes under it.
+  const [syncedSearch, setSyncedSearch] = useState(search);
+  if (search !== syncedSearch) {
+    setSyncedSearch(search);
+    setSearchText(search);
+  }
   const [pendingDelete, setPendingDelete] = useState<DocumentSummary>();
   // Which document's files are on show. The whole row, so the dialog can title itself.
   const [showingFiles, setShowingFiles] = useState<DocumentSummary>();
@@ -659,10 +666,7 @@ export function DocumentsMainView({
               </Button>
             )}
           </div>
-
-          <Button variant="primary" href={documentsEditorHref()}>
-            File a document
-          </Button>
+          {/* "File a document" moved up to the hero's "+ File document" (2026-12-26). */}
         </div>
 
         {error && !pendingDelete && (
@@ -683,7 +687,7 @@ export function DocumentsMainView({
           rows={documents}
           getRowKey={(row) => row.id}
           storageKey="documents-list"
-          emptyMessage="No documents yet. Use “File a document” to add the first one."
+          emptyMessage="No documents yet. Use “+ File document” at the top to add the first one."
           exportFileName="documents"
           enableSelection
           renderSelectionActions={(selectedRows, clearSelection) => (

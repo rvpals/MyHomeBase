@@ -120,9 +120,13 @@ export function MusicLibraryView() {
     view?: LibraryView;
     group?: string | null;
     columns?: LibraryColumnCount;
+    /** All Songs' search term; "" drops it. */
+    q?: string;
   }) => {
       const updated = new URLSearchParams(params.toString());
       if (next.view !== undefined) updated.set("view", next.view);
+      if (next.q === "") updated.delete("q");
+      else if (next.q !== undefined) updated.set("q", next.q);
       if (next.group === null) updated.delete("group");
       else if (next.group !== undefined) updated.set("group", next.group);
       // One is the default, so it stays out of the URL rather than pinning `cols=1` to
@@ -186,7 +190,9 @@ export function MusicLibraryView() {
         )}
       </div>
 
-      {view === "all-songs" && <AllSongs columns={columns} />}
+      {view === "all-songs" && (
+        <AllSongs columns={columns} urlSearch={params.get("q") ?? ""} onSearch={(q) => setParams({ q })} />
+      )}
       {view === "albums" && (
         <Albums
           groupKey={groupKey}
@@ -218,10 +224,35 @@ export function MusicLibraryView() {
 
 // --- All Songs -----------------------------------------------------------------
 
-function AllSongs({ columns }: { columns: LibraryColumnCount }) {
-  const [search, setSearch] = useState("");
-  const [submitted, setSubmitted] = useState("");
+/**
+ * The term lives in `?q=` (2026-12-26): the hero's search lands here with it, and this
+ * box writes it back (a `replace`, so no history entry per search). The URL is the one
+ * truth, or the tab, which remembers its full URL, would bring back an old hero search
+ * over a newer one typed here.
+ */
+function AllSongs({
+  columns,
+  urlSearch,
+  onSearch,
+}: {
+  columns: LibraryColumnCount;
+  /** `?q=`, "" when absent. */
+  urlSearch: string;
+  /** Writes `?q=` ("" drops it). */
+  onSearch: (term: string) => void;
+}) {
+  const [search, setSearch] = useState(urlSearch);
+  const [submitted, setSubmitted] = useState(urlSearch);
   const [offset, setOffset] = useState(0);
+  // Follow the URL when its term changes under a mounted view (a hero search made
+  // while All Songs is showing, or Back).
+  const [syncedSearch, setSyncedSearch] = useState(urlSearch);
+  if (urlSearch !== syncedSearch) {
+    setSyncedSearch(urlSearch);
+    setSearch(urlSearch);
+    setSubmitted(urlSearch);
+    setOffset(0);
+  }
   const [page, setPage] = useState<{ rows: TrackListRow[]; totalCount: number }>({
     rows: [],
     totalCount: 0,
@@ -254,6 +285,7 @@ function AllSongs({ columns }: { columns: LibraryColumnCount }) {
           event.preventDefault();
           setOffset(0);
           setSubmitted(search.trim());
+          onSearch(search.trim());
         }}
         className="mb-3 flex flex-wrap items-center gap-2"
       >
@@ -276,6 +308,7 @@ function AllSongs({ columns }: { columns: LibraryColumnCount }) {
               setSearch("");
               setSubmitted("");
               setOffset(0);
+              onSearch("");
             }}
           >
             Clear

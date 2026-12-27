@@ -261,6 +261,12 @@ function fakeRepo(): ExpenseRepository {
     listUnprocessed: (limit) =>
       transactions.filter((transaction) => !transaction.processed).slice(0, limit),
     countUnprocessed: () => transactions.filter((transaction) => !transaction.processed).length,
+    getTransactionTally() {
+      const latest = transactions.map((transaction) => transaction.transactionDate).sort().at(-1);
+      return latest === undefined
+        ? { count: transactions.length }
+        : { count: transactions.length, latestTransactionDate: latest };
+    },
     applyProcessingResult(id, assignments) {
       transactions = transactions.map((transaction) =>
         transaction.id === id

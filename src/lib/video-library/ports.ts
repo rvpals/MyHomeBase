@@ -76,6 +76,13 @@ export interface ScreenshotWriteData {
 export interface VideoLibraryRepository extends TaxonomyComboRepository {
   /** The list, most recently touched first. An empty filter is everything. */
   listVideos(filter: VideoFilterInput): Video[];
+  /**
+   * How many live videos there are, how many of them carry `shortCategory` (any case,
+   * as `isShortVideo` matches it), and the newest one's `created_at` stamp (UTC,
+   * `datetime('now')` shape; absent when there are none). One aggregate row: the hero's
+   * at-a-glance line reads it on every tab (`getVideoLibraryGlance`).
+   */
+  getVideoTally(shortCategory: string): { count: number; shortCount: number; newestCreatedAt?: string };
   getVideoById(id: number): Video | undefined;
   /** A live video with this code, matched case-insensitively. Never called with `""`. */
   findVideoByCode(videoCode: string): Video | undefined;

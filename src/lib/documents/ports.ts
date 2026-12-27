@@ -71,6 +71,12 @@ export interface DocumentsRepository extends TaxonomyComboRepository {
    * An empty filter is the unfiltered list.
    */
   listDocuments(filter: DocumentFilterInput): DocumentSummary[];
+  /**
+   * How many live documents there are, and the newest one's `created_at` stamp (UTC,
+   * `datetime('now')` shape; absent when there are none). One aggregate row: the
+   * hero's at-a-glance line reads it on every tab (`getDocumentsGlance`).
+   */
+  getDocumentTally(): { count: number; newestCreatedAt?: string };
   /** The full record, for an editor or a viewer. */
   getDocumentById(id: number): Document | undefined;
   createDocument(input: DocumentWriteData): Document;

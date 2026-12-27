@@ -90,6 +90,14 @@ export class FakeRepository implements DocumentsRepository {
     return this.documents.find((document) => document.id === id);
   }
 
+  getDocumentTally(): { count: number; newestCreatedAt?: string } {
+    // Stamps share one shape, so the string maximum is the newest, as in SQL's MAX.
+    const newest = this.documents.map((document) => document.createdAt).sort().at(-1);
+    return newest === undefined
+      ? { count: this.documents.length }
+      : { count: this.documents.length, newestCreatedAt: newest };
+  }
+
   createDocument(input: DocumentWriteData): Document {
     const document: Document = {
       id: this.nextDocumentId++,

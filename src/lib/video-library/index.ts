@@ -541,3 +541,4 @@ export {
 } from "./frame-sample";
 
 export { SqliteVideoLibraryRepository } from "./repository";
+export { describeVideoLibraryGlance, getVideoLibraryGlance, type VideoLibraryGlance } from "./glance";

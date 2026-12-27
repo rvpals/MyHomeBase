@@ -152,6 +152,16 @@ export class FakeVideoLibraryRepository implements VideoLibraryRepository {
     return stored ? this.toVideo(stored) : undefined;
   }
 
+  getVideoTally(shortCategory: string): { count: number; shortCount: number; newestCreatedAt?: string } {
+    const all = [...this.videos.values()];
+    const wanted = shortCategory.toLowerCase();
+    const shortCount = all.filter((video) => video.categories.some((name) => name.toLowerCase() === wanted)).length;
+    // Stamps share one shape, so the string maximum is the newest, as in SQL's MAX.
+    const newest = all.map((video) => video.createdAt).sort().at(-1);
+    const tally = { count: all.length, shortCount };
+    return newest === undefined ? tally : { ...tally, newestCreatedAt: newest };
+  }
+
   findVideoByCode(videoCode: string): Video | undefined {
     if (videoCode === "") return undefined;
     const found = [...this.videos.values()].find((video) => lower(video.videoCode) === lower(videoCode));

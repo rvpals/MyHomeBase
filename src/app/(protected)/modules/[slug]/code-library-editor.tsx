@@ -13,6 +13,7 @@
 // and leading spaces for free.
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/button";
 import { Modal } from "@/components/modal";
@@ -292,14 +293,30 @@ function SnippetEditor({ target, onClose }: { target: EditorTarget; onClose: () 
   );
 }
 
-/** The "New snippet" button above the list. */
-export function NewSnippetButton() {
+/**
+ * The "New snippet" button: the hero's primary action on every tab (`variant="hero"`,
+ * 2026-12-26) and the empty library's way in.
+ *
+ * The editor is portalled to <body>. In the hero it would otherwise sit inside the
+ * hero's stacking context, which globals.css drops to z-index 0 while any Modal is
+ * open, so on a textured page the dialog would paint under the page
+ * (new_module_ui.md §7c, step 6).
+ */
+export function NewSnippetButton({ variant = "default" }: { variant?: "default" | "hero" }) {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
     <>
-      <Button onClick={() => setIsOpen(true)}>New snippet</Button>
-      {isOpen && <SnippetEditor target={{ mode: "create" }} onClose={() => setIsOpen(false)} />}
+      {variant === "hero" ? (
+        // The label hides on a phone; the "+" stays, and title/aria-label say what it does.
+        <Button onClick={() => setIsOpen(true)} size="sm" title="New snippet" ariaLabel="New snippet">
+          +<span className="max-lg:hidden"> New snippet</span>
+        </Button>
+      ) : (
+        <Button onClick={() => setIsOpen(true)}>New snippet</Button>
+      )}
+      {isOpen &&
+        createPortal(<SnippetEditor target={{ mode: "create" }} onClose={() => setIsOpen(false)} />, document.body)}
     </>
   );
 }

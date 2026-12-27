@@ -80,6 +80,9 @@ function fakeRepo(seed: DailySnapshot[] = []): DailySnapshotRepository {
     getSnapshot(snapshotDate) {
       return snapshots.find((snapshot) => snapshot.snapshotDate === snapshotDate);
     },
+    getLatestSnapshotDate() {
+      return snapshots.map((snapshot) => snapshot.snapshotDate).sort().at(-1);
+    },
     upsertSnapshot(input: UpsertDailySnapshotInput, totals) {
       const existing = snapshots.find((snapshot) => snapshot.snapshotDate === input.snapshotDate);
       const saved: DailySnapshot = {

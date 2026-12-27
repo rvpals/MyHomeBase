@@ -571,6 +571,22 @@ export class SqliteVideoLibraryRepository implements VideoLibraryRepository {
     ).map((row) => row.name);
   }
 
+  getVideoTally(shortCategory: string): { count: number; shortCount: number; newestCreatedAt?: string } {
+    // NOCASE: `isShortVideo` matches the category in any case.
+    const row = this.db
+      .prepare(
+        `SELECT COUNT(*) AS count,
+                COALESCE(SUM(EXISTS (SELECT 1 FROM vid_video_categories vc
+                                     WHERE vc.video_id = v.id
+                                       AND vc.category_name = ? COLLATE NOCASE)), 0) AS short_count,
+                MAX(v.created_at) AS newest
+           FROM vid_videos v`,
+      )
+      .get(shortCategory) as { count: number; short_count: number; newest: string | null };
+    const tally = { count: row.count, shortCount: row.short_count };
+    return row.newest === null ? tally : { ...tally, newestCreatedAt: row.newest };
+  }
+
   getVideoById(id: number): Video | undefined {
     const row = this.db.prepare(`SELECT ${VIDEO_COLUMNS} FROM vid_videos v WHERE v.id = ?`).get(id) as
       | VideoRow
