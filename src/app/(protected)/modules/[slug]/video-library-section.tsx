@@ -48,6 +48,8 @@ import {
   type IntakePrefill,
   type Video,
 } from "@/lib/video-library";
+import { getIntakeMetadataSettings } from "@/lib/video-intake-metadata";
+import { getVideoPrepRoot } from "@/lib/video-prep";
 import { deps } from "@/lib/wiring";
 import { requireUser } from "../../require-access";
 import { VideoLibraryConfigurationView } from "./video-library-configuration-view";
@@ -59,6 +61,8 @@ import { VideoLibraryEntriesView } from "./video-library-entries-view";
 import { VideoLibraryFavoritesView } from "./video-library-favorites-view";
 import { VideoLibraryFilingGuide, VideoLibraryInstructions } from "./video-library-instructions";
 import { VideoLibraryIntakeView } from "./video-library-intake-view";
+import { VideoLibraryIntakeMetadataConfigCard } from "./video-library-intake-metadata-config-card";
+import { VideoLibraryIntakeMetadataView } from "./video-library-intake-metadata-view";
 import { VideoLibraryKeywordsView } from "./video-library-keywords-view";
 import { VideoLibraryPerformersView } from "./video-library-performers-view";
 import { VideoLibraryReviewView } from "./video-library-review-view";
@@ -352,6 +356,7 @@ export async function VideoLibrarySection({
     view === "metadata" ||
     view === "templates" ||
     view === "intake" ||
+    view === "intake-with-metadata" ||
     view === "new" ||
     view === "edit";
   const categories = needsTaxonomy ? listCategories(deps.videoLibraryRepo) : [];
@@ -360,6 +365,12 @@ export async function VideoLibrarySection({
   const needsActors = view === "main" || view === "new" || view === "edit";
   const actorNames = needsActors ? listVideoActors(deps.videoLibraryRepo).map((entry) => entry.name) : [];
   const recycled = view === "recycled" ? listRecycledVideos(deps.videoLibraryRepo) : [];
+  // Intake with metadata (2026-12-28): its own cloned settings, and Preparation's root.
+  const intakeMetadataSettings =
+    view === "intake-with-metadata" || view === "configuration"
+      ? getIntakeMetadataSettings(deps.moduleRepo, deps.moduleSettingsRepo)
+      : undefined;
+  const videoPrepRoot = view === "intake-with-metadata" ? getVideoPrepRoot(deps.moduleRepo, deps.moduleSettingsRepo) : "";
 
   // Taxonomy combos (migration 0198): managed on Meta Data, picked in either editor.
   const needsCombos = view === "metadata" || view === "new" || view === "edit" || view === "intake" || view === "shorts";
@@ -489,6 +500,16 @@ export async function VideoLibrarySection({
               autopilotPauseSeconds={settings.autopilotPauseSeconds}
             />
           )}
+          {view === "intake-with-metadata" && intakeMetadataSettings && (
+            <VideoLibraryIntakeMetadataView
+              root={videoPrepRoot}
+              isLibraryConfigured={isLibraryConfigured}
+              categories={categories}
+              eraseSourceFolder={intakeMetadataSettings.eraseSourceFolder}
+              autoEraseSourceFolder={intakeMetadataSettings.autoEraseSourceFolder}
+              queueLimit={intakeMetadataSettings.queueLimit}
+            />
+          )}
           {view === "tree" && (
             <VideoLibraryTreeView
               tree={attachTagIcons(buildTaxonomyTree(categories, treeAll), tags)}
@@ -557,6 +578,16 @@ export async function VideoLibrarySection({
               ffmpegPath={settings.ffmpegPath}
               canEdit={isAdmin}
             />
+          )}
+          {view === "configuration" && intakeMetadataSettings && (
+            <div className="mt-4">
+              <VideoLibraryIntakeMetadataConfigCard
+                eraseSourceFolder={intakeMetadataSettings.eraseSourceFolder}
+                autoEraseSourceFolder={intakeMetadataSettings.autoEraseSourceFolder}
+                queueLimit={intakeMetadataSettings.queueLimit}
+                canEdit={isAdmin}
+              />
+            </div>
           )}
           {view === "new" && (
             // The intake queue's "Video 3 of 10 · Skip · Stop" and log (2026-12-17): shown

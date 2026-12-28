@@ -193,7 +193,8 @@ export async function prepareVideos(
   return summary;
 }
 
-interface ItemOutcome {
+/** What `prepareOne` did with one video. Exported for Video Library → Intake with metadata (2026-12-28). */
+export interface ItemOutcome {
   result: "prepared" | "skipped" | "failed";
   cleanedUp: boolean;
 }
@@ -274,7 +275,13 @@ interface PartPlan {
   target: string;
 }
 
-async function prepareOne(
+/**
+ * Prepares ONE video into `<outputPath>/<ID>/`. Exported unchanged (2026-12-28) so Video
+ * Library → Intake with metadata can prepare each queued video just before filing it.
+ * The caller checks the folders first (`checkVideoPrepRun`) and starts the source chain's
+ * run (`source.startRun()`).
+ */
+export async function prepareOne(
   item: VideoPrepItem,
   inputPath: string,
   outputPath: string,

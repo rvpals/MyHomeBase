@@ -1763,6 +1763,17 @@ export const ICON_SLOTS: IconSlot[] = [
     namespace: "tree",
   },
   {
+    // Derived by `sectionSlotId` from the section slug `intake-with-metadata` (Min, 2026-12-28).
+    id: "video_library_section_intake_with_metadata",
+    label: "Intake with metadata",
+    group: "Video Library sections",
+    where: "Video Library → the menu beside the module name → Intake with metadata (queue videos by ID; each is looked up and filed on the server). Its tab once open; also its row in the navigation tree on other modules.",
+    // `magic` — the metadata fills itself in.
+    defaultConcept: "magic",
+    wired: true,
+    namespace: "tree",
+  },
+  {
     id: "video_library_section_tree",
     label: "Video Tree",
     group: "Video Library sections",

@@ -35,7 +35,9 @@ export {
   formatBytes,
   formatElapsed,
   formatRate,
+  prepareOne,
   prepareVideos,
+  type ItemOutcome as VideoPrepItemOutcome,
   type VideoPrepDeps,
 } from "./prepare";
 export { startVideoPrepRun, type StartRunResult } from "./run";

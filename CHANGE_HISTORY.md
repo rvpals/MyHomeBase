@@ -1,5 +1,16 @@
 # Change History
 
+## 2026-12-28 — Video Library gets Intake with metadata
+
+No migration, no `DEFAULT_MODULES` change, no new dependency. One new icon slot (`video_library_section_intake_with_metadata`, default concept `magic`).
+
+- **Intake with metadata** (Video Library → Manage → Intake): Video Library Preparation and Intake's Autopilot on server in one background run, for videos that arrive with no `.nfo` or cover. Pick an input and an output folder, read the input (each `<ID> (note).mp4` or `<ID> (note)` folder of parts), tick videos, add them to a queue, then **Start Autopilot on server**.
+- For each video it looks the ID up, builds `<output>/<ID>/` (`.nfo` with the note, `fanart.jpg`, two screenshots), moves or copies the video in, then files it as Autopilot does. When no source knows the ID, or the output folder exists, that video is left untouched and the log says why.
+- Own Instruction card, run card, log, queue and Configuration settings; log also goes to the System Log as `video-library/intake-with-metadata`.
+- CLI: `intake-with-metadata --in <folder>` lists; add `--out <folder> --all` (or `--names`) to run.
+- `prepareOne` and `ItemOutcome` in `video-prep` are now exported for reuse.
+- `JAVINIZER_ADOPTION.md` added; `MyHomeBase_feature.md`, `CLI_registry.md`, `modules.md` updated.
+
 ## 2026-12-27 (late night) — Intake Autopilot files under the categories picked on the Queue card
 
 No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.

@@ -60,6 +60,7 @@ alongside its row here.
 | [`browse-sqlite`](#browse-sqlite) | read + write | no |
 | [`browse-csv`](#browse-csv) | read + write | no |
 | [`camera-roll-sort`](#camera-roll-sort) | read + write (copies/moves/renames files; read-only with `--dry-run true`) | no |
+| [`intake-with-metadata`](#intake-with-metadata) | read + write (moves videos, writes `.nfo`/pictures, files videos into the library) | **yes** (the metadata sources and their image hosts) |
 | [`video-prep`](#video-prep) | read + write (copies videos, writes `.nfo`/`fanart.jpg`, erases inputs with `--clean-up true`) | **yes** (r18.dev and DMM's image hosts) |
 | [`journal-taxonomy`](#journal-taxonomy) | read (writes with `--unused --delete`, or `--merge --apply`) | no |
 | [`journal-topics`](#journal-topics) | read | no |
@@ -5152,3 +5153,44 @@ for a schema rejection, no root configured, a folder outside the root or missing
 folder failed to build, or when the run gave up because every source failed three lookups
 in a row.
 Source: [src/cli/video-prep.ts](src/cli/video-prep.ts)
+
+
+## `intake-with-metadata`
+
+Video Library → *Intake with metadata* from a terminal: the same run the screen starts
+on the server, here in the foreground, with each log line printed as it happens. Both
+folders must be inside Video Library Preparation's root (`tools_video_prep_root`).
+
+For each chosen video in `--in`, the run does the following:
+
+1. Looks the ID up (r18.dev, libredmm, JavBus, Jav321). A video is an `<ID> (note).mp4`
+   file or an `<ID> (note)` sub-folder, whose every `.mp4` is a part.
+2. Builds `<out>/<ID>/` with the `.nfo`, `fanart.jpg` and two `_SS_` screenshots, and
+   moves the video in.
+3. Files it into the library with Intake's Autopilot steps.
+
+When no source knows the ID, nothing is done for that video.
+
+```
+npm run cli -- intake-with-metadata --in /volume1/video/inbox
+npm run cli -- intake-with-metadata --in /volume1/video/inbox --out /volume1/video/ready --all
+npm run cli -- intake-with-metadata --in … --out … --names "ABP-073.mp4|DEVR-066 (vr)" --categories "JAV,VR"
+```
+
+| Flag | Type | Notes |
+|---|---|---|
+| `--in` | path | Required. Alone, it lists what the folder holds: kind, name, ID, note, and why one can't be queued |
+| `--out` | path | Where each `<ID>/` is built. With it, the run starts |
+| `--all` | bare | Every video that can be queued |
+| `--names` | `a\|b` | Only these input names, `\|`-separated |
+| `--categories` | `A,B` | What every video is filed under; the first is the library folder. Default JAV |
+| `--clean-up` | `true`/`false` | Default `true`: MOVE each video in. `false` copies, leaving the input as it was |
+| `--screenshots` | `true`/`false` | Default `true`. `false` downloads none, and frames are grabbed instead |
+| `--erase-folder` | `yes` | Erase each filed `<ID>/` working folder, when this process's "Erase working folder after intake" setting is on. Its "Automatic delete" setting erases without the flag |
+
+**Writes** — moves (or copies) videos, writes `.nfo` and pictures, and files videos into
+the library. Reaches the network (the metadata sources and their image hosts).
+
+**Exit** — 0 when every video was filed; 1 for bad flags, a folder outside the root or
+missing, no library folder, any video skipped (unknown ID included), or a failed run.
+Source: [src/cli/video-intake-metadata.ts](src/cli/video-intake-metadata.ts)

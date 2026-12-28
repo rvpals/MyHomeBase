@@ -93,6 +93,77 @@ export function VideoLibraryInstructions({ section }: { section: VideoLibrarySec
           </li>
         </ul>
       );
+    case "intake-with-metadata":
+      return (
+        <div className="flex flex-col gap-3 text-sm text-muted">
+          <p>
+            Video Library Preparation and Intake in one background run. Each queued video is looked up by its ID, given
+            its .nfo, cover and two screenshots, and filed into the library — on the server, so this page can be closed.
+          </p>
+          <div>
+            <p className="font-medium text-ink">What the input folder should look like</p>
+            <p>
+              Each video is either one <code>.mp4</code> file or one sub-folder, directly inside the input folder. The
+              name starts with the video ID; text in <code>( … )</code> after it becomes the personal note.
+            </p>
+            <pre className="mt-2 overflow-x-auto rounded-md border border-line bg-paper px-3 py-2 font-mono text-xs text-ink">
+              {[
+                "<input folder>/",
+                "  NSIS-0449 (watch the ending).mp4     one file = one video",
+                "  ABP-073.mp4                          a note is optional",
+                "  DEVR-066 (VR, 2 parts)/              one sub-folder = one video",
+                "    DEVR-066 part1.mp4                 every .mp4 in it is a part,",
+                "    DEVR-066 part2.mp4                 in name order",
+                "  holiday.mp4                          no ID: listed, not queued",
+                "  readme.txt                           not an .mp4: left alone",
+              ].join("\n")}
+            </pre>
+          </div>
+          <div>
+            <p className="font-medium text-ink">What each video becomes, in the output folder, before it is filed</p>
+            <pre className="mt-2 overflow-x-auto rounded-md border border-line bg-paper px-3 py-2 font-mono text-xs text-ink">
+              {[
+                "<output folder>/NSIS-0449/",
+                "  NSIS-0449.mp4          the video, moved in and renamed (a folder's parts keep their names)",
+                "  NSIS-0449.nfo          what the sources know, with <personal_note>",
+                "  fanart.jpg             the cover: the video's thumbnail",
+                "  NSIS-0449_SS_01.jpg    two screenshots: the video's screenshots",
+                "  NSIS-0449_SS_02.jpg",
+              ].join("\n")}
+            </pre>
+          </div>
+          <ul className={LIST_CLASS}>
+            <li>
+              Choose the <strong>Input folder</strong> and the <strong>Output folder</strong> with Browse (both inside the
+              Video Library Preparation root folder), press <strong>Read input folder</strong>, tick the videos and{" "}
+              <strong>Add to queue</strong>.
+            </li>
+            <li>
+              Pick the <strong>Autopilot categories</strong> for the whole queue (the first is the library folder it is
+              filed into; empty means JAV), then <strong>Start Autopilot on server</strong>.
+            </li>
+            <li>
+              For each video, in order: look the ID up (r18.dev, then libredmm, JavBus, Jav321), build{" "}
+              <code>&lt;output&gt;/&lt;ID&gt;/</code>, move the video in, clean up the input, then file the folder
+              exactly as Intake does — with its cover and screenshots, so no frames are grabbed.
+            </li>
+            <li>
+              <strong>No source knows the ID</strong>: nothing is done for that video. The input is left as it was, the
+              Log says why, and the run goes on. The same when <code>&lt;output&gt;/&lt;ID&gt;</code> already exists.
+            </li>
+            <li>
+              <strong>Clean up input</strong> on (the default) moves each video out of the input; off copies it and
+              leaves the input untouched. An emptied input sub-folder is removed.
+            </li>
+            <li>
+              Once filed, the working folder in the output is erased when this process&apos;s own erase settings say so
+              (Configuration → Intake with metadata). A folder that was built but could not be filed stays in the output:
+              file it from Intake → Intake from a folder.
+            </li>
+            <li>The Intake screen and Video Library Preparation are separate and work as before.</li>
+          </ul>
+        </div>
+      );
     case "favorites":
       return (
         <ul className={LIST_CLASS}>

@@ -18,12 +18,15 @@ import { videoFilterQueryForName } from "@/lib/video-library/entry-filter-query"
 export const VIDEO_LIBRARY_ICON_NAMESPACE = slotNamespaceFor("video-library");
 
 /**
- * Fifteen sections in two groups (Min, 2026-12-05 — past the ~6 rows where
+ * Sixteen sections in two groups (Min, 2026-12-05 — past the ~6 rows where
  * `modules.md` says nesting earns its keep, once Favorites and Albums arrived; Library
  * Entries joined Watch on 2026-12-10, Short Videos on 2026-12-11, Performers on 2026-12-14):
  *
  *   Watch  — main, shorts, entries, favorites, albums, performers, bookmarks, tree, keywords   (the ways of finding a video)
- *   Manage — intake, metadata, templates, review, recycled, configuration  (getting videos in, looking after the library)
+ *   Manage — intake, intake-with-metadata, metadata, templates, review, recycled, configuration  (getting videos in, looking after the library)
+ *
+ * `intake-with-metadata` (Min, 2026-12-28): Intake plus Video Library Preparation in one
+ * background run — look each video up, build its folder, file it.
  *
  * The File group, which held only Intake, was removed (Min, 2026-12-17); Intake moved to
  * the top of Manage. Its slot `video_library_section_file_group` is kept as retired.
@@ -46,6 +49,7 @@ export const VIDEO_LIBRARY_SECTIONS = [
   "tree",
   "keywords",
   "intake",
+  "intake-with-metadata",
   "metadata",
   "templates",
   "review",
@@ -77,7 +81,7 @@ export const VIDEO_LIBRARY_GROUPS = [
     label: "Manage",
     hint: "Bring videos in and look after the library.",
     icon: "sliders",
-    sections: ["intake", "metadata", "templates", "review", "recycled", "configuration"],
+    sections: ["intake", "intake-with-metadata", "metadata", "templates", "review", "recycled", "configuration"],
   },
 ] as const satisfies readonly {
   id: string;
@@ -145,6 +149,10 @@ export const VIDEO_LIBRARY_SECTION_INFO: Record<VideoLibrarySection, { label: st
     label: "Intake",
     description: "New video files waiting in the intake folder — file one into the library.",
   },
+  "intake-with-metadata": {
+    label: "Intake with metadata",
+    description: "Queue .mp4 files or folders by video ID: each is looked up, given its .nfo, cover and screenshots, and filed on the server.",
+  },
   tree: {
     label: "Video Tree",
     description: "Browse by category, narrow by tag, and watch a video beside the list.",
@@ -195,6 +203,8 @@ export const VIDEO_LIBRARY_SECTION_ICONS: Record<VideoLibrarySection, TreeIconCo
   bookmarks: "pin",
   // `upload` — files arriving to be taken in, which is what the intake folder holds.
   intake: "upload",
+  // `magic` — the metadata fills itself in.
+  "intake-with-metadata": "magic",
   // The same three marks the Document Library's matching rows draw.
   tree: "network",
   keywords: "search",

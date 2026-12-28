@@ -919,6 +919,33 @@ filing one **moves** it into the **library folder**.
     stays in the intake folder and is listed with the reason, and the rest go on. The
     filed files leave the list, ready for the next group with its own tags.
   - CLI: `video-library file-shorts --pick DIR --names "a.mp4,b.mp4" | --all [--tags …] [--categories …]`.
+- **Intake with metadata** (Manage group, under Intake) — Video Library Preparation and
+  Intake's **Autopilot on server** in one background run, for videos that arrive with no
+  `.nfo` or cover. The Intake screen and Tools → Video Library Preparation are separate and
+  unchanged.
+  - An **Instruction** card at the top shows what the input folder should look like and
+    what each video becomes in the output folder.
+  - Choose an **Input folder** and an **Output folder** with Browse (both inside the Video
+    Library Preparation root folder). In the input, each video is either an `.mp4` file
+    named `<ID> (note).mp4` or a sub-folder named `<ID> (note)` whose every `.mp4` is a
+    part. **Read input folder** lists them with their IDs; ones with no ID, no `.mp4` or a
+    repeated ID can't be queued. Tick them and **Add to queue**.
+  - The queue has its own **Autopilot categories** pick for the whole queue (JAV unless
+    changed; the first is the library folder), then **Start Autopilot on server**.
+  - For each video, the run looks the ID up (r18.dev, then libredmm, JavBus, Jav321) and
+    builds `<output>/<ID>/` with `<ID>.nfo` (with `<personal_note>`), `fanart.jpg` and two
+    `<ID>_SS_0n.jpg` screenshots. It moves the video in (a file renamed `<ID>.mp4`, a
+    folder's parts keeping their names), or copies it with **Clean up input** off. Then it
+    files that folder exactly as Intake's Autopilot does: the cover as the thumbnail, the
+    screenshots as the screenshots, and no frames grabbed.
+  - **When no source knows the ID, nothing is done for that video.** The input is left as
+    it was and the log says why. The same happens when `<output>/<ID>` already exists.
+  - Its own run card and log, its own queue (kept in this browser), and its own settings on
+    Configuration (**Erase working folder after intake**, **Automatic delete**, **Queue
+    limit**). It shares the intake folder, the library folder and ffmpeg with Intake. The
+    log also goes to the System Log as `video-library/intake-with-metadata`.
+  - CLI: `intake-with-metadata --in <folder>` lists; add `--out <folder> --all` (or
+    `--names "a.mp4|folder"`) to run.
 - Each intake source has its own **Instruction** card (closed by default) with the
   steps, the naming it expects, what fills the form, what happens to the files, and
   examples.

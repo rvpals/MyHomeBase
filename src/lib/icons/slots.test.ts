@@ -185,7 +185,7 @@ describe("sectionSlotId", () => {
       // Underscored for the same reason. `new` and `edit` are editor routes, not sections.
       // The `-group` ids are the group headings, slotted like Household's.
       video_library: [
-        "main", "favorites", "albums", "tree", "keywords", "intake", "templates", "metadata", "review", "recycled",
+        "main", "favorites", "albums", "tree", "keywords", "intake", "intake-with-metadata", "templates", "metadata", "review", "recycled",
         "configuration", "watch-group", "manage-group",
       ],
       admin: [

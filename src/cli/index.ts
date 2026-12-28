@@ -68,6 +68,7 @@ import { browseCsvCommand } from "./browse-csv";
 import { browseSqliteCommand } from "./browse-sqlite";
 import { cameraRollSortCommand } from "./camera-roll-sort";
 import { fileCenterCommand } from "./file-center";
+import { intakeWithMetadataCommand } from "./video-intake-metadata";
 import { videoPrepCommand } from "./video-prep";
 import { savedSqlCommand } from "./saved-sql";
 import { menuItemsCommand } from "./menu-items";
@@ -194,6 +195,7 @@ const commands: Record<string, Command> = {
   "camera-roll-sort": cameraRollSortCommand,
   "file-center": fileCenterCommand,
   "video-prep": videoPrepCommand,
+  "intake-with-metadata": intakeWithMetadataCommand,
   "saved-sql": savedSqlCommand,
   "table-usage": tableUsageCommand,
   "menu-items": menuItemsCommand,
