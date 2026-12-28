@@ -18,6 +18,7 @@ export {
   type CategoryIcon,
   type ExpenseVendor,
   type VendorIcon,
+  type CardBalanceEntry,
 } from "./types";
 export {
   transactionStatusSchema,
@@ -32,6 +33,8 @@ export {
   saveVendorSchema,
   expenseTransactionSchema,
   saveTransactionSchema,
+  cardBalanceEntrySchema,
+  saveCardBalanceSchema,
   postImportRuleSchema,
   savePostImportRuleSchema,
   bulkTransactionEditSchema,
@@ -57,10 +60,12 @@ export {
   type RuleTypeWriteData,
   type VendorWriteData,
   type TransactionWriteData,
+  type SaveCardBalanceInput,
+  type CardBalanceWriteData,
   type BulkTransactionEditData,
   type PostImportRuleWriteData,
 } from "./schema";
-export type { ExpenseRepository, TransactionFilter } from "./ports";
+export type { CardBalanceRepository, ExpenseRepository, TransactionFilter } from "./ports";
 export { SqliteExpenseRepository } from "./repository";
 export {
   compilePattern,
@@ -261,4 +266,32 @@ export {
   type ExpenseImportOptions,
   type ExpenseImportSummary,
 } from "./csv-import";
+export {
+  buildCardUsageReport,
+  cardBalanceMonth,
+  cardUsageSeriesKey,
+  cardUsageTrendRows,
+  deleteCardBalances,
+  listCardBalances,
+  previousMonth,
+  saveCardBalance,
+  type CardUsageCard,
+  type CardUsageMonth,
+  type CardUsageReport,
+  type SaveCardBalanceResult,
+} from "./card-usage";
+export {
+  CARD_BALANCE_DATE_FIELDS,
+  CARD_BALANCE_IMPORT_FIELDS,
+  CARD_BALANCE_IMPORT_TYPE,
+  autoMapCardBalanceHeaders,
+  defaultCardBalanceFieldOptions,
+  importCardBalancesCsv,
+  resolveCardByName,
+  testCardBalanceImport,
+  type CardBalanceImportOptions,
+  type CardBalanceTestField,
+  type CardBalanceTestRow,
+} from "./card-usage-csv-import";
+export { SqliteCardBalanceRepository } from "./card-usage-repository";
 export { describeExpenseGlance, getExpenseGlance, type ExpenseGlance } from "./glance";

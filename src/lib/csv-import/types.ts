@@ -18,7 +18,9 @@ export type ImportType =
   // without the other typechecks green and fails zod at runtime.
   | "TBill"
   // Household's Home Products (migration 0211). Permanent, like every value here.
-  | "HomeProduct";
+  | "HomeProduct"
+  // Expense's Credit Card Usage balances (migration 0218). Permanent, like every value here.
+  | "CardBalance";
 
 /** CSV column index (as a string key) -> target field name. Columns absent from the map are ignored. */
 export type ColumnMapping = Record<string, string>;

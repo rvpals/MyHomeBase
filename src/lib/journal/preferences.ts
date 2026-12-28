@@ -23,6 +23,7 @@ export const JOURNAL_SETTING_KEYS = {
   handwritingSize: "handwriting_size",
   reviewBeforeCalendarImport: "review_before_calendar_import",
   keepSelectionAfterBulkAction: "keep_selection_after_bulk_action",
+  keepNewEntryDraft: "keep_new_entry_draft",
   topicMatchBody: "topic_match_body",
   topicEpisodeGapDays: "topic_episode_gap_days",
   excludedWords: "excluded_words",
@@ -297,6 +298,11 @@ export function resolveJournalPreferences(settings: ModuleSetting[]): JournalPre
   const keepSelectionAfterBulkAction =
     byKey.get(JOURNAL_SETTING_KEYS.keepSelectionAfterBulkAction) === "true";
 
+  // On by default, so the test is inverted: only the exact string "false" turns it
+  // off. A missing row is every journal before this setting existed, and those
+  // already kept drafts.
+  const keepNewEntryDraft = byKey.get(JOURNAL_SETTING_KEYS.keepNewEntryDraft) !== "false";
+
   // Same strict "true" test, for the same reason.
   const topicMatchBody = byKey.get(JOURNAL_SETTING_KEYS.topicMatchBody) === "true";
 
@@ -391,6 +397,7 @@ export function resolveJournalPreferences(settings: ModuleSetting[]): JournalPre
     handwritingSize,
     reviewBeforeCalendarImport,
     keepSelectionAfterBulkAction,
+    keepNewEntryDraft,
     excludedWords,
     topWordLimit,
     substantialMinWords,
@@ -488,6 +495,12 @@ export function journalPreferencesToEntries(
     {
       key: JOURNAL_SETTING_KEYS.keepSelectionAfterBulkAction,
       value: preferences.keepSelectionAfterBulkAction ? "true" : "false",
+    },
+    // Written at both values too: here the default is true, so the "false" row is
+    // the only thing that turns drafts off.
+    {
+      key: JOURNAL_SETTING_KEYS.keepNewEntryDraft,
+      value: preferences.keepNewEntryDraft ? "true" : "false",
     },
     // Both Topics settings follow the same rule as the row above: written at
     // every value, so unticking the box or restoring the default gap is a real

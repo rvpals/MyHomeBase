@@ -1,5 +1,15 @@
 # Change History
 
+## 2026-12-28 (midday) — Expense Credit Card Usage; My Journal drafts follow you between devices
+
+Two migrations (0218, 0219), no `DEFAULT_MODULES` change, no new dependency. One new icon slot (`expense_section_credit_card_usage`, default concept `chart`). One new import type, `CardBalance` (permanent).
+
+- **Credit Card Usage** (Expense, new section): once a month record what each card's statement says is due. One entry per card per month; a newer one replaces the older (form and CSV alike). Tiles for the latest month's total, change from the month before, monthly average and highest month; a Trend chart (total or one line per card); a By month table; editable entries list. Kept apart from transactions. Table `exp_card_balances` (0218).
+- **Import CSV** for card balances: several cards and months in one file, cards matched by name to Meta Data, saved mappings. CLI: `import-card-balances-csv --file <path> [--mapping <name>]`. `CsvImportPanel` gains `hideDuplicateToggles`.
+- **Journal drafts on the server** (My Journal → New Entry): the draft is also kept on the server, one per user, so it follows you across devices; the newer of the server and browser copies wins. Table `jrn_drafts` (0219). Plain text, even for an entry later encrypted.
+- **"Continue your draft?"** asks on any other Journal screen while a draft waits; No then asks whether to remove it. **Preferences → New entry → Keep draft for new entry** (on by default) turns drafts off. CLI: `journal-draft --user <id> [--discard]`.
+- `MyHomeBase_feature.md`, `components.md`, `CLI_registry.md` updated.
+
 ## 2026-12-28 — Video Library gets Intake with metadata
 
 No migration, no `DEFAULT_MODULES` change, no new dependency. One new icon slot (`video_library_section_intake_with_metadata`, default concept `magic`).

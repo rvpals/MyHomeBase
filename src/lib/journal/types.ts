@@ -490,6 +490,16 @@ export interface JournalPreferences {
    */
   keepSelectionAfterBulkAction: boolean;
   /**
+   * "Keep draft for new entry". When true, the New Entry form keeps its unsaved
+   * work as a draft (in the browser and on the server, migration 0219), fills
+   * itself back in, and entering a Journal screen with a draft waiting asks
+   * whether to continue it. When false, none of that happens; drafts already
+   * stored are left alone and come back if it is turned on again.
+   *
+   * Defaults to **true**: drafts were always kept before this existed.
+   */
+  keepNewEntryDraft: boolean;
+  /**
    * When true, the Topics section searches entry **bodies** as well as tags,
    * categories and titles.
    *

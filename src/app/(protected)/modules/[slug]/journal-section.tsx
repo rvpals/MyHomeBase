@@ -34,6 +34,7 @@ import {
   type JournalPerson,
   listTopCategories,
   listTopTags,
+  getJournalDraft,
   getJournalHomeWidgets,
   visibleJournalHomeWidgets,
   resolveJournalPreferences,
@@ -80,7 +81,9 @@ import { JournalEntriesPanel } from "./journal-entries-panel";
 // rebuilt: these are the same taxonomy rows behind the same icon routes.
 import { locationTaxonomyIconMap } from "@/app/(protected)/admin/locations/icon-map";
 import { JournalSavedLocationsView } from "./journal-saved-locations-view";
+import type { ReactNode } from "react";
 import { JournalShell } from "./journal-shell";
+import { JournalDraftPrompt } from "./journal-draft-prompt";
 import { JournalCorrectPanel } from "./journal-correct-panel";
 import { JournalCalendarImportView } from "./journal-calendar-import-view";
 import { JournalImportView } from "./journal-import-view";
@@ -280,6 +283,10 @@ function SectionBody({
             (row) => row.name,
           )}
           locationTagOptions={listLocationTags(deps.sysLocationRepo).map((row) => row.name)}
+          // Read only when drafts are kept; the form ignores it on a clone.
+          serverDraft={
+            preferences.keepNewEntryDraft ? getJournalDraft(deps.journalDraftRepo, userId) : undefined
+          }
         />
       );
     }
@@ -638,10 +645,30 @@ export async function JournalSection({
   const hidesHeading = section === "calendar" || section === "main";
   const currentUser = await requireUser();
 
+  // The "continue writing?" prompt (Min, 2026-12-28): on every Journal screen while
+  // a draft is waiting, except New Entry itself, which fills the draft back in on
+  // its own. Not at all when Preferences → "Keep draft for new entry" is off.
+  let draftPrompt: ReactNode = null;
+  if (section !== "new-entry") {
+    const journalModule = getModuleBySlug(deps.moduleRepo, JOURNAL_MODULE_SLUG);
+    const keepsDrafts = resolveJournalPreferences(
+      journalModule ? listModuleSettingsFor(deps.moduleSettingsRepo, journalModule.id) : [],
+    ).keepNewEntryDraft;
+    if (keepsDrafts) {
+      draftPrompt = (
+        <JournalDraftPrompt
+          userId={currentUser.id}
+          serverDraft={getJournalDraft(deps.journalDraftRepo, currentUser.id)}
+        />
+      );
+    }
+  }
+
   return (
     // The one-screen shell: the hero, the spin-out menu and the tabs, all placed
     // by `JournalShell`. See new_module_ui.md.
     <JournalShell>
+      {draftPrompt}
       {hidesHeading ? null : (
         // Title on the left, the section's own action on the right. Wraps and
         // goes full-width under 1024px, so the button drops below the

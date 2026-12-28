@@ -2155,6 +2155,15 @@ export const ICON_SLOTS: IconSlot[] = [
     namespace: "tree",
   },
   {
+    id: "expense_section_credit_card_usage",
+    label: "Credit Card Usage",
+    group: "Expense sections",
+    where: "Expense → the menu beside the module name → Credit Card Usage. Its tab once open; also its row in the navigation tree on other modules.",
+    defaultConcept: "chart",
+    wired: true,
+    namespace: "tree",
+  },
+  {
     id: "expense_section_import",
     label: "Import Transaction",
     group: "Expense sections",

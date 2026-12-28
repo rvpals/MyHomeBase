@@ -1,6 +1,7 @@
 import type {
   AccountWriteData,
   BulkTransactionEditData,
+  CardBalanceWriteData,
   CategoryWriteData,
   PostImportRuleWriteData,
   RuleTypeWriteData,
@@ -9,6 +10,7 @@ import type {
 } from "./schema";
 import type {
   AmountSignMode,
+  CardBalanceEntry,
   CardImage,
   CategoryIcon,
   CategoryTotal,
@@ -168,4 +170,23 @@ export interface ExpenseRepository {
 
   // Reporting
   totalsByCategory(filter?: TransactionFilter): CategoryTotal[];
+}
+
+/**
+ * Credit Card Usage's storage (`exp_card_balances`, migration 0218). A port of its own
+ * rather than more methods on `ExpenseRepository`: nothing else in the module reads
+ * these rows, and every fake of that port would otherwise have to grow them.
+ */
+export interface CardBalanceRepository {
+  /** Every entry, newest record date first. */
+  listCardBalances(): CardBalanceEntry[];
+  getCardBalanceById(id: number): CardBalanceEntry | undefined;
+  /** One card's entries whose record date falls in `month` (YYYY-MM). */
+  findCardBalancesInMonth(accountId: number, month: string): CardBalanceEntry[];
+  createCardBalance(input: CardBalanceWriteData): CardBalanceEntry;
+  updateCardBalance(id: number, input: CardBalanceWriteData): CardBalanceEntry;
+  /** Returns how many rows actually went. */
+  deleteCardBalances(ids: number[]): number;
+  /** Runs `work` as one database transaction, so a replace never half-lands. */
+  runInTransaction<T>(work: () => T): T;
 }

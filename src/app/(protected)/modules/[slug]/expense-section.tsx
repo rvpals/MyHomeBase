@@ -8,6 +8,10 @@
 
 import { listNamedMappings } from "@/lib/csv-import";
 import {
+  CARD_BALANCE_IMPORT_TYPE,
+  buildCardUsageReport,
+  cardUsageTrendRows,
+  listCardBalances,
   analyzeExpenses,
   parseAnalysisRequest,
   countUnprocessed,
@@ -30,6 +34,7 @@ import { getModuleBySlug } from "@/lib/modules";
 import { deps } from "@/lib/wiring";
 import { ExpenseAccountsView } from "./expense-accounts-view";
 import { ExpenseAnalysisView } from "./expense-analysis-view";
+import { ExpenseCardUsageView } from "./expense-card-usage-view";
 import { ExpenseChartsView } from "./expense-charts-view";
 import { ExpenseDashboardView } from "./expense-dashboard-view";
 import { ExpenseImportView } from "./expense-import-view";
@@ -151,6 +156,21 @@ function SectionBody({
           transactions={transactions}
           categories={listCategories(deps.expenseRepo)}
           vendors={listVendors(deps.expenseRepo)}
+        />
+      );
+    }
+
+    case "credit-card-usage": {
+      const accounts = listAccounts(deps.expenseRepo);
+      const entries = listCardBalances(deps.cardBalanceRepo);
+      const report = buildCardUsageReport(entries, accounts);
+      return (
+        <ExpenseCardUsageView
+          entries={entries}
+          accounts={accounts}
+          report={report}
+          trendRows={cardUsageTrendRows(report)}
+          namedMappings={listNamedMappings(deps.csvImportMappingRepo, CARD_BALANCE_IMPORT_TYPE)}
         />
       );
     }

@@ -208,6 +208,13 @@ export interface CsvImportPanelProps {
   recordNounPlural?: string;
   /** What makes two rows the same record, for the skip-duplicates hint. */
   duplicateHint?: string;
+  /**
+   * Hide the "Skip … that already exist" and "Overwrite" toggles, for an importer
+   * whose duplicate rule is fixed rather than the reader's choice (Credit Card
+   * Usage always replaces the card's entry for the month). `duplicateHint` is then
+   * shown on its own as a plain note, so say what the rule is there. Off by default.
+   */
+  hideDuplicateToggles?: boolean;
   dropzoneLabel?: string;
   /** Rendered above the dropzone — a module's own notes about its file format. */
   children?: ReactNode;
@@ -231,6 +238,7 @@ export function CsvImportPanel({
   recordNoun = "record",
   recordNounPlural = "records",
   duplicateHint,
+  hideDuplicateToggles = false,
   dropzoneLabel = "Drag a CSV here, or click to browse",
   children,
 }: CsvImportPanelProps) {
@@ -652,8 +660,13 @@ export function CsvImportPanel({
           )}
 
           <div className="flex flex-col gap-3">
+            {hideDuplicateToggles && duplicateHint && (
+              <p className="text-xs text-muted">{duplicateHint}</p>
+            )}
+
             {/* Disabled, not hidden, while overwrite is on: the reader can still
                 see what the default behaviour would have been. */}
+            {!hideDuplicateToggles && (
             <label
               className={`flex items-start gap-2 text-sm max-lg:py-1 ${
                 overwrite ? "text-muted" : "text-ink"
@@ -679,8 +692,9 @@ export function CsvImportPanel({
                 </span>
               </span>
             </label>
+            )}
 
-            {canOverwrite && (
+            {canOverwrite && !hideDuplicateToggles && (
               <label className="flex items-start gap-2 text-sm text-ink max-lg:py-1">
                 <input
                   type="checkbox"

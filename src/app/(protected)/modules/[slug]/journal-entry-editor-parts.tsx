@@ -61,7 +61,7 @@ function draftTime(iso: string): string {
 }
 
 /**
- * The New Entry screen's draft line: that a draft is being kept in this browser (or
+ * The New Entry screen's draft line: that a draft is being kept (or
  * was just restored from it), with a small Delete Draft button. Renders nothing
  * while no draft is stored, and never on Edit, Clone or the merge dialog — those
  * pass no `draftKey`. A one-off, drawn by both layouts from here.
@@ -71,7 +71,7 @@ export function JournalDraftLine({ editor }: { editor: JournalEntryFormState }) 
   if (!draftKey || draftSavedAt === undefined) return null;
   const message = draftRestoredFrom
     ? `Restored your unsaved draft from ${draftTime(draftRestoredFrom)}.`
-    : `Draft saved in this browser at ${draftTime(draftSavedAt)}.`;
+    : `Draft saved at ${draftTime(draftSavedAt)}.`;
   return (
     <div
       role="status"
@@ -157,7 +157,7 @@ export function JournalEntryEditorOverlays({ editor }: { editor: JournalEntryFor
       {isConfirmingDeleteDraft && (
         <Modal
           title="Delete this draft?"
-          description="The form is cleared and the draft kept in this browser is removed. This can't be undone."
+          description="The form is cleared and the kept draft is removed, on this device and the server. This can't be undone."
           size="sm"
           onClose={() => setIsConfirmingDeleteDraft(false)}
           footer={

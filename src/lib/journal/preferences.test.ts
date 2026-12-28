@@ -35,6 +35,7 @@ describe("resolveJournalPreferences", () => {
       handwritingSize: "xl",
       reviewBeforeCalendarImport: false,
       keepSelectionAfterBulkAction: false,
+      keepNewEntryDraft: true,
       topicMatchBody: false,
       topicEpisodeGapDays: 14,
       excludedWords: [],
@@ -62,6 +63,7 @@ describe("resolveJournalPreferences", () => {
       handwritingSize: "xl",
       reviewBeforeCalendarImport: false,
       keepSelectionAfterBulkAction: false,
+      keepNewEntryDraft: true,
       topicMatchBody: false,
       topicEpisodeGapDays: 14,
       excludedWords: [],
@@ -98,6 +100,7 @@ describe("journalPreferencesToEntries", () => {
       handwritingSize: "xl",
       reviewBeforeCalendarImport: false,
       keepSelectionAfterBulkAction: false,
+      keepNewEntryDraft: true,
       topicMatchBody: false,
       topicEpisodeGapDays: 14,
       excludedWords: ["Beach", "picnic"],
@@ -121,6 +124,7 @@ describe("journalPreferencesToEntries", () => {
       handwritingSize: "xl",
       reviewBeforeCalendarImport: false,
       keepSelectionAfterBulkAction: false,
+      keepNewEntryDraft: true,
       topicMatchBody: false,
       topicEpisodeGapDays: 14,
       excludedWords: [],
@@ -146,6 +150,7 @@ describe("journalPreferencesToEntries", () => {
       handwritingSize: "xl",
       reviewBeforeCalendarImport: false,
       keepSelectionAfterBulkAction: false,
+      keepNewEntryDraft: true,
       topicMatchBody: false,
       topicEpisodeGapDays: 14,
       excludedWords: [],
@@ -173,6 +178,7 @@ describe("journalPreferencesToEntries", () => {
       // Not the default either, for the same reason.
       reviewBeforeCalendarImport: true,
       keepSelectionAfterBulkAction: false,
+      keepNewEntryDraft: true,
       topicMatchBody: false,
       topicEpisodeGapDays: 14,
       // Non-empty for the same reason as the two above: a round-trip through an
@@ -218,6 +224,7 @@ describe("journalPreferencesToEntries", () => {
         handwritingSize: "xl",
         reviewBeforeCalendarImport: false,
         keepSelectionAfterBulkAction: false,
+        keepNewEntryDraft: true,
         topicMatchBody: false,
         topicEpisodeGapDays: 14,
         excludedWords: [],
@@ -240,6 +247,7 @@ describe("journalPreferencesToEntries", () => {
       handwritingSize: "xl",
       reviewBeforeCalendarImport: false,
       keepSelectionAfterBulkAction: false,
+      keepNewEntryDraft: true,
       topicMatchBody: false,
       topicEpisodeGapDays: 14,
       excludedWords: [],
@@ -314,6 +322,7 @@ describe("handwriting size", () => {
       handwritingSize: "2xl",
       reviewBeforeCalendarImport: false,
       keepSelectionAfterBulkAction: false,
+      keepNewEntryDraft: true,
       topicMatchBody: false,
       topicEpisodeGapDays: 14,
       excludedWords: [],
@@ -400,6 +409,7 @@ describe("topic episode gap days", () => {
       handwritingSize: "xl",
       reviewBeforeCalendarImport: false,
       keepSelectionAfterBulkAction: false,
+      keepNewEntryDraft: true,
       topicMatchBody: false,
       topicEpisodeGapDays: 30,
       excludedWords: [],
@@ -465,6 +475,7 @@ describe("top word limit", () => {
         handwritingSize: "xl",
         reviewBeforeCalendarImport: false,
         keepSelectionAfterBulkAction: false,
+        keepNewEntryDraft: true,
         topicMatchBody: false,
         topicEpisodeGapDays: 14,
         excludedWords: [],
@@ -495,6 +506,7 @@ describe("top word limit", () => {
         handwritingSize: "xl",
         reviewBeforeCalendarImport: false,
         keepSelectionAfterBulkAction: false,
+        keepNewEntryDraft: true,
         topicMatchBody: false,
         topicEpisodeGapDays: 14,
         excludedWords: [],
@@ -522,6 +534,7 @@ describe("top word limit", () => {
       handwritingSize: "xl",
       reviewBeforeCalendarImport: false,
       keepSelectionAfterBulkAction: false,
+      keepNewEntryDraft: true,
       topicMatchBody: false,
       topicEpisodeGapDays: 14,
       excludedWords: [],
@@ -631,6 +644,7 @@ describe("review before calendar import", () => {
         handwritingSize: "xl",
         reviewBeforeCalendarImport: enabled,
         keepSelectionAfterBulkAction: false,
+        keepNewEntryDraft: true,
         topicMatchBody: false,
         topicEpisodeGapDays: 14,
         // Empty: this test is about the review flag's row, and an irrelevant
@@ -664,6 +678,33 @@ describe("keep selection after bulk actions", () => {
       setting(JOURNAL_SETTING_KEYS.keepSelectionAfterBulkAction, "true"),
     ]);
     expect(prefs.keepSelectionAfterBulkAction).toBe(true);
+  });
+
+  describe("keepNewEntryDraft", () => {
+    it("is on when nothing is stored, as drafts always were", () => {
+      expect(resolveJournalPreferences([]).keepNewEntryDraft).toBe(true);
+    });
+
+    it("is off only for the exact string 'false'", () => {
+      expect(
+        resolveJournalPreferences([setting(JOURNAL_SETTING_KEYS.keepNewEntryDraft, "false")]).keepNewEntryDraft,
+      ).toBe(false);
+      for (const stored of ["true", "0", "no", "", "FALSE"]) {
+        const prefs = resolveJournalPreferences([setting(JOURNAL_SETTING_KEYS.keepNewEntryDraft, stored)]);
+        expect(prefs.keepNewEntryDraft, `stored ${JSON.stringify(stored)}`).toBe(true);
+      }
+    });
+
+    it("writes a row at both values and round-trips through the resolver", () => {
+      for (const enabled of [true, false]) {
+        const entries = journalPreferencesToEntries({ ...resolveJournalPreferences([]), keepNewEntryDraft: enabled });
+        const row = entries.find((entry) => entry.key === JOURNAL_SETTING_KEYS.keepNewEntryDraft);
+        expect(row?.value).toBe(enabled ? "true" : "false");
+        expect(resolveJournalPreferences(entries.map((entry) => setting(entry.key, entry.value))).keepNewEntryDraft).toBe(
+          enabled,
+        );
+      }
+    });
   });
 
   it("treats anything that isn't 'true' as off", () => {
@@ -737,6 +778,7 @@ describe("content background texture", () => {
       handwritingSize: "xl",
       reviewBeforeCalendarImport: false,
       keepSelectionAfterBulkAction: false,
+      keepNewEntryDraft: true,
       topicMatchBody: false,
       topicEpisodeGapDays: 14,
       excludedWords: [],
@@ -831,6 +873,7 @@ describe("content text color", () => {
       handwritingSize: "xl",
       reviewBeforeCalendarImport: false,
       keepSelectionAfterBulkAction: false,
+      keepNewEntryDraft: true,
       topicMatchBody: false,
       topicEpisodeGapDays: 14,
       excludedWords: [],
@@ -888,6 +931,7 @@ describe("content texture strength", () => {
       handwritingSize: "xl",
       reviewBeforeCalendarImport: false,
       keepSelectionAfterBulkAction: false,
+      keepNewEntryDraft: true,
       topicMatchBody: false,
       topicEpisodeGapDays: 14,
       excludedWords: [],
@@ -947,6 +991,7 @@ describe("content font and size", () => {
       handwritingSize: "xl",
       reviewBeforeCalendarImport: false,
       keepSelectionAfterBulkAction: false,
+      keepNewEntryDraft: true,
       topicMatchBody: false,
       topicEpisodeGapDays: 14,
       excludedWords: [],

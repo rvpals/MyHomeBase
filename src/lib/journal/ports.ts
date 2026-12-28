@@ -580,3 +580,22 @@ export interface CalendarFeedResponse {
 export interface CalendarFeedClient {
   get(url: string, limits: { timeoutMs: number; maxBytes: number }): Promise<CalendarFeedResponse>;
 }
+
+/** One user's draft as stored: the JSON and its stamp, unparsed. See `getJournalDraft`. */
+export interface StoredJournalDraft {
+  draftJson: string;
+  savedAt: string;
+}
+
+/**
+ * The New Entry form's unsaved draft, one per user (migration 0219). Its own port:
+ * a draft is not an entry, and nothing that reads or writes entries needs it. The
+ * repository stores text; `draft.ts` decides what a valid draft is.
+ */
+export interface JournalDraftRepository {
+  getDraft(userId: number): StoredJournalDraft | undefined;
+  /** Inserts or replaces the user's one draft. */
+  saveDraft(userId: number, draft: StoredJournalDraft): void;
+  /** No-op when the user has none. */
+  deleteDraft(userId: number): void;
+}

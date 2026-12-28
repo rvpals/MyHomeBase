@@ -209,6 +209,27 @@ export interface VendorTotal {
 }
 
 /**
+ * One card's amount due, recorded once a month — a row of Credit Card Usage
+ * (migration 0218). Not a transaction and never summed with them: a balance is the
+ * card's own total for the cycle, so adding it to the purchases would count them twice.
+ *
+ * A card has at most one entry per calendar month of `recordDate`; saving another
+ * replaces it (`saveCardBalance`).
+ */
+export interface CardBalanceEntry {
+  id: number;
+  /** YYYY-MM-DD, the day it was recorded. Its month is the month it counts toward. */
+  recordDate: string;
+  /** `CreditCardAccount.id`. May name a card since deleted; the report labels it so. */
+  accountId: number;
+  /** The amount due. Negative is a credit balance. */
+  balanceCents: number;
+  note: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
  * What a sign operation should do to each selected amount.
  *
  * Sign is meaningful here, not cosmetic: a **debit (a charge) is stored

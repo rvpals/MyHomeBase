@@ -474,6 +474,7 @@ export type { PersonAgeOnDate } from "./person-ages";
 export { savePersonSchema, defaultPersonDisplayName } from "./schema";
 export type { SavePersonInput } from "./schema";
 export type { JournalPersonRepository } from "./ports";
+export type { JournalDraftRepository, StoredJournalDraft } from "./ports";
 export type { JournalPerson, JournalPersonTagMatch, JournalPersonEntryLink } from "./types";
 
 // Metadata backup and restore — the categories, tags, icons, templates, filters
@@ -642,13 +643,20 @@ export {
 } from "./entry-summary";
 
 // The Pinned Entries card's read.
-// The New Entry form's unsaved draft, kept in the browser — see draft.ts.
+// The New Entry form's unsaved draft, kept in the browser and on the server — see draft.ts.
 export {
   JOURNAL_DRAFT_VERSION,
+  MAX_JOURNAL_DRAFT_JSON_LENGTH,
   buildJournalDraft,
+  discardJournalDraft,
+  getJournalDraft,
   isJournalDraftEmpty,
+  journalDraftPreview,
+  journalDraftSchema,
   journalDraftStorageKey,
   parseJournalDraft,
+  pickNewerJournalDraft,
+  saveJournalDraft,
   type JournalDraft,
   type JournalDraftFields,
   type JournalDraftLocation,

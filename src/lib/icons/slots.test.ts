@@ -149,7 +149,7 @@ describe("sectionSlotId", () => {
         "configuration-group", "import-group",
       ],
       expense: [
-        "main", "transactions", "meta-data", "charts",
+        "main", "transactions", "meta-data", "charts", "credit-card-usage",
         "import", "transaction-rules", "settings",
       ],
       // The two `-group` ids are the tree's group headings (Attendance, Exam), which

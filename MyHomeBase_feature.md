@@ -194,12 +194,21 @@ The largest module — fifteen sections.
   each of which can carry **its own icon**, so the one reached for daily is found without
   reading a wall of similar names. Applying a template fills only the blanks and never
   overwrites.
-- **Unsaved drafts survive leaving the page.** On the New Entry screen the form keeps a
-  copy of itself in the browser about a second after you stop typing, so clicking another
-  module, closing the tab or a phone dropping the page loses nothing: the next visit fills
-  it back in and says when it was saved. One draft per user per browser, with no expiry;
-  Save, Clear, Discard on Close or a small **Delete Draft** button (with a warning) ends
-  it. Clone and Edit keep no draft.
+- **Unsaved drafts survive leaving the page, and follow you between devices.** On the New
+  Entry screen the form keeps a copy of itself in the browser about a second after you stop
+  typing, and on the server under your name every few seconds and whenever you leave the
+  screen. Clicking another module, closing the tab or a phone dropping the page loses
+  nothing: New Entry fills the newer copy back in and says when it was saved. One draft per
+  user, with no expiry; Save, Clear, Discard on Close or a small **Delete Draft** button
+  (with a warning) ends it. Clone and Edit keep no draft. Drafts are plain text, even for
+  an entry you go on to encrypt.
+- **"Continue your draft?"** Opening any other Journal screen while a draft is waiting
+  asks: *You have a draft journal entry last edited on <date time>. Do you want to load it
+  and continue writing?* Yes opens New Entry with it. No asks *Do you want to remove this
+  draft?*: Yes removes it, No opens it. The ✕ puts the question off to the next Journal
+  screen. CLI: `journal-draft --user <id> [--discard]`.
+- **Preferences → New entry → Keep draft for new entry** (on by default) switches all of
+  the above off. A draft already kept stays put and comes back if it's turned on again.
 - **Saving closes the New Entry screen** and returns to the Journal home, the same place Close goes, for a plain entry as well as a clone; the kept draft ends with the save.
 - **Prefill Category/Tags Combo** inside the Categories & Tags box, on a new entry and on
   an existing one alike: pick a group's tile, then one of its combos (search spans every
@@ -417,6 +426,15 @@ Credit-card spending by category.
   **Expense type By Month** — one month's spend as a donut beside a table that
   names every category. It opens on the current month and steps through the calendar,
   so a month with nothing in it says so rather than showing you an older one.
+- **Credit Card Usage**: once a month, record what each card's statement says is due
+  (date, card, balance amount). **One entry per card per month**, and a newer one for the
+  same card and month replaces the older. Tiles show the latest month's total across all
+  cards, the change from the month before, the monthly average and the highest month. A
+  **Trend** chart switches between the monthly total and one line per card, a **By month**
+  table puts cards across and months down, and the entries list can be edited and deleted.
+  **Import CSV** takes several cards and months in one file, matching card names to the
+  cards under Meta Data, with saved mappings; `import-card-balances-csv` on the CLI does
+  the same. Kept apart from transactions, so nothing is counted twice.
 
 ## Music Library
 

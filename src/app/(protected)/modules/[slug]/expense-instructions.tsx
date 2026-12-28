@@ -522,6 +522,36 @@ function AnalysisInstructions() {
   );
 }
 
+function CreditCardUsageInstructions() {
+  return (
+    <Section title="Credit Card Usage">
+      <ul className="flex list-disc flex-col gap-1 pl-5">
+        <li>
+          Once a month, record what each card&apos;s statement says you have to pay:{" "}
+          <strong className="text-ink">Record a balance</strong>, pick the card, enter the amount.
+        </li>
+        <li>
+          <strong className="text-ink">One entry per card per month.</strong> The month comes from the
+          date you record. Saving another entry for the same card and month replaces the first.
+        </li>
+        <li>
+          These balances are kept apart from your transactions and never added to them, so nothing
+          is counted twice.
+        </li>
+        <li>
+          <strong className="text-ink">Import CSV</strong> takes a file with a date, a card name and a
+          balance on each row, for any number of cards and months. Save the mapping to reuse it. Card
+          names must match the cards under Meta Data; a row naming an unknown card is skipped.
+        </li>
+        <li>
+          The <strong className="text-ink">Trend</strong> switches between the monthly total and one
+          line per card. A month with nothing recorded shows as a gap, not as zero.
+        </li>
+      </ul>
+    </Section>
+  );
+}
+
 /** The instruction content for one section. */
 export function ExpenseInstructions({ section }: { section: ExpenseSection }) {
   return (
@@ -530,6 +560,7 @@ export function ExpenseInstructions({ section }: { section: ExpenseSection }) {
       {section === "transactions" && <TransactionsInstructions />}
       {section === "meta-data" && <MetaDataInstructions />}
       {section === "charts" && <ChartsInstructions />}
+      {section === "credit-card-usage" && <CreditCardUsageInstructions />}
       {section === "analysis" && <AnalysisInstructions />}
       {section === "import" && <ImportInstructions />}
       {section === "transaction-rules" && <TransactionRulesInstructions />}

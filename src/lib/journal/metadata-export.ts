@@ -193,6 +193,8 @@ const metadataPreferencesSchema = z.object({
    * restores with ticks clearing after a bulk action — the module's default.
    */
   keepSelectionAfterBulkAction: z.boolean().default(false),
+  /** Defaulted to on, the module's default: an older bundle restores drafts kept. */
+  keepNewEntryDraft: z.boolean().default(true),
   /**
    * The two Topics settings, defaulted for the same reason as everything above:
    * a bundle written before Topics existed is still a legal file and restores
@@ -410,6 +412,7 @@ export function buildMetadataBundle(
       handwritingSize: preferences.handwritingSize,
       reviewBeforeCalendarImport: preferences.reviewBeforeCalendarImport,
       keepSelectionAfterBulkAction: preferences.keepSelectionAfterBulkAction,
+      keepNewEntryDraft: preferences.keepNewEntryDraft,
       topicMatchBody: preferences.topicMatchBody,
       topicEpisodeGapDays: preferences.topicEpisodeGapDays,
       contentTextColor: preferences.contentTextColor,
@@ -616,6 +619,8 @@ export function metadataPreferenceEntries(
       key: "keep_selection_after_bulk_action",
       value: preferences.keepSelectionAfterBulkAction ? "true" : "false",
     },
+    // Same rule again; here "false" is the value that matters, since on is the default.
+    { key: "keep_new_entry_draft", value: preferences.keepNewEntryDraft ? "true" : "false" },
     // Both written at every value, for the same reason the review flag is: a
     // restore has to be able to turn body matching back off and to put the
     // episode gap back to the default, not merely to raise them.

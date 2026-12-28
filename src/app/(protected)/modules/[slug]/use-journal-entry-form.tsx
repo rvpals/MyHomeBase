@@ -25,10 +25,12 @@ import {
   buildJournalDraft,
   contentFontFamily,
   isJournalDraftEmpty,
+  pickNewerJournalDraft,
   contentSizeClass,
   handwritingSizeClass,
   nextContentSizeUp,
   resolveJournalContentTexture,
+  type JournalDraft,
   type JournalDraftFields,
   type JournalEntry,
   type JournalPerson,
@@ -51,7 +53,11 @@ import {
 import {
   clearJournalDraft,
   flushPendingJournalDraft,
+  flushPendingServerJournalDraft,
   readJournalDraft,
+  removeJournalDraftFromServer,
+  sendJournalDraftToServer,
+  writeJournalDraft,
   type PendingJournalDraft,
 } from "./journal-draft-store";
 import { listPersonsForEntryAction } from "./journal-person-actions";
@@ -277,9 +283,16 @@ export interface JournalEntryEditorNewProps extends CommonProps {
    * Where this form keeps its unsaved draft in browser storage
    * (`journalDraftStorageKey(userId)`). Only the plain New Entry screen passes it:
    * a clone or merge draft arrives with its own values, which a leftover draft must
-   * never overwrite. Without it the form keeps no draft at all.
+   * never overwrite. Without it the form keeps no draft at all — which is also how
+   * Preferences → "Keep draft for new entry" turned off reaches the form.
    */
   draftKey?: string;
+  /**
+   * The reader's draft as the server keeps it (migration 0219), read when the page
+   * loaded. Only meaningful beside `draftKey`. The form opens on whichever of this
+   * and the browser copy is newer, then brings the other copy up to date.
+   */
+  serverDraft?: JournalDraft;
 }
 
 export interface JournalEntryEditorEditProps extends CommonProps {
@@ -322,6 +335,7 @@ export function useJournalEntryForm(props: JournalEntryEditorProps, options: Jou
   const prefillTemplates = newProps?.prefillTemplates ?? [];
   const allowSealing = newProps ? (newProps.allowSealing ?? true) : false;
   const draftKey = newProps?.draftKey;
+  const serverDraft = draftKey ? newProps?.serverDraft : undefined;
 
   const router = useRouter();
 
@@ -390,6 +404,12 @@ export function useJournalEntryForm(props: JournalEntryEditorProps, options: Jou
   const [draftRestoredFrom, setDraftRestoredFrom] = useState<string | undefined>(undefined);
   // What is queued for storage but not yet written — see the draft effects below.
   const pendingDraftRef = useRef<PendingJournalDraft>(null);
+  // The same queue for the server copy, flushed less often (see the draft effects).
+  const pendingServerDraftRef = useRef<PendingJournalDraft>(null);
+  // Whether the server may hold a draft right now. While false, a form back at its
+  // blank start has nothing to remove there, so it sends no request: opening a
+  // blank New Entry must not cost a server call every time.
+  const serverMayHoldDraftRef = useRef(serverDraft !== undefined);
   // Transient view state for this sitting, not stored preferences.
   const [isHandwriting, setIsHandwriting] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -413,7 +433,19 @@ export function useJournalEntryForm(props: JournalEntryEditorProps, options: Jou
   // comes back here instead, and wins over a `?date=` seed (Min, 2026-12-18).
   useEffect(() => {
     if (isEdit) return;
-    const draft = draftKey ? readJournalDraft(draftKey) : undefined;
+    // The newer of this browser's copy and the server's (Min, 2026-12-28): a draft
+    // started on another device arrives here, and one written in this browser while
+    // the server was unreachable wins over the server's older one.
+    const localDraft = draftKey ? readJournalDraft(draftKey) : undefined;
+    const draft = pickNewerJournalDraft(localDraft, serverDraft);
+    if (draftKey && draft) {
+      // Bring the other copy up to date, so both agree from here on.
+      if (draft !== localDraft) writeJournalDraft(draftKey, draft);
+      if (draft.savedAt !== serverDraft?.savedAt) {
+        sendJournalDraftToServer(draft);
+        serverMayHoldDraftRef.current = true;
+      }
+    }
     if (!draft) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- the writer's clock is browser-only; seeding it during render would make the server's date and the client's disagree and break hydration. Runs once on mount.
       setForm((current) => (current.date !== "" ? current : { ...current, date: todayIso() }));
@@ -474,14 +506,30 @@ export function useJournalEntryForm(props: JournalEntryEditorProps, options: Jou
       isPinned,
       saveLocked,
     };
-    pendingDraftRef.current = !isDirty || isJournalDraftEmpty(fields) ? "clear" : buildJournalDraft(fields, new Date());
+    const next: PendingJournalDraft =
+      !isDirty || isJournalDraftEmpty(fields) ? "clear" : buildJournalDraft(fields, new Date());
+    pendingDraftRef.current = next;
+    // The server copy gets the same value, except a "clear" with nothing there to clear.
+    if (next !== "clear") {
+      pendingServerDraftRef.current = next;
+      serverMayHoldDraftRef.current = true;
+    } else if (serverMayHoldDraftRef.current) {
+      pendingServerDraftRef.current = "clear";
+      serverMayHoldDraftRef.current = false;
+    }
     const timer = window.setTimeout(() => {
       const written = flushPendingJournalDraft(draftKey, pendingDraftRef);
       if (written === undefined) return;
       setDraftSavedAt(written ?? undefined);
       if (written === null) setDraftRestoredFrom(undefined);
     }, 1000);
-    return () => window.clearTimeout(timer);
+    // The server less often: a round trip per second of typing buys nothing the
+    // browser copy doesn't already cover, and unmount sends whatever is left.
+    const serverTimer = window.setTimeout(() => flushPendingServerJournalDraft(pendingServerDraftRef), 3000);
+    return () => {
+      window.clearTimeout(timer);
+      window.clearTimeout(serverTimer);
+    };
     // `snapshot` stands for form, locations, weather and the toggles.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draftKey, baseline, isDirty, snapshot, persons]);
@@ -489,13 +537,19 @@ export function useJournalEntryForm(props: JournalEntryEditorProps, options: Jou
   useEffect(() => {
     if (!draftKey) return;
     const pending = pendingDraftRef;
+    const pendingServer = pendingServerDraftRef;
     const flush = () => {
       flushPendingJournalDraft(draftKey, pending);
     };
+    // `pagehide` writes the browser copy only: a server call from a closing tab may
+    // never arrive, and the next visit pushes the newer browser copy up anyway.
     window.addEventListener("pagehide", flush);
     return () => {
       window.removeEventListener("pagehide", flush);
       flush();
+      // Unmount is the accidental navigate-away inside the app: the page lives on,
+      // so the server call completes.
+      flushPendingServerJournalDraft(pendingServer);
     };
   }, [draftKey]);
 
@@ -503,7 +557,12 @@ export function useJournalEntryForm(props: JournalEntryEditorProps, options: Jou
   function forgetDraft() {
     if (!draftKey) return;
     pendingDraftRef.current = null;
+    pendingServerDraftRef.current = null;
     clearJournalDraft(draftKey);
+    // Always sent, not gated on `serverMayHoldDraftRef`: ending a draft is rare, and
+    // a draft another tab sent is one this tab can't know about.
+    removeJournalDraftFromServer();
+    serverMayHoldDraftRef.current = false;
     setDraftSavedAt(undefined);
     setDraftRestoredFrom(undefined);
   }

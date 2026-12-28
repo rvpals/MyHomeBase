@@ -85,6 +85,7 @@ export function JournalPreferencesView({
   const [keepSelectionAfterBulkAction, setKeepSelectionAfterBulkAction] = useState(
     preferences.keepSelectionAfterBulkAction,
   );
+  const [keepNewEntryDraft, setKeepNewEntryDraft] = useState(preferences.keepNewEntryDraft);
   const [topicMatchBody, setTopicMatchBody] = useState(preferences.topicMatchBody);
   // Held as a string so the field can be emptied while typing — a number-typed
   // state would turn a cleared box into NaN or snap it back to a value the
@@ -176,6 +177,7 @@ export function JournalPreferencesView({
         handwritingSize,
         reviewBeforeCalendarImport,
         keepSelectionAfterBulkAction,
+        keepNewEntryDraft,
         topicMatchBody,
         // Falls back rather than erroring on a cleared or nonsense box: the
         // library clamps the same way on read, so the two agree.
@@ -327,6 +329,29 @@ export function JournalPreferencesView({
                 shows what the journal already holds on each date it is about to write into. You can
                 then drop any of those dates from the run. Dates with no entry yet import straight
                 through without asking.
+              </span>
+            </span>
+          </label>
+        </div>
+
+        {/* Its own group: governs the New Entry form's kept draft and the
+            "continue writing?" prompt (migration 0219). */}
+        <div className="flex flex-col gap-2 border-t border-line pt-4">
+          <span className="block text-sm font-medium text-ink">New entry</span>
+          <label className="flex items-start gap-2 text-sm text-ink">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={keepNewEntryDraft}
+              onChange={(event) => setKeepNewEntryDraft(event.target.checked)}
+            />
+            <span>
+              Keep draft for new entry
+              <span className="mt-0.5 block text-xs text-muted">
+                While you write a new entry, your unsaved work is kept as a draft on the server, under
+                your name. If you leave before saving, the next time you open My Journal it asks whether
+                to continue writing it. Turning this off keeps no drafts; one already kept stays put and
+                comes back if you turn it on again.
               </span>
             </span>
           </label>

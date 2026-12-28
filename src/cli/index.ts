@@ -32,10 +32,12 @@ import { importCsvFilesCommand } from "./import-csv-files";
 import { importJournalCsvCommand } from "./import-journal-csv";
 import { importRecipesCsvCommand } from "./import-recipes-csv";
 import { importProductsCsvCommand } from "./import-products-csv";
+import { importCardBalancesCsvCommand } from "./import-card-balances-csv";
 import { importJournalIcsCommand } from "./import-journal-ics";
 import { journalCalendarCommand } from "./journal-calendar";
 import { journalCombosCommand } from "./journal-combos";
 import { journalPersonsCommand } from "./journal-persons";
+import { journalDraftCommand } from "./journal-draft";
 import { journalCloneCommand } from "./journal-clone";
 import { journalBulkEditCommand } from "./journal-bulk-edit";
 import { journalSameDateCommand } from "./journal-same-date";
@@ -126,12 +128,14 @@ const commands: Record<string, Command> = {
   "import-journal-csv": importJournalCsvCommand,
   "import-recipes-csv": importRecipesCsvCommand,
   "import-products-csv": importProductsCsvCommand,
+  "import-card-balances-csv": importCardBalancesCsvCommand,
   "import-journal-ics": importJournalIcsCommand,
   "journal-bulk-edit": journalBulkEditCommand,
   "journal-calendar": journalCalendarCommand,
   "journal-clone": journalCloneCommand,
   "journal-combos": journalCombosCommand,
   "journal-persons": journalPersonsCommand,
+  "journal-draft": journalDraftCommand,
   "journal-same-date": journalSameDateCommand,
   "journal-random": journalRandomCommand,
   "journal-taxonomy": journalTaxonomyCommand,

@@ -11,6 +11,7 @@ export const EXPENSE_SECTIONS = [
   "transactions",
   "meta-data",
   "charts",
+  "credit-card-usage",
   "analysis",
   "import",
   "transaction-rules",
@@ -42,6 +43,11 @@ export const EXPENSE_SECTION_INFO: Record<ExpenseSection, { label: string; descr
     label: "Charts",
     description: "Where the money went, by category — and how this month compares to last.",
   },
+  "credit-card-usage": {
+    label: "Credit Card Usage",
+    description:
+      "What each card's statement says is due, recorded once a month — totals by month and the trend.",
+  },
   analysis: {
     label: "Analysis",
     description:
@@ -67,6 +73,7 @@ export const EXPENSE_SECTION_ICONS: Record<ExpenseSection, string> = {
   transactions: "list",
   "meta-data": "database",
   charts: "chart",
+  "credit-card-usage": "chart",
   analysis: "search",
   import: "upload",
   "transaction-rules": "clip",

@@ -1,12 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
   JOURNAL_DRAFT_VERSION,
+  MAX_JOURNAL_DRAFT_JSON_LENGTH,
   buildJournalDraft,
+  discardJournalDraft,
+  getJournalDraft,
   isJournalDraftEmpty,
+  journalDraftPreview,
   journalDraftStorageKey,
   parseJournalDraft,
+  pickNewerJournalDraft,
+  saveJournalDraft,
   type JournalDraftFields,
 } from "./draft";
+import { InMemoryJournalDraftRepository } from "./draft-fakes";
 
 const blank: JournalDraftFields = {
   date: "2026-12-18",
@@ -120,5 +127,102 @@ describe("isJournalDraftEmpty", () => {
 describe("journalDraftStorageKey", () => {
   it("keeps users apart", () => {
     expect(journalDraftStorageKey(1)).not.toBe(journalDraftStorageKey(2));
+  });
+});
+
+describe("parseJournalDraft savedAt", () => {
+  it("rejects a savedAt that isn't a timestamp, since it orders the two copies", () => {
+    const draft = buildJournalDraft(filled, now);
+    expect(parseJournalDraft(JSON.stringify({ ...draft, savedAt: "yesterday-ish" }))).toBeUndefined();
+  });
+});
+
+describe("pickNewerJournalDraft", () => {
+  const older = buildJournalDraft(filled, new Date("2026-12-18T10:00:00.000Z"));
+  const newer = buildJournalDraft({ ...filled, title: "Later" }, new Date("2026-12-18T11:00:00.000Z"));
+
+  it("picks the later savedAt, whichever side it is on", () => {
+    expect(pickNewerJournalDraft(older, newer)).toBe(newer);
+    expect(pickNewerJournalDraft(newer, older)).toBe(newer);
+  });
+
+  it("returns the one that exists, or undefined for neither", () => {
+    expect(pickNewerJournalDraft(undefined, older)).toBe(older);
+    expect(pickNewerJournalDraft(older, undefined)).toBe(older);
+    expect(pickNewerJournalDraft(undefined, undefined)).toBeUndefined();
+  });
+
+  it("keeps the first on a tie", () => {
+    const twin = { ...older, title: "Twin" };
+    expect(pickNewerJournalDraft(older, twin)).toBe(older);
+  });
+});
+
+describe("journalDraftPreview", () => {
+  it("uses the title when there is one", () => {
+    expect(journalDraftPreview(filled)).toBe("Swim meet");
+  });
+
+  it("falls back to the content, with line breaks folded", () => {
+    expect(journalDraftPreview({ ...blank, content: "First line\n\nsecond  line" })).toBe("First line second line");
+  });
+
+  it("cuts a long text with an ellipsis inside the limit", () => {
+    const preview = journalDraftPreview({ ...blank, content: "word ".repeat(40) }, 20);
+    expect(preview.length).toBeLessThanOrEqual(20);
+    expect(preview.endsWith("…")).toBe(true);
+  });
+
+  it("is empty when there is no title or content", () => {
+    expect(journalDraftPreview({ ...blank, tags: ["a"] })).toBe("");
+  });
+});
+
+describe("server draft use-cases", () => {
+  const draft = buildJournalDraft(filled, now);
+
+  it("saves, reads back and discards one user's draft", () => {
+    const repo = new InMemoryJournalDraftRepository();
+    expect(saveJournalDraft(repo, 1, draft)).toEqual(draft);
+    expect(getJournalDraft(repo, 1)).toEqual(draft);
+    expect(repo.rows.get(1)?.savedAt).toBe(draft.savedAt);
+    discardJournalDraft(repo, 1);
+    expect(getJournalDraft(repo, 1)).toBeUndefined();
+  });
+
+  it("keeps users apart and lets the latest save win", () => {
+    const repo = new InMemoryJournalDraftRepository();
+    saveJournalDraft(repo, 1, draft);
+    const later = buildJournalDraft({ ...filled, title: "Rewritten" }, new Date("2026-12-19T08:00:00.000Z"));
+    saveJournalDraft(repo, 1, later);
+    expect(getJournalDraft(repo, 1)?.title).toBe("Rewritten");
+    expect(getJournalDraft(repo, 2)).toBeUndefined();
+  });
+
+  it("removes the stored draft instead of keeping an empty form", () => {
+    const repo = new InMemoryJournalDraftRepository();
+    saveJournalDraft(repo, 1, draft);
+    expect(saveJournalDraft(repo, 1, buildJournalDraft(blank, now))).toBeUndefined();
+    expect(repo.rows.has(1)).toBe(false);
+  });
+
+  it("rejects a draft of the wrong shape and stores nothing", () => {
+    const repo = new InMemoryJournalDraftRepository();
+    expect(() => saveJournalDraft(repo, 1, { ...draft, title: 5 })).toThrow();
+    expect(() => saveJournalDraft(repo, 1, "not a draft")).toThrow();
+    expect(repo.rows.size).toBe(0);
+  });
+
+  it("rejects a draft over the size ceiling", () => {
+    const repo = new InMemoryJournalDraftRepository();
+    const huge = { ...draft, content: "x".repeat(MAX_JOURNAL_DRAFT_JSON_LENGTH) };
+    expect(() => saveJournalDraft(repo, 1, huge)).toThrow(/too large/);
+    expect(repo.rows.size).toBe(0);
+  });
+
+  it("reads an unreadable row as no draft rather than failing", () => {
+    const repo = new InMemoryJournalDraftRepository();
+    repo.saveDraft(1, { draftJson: "{broken", savedAt: draft.savedAt });
+    expect(getJournalDraft(repo, 1)).toBeUndefined();
   });
 });

@@ -50,6 +50,8 @@ alongside its row here.
 | [`import-journal-csv`](#import-journal-csv) | write | no |
 | [`import-recipes-csv`](#import-recipes-csv) | write | no |
 | [`import-products-csv`](#import-products-csv) | write | no |
+| [`import-card-balances-csv`](#import-card-balances-csv) | write | no |
+| [`journal-draft`](#journal-draft) | read (writes with `--discard`) | no |
 | [`import-journal-ics`](#import-journal-ics) | write (read with `--dry-run`/`--review`) | no |
 | [`journal-bulk-edit`](#journal-bulk-edit) | write (read with `--dry-run`) | no |
 | [`journal-calendar`](#journal-calendar) | read | no |
@@ -5194,3 +5196,40 @@ the library. Reaches the network (the metadata sources and their image hosts).
 **Exit** — 0 when every video was filed; 1 for bad flags, a folder outside the root or
 missing, no library folder, any video skipped (unknown ID included), or a failed run.
 Source: [src/cli/video-intake-metadata.ts](src/cli/video-intake-metadata.ts)
+
+## `import-card-balances-csv`
+
+Loads a CSV of monthly credit-card statement balances: the same use-case, and the same saved
+mappings, as Expense → Credit Card Usage → **Import CSV** (migration 0218).
+
+```
+npm run cli -- import-card-balances-csv --file ./balances.csv
+npm run cli -- import-card-balances-csv --file ./balances.csv --mapping "Statements"
+```
+
+**Input** — `--file` is required. `--mapping` names a mapping saved from the web screen under the
+`CardBalance` import type; without it the headers are auto-mapped. The card is named in a column and
+matched case-insensitively to the cards under Meta Data; an unknown name skips the row.
+
+One entry per card per month: a row for a card and month that already has one **replaces** it.
+
+**Output** — `Imported N, replaced N, skipped N.`, then one line per skipped row with its reason.
+
+**Exit** — 0 on a completed run; 1 for a missing `--file`, an unreadable file or an unknown mapping.
+Source: [src/cli/import-card-balances-csv.ts](src/cli/import-card-balances-csv.ts)
+
+## `journal-draft`
+
+Shows or removes a user's unsaved My Journal New Entry draft as the server keeps it (migration 0219).
+A browser's own copy is out of reach.
+
+```
+npm run cli -- journal-draft --user 1
+npm run cli -- journal-draft --user 1 --discard
+```
+
+**Output** — last-edited time, entry date, preview, categories, tags, then the content; or a line saying
+there is no draft. `--discard` removes it.
+
+**Exit** — 0; 1 when `--user` is missing or not a positive integer.
+Source: [src/cli/journal-draft.ts](src/cli/journal-draft.ts)

@@ -31,6 +31,7 @@ import { FileFeatureListRepository } from "./feature-list/repository";
 import { FileComponentListRepository } from "./component-list/repository";
 import { NodeCsvFolder } from "./expense/csv-folder";
 import { SqliteExpenseRepository } from "./expense/repository";
+import { SqliteCardBalanceRepository } from "./expense/card-usage-repository";
 import { SqliteCalculatorHistoryRepository } from "@/lib/calculator";
 import {
   SqliteNoteCategoryRepository,
@@ -68,6 +69,7 @@ import { SharpIconImageProcessor } from "./icons/image-processor";
 import { SqliteIconOverridesRepository } from "./icons/repository";
 import { SqliteJournalRepository } from "./journal/repository";
 import { SqliteJournalPersonRepository } from "./journal/person-repository";
+import { SqliteJournalDraftRepository } from "./journal/draft-repository";
 import { HttpCalendarFeedClient } from "./journal/http-calendar-feed-client";
 import { SqliteSavedLocationRepository as SqliteSysLocationRepository } from "./sys-locations/repository";
 import { SqliteJournalReportRepository } from "./journal-reports/repository";
@@ -370,6 +372,9 @@ export const deps = {
   // Journal persons and their entry links (migration 0189). Its own port: person
   // links are not part of the entry aggregate, so entry writes never touch it.
   journalPersonRepo: new SqliteJournalPersonRepository(db),
+  // The New Entry form's unsaved draft, one per user (migration 0219). Its own port:
+  // a draft is not an entry, and nothing that reads or writes entries needs it.
+  journalDraftRepo: new SqliteJournalDraftRepository(db),
   // The application-wide saved-location library (migration 0140), behind
   // Admin → Locations. These places belong to no module, which is why they are
   // sys_ tables rather than a module's; the journal's own jrn_location* family
@@ -449,6 +454,8 @@ export const deps = {
     runtime: describeRuntime,
   },
   expenseRepo: new SqliteExpenseRepository(db),
+  // Expense → Credit Card Usage (migration 0218): monthly balances per card.
+  cardBalanceRepo: new SqliteCardBalanceRepository(db),
   attendanceRepo: new SqliteAttendanceRepository(db),
   // The Classroom module's Exam group (migrations/0145). Shares the module with
   // attendance rather than owning one of its own: an exam is graded against the same

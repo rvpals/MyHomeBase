@@ -18,6 +18,7 @@ import { useModuleTabs } from "@/components/module-tab-bar";
 import type { DashboardTextureItem } from "@/lib/dashboard-texture";
 import {
   journalDraftStorageKey,
+  type JournalDraft,
   type JournalEntryCloneSeed,
   type JournalPerson,
   type JournalPreferences,
@@ -48,6 +49,7 @@ export function JournalNewEntryView({
   cloneSeed,
   clonePersons = [],
   selectedDate,
+  serverDraft,
 }: {
   /** The signed-in user, so the kept draft is theirs alone on a shared browser. */
   userId: number;
@@ -79,6 +81,8 @@ export function JournalNewEntryView({
    * than falling back to the clock.
    */
   selectedDate?: string;
+  /** The reader's draft as the server keeps it (migration 0219), if any. */
+  serverDraft?: JournalDraft;
 }) {
   const router = useRouter();
   const moduleTabs = useModuleTabs();
@@ -141,7 +145,9 @@ export function JournalNewEntryView({
         // its own values, and a leftover draft must not overwrite them. A
         // `?date=` seed does keep one — the draft wins over the day (Min,
         // 2026-12-18).
-        draftKey={cloneSeed ? undefined : journalDraftStorageKey(userId)}
+        // Preferences → "Keep draft for new entry" off keeps none at all (Min, 2026-12-28).
+        draftKey={cloneSeed || !preferences.keepNewEntryDraft ? undefined : journalDraftStorageKey(userId)}
+        serverDraft={serverDraft}
         initialLocations={cloneSeed?.locations}
         initialPersons={clonePersons}
         // Saving closes the screen, the same as Close (Min, 2026-12-22). This used

@@ -4,6 +4,7 @@ import {
   imageUploadSchema,
   type ImageUploadInput,
 } from "@/lib/shared/image-upload";
+import { isRealIsoDate } from "@/lib/shared/date";
 import {
   DEFAULT_STATEMENT_CLOSE_DAY,
   MAX_STATEMENT_CLOSE_DAY,
@@ -137,6 +138,29 @@ export const saveTransactionSchema = z.object({
 
 export type SaveTransactionInput = z.input<typeof saveTransactionSchema>;
 export type TransactionWriteData = z.output<typeof saveTransactionSchema>;
+
+/** A Credit Card Usage row as read back from the database. */
+export const cardBalanceEntrySchema = z.object({
+  id: z.number().int().positive(),
+  recordDate: z.string().min(1),
+  accountId: z.number().int(),
+  balanceCents: z.number().int(),
+  note: z.string(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+
+/** One Credit Card Usage entry on its way in, from the form, the CSV import or the CLI. */
+export const saveCardBalanceSchema = z.object({
+  recordDate: isoDate.refine(isRealIsoDate, "Enter a real date."),
+  accountId: z.number().int().positive("Pick the card this balance is for."),
+  // Negative is legitimate: an overpaid card carries a credit balance.
+  balanceCents: z.number().int("Enter the balance in dollars and cents."),
+  note: z.string().trim().default(""),
+});
+
+export type SaveCardBalanceInput = z.input<typeof saveCardBalanceSchema>;
+export type CardBalanceWriteData = z.output<typeof saveCardBalanceSchema>;
 
 /**
  * The fields a bulk edit may set, and the only ones. Transaction date and amount

@@ -4895,6 +4895,7 @@ server call arrives as a prop.
 | `onImported?` | `() => void` | Called after a successful import — usually `router.refresh()`. |
 | `recordNoun?` / `recordNounPlural?` | `string` | For the dialog copy: "Overwrite 3 existing recipes?". |
 | `duplicateHint?` | `string` | One line saying what makes two rows the same record. |
+| `hideDuplicateToggles?` | `boolean` | Hides the **Skip … that already exist** and **Overwrite** toggles, for an importer whose duplicate rule is fixed rather than the reader's choice. `duplicateHint` then shows on its own as a plain note, so put the rule there. Off by default. Credit Card Usage is the first: it always replaces the card's entry for the month. |
 | `dropzoneLabel?` | `string` | |
 | `children?` | `ReactNode` | Rendered above the dropzone — the module's own notes on its file format. |
 
@@ -4922,7 +4923,9 @@ server call arrives as a prop.
 **Used by:** Household → Recipes → Import
 [household-import-view.tsx](src/app/(protected)/modules/[slug]/household-import-view.tsx);
 Household → Home Products → Import
-[household-products-import-view.tsx](src/app/(protected)/modules/[slug]/household-products-import-view.tsx).
+[household-products-import-view.tsx](src/app/(protected)/modules/[slug]/household-products-import-view.tsx);
+Expense → Credit Card Usage → Import CSV, inside a `Modal`
+[expense-card-usage-view.tsx](src/app/(protected)/modules/[slug]/expense-card-usage-view.tsx).
 
 **Not yet used by** MyJournal's importer
 [journal-import-view.tsx](src/app/(protected)/modules/[slug]/journal-import-view.tsx), which
