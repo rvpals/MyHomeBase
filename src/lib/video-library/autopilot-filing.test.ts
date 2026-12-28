@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { autopilotLog, autopilotSkipReason, filingFieldsFromPrefill, savedVideoName } from "./autopilot-filing";
+import {
+  autopilotCategories,
+  autopilotCategoriesSchema,
+  autopilotLog,
+  autopilotSkipReason,
+  filingFieldsFromPrefill,
+  savedVideoName,
+} from "./autopilot-filing";
 import type { IntakePrefill } from "./types";
 
 function prefill(overrides: Partial<IntakePrefill> = {}): IntakePrefill {
@@ -37,11 +44,39 @@ describe("filingFieldsFromPrefill", () => {
     expect(filingFieldsFromPrefill(prefill({ personalNote: "hotel room" })).personalNote).toBe("hotel room");
   });
 
+  it("files under the Queue card's categories when given, in order (2026-12-27)", () => {
+    expect(filingFieldsFromPrefill(prefill(), ["Drama", "JAV"]).categories).toEqual(["Drama", "JAV"]);
+    expect(filingFieldsFromPrefill(prefill(), []).categories).toEqual(["JAV"]);
+  });
+
   it("copies the lists rather than sharing them", () => {
     const source = prefill();
     const fields = filingFieldsFromPrefill(source);
     fields.tags.push("More");
     expect(source.tags).toEqual(["Drama"]);
+  });
+});
+
+describe("autopilotCategories (2026-12-27)", () => {
+  it("trims, drops blanks and repeats (any case), keeps the order", () => {
+    expect(autopilotCategories([" Drama ", "", "jav", "JAV", "drama"])).toEqual(["Drama", "jav"]);
+  });
+
+  it("is JAV when nothing is picked", () => {
+    expect(autopilotCategories([])).toEqual(["JAV"]);
+    expect(autopilotCategories(undefined)).toEqual(["JAV"]);
+    expect(autopilotCategories([" ", ""])).toEqual(["JAV"]);
+  });
+
+  it("the schema refuses a name too long or too many names", () => {
+    expect(autopilotCategoriesSchema.parse(undefined)).toEqual(["JAV"]);
+    expect(autopilotCategoriesSchema.safeParse(["x".repeat(61)]).success).toBe(false);
+    expect(autopilotCategoriesSchema.safeParse(Array.from({ length: 51 }, (_, i) => `C${i}`)).success).toBe(false);
+  });
+
+  it("words the server's filing line", () => {
+    expect(autopilotLog.filingUnder(["Drama", "JAV"])).toBe("Filing under Drama, JAV.");
+    expect(autopilotLog.filingUnder([])).toBe("Filing under JAV.");
   });
 });
 

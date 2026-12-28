@@ -483,6 +483,7 @@ export {
   parseIntakeQueue,
   queuedFolderPaths,
   removeFromIntakeQueue,
+  setIntakeQueueAutopilotCategories,
   startIntakeQueue,
   startIntakeAutopilot,
   autopilotDoneMessage,
@@ -505,6 +506,8 @@ export {
 export {
   NEW_VIDEO_HAS_CAPTIONS,
   NEW_VIDEO_LANGUAGE,
+  autopilotCategories,
+  autopilotCategoriesSchema,
   autopilotLog,
   autopilotSkipReason,
   filingFieldsFromPrefill,

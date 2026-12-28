@@ -70,6 +70,8 @@ import {
   resolveVideoEntriesFilter,
   saveSavedVideoFilter,
   VideoAutopilotJobRegistry,
+  autopilotCategoriesSchema,
+  autopilotLog,
   autopilotStepsFor,
   folderLabelOf,
   runIntakeAutopilot,
@@ -131,8 +133,10 @@ const HEADSHOT_MIME_BY_EXTENSION: Record<string, string> = {
  *   video-library file-shorts --pick "Shorts" --names "a.mp4,b.mp4" | --all [--tags "Cat,Funny"] [--categories "Short Video"]
  *        (short videos: each file its own video, titled by its file name, no ID; categories default to Short Video)
  *   video-library autopilot --folders "<path>|<path>" [--pick DIR --names "a.mp4,b.mp4"] [--erase-folder yes]
+ *        [--categories "JAV,Drama"]
  *        (Autopilot on server, in the foreground: each folder / picked file filed as its own video,
- *        2 sample screenshots and a 5th-frame thumbnail by ffmpeg; failures logged and skipped)
+ *        2 sample screenshots and a 5th-frame thumbnail by ffmpeg; failures logged and skipped;
+ *        categories default to JAV, the first is the folder)
  *   video-library shorts [--tags "Cat,Funny"] [--search beach]   (the Short Videos list)
  *   video-library random [--tags "Cat,Funny"] [--shorts]   (one video at random from the Home list, as 🎲 Random video)
  *   video-library clean-duplicates [--dry-run]   (Review's automatic clean-up: deletes each spare
@@ -591,11 +595,14 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
           throw new Error('Use: video-library autopilot --folders "<path>|<path>" and/or --pick DIR --names "a.mp4,b.mp4" [--erase-folder yes]');
         }
         const eraseAfterFiling = ["yes", "true", "1", "y"].includes((flags["erase-folder"] ?? "").toLowerCase());
+        // The Queue card's category pick (2026-12-27): JAV unless given; the first is the folder.
+        const categories = autopilotCategoriesSchema.parse((flags.categories ?? flags.category ?? "").split(","));
         const registry = new VideoAutopilotJobRegistry({
           onLine: (tone, text) => console.log(`${tone === "warning" ? "Warning: " : ""}${text}`),
         });
         const opened = registry.create(items, "cli", eraseAfterFiling);
         if (!opened) throw new Error("Autopilot could not start.");
+        opened.reporter.log("info", autopilotLog.filingUnder(categories));
         const outcome = await runIntakeAutopilot(
           items,
           autopilotStepsFor({
@@ -606,7 +613,10 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
             tagRules: listIntakeTagRules(deps.videoLibraryRepo),
             createdBy: null,
           }),
-          { shouldErase: () => settings.autoEraseSourceFolder || (settings.eraseSourceFolder && eraseAfterFiling) },
+          {
+            shouldErase: () => settings.autoEraseSourceFolder || (settings.eraseSourceFolder && eraseAfterFiling),
+            categories,
+          },
           opened.reporter,
         );
         registry.finish(opened.id, outcome);

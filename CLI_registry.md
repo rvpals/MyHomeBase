@@ -1587,7 +1587,7 @@ Any flag given overrides the folder's value. Only the `.mp4`s move; the `.nfo` a
 **Autopilot** (the Intake screen's *Autopilot (#) on server*, in the foreground):
 
 ```
-npm run cli -- video-library autopilot --folders "/volume1/drop/ABP-073 …|/volume1/drop/ABP-074 …" [--erase-folder yes]
+npm run cli -- video-library autopilot --folders "/volume1/drop/ABP-073 …|/volume1/drop/ABP-074 …" [--erase-folder yes] [--categories "JAV,Drama"]
 npm run cli -- video-library autopilot --pick "Drop" --names "ABP-4444 (text).mp4,ABP-4445.mp4"
 ```
 

@@ -74,6 +74,7 @@ import {
 import {
   NEW_VIDEO_HAS_CAPTIONS,
   NEW_VIDEO_LANGUAGE,
+  autopilotCategories,
   autopilotLog,
   autopilotSkipReason,
   savedVideoName,
@@ -516,9 +517,10 @@ export function VideoLibraryEditorView({
 
   /**
    * Saves the form. `pictures` stands in for the pending thumbnail and screenshots: Autopilot
-   * passes what it just captured, which this render's state does not hold yet.
+   * passes what it just captured, which this render's state does not hold yet — and the
+   * Queue card's categories (2026-12-27), for the same reason.
    */
-  function save(pictures?: { thumbnail?: ImageUploadInput; screenshots: ImageUploadInput[] }) {
+  function save(pictures?: { thumbnail?: ImageUploadInput; screenshots: ImageUploadInput[]; categories?: string[] }) {
     const thumbnailToSave = pictures ? pictures.thumbnail : pendingThumbnail;
     const screenshotsToSave = pictures ? pictures.screenshots : pendingScreenshots;
     if (durationSeconds === undefined) {
@@ -534,7 +536,7 @@ export function VideoLibraryEditorView({
       isVr,
       language,
       hasCaptions,
-      categories: chosenCategories,
+      categories: pictures?.categories ?? chosenCategories,
       tags: chosenTags,
       actors: chosenActors,
     };
@@ -675,6 +677,10 @@ export function VideoLibraryEditorView({
       // A tick first, so the filled form paints — and a dev double-mount's first run stops here.
       await delay(0);
       if (!isStillOn()) return;
+      // The Queue card's categories (2026-12-27), read from the stored queue rather than
+      // this render's copy, shown on the form and handed to Save.
+      const categories = autopilotCategories(readIntakeQueue().autopilotCategories);
+      setChosenCategories(categories);
       log("info", autopilotLog.filled(label));
       const reason = autopilotSkipReason({ title, durationSeconds }, partOrder.length);
       if (reason) return skipThisQueueItem(autopilotLog.skipped(label, reason), "warning");
@@ -716,7 +722,7 @@ export function VideoLibraryEditorView({
 
       await delay(queue.autopilotPauseSeconds * 1000);
       if (!isStillOn()) return;
-      save({ thumbnail, screenshots });
+      save({ thumbnail, screenshots, categories });
     })();
 
     return () => {

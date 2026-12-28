@@ -6,12 +6,33 @@
 // A pure leaf: the New Video form imports it directly, never through the barrel.
 
 import { DEFAULT_NEW_VIDEO_CATEGORY } from "./library-layout";
-import type { VideoLanguage } from "./schema";
+import { taxonomyListSchema, type VideoLanguage } from "./schema";
 import type { IntakePrefill } from "./types";
 
 /** A new video's language and captions before anyone changes them — the form's starting values. */
 export const NEW_VIDEO_LANGUAGE: VideoLanguage = "japanese";
 export const NEW_VIDEO_HAS_CAPTIONS = false;
+
+/**
+ * The categories an Autopilot run files under (Min, 2026-12-27): picked on the Queue card,
+ * JAV unless changed. The first is the folder each video is filed into. Blanks and repeats
+ * are dropped; an empty pick files as JAV, never as MISC.
+ */
+export function autopilotCategories(chosen: readonly string[] | undefined): string[] {
+  const seen = new Set<string>();
+  const names = (chosen ?? [])
+    .map((name) => name.trim())
+    .filter((name) => {
+      const key = name.toLowerCase();
+      if (name === "" || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  return names.length > 0 ? names : [DEFAULT_NEW_VIDEO_CATEGORY];
+}
+
+/** The Queue card's pick as stored and as sent to the server: checked like a video's own list. */
+export const autopilotCategoriesSchema = taxonomyListSchema.transform((names) => autopilotCategories(names));
 
 /** The fields an untouched New Video form saves, from what the intake parse worked out. */
 export interface AutopilotFilingFields {
@@ -31,10 +52,14 @@ export interface AutopilotFilingFields {
 
 /**
  * The form's fields for a parse, as Save would send them untouched: the ID trimmed and
- * upper-cased, JAV as the category (Min, 2026-12-14), Japanese, no captions, the parsed
- * tags and actors, the length rounded to whole seconds.
+ * upper-cased, JAV as the category (Min, 2026-12-14) unless the Queue card picked others
+ * (2026-12-27), Japanese, no captions, the parsed tags and actors, the length rounded to
+ * whole seconds.
  */
-export function filingFieldsFromPrefill(prefill: IntakePrefill): AutopilotFilingFields {
+export function filingFieldsFromPrefill(
+  prefill: IntakePrefill,
+  categories: readonly string[] = [DEFAULT_NEW_VIDEO_CATEGORY],
+): AutopilotFilingFields {
   return {
     videoCode: prefill.videoCode.trim().toUpperCase(),
     title: prefill.title,
@@ -43,7 +68,7 @@ export function filingFieldsFromPrefill(prefill: IntakePrefill): AutopilotFiling
     isVr: prefill.isVr,
     language: NEW_VIDEO_LANGUAGE,
     hasCaptions: NEW_VIDEO_HAS_CAPTIONS,
-    categories: [DEFAULT_NEW_VIDEO_CATEGORY],
+    categories: autopilotCategories(categories),
     tags: [...prefill.tags],
     actors: [...prefill.actors],
     personalNote: prefill.personalNote ?? "",
@@ -71,6 +96,8 @@ export function savedVideoName(fields: { videoCode: string; title: string }): st
 
 /** The log lines, worded once. `label` is the queue item's label. */
 export const autopilotLog = {
+  /** The server run's second line (2026-12-27): the Queue card's category pick. */
+  filingUnder: (categories: readonly string[]) => `Filing under ${autopilotCategories(categories).join(", ")}.`,
   filled: (label: string) => `${label}: form filled from the parsed data.`,
   skipped: (label: string, reason?: string) => (reason ? `Skipped ${label}: ${reason}.` : `Skipped ${label}.`),
   failed: (label: string, error: string) => `${label}: ${error}.`,

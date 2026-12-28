@@ -14,6 +14,7 @@ import {
   parseIntakeQueue,
   queuedFolderPaths,
   removeFromIntakeQueue,
+  setIntakeQueueAutopilotCategories,
   shedIntakeQueueLogForStorage,
   startIntakeAutopilot,
   startIntakeQueue,
@@ -132,7 +133,7 @@ describe("autopilot", () => {
     expect(state.running).toBe(true);
     expect(state.autopilot).toBe(true);
     expect(state.autopilotPauseSeconds).toBe(2);
-    expect(state.log.at(-1)?.text).toBe("Autopilot started: 3 videos, 2 s pause each.");
+    expect(state.log.at(-1)?.text).toBe("Autopilot started: 3 videos, 2 s pause each, filing under JAV.");
 
     state = finishCurrentIntakeQueueItem(state, "filed", NOW);
     state = finishCurrentIntakeQueueItem(state, "skipped", NOW);
@@ -173,6 +174,37 @@ describe("autopilot", () => {
     expect(parsed.autopilot).toBe(false);
     expect(parsed.autopilotPauseSeconds).toBe(1);
     expect(parsed.items).toHaveLength(1);
+  });
+});
+
+describe("autopilot categories (2026-12-27)", () => {
+  it("starts on JAV, and reads JAV back from a queue stored before the pick existed", () => {
+    expect(emptyIntakeQueue().autopilotCategories).toEqual(["JAV"]);
+    const old: Record<string, unknown> = { ...queueOf(folder("/a")) };
+    delete old.autopilotCategories;
+    expect(parseIntakeQueue(JSON.stringify(old)).autopilotCategories).toEqual(["JAV"]);
+  });
+
+  it("keeps the pick as made, blanks dropped — even empty, which stays empty when stored", () => {
+    const state = setIntakeQueueAutopilotCategories(queueOf(folder("/a")), [" Drama ", "", "JAV"]);
+    expect(state.autopilotCategories).toEqual(["Drama", "JAV"]);
+    const emptied = setIntakeQueueAutopilotCategories(state, []);
+    expect(emptied.autopilotCategories).toEqual([]);
+    expect(parseIntakeQueue(JSON.stringify(emptied)).autopilotCategories).toEqual([]);
+  });
+
+  it("names the pick in the start line, an empty one as JAV", () => {
+    const picked = setIntakeQueueAutopilotCategories(queueOf(folder("/a")), ["Drama", "JAV"]);
+    expect(startIntakeAutopilot(picked, false, 1, NOW).log.at(-1)?.text).toBe(
+      "Autopilot started: 1 video, 1 s pause each, filing under Drama, JAV.",
+    );
+    const empty = setIntakeQueueAutopilotCategories(queueOf(folder("/a")), []);
+    expect(startIntakeAutopilot(empty, false, 1, NOW).log.at(-1)?.text).toContain("filing under JAV.");
+  });
+
+  it("drops a stored pick out of shape, falling back to an empty queue", () => {
+    const bad = { ...queueOf(folder("/a")), autopilotCategories: ["x".repeat(61)] };
+    expect(parseIntakeQueue(JSON.stringify(bad))).toEqual(emptyIntakeQueue());
   });
 });
 

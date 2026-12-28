@@ -1,5 +1,15 @@
 # Change History
 
+## 2026-12-27 (late night) — Intake Autopilot files under the categories picked on the Queue card
+
+No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.
+
+- **Autopilot categories** (Video Library → Intake → Queue card): a category picker, the same one as the New Video form and limited to existing categories. Both Autopilots (browser and server) file every video under the picked categories, **JAV** by default; the first one picked is the folder each video is filed into, and an empty pick files as JAV.
+- The pick is kept with the queue in this tab (a queue stored before it existed reads as JAV). **Start queue** ignores it.
+- The Autopilot start line in the log names the categories ("filing under JAV, Drama").
+- CLI: `video-library autopilot --categories "JAV,Drama"` (default JAV).
+- `MyHomeBase_feature.md` updated to match.
+
 ## 2026-12-27 (night) — One-screen hero module name shrinks
 
 No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.

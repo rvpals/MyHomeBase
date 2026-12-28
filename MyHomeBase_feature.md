@@ -898,7 +898,13 @@ filing one **moves** it into the **library folder**.
     lives in memory: a restart loses the live view but never a filed video, and every line
     also goes to the System Log (source `video-library/autopilot`; DEBUG adds each frame
     grab's time and the server's memory). CLI: `video-library autopilot --folders "a|b"
-    [--pick DIR --names "x.mp4,y.mp4"] [--erase-folder yes]`.
+    [--pick DIR --names "x.mp4,y.mp4"] [--erase-folder yes] [--categories "JAV,Drama"]`.
+  - **Autopilot categories**: a picker on the Queue card, the same one as the New Video form,
+    limited to existing categories. Both Autopilots file every video under the picked
+    categories, **JAV** by default; the first one picked is the folder each video is filed
+    into, and an empty pick files as JAV. The start line in the log names them. The pick is
+    kept with the queue in this tab; **Start queue** ignores it (those forms still start on
+    JAV).
   - The queue and its log live in the browser tab's session storage: they survive a reload,
     are gone when the tab closes, and no other device sees them.
 - **Short videos (several at once)** — for many small clips. Browse inside the intake

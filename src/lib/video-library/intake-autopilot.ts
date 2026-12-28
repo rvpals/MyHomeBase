@@ -15,6 +15,7 @@ import { z } from "zod";
 import type { ImageUploadInput } from "@/lib/shared/image-upload";
 import { joinVideoPath } from "@/lib/video/roots";
 import {
+  autopilotCategoriesSchema,
   autopilotLog,
   autopilotSkipReason,
   filingFieldsFromPrefill,
@@ -65,6 +66,8 @@ export interface IntakeAutopilotOptions {
   shouldErase: () => boolean;
   /** For the sample times; tests pass a fixed one. */
   random?: () => number;
+  /** The Queue card's category pick (2026-12-27); absent = JAV. The first is the folder. */
+  categories?: readonly string[];
 }
 
 export interface IntakeAutopilotOutcome {
@@ -115,7 +118,7 @@ async function fileOneItem(
     log("warning", autopilotLog.skipped(label, messageOf(error, "it could not be read")));
     return "skipped";
   }
-  const fields = filingFieldsFromPrefill(prefill);
+  const fields = filingFieldsFromPrefill(prefill, options.categories);
   log("info", autopilotLog.filled(label));
   const reason = autopilotSkipReason(fields, prefill.parts.length);
   if (reason) {
@@ -271,6 +274,8 @@ export const serverAutopilotInputSchema = z.object({
     .min(1, "The queue is empty.")
     .max(MAX_INTAKE_QUEUE_LIMIT, `At most ${MAX_INTAKE_QUEUE_LIMIT} videos can be sent at once.`),
   eraseAfterFiling: z.boolean(),
+  /** The Queue card's category pick (2026-12-27): blanks and repeats dropped, absent or empty = JAV. */
+  categories: autopilotCategoriesSchema,
 });
 export type ServerAutopilotInput = z.input<typeof serverAutopilotInputSchema>;
 
@@ -296,17 +301,18 @@ export function startServerAutopilot(
   const parsed = serverAutopilotInputSchema.safeParse(rawInput);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "That queue could not be read." };
   if (ports.files.libraryRoot.trim() === "") return { ok: false, error: "No library folder is set — see Configuration." };
-  const { items, eraseAfterFiling } = parsed.data;
+  const { items, eraseAfterFiling, categories } = parsed.data;
 
   const opened = registry.create(items, options.startedBy, eraseAfterFiling);
   if (!opened) return { ok: false, error: "Autopilot is already running on the server. Wait for it to finish, or stop it." };
   const { id, reporter } = opened;
+  reporter.log("info", autopilotLog.filingUnder(categories));
 
   const shouldErase = () => {
     const settings = options.readEraseSettings();
     return settings.autoEraseSourceFolder || (settings.eraseSourceFolder && eraseAfterFiling);
   };
-  void runIntakeAutopilot(items, autopilotStepsFor(ports), { shouldErase, random: options.random }, reporter)
+  void runIntakeAutopilot(items, autopilotStepsFor(ports), { shouldErase, random: options.random, categories }, reporter)
     .then((outcome) => registry.finish(id, outcome))
     .catch((error: unknown) => registry.fail(id, messageOf(error, "Autopilot stopped on an unexpected error.")));
   return { ok: true, jobId: id };

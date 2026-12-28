@@ -156,6 +156,14 @@ describe("runIntakeAutopilot", () => {
     expect(texts().at(-1)).toBe("The folder was not erased: busy");
   });
 
+  it("files every video under the Queue card's categories (2026-12-27)", async () => {
+    const items = [folder("/abp-7"), folder("/abp-8")];
+    const { steps, done } = fakeSteps();
+    const { reporter } = reporterFor(items);
+    await runIntakeAutopilot(items, steps, { shouldErase: () => false, categories: ["Drama", "JAV"] }, reporter);
+    expect(done.filter((step) => step.startsWith("file"))).toEqual(["file ABP-7 [Drama,JAV]", "file ABP-8 [Drama,JAV]"]);
+  });
+
   it("stops before the next video once Stop is pressed", async () => {
     const items = [folder("/abp-5"), folder("/abp-6")];
     const { steps, done } = fakeSteps();
@@ -179,5 +187,14 @@ describe("serverAutopilotInputSchema", () => {
     expect(serverAutopilotInputSchema.safeParse({ items: [picked], eraseAfterFiling: false }).success).toBe(true);
     expect(serverAutopilotInputSchema.safeParse({ items: [], eraseAfterFiling: false }).success).toBe(false);
     expect(serverAutopilotInputSchema.safeParse({ items: [{ kind: "pick", pickFolder: "", fileNames: [] }], eraseAfterFiling: false }).success).toBe(false);
+  });
+
+  it("takes the category pick: JAV when absent or empty, refused when out of shape (2026-12-27)", () => {
+    const parse = (categories?: unknown) =>
+      serverAutopilotInputSchema.safeParse({ items: [picked], eraseAfterFiling: false, categories });
+    expect(parse().data?.categories).toEqual(["JAV"]);
+    expect(parse([]).data?.categories).toEqual(["JAV"]);
+    expect(parse(["Drama", " drama ", "JAV"]).data?.categories).toEqual(["Drama", "JAV"]);
+    expect(parse(["x".repeat(61)]).success).toBe(false);
   });
 });

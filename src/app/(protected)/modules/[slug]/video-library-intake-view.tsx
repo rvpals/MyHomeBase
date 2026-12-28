@@ -132,6 +132,7 @@ export function VideoLibraryIntakeView({
             limit={intakeQueueLimit}
             autopilotPauseSeconds={autopilotPauseSeconds}
             isLibraryConfigured={isLibraryConfigured}
+            categories={categories}
           />
         )}
         {/* The server's run (2026-12-22): on every Intake source, since it runs whatever is on screen. */}

@@ -11,6 +11,9 @@
 // boundary input and falls back to an empty queue.
 
 import { z } from "zod";
+import { autopilotCategories } from "./autopilot-filing";
+import { DEFAULT_NEW_VIDEO_CATEGORY } from "./library-layout";
+import { taxonomyListSchema } from "./schema";
 
 /**
  * The queue's limit (Min, 2026-12-17): set on Configuration → Intake, stored as the
@@ -91,6 +94,12 @@ export interface IntakeQueueState {
   autopilot: boolean;
   /** Autopilot's pause before each video is filed, in seconds — stored at its start. */
   autopilotPauseSeconds: number;
+  /**
+   * The categories Autopilot files under (Min, 2026-12-27), picked on the Queue card — JAV
+   * unless changed; the first is the folder; empty files as JAV. Kept with the queue, for
+   * this tab only.
+   */
+  autopilotCategories: string[];
   log: IntakeQueueLogLine[];
 }
 
@@ -115,6 +124,8 @@ export const intakeQueueSchema = z.object({
   // Defaulted, so a queue stored before Autopilot existed still reads back.
   autopilot: z.boolean().default(false),
   autopilotPauseSeconds: autopilotPauseSchema.default(DEFAULT_AUTOPILOT_PAUSE_SECONDS),
+  // Absent from a queue stored before the pick existed: JAV. Empty stays empty (JAV at filing).
+  autopilotCategories: z.preprocess((names) => names ?? [DEFAULT_NEW_VIDEO_CATEGORY], taxonomyListSchema),
   log: z.array(
     z.object({ at: z.string(), tone: z.enum(["info", "success", "warning"]), text: z.string() }),
   ),
@@ -129,8 +140,18 @@ export function emptyIntakeQueue(): IntakeQueueState {
     skipped: 0,
     autopilot: false,
     autopilotPauseSeconds: DEFAULT_AUTOPILOT_PAUSE_SECONDS,
+    autopilotCategories: [DEFAULT_NEW_VIDEO_CATEGORY],
     log: [],
   };
+}
+
+/**
+ * The Queue card's category pick (2026-12-27), kept as picked — may be empty while the
+ * reader changes it; Autopilot files an empty pick as JAV (`autopilotCategories`).
+ */
+export function setIntakeQueueAutopilotCategories(state: IntakeQueueState, categories: readonly string[]): IntakeQueueState {
+  const picked = categories.map((name) => name.trim()).filter((name) => name !== "");
+  return { ...state, autopilotCategories: picked };
 }
 
 /** The stored JSON back as a queue; anything missing, corrupt or out of shape is an empty one. */
@@ -290,9 +311,14 @@ export function startIntakeAutopilot(
   return appendIntakeQueueLog(
     started,
     "info",
-    `Autopilot started: ${plural(state.items.length, "video")}, ${pause} s pause each${erase}.`,
+    `Autopilot started: ${plural(state.items.length, "video")}, ${pause} s pause each, ${categoriesPhrase(state.autopilotCategories)}${erase}.`,
     now,
   );
+}
+
+/** "filing under JAV, Drama" — for the run's start line. */
+function categoriesPhrase(categories: readonly string[]): string {
+  return `filing under ${autopilotCategories(categories).join(", ")}`;
 }
 
 /** "Autopilot is done for 8 entries." — with the skipped count when any were skipped. */

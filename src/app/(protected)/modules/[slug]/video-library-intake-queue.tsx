@@ -7,6 +7,7 @@ import { LogWindow } from "@/components/log-window";
 import { Modal } from "@/components/modal";
 import { Tabs } from "@/components/tabs";
 import { notifySuccess, notifyWarning } from "@/components/toast-notify";
+import { TokenPicker } from "@/components/token-picker";
 import {
   appendIntakeQueueLog,
   clearIntakeQueueItems,
@@ -14,11 +15,13 @@ import {
   intakeQueueItemMatches,
   intakeQueuePosition,
   removeFromIntakeQueue,
+  setIntakeQueueAutopilotCategories,
   startIntakeAutopilot,
   startIntakeQueue,
   stopIntakeQueue,
   type IntakeQueueItem,
 } from "@/lib/video-library/intake-queue";
+import type { VideoTaxonomyItem } from "@/lib/video-library/types";
 import { startServerAutopilotAction } from "./video-library-actions";
 import { SERVER_AUTOPILOT_STARTED_EVENT } from "./video-library-intake-server-autopilot";
 import { intakeQueueItemHref, intakeQueueNextHref, useIntakeQueue } from "./video-library-intake-queue-store";
@@ -44,6 +47,10 @@ import { intakeQueueItemHref, intakeQueueNextHref, useIntakeQueue } from "./vide
 // them in the background — the "Autopilot on server" card below shows its log. Same erase
 // question, asked here once.
 //
+// "Autopilot categories" (Min, 2026-12-27): the categories both Autopilots file under —
+// existing ones only, JAV unless changed, the first the folder. Kept with the queue (this
+// tab only). Start queue ignores it: those forms still start on JAV.
+//
 // Route-local: it knows this module's hrefs and the queue store.
 //
 // Narrow: rows stack the name over the detail, and the buttons wrap.
@@ -68,7 +75,10 @@ export function VideoLibraryIntakeQueue({
   limit,
   autopilotPauseSeconds,
   isLibraryConfigured,
+  categories,
 }: {
+  /** The library's categories, for the Autopilot category pick. */
+  categories: VideoTaxonomyItem[];
   /** The module's "Erase source folder after intake": whether Start asks about erasing. */
   eraseSourceFolder: boolean;
   /** "Automatic Delete source folder": Start erases folders with no question. */
@@ -120,7 +130,7 @@ export function VideoLibraryIntakeQueue({
   async function sendToServer(eraseAfterFiling: boolean) {
     const items = queue.items;
     setIsSending(true);
-    const result = await startServerAutopilotAction({ items, eraseAfterFiling });
+    const result = await startServerAutopilotAction({ items, eraseAfterFiling, categories: queue.autopilotCategories });
     setIsSending(false);
     if (!result.ok) {
       notifyWarning(result.error ?? "Could not start Autopilot on the server.");
@@ -200,6 +210,17 @@ export function VideoLibraryIntakeQueue({
               </li>
             ))}
           </ol>
+
+          {!queue.running && (
+            <TokenPicker
+              label="Autopilot categories"
+              kind="category"
+              hint="What Autopilot files every video under. The first one is the folder it is filed into. Left empty, it is JAV."
+              value={queue.autopilotCategories}
+              onChange={(next) => update((state) => setIntakeQueueAutopilotCategories(state, next))}
+              options={categories.map((item) => item.name)}
+            />
+          )}
 
           <div className="flex flex-wrap items-center gap-2">
             {queue.running ? (
