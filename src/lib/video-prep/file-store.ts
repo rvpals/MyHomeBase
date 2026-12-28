@@ -1,5 +1,5 @@
 import { constants } from "node:fs";
-import { access, copyFile, mkdir, readdir, rename, rm, stat, unlink, writeFile } from "node:fs/promises";
+import { access, copyFile, mkdir, readdir, rename, rm, rmdir, stat, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { errorCode, listChildFolders } from "@/lib/shared/file-root";
 import type { VideoPrepFileStore } from "./ports";
@@ -78,6 +78,18 @@ export class NodeVideoPrepFileStore implements VideoPrepFileStore {
 
   async deleteFile(file: string): Promise<void> {
     await unlink(file);
+  }
+
+  async removeFolderIfEmpty(folder: string): Promise<boolean> {
+    try {
+      // A plain rmdir: the OS refuses a folder with anything left in it.
+      await rmdir(folder);
+      return true;
+    } catch (error) {
+      const code = errorCode(error);
+      if (code === "ENOTEMPTY" || code === "EEXIST") return false;
+      throw error;
+    }
   }
 
   async removeFolder(folder: string): Promise<void> {

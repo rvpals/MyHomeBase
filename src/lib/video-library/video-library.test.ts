@@ -11,6 +11,7 @@ import {
   removeVideoPart,
   reorderVideoParts,
   fileVideoFromIntake,
+  findExistingVideoForIntake,
   inspectIntakeFolder,
   listIntakeFiles,
   listVideoActors,
@@ -31,6 +32,7 @@ import {
 import {
   VIDEO_INTAKE_MAX_UPLOAD_BYTES,
   VIDEO_PERSONAL_NOTE_MAX,
+  VIDEO_SCREENSHOT_MAX_EDGE,
   VIDEO_TITLE_MAX_LENGTH,
   VideoUploadTooLargeError,
 } from "./schema";
@@ -162,6 +164,39 @@ describe("prefillFromIntake", () => {
     await expect(prefillFromIntake(files, ["gone.mp4"])).rejects.toThrow("no longer in the intake folder");
     store.put(INTAKE, "a.mp4");
     await expect(prefillFromIntake(files, ["a.mp4", "A.MP4"])).rejects.toThrow("picked twice");
+  });
+});
+
+describe("findExistingVideoForIntake (Check for duplicate video ID, 2026-12-27)", () => {
+  it("finds the video holding the ID, by Save's rule: trimmed and case-blind", async () => {
+    const { repo, files } = setup();
+    const filed = await fileOne(repo, files, "first.mp4", "ABC-1");
+    expect(findExistingVideoForIntake(repo, " abc-1 ")).toEqual({ id: filed.id, videoCode: "ABC-1", title: "first.mp4" });
+  });
+
+  it("finds nothing for a free ID, a looser spelling, a blank, or a malformed one", async () => {
+    const { repo, files } = setup();
+    await fileOne(repo, files, "first.mp4", "ABC-1");
+    expect(findExistingVideoForIntake(repo, "ABC-2")).toBeUndefined();
+    // Save's rule, not Review's: ABC1 is a different ID to Save, so no warning.
+    expect(findExistingVideoForIntake(repo, "ABC1")).toBeUndefined();
+    expect(findExistingVideoForIntake(repo, "")).toBeUndefined();
+    expect(findExistingVideoForIntake(repo, "ABC 1/x")).toBeUndefined();
+    expect(findExistingVideoForIntake(repo, 42)).toBeUndefined();
+  });
+
+  it("agrees with Save: a warned ID is refused, an unwarned one is filed", async () => {
+    const { repo, files, store } = setup();
+    await fileOne(repo, files, "first.mp4", "ABC-1");
+    store.put(INTAKE, "second.mp4");
+    expect(findExistingVideoForIntake(repo, "abc-1")).toBeDefined();
+    await expect(
+      fileVideoFromIntake(repo, files, { intakeFileNames: ["second.mp4"], videoCode: "abc-1", title: "Second" }, null),
+    ).rejects.toThrow("already used by");
+    expect(findExistingVideoForIntake(repo, "ABC-3")).toBeUndefined();
+    await expect(
+      fileVideoFromIntake(repo, files, { intakeFileNames: ["second.mp4"], videoCode: "ABC-3", title: "Second" }, null),
+    ).resolves.toMatchObject({ videoCode: "ABC-3" });
   });
 });
 
@@ -770,6 +805,24 @@ describe("intake from a folder that contains meta data", () => {
     });
     expect(prefill.thumbnail?.mimeType).toBe("image/jpeg");
     expect(processor.calls).toEqual([640]);
+  });
+
+  it("takes the folder's <ID>_SS_##.jpg as the form's screenshots, shrunk (2026-12-27)", async () => {
+    const { files, store, processor } = folderSetup();
+    store.put(FOLDER, "ABP-073_SS_02.jpg", "shot-2");
+    store.put(FOLDER, "ABP-073_SS_01.jpg", "shot-1");
+    expect((await inspectIntakeFolder(files, FOLDER)).screenshotFileNames).toEqual(["abp-073_ss_01.jpg", "abp-073_ss_02.jpg"]);
+    const prefill = await prefillFromIntakeFolder(files, processor, FOLDER);
+    expect(prefill.screenshots).toHaveLength(2);
+    expect(prefill.screenshots?.[0].mimeType).toBe("image/jpeg");
+    // fanart.jpg as the thumbnail (640), then each screenshot at the screenshot size.
+    expect(processor.calls).toEqual([640, VIDEO_SCREENSHOT_MAX_EDGE, VIDEO_SCREENSHOT_MAX_EDGE]);
+    expect(prefill.notes).toEqual([]);
+  });
+
+  it("brings no screenshots when the folder has none", async () => {
+    const { files, processor } = folderSetup();
+    expect((await prefillFromIntakeFolder(files, processor, FOLDER)).screenshots).toEqual([]);
   });
 
   it("makes the thumbnail from <ID>.jpg rather than fanart.jpg when both are there", async () => {

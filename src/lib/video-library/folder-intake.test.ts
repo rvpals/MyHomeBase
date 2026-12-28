@@ -4,6 +4,8 @@ import {
   describeVideoNfo,
   fitNfoPersonalNote,
   findRelatedFiles,
+  findScreenshotFileNames,
+  isScreenshotFileName,
   findSameNameFiles,
   relatedFileRank,
   findNfoFileName,
@@ -73,6 +75,21 @@ describe("folder helpers", () => {
     expect(findNfoFileName(["one.nfo", "two.nfo"], "ABP-073")).toBeUndefined();
     expect(findThumbnailFileName(["poster.jpg", "FanArt.JPEG"], "ABP-073")).toBe("FanArt.JPEG");
     expect(findThumbnailFileName(["poster.jpg"], "ABP-073")).toBeUndefined();
+  });
+
+  it("finds the folder's <ID>_SS_##.jpg screenshots, in number order, at most max (2026-12-27)", () => {
+    const names = ["DEVR-0333_SS_02.jpg", "fanart.jpg", "devr-0333_ss_01.JPEG", "DEVR-0333_SS_10.jpg", "OTHER-1_SS_01.jpg", "DEVR-0333.jpg"];
+    expect(findScreenshotFileNames(names, "DEVR-0333", 3)).toEqual(["devr-0333_ss_01.JPEG", "DEVR-0333_SS_02.jpg", "DEVR-0333_SS_10.jpg"]);
+    expect(findScreenshotFileNames(names, "DEVR-0333", 2)).toEqual(["devr-0333_ss_01.JPEG", "DEVR-0333_SS_02.jpg"]);
+    expect(findScreenshotFileNames(names, "", 3)).toEqual([]);
+    // A screenshot is never the thumbnail.
+    expect(findThumbnailFileName(names, "DEVR-0333")).toBe("DEVR-0333.jpg");
+  });
+
+  it("never offers a picked video's _SS_ screenshot as its thumbnail", () => {
+    expect(findRelatedFiles(["ABP-4444_SS_01.jpg", "ABP-4444.mp4"], "ABP-4444").thumbnailFileName).toBeUndefined();
+    expect(isScreenshotFileName("ABP-4444_SS_01.jpg")).toBe(true);
+    expect(isScreenshotFileName("ABP-4444.jpg")).toBe(false);
   });
 
   it("takes <ID>.jpg for the thumbnail before fanart.jpg, any case", () => {

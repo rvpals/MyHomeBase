@@ -134,22 +134,29 @@ async function fileOneItem(
     return image;
   };
 
-  const screenshots: ImageUploadInput[] = [];
-  const count = Math.min(SAMPLE_SCREENSHOT_COUNT, VIDEO_MAX_SCREENSHOTS);
+  // The folder's own `<ID>_SS_##.jpg` screenshots, when it brought any (Min, 2026-12-27):
+  // they are the screenshots, and no frame is grabbed.
+  const folderShots = (prefill.screenshots ?? []).slice(0, VIDEO_MAX_SCREENSHOTS) as ImageUploadInput[];
+  const screenshots: ImageUploadInput[] = [...folderShots];
   let screenshotError: string | undefined;
-  try {
-    for (const [index, seconds] of sampleFrameTimes(length, count, options.random).entries()) {
-      if (reporter.signal.aborted) return "stopped";
-      try {
-        screenshots.push(await grab(seconds, `screenshot ${index + 1}`));
-      } catch (error) {
-        screenshotError ??= messageOf(error, "the frame could not be grabbed");
+  if (folderShots.length > 0) {
+    log("info", autopilotLog.screenshotsFromFolder(label, folderShots.length));
+  } else {
+    const count = Math.min(SAMPLE_SCREENSHOT_COUNT, VIDEO_MAX_SCREENSHOTS);
+    try {
+      for (const [index, seconds] of sampleFrameTimes(length, count, options.random).entries()) {
+        if (reporter.signal.aborted) return "stopped";
+        try {
+          screenshots.push(await grab(seconds, `screenshot ${index + 1}`));
+        } catch (error) {
+          screenshotError ??= messageOf(error, "the frame could not be grabbed");
+        }
       }
+    } catch (error) {
+      screenshotError = messageOf(error, "no sample times");
     }
-  } catch (error) {
-    screenshotError = messageOf(error, "no sample times");
+    if (screenshots.length > 0) log("info", autopilotLog.screenshotsCaptured(label, screenshots.length));
   }
-  if (screenshots.length > 0) log("info", autopilotLog.screenshotsCaptured(label, screenshots.length));
   if (screenshotError) log("warning", autopilotLog.screenshotsNotTaken(label, screenshotError));
 
   let thumbnail = prefill.thumbnail as ImageUploadInput | undefined;

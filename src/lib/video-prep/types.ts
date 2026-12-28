@@ -18,13 +18,29 @@ export interface VideoPrepRunInput {
   inputPath: string;
   /** Absolute folder the per-video folders are created in. */
   outputPath: string;
-  /** Delete each input file once its folder has been built completely. */
+  /** Move (not copy) each video into its folder, so the input is gone once it is built. */
   cleanUpInput: boolean;
+  /**
+   * VR mode (Min, 2026-12-27): each SUB-FOLDER of the input is one video, named by its
+   * ID, and every `.mp4` in it is a part, kept under its own name. Off (the default):
+   * each `.mp4` at the top level is one video.
+   */
+  vrMode?: boolean;
+  /**
+   * Download two screenshots as `<ID>_SS_01.jpg`, `<ID>_SS_02.jpg` (Min, 2026-12-27; the
+   * screen's switch starts on). Absent = on.
+   */
+  downloadScreenshots?: boolean;
 }
 
-/** One input file, as the run plans it. */
+/** One video, as the run plans it: one input file, or (VR mode) one input sub-folder. */
 export interface VideoPrepItem {
+  /** What the Log calls it: the file's name, or the VR folder's. */
   fileName: string;
+  /** VR mode: the input sub-folder the parts are in. Absent: they are at the input's top level. */
+  folderName?: string;
+  /** The video's files, in part order: one for a plain file, every `.mp4` of a VR folder. */
+  files: string[];
   /** Upper-case video ID from the name, or `""` when the name carries none. */
   videoCode: string;
   /** The text in the name's first `( … )`, trimmed; `""` when there is none. */

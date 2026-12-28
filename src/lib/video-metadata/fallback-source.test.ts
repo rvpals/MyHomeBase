@@ -99,6 +99,22 @@ describe("FallbackMovieSource", () => {
     expect(alone.exhausted()).toBe(true);
   });
 
+  it("offers the other sources' answers one at a time, skipping the asked one and tripped ones (2026-12-27)", async () => {
+    const down = source("r18dev", timedOut);
+    const missing = source("libredmm", notFound("libredmm"));
+    const javbus = source("javbus", (id) => movie(id, "javbus"));
+    const jav321 = source("jav321", (id) => movie(id, "jav321"));
+    const chain = new FallbackMovieSource([down, missing, javbus, jav321], 1);
+    await chain.lookupDetailed("ABC-1"); // r18dev trips (limit 1); libredmm misses; javbus finds
+    const seen: string[] = [];
+    for await (const { attempt, movie: found } of chain.alternatives("ABC-1", "javbus")) {
+      seen.push(`${attempt.source}:${attempt.outcome}`);
+      if (found) break; // the caller stops at the first usable one
+    }
+    expect(seen).toEqual(["libredmm:not_found", "jav321:found"]);
+    expect(down.asked).toHaveLength(1); // tripped: not asked again
+  });
+
   it("resets a source's count on any answer, and clears every breaker at the start of a run", async () => {
     let failing = true;
     const flaky = source("r18dev", (id) => (failing ? timedOut() : movie(id)));

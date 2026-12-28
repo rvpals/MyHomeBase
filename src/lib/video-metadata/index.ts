@@ -68,7 +68,17 @@ export {
   parseJav321DetailPage,
 } from "./sources/jav321-parse";
 export { JAV321_HEADERS, Jav321Source } from "./sources/jav321";
-export { DMM_PLACEHOLDER_SHA256, MIN_COVER_BYTES, coverImageProblem, downloadCover } from "./cover-image";
+export {
+  DMM_PLACEHOLDER_SHA256,
+  MIN_COVER_BYTES,
+  coverImageProblem,
+  downloadCover,
+  downloadScreenshot,
+  imageFormatOf,
+  imageProblem,
+  type DownloadedImage,
+  type ImageFormat,
+} from "./cover-image";
 export { escapeXml, writeMovieNfo, type NfoExtras } from "./nfo-writer";
 export { createMinimumGapLimiter, type MinimumGapLimiter } from "./rate-limiter";
 export { FetchMetadataHttp, METADATA_USER_AGENT, retryAfterMs } from "./http";

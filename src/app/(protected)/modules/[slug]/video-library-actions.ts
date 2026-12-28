@@ -14,6 +14,8 @@ import {
   addVideoPartsFromIntake,
   addVideoScreenshot,
   addVideosToAlbum,
+  findExistingVideoForIntake,
+  type ExistingVideoForIntake,
   albumIdsContainingVideo,
   deleteVideoAlbum,
   removeVideosFromAlbum,
@@ -470,6 +472,21 @@ export async function inspectIntakePartsAction(
     return { ok: true, parts: prefill.parts };
   } catch (error) {
     return toErrorResult(error, "Could not read that intake file.");
+  }
+}
+
+/**
+ * "Check for duplicate video ID before saving" (2026-12-27): the video already holding an
+ * ID typed into the New Video form, by Save's own rule. Read-only.
+ */
+export async function findExistingVideoForIntakeAction(
+  rawVideoCode: unknown,
+): Promise<ActionResult & { existing?: ExistingVideoForIntake }> {
+  try {
+    await requireModuleAccess(ACCESS_MODULE_SLUG);
+    return { ok: true, existing: findExistingVideoForIntake(deps.videoLibraryRepo, rawVideoCode) };
+  } catch (error) {
+    return toErrorResult(error, "Could not check that video ID.");
   }
 }
 

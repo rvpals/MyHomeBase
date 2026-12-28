@@ -1,5 +1,26 @@
 # Change History
 
+## 2026-12-27 — Video Library Preparation gets screenshots and VR mode; intake warns early about a duplicate video ID
+
+No migration, no `DEFAULT_MODULES` change, no new npm dependency, no new icon slot. One new Video Library setting row (`check_duplicate_video_id`, on when unset).
+
+**Video Library Preparation (Tools)**
+
+- **Download screenshots** (switch starts on; CLI `--screenshots`): two screenshots per video, saved as `<ID>_SS_01.jpg` and `<ID>_SS_02.jpg` beside `fanart.jpg`. A failing URL is skipped for the next (at most 6 tries). PNG and WebP pictures are converted to JPEG.
+- **Cover fallback**: when the finding source's cover fails, the other sources are asked for theirs.
+- **VR Video** (CLI `--vr true`): each sub-folder of the input is one video, named after its ID, and every `.mp4` in it is a part kept under its own name. Moved or copied all-or-nothing; a folder of more than 20 parts is skipped; loose top-level `.mp4` files are left alone.
+- **Clean-up now moves** each video into its folder (instant on one volume) instead of copy-then-erase; the screen's switch starts on.
+
+**Video Library**
+
+- **Intake takes `<ID>_SS_##.jpg`** (up to 3) as the video's screenshots; with those, both Autopilots grab no frames. The pick-files path never takes an `_SS_` file as the thumbnail.
+- **Check for duplicate video ID before saving** (Configuration → Intake, admin-only, on by default; CLI `check-duplicate-id [on|off]`): the New Video form asks to open the existing video in a separate tab as soon as intake reads a taken ID, and again when the ID is typed over. Autopilot is never asked.
+
+**Docs**
+
+- `MyHomeBase_feature.md`, `modules.md` and `CLI_registry.md` updated to match.
+
+
 ## 2026-12-26 (night) — Every one-screen module gets its hero search, at-a-glance line and primary action
 
 No migration, no `DEFAULT_MODULES` change, no new npm dependency, no new icon slot (one missed registration added: `admin_section_display_settings_taxonomy_chips`).

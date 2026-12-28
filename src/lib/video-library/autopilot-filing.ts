@@ -78,6 +78,9 @@ export const autopilotLog = {
   screenshotsCaptured: (label: string, count: number) =>
     `${label}: ${count} sample screenshot${count === 1 ? "" : "s"} captured.`,
   screenshotsNotTaken: (label: string, error: string) => `${label}: screenshots not taken — ${error}`,
+  /** The folder brought its own `<ID>_SS_##.jpg` (2026-12-27): no frame is grabbed. */
+  screenshotsFromFolder: (label: string, count: number) =>
+    `${label}: ${count} screenshot${count === 1 ? "" : "s"} from the folder (no frames grabbed).`,
   thumbnailTaken: (label: string, frameNumber: number) => `${label}: thumbnail taken from frame ${frameNumber}.`,
   thumbnailNotTaken: (label: string, error: string) => `${label}: no thumbnail — ${error}`,
   saved: (name: string) => `${name} is saved.`,

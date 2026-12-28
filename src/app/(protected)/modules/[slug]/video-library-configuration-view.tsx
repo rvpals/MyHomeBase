@@ -48,6 +48,7 @@ export function VideoLibraryConfigurationView({
   showBookmarkNote,
   eraseSourceFolder,
   autoEraseSourceFolder,
+  checkDuplicateVideoId,
   intakeQueueLimit,
   autopilotPauseSeconds,
   ffmpegPath,
@@ -63,6 +64,8 @@ export function VideoLibraryConfigurationView({
   eraseSourceFolder: boolean;
   /** "Automatic Delete source folder after intake is completed." */
   autoEraseSourceFolder: boolean;
+  /** "Check for duplicate video ID before saving". */
+  checkDuplicateVideoId: boolean;
   /** How many videos the Intake queue holds at once. */
   intakeQueueLimit: number;
   /** Intake Autopilot's pause before each video is filed, in seconds. */
@@ -114,6 +117,7 @@ export function VideoLibraryConfigurationView({
         <IntakeCard
           eraseSourceFolder={eraseSourceFolder}
           autoEraseSourceFolder={autoEraseSourceFolder}
+          checkDuplicateVideoId={checkDuplicateVideoId}
           intakeQueueLimit={intakeQueueLimit}
           autopilotPauseSeconds={autopilotPauseSeconds}
           ffmpegPath={ffmpegPath}
@@ -147,6 +151,7 @@ function useSwitchChanger() {
 function IntakeCard({
   eraseSourceFolder,
   autoEraseSourceFolder,
+  checkDuplicateVideoId,
   intakeQueueLimit,
   autopilotPauseSeconds,
   ffmpegPath,
@@ -154,6 +159,7 @@ function IntakeCard({
 }: {
   eraseSourceFolder: boolean;
   autoEraseSourceFolder: boolean;
+  checkDuplicateVideoId: boolean;
   intakeQueueLimit: number;
   autopilotPauseSeconds: number;
   ffmpegPath: string;
@@ -191,6 +197,21 @@ function IntakeCard({
               On, the folder a video was filed from is <strong>erased with no prompt</strong>, with every file and
               sub-folder still in it — for a single folder intake and for every folder in a queue. It works on its own and
               skips the question above. Picked files are never erased.
+              {!canEdit && " Only an administrator can change this."}
+            </>
+          }
+        />
+        <ToggleSwitch
+          checked={checkDuplicateVideoId}
+          onChange={(enabled) => void change("checkDuplicateVideoId", enabled, "Check for duplicate video ID")}
+          disabled={!canEdit || isBusy}
+          label="Check for duplicate video ID before saving."
+          description={
+            <>
+              On, as soon as intake has read a video&apos;s ID, the New Video form checks whether{" "}
+              <strong>another video already has that ID</strong>, and checks again when you change the ID by hand. If one
+              does, it says so and offers to open the existing video in its own tab, so you don&apos;t fill in a form
+              that Save would refuse. Autopilot runs don&apos;t stop to ask.
               {!canEdit && " Only an administrator can change this."}
             </>
           }

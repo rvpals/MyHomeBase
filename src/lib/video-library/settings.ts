@@ -79,6 +79,12 @@ export const VIDEO_LIBRARY_SETTING_KEYS = {
    * path. No row means find it (`ffmpeg-frame-grabber.ts` → FFMPEG_CANDIDATES).
    */
   ffmpegPath: "ffmpeg_path",
+  /**
+   * "Check for duplicate video ID before saving" (Min, 2026-12-27): `on` / `off`, no row
+   * means ON. On, the New Video form warns as soon as intake has parsed an ID another
+   * video already holds — and again when the ID is typed over — instead of only at Save.
+   */
+  checkDuplicateVideoId: "check_duplicate_video_id",
 } as const;
 
 
@@ -116,6 +122,8 @@ export interface VideoLibrarySettings {
   autopilotPauseSeconds: number;
   /** The ffmpeg program for "Autopilot on server"; `""` = find it. */
   ffmpegPath: string;
+  /** Whether the New Video form warns early about a video ID already in the library. */
+  checkDuplicateVideoId: boolean;
 }
 
 const FOLDER_DESCRIPTIONS: Record<VideoFolderKind, string> = {
@@ -144,6 +152,7 @@ export function resolveVideoLibrarySettings(rows: { key: string; value: string }
     intakeQueueLimit: resolveIntakeQueueLimit(byKey.get(VIDEO_LIBRARY_SETTING_KEYS.intakeQueueLimit)),
     autopilotPauseSeconds: resolveAutopilotPause(byKey.get(VIDEO_LIBRARY_SETTING_KEYS.autopilotPauseSeconds)),
     ffmpegPath: (byKey.get(VIDEO_LIBRARY_SETTING_KEYS.ffmpegPath) ?? "").trim(),
+    checkDuplicateVideoId: isSwitchOn(byKey.get(VIDEO_LIBRARY_SETTING_KEYS.checkDuplicateVideoId)),
   };
 }
 
@@ -235,7 +244,12 @@ function isSwitchOn(value: string | undefined, whenMissing: "on" | "off" = "on")
 }
 
 /** The module's on/off switches, each a `sys_module_settings` row. */
-export type VideoLibrarySwitch = "resumePlayback" | "showBookmarkNote" | "eraseSourceFolder" | "autoEraseSourceFolder";
+export type VideoLibrarySwitch =
+  | "resumePlayback"
+  | "showBookmarkNote"
+  | "eraseSourceFolder"
+  | "autoEraseSourceFolder"
+  | "checkDuplicateVideoId";
 
 const SWITCH_DESCRIPTIONS: Record<VideoLibrarySwitch, string> = {
   resumePlayback: "Whether the Video Library offers to resume a video where each reader stopped (on/off).",
@@ -243,6 +257,8 @@ const SWITCH_DESCRIPTIONS: Record<VideoLibrarySwitch, string> = {
   eraseSourceFolder: "Whether filing from a metadata folder offers to erase that folder afterwards (on/off; off when unset).",
   autoEraseSourceFolder:
     "Whether filing from a metadata folder erases that folder automatically, with no prompt (on/off; off when unset).",
+  checkDuplicateVideoId:
+    "Whether the Video Library's New Video form warns, before saving, that its video ID is already in the library (on/off; on when unset).",
 };
 
 /**

@@ -13,7 +13,9 @@ import { parseFlags } from "./parse-flags";
  * runs, confined to the same admin-configured root folder.
  *
  *   video-prep --in /volume1/video/inbox --out /volume1/video/ready
- *   video-prep --in … --out … --clean-up true     erase each input file once its folder is built
+ *   video-prep --in … --out … --clean-up true     move (not copy) each video, so the input is gone
+ *   video-prep --in … --out … --vr true           each sub-folder of --in is one VR video
+ *   video-prep --in … --out … --screenshots false  no <ID>_SS_01.jpg / _02 (on by default)
  *
  * Ctrl+C stops it the hard way; there is no Stop between files here.
  */
@@ -24,10 +26,13 @@ export async function videoPrepCommand(args: string[]): Promise<void> {
     outputPath: flags.out ?? "",
     // `--clean-up true`, with a value: `parseFlags` reads the next argument as the value.
     cleanUpInput: flags["clean-up"] !== undefined && flags["clean-up"].toLowerCase() !== "false",
+    vrMode: flags.vr !== undefined && flags.vr.toLowerCase() !== "false",
+    // On unless `--screenshots false` (2026-12-27).
+    downloadScreenshots: flags.screenshots === undefined || flags.screenshots.toLowerCase() !== "false",
   });
   if (!parsed.success) {
     console.error(parsed.error.issues[0]?.message ?? "Check the flags.");
-    console.error("Usage: video-prep --in <folder> --out <folder> [--clean-up true]");
+    console.error("Usage: video-prep --in <folder> --out <folder> [--clean-up true] [--vr true] [--screenshots false]");
     process.exitCode = 1;
     return;
   }

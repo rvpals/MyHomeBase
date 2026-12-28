@@ -152,6 +152,7 @@ const HEADSHOT_MIME_BY_EXTENSION: Record<string, string> = {
  *   video-library erase-source-folder [on|off]   ("Erase source folder after intake"; off when unset)
  *   video-library auto-erase-source-folder [on|off]   ("Automatic Delete source folder after intake is
  *        completed."; off when unset)
+ *   video-library check-duplicate-id [on|off]   ("Check for duplicate video ID before saving"; on when unset)
  *
  * `file` MOVES the intake file into the library folder, exactly as the browser's
  * File video button does — to `CATEGORY/PREFIX/CODE.mp4`, the first of `--categories`
@@ -381,6 +382,18 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
         if (value !== "on" && value !== "off") throw new Error("Use: video-library auto-erase-source-folder [on|off]");
         const next = setVideoLibrarySwitch(deps.moduleRepo, deps.moduleSettingsRepo, "autoEraseSourceFolder", value === "on");
         console.log(`Automatic delete source folder: ${next.autoEraseSourceFolder ? "on" : "off"}`);
+        return;
+      }
+      case "check-duplicate-id": {
+        // "Check for duplicate video ID before saving", Configuration → Intake (2026-12-27).
+        const [value] = rest;
+        if (value === undefined) {
+          console.log(`Check for duplicate video ID: ${settings.checkDuplicateVideoId ? "on" : "off"}`);
+          return;
+        }
+        if (value !== "on" && value !== "off") throw new Error("Use: video-library check-duplicate-id [on|off]");
+        const next = setVideoLibrarySwitch(deps.moduleRepo, deps.moduleSettingsRepo, "checkDuplicateVideoId", value === "on");
+        console.log(`Check for duplicate video ID: ${next.checkDuplicateVideoId ? "on" : "off"}`);
         return;
       }
       case "personal": {
@@ -826,7 +839,7 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
       }
       default:
         console.error(
-          "Usage: video-library list [--actor NAME] | entries [--filter Q | --saved ID] | filters | filter-save --name N --filter Q [--category C] [--description D] [--id ID] | filter-delete --id ID | tag-rules | tag-rule-save --input TAG (--to A,B | --skip) [--id ID] | tag-rule-delete --id ID | actors | actor --name N | actor-save --name N [--description T] | actor-rename --name N --to M | actor-headshot --name N --file F|--clear | actor-delete --name N | actor-favorite --name N [--off] | show --id N | intake | file --name FILE [--title ...] | file-shorts --pick DIR --names A,B|--all [--tags T] [--categories C] | shorts [--tags T] [--search S] | random [--tags T] [--shorts] | keywords [--word W] | review | relocate-screenshots [--dry-run] | relocate-thumbnails [--dry-run] | templates | favorites | albums [--id N] | positions --user NAME [--clear ID] | resume [on|off] | personal --id N [--rating 0-5] [--note TEXT] | bookmarks [--id N] [--by category|tag [--group NAME]] | bookmark-add --id N --at T [--part P] [--note TEXT] | bookmark-edit --bookmark B [--at T] [--note TEXT] | bookmark-delete --bookmark B | bookmark-note [on|off] | erase-source-folder [on|off] | auto-erase-source-folder [on|off]",
+          "Usage: video-library list [--actor NAME] | entries [--filter Q | --saved ID] | filters | filter-save --name N --filter Q [--category C] [--description D] [--id ID] | filter-delete --id ID | tag-rules | tag-rule-save --input TAG (--to A,B | --skip) [--id ID] | tag-rule-delete --id ID | actors | actor --name N | actor-save --name N [--description T] | actor-rename --name N --to M | actor-headshot --name N --file F|--clear | actor-delete --name N | actor-favorite --name N [--off] | show --id N | intake | file --name FILE [--title ...] | file-shorts --pick DIR --names A,B|--all [--tags T] [--categories C] | shorts [--tags T] [--search S] | random [--tags T] [--shorts] | keywords [--word W] | review | relocate-screenshots [--dry-run] | relocate-thumbnails [--dry-run] | templates | favorites | albums [--id N] | positions --user NAME [--clear ID] | resume [on|off] | personal --id N [--rating 0-5] [--note TEXT] | bookmarks [--id N] [--by category|tag [--group NAME]] | bookmark-add --id N --at T [--part P] [--note TEXT] | bookmark-edit --bookmark B [--at T] [--note TEXT] | bookmark-delete --bookmark B | bookmark-note [on|off] | erase-source-folder [on|off] | auto-erase-source-folder [on|off] | check-duplicate-id [on|off]",
         );
         process.exitCode = 1;
     }

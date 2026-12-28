@@ -36,9 +36,19 @@ export interface VideoPrepFileStore {
   deleteFile(file: string): Promise<void>;
   /** Deletes a folder and everything in it — only ever one this run created. */
   removeFolder(folder: string): Promise<void>;
+  /**
+   * Removes a folder only when it is empty (VR mode, after its parts were moved out).
+   * Resolves `false`, touching nothing, when anything is still in it.
+   */
+  removeFolderIfEmpty(folder: string): Promise<boolean>;
 }
 
-/** Fetches a cover as JPEG bytes. Throws, with a readable reason, when there is none. */
+/**
+ * Fetches pictures as JPEG bytes (a PNG or WebP converted). Throws, with a readable
+ * reason, when there is none usable. The real one is `createImageFetcher`.
+ */
 export interface CoverFetcher {
   fetchCover(coverUrl: string): Promise<Uint8Array>;
+  /** One screenshot (2026-12-27). */
+  fetchScreenshot(url: string): Promise<Uint8Array>;
 }

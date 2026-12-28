@@ -602,7 +602,16 @@ against three bots), **Pac-Man**, **Bridge**, **Pictionary**, **Word Wizard**,
     instant when both folders are on the same NAS volume — so the input is gone once the
     folder is complete; a failure moves it back. Off, the video is copied (a quick
     copy-on-write clone where the volume allows) and the input files are never touched.
-    The Log times each move or copy.
+    The Log times each move or copy. The switch starts on.
+  - **Download screenshots** (starts on): two screenshots per video, saved as
+    `NSIS-0449_SS_01.jpg` and `NSIS-0449_SS_02.jpg` beside `fanart.jpg`; one that fails is
+    skipped for the next. When the finding source's cover fails, the other sources are
+    asked for theirs. PNG and WebP pictures are saved as JPEG.
+  - **VR Video**: each sub-folder of the input folder is one video, named after its ID
+    (`DEVR-066 (some note)`), and every `.mp4` in it is a part of that video. The parts are
+    moved or copied together into `DEVR-066\` under their own names, all or nothing; with
+    clean-up on, the emptied input sub-folder is removed. Loose `.mp4` files at the top
+    are left alone in this mode, and a folder of more than 20 parts is skipped.
   - A file is skipped and left alone when its name has no video ID, an earlier file had
     the same ID, its folder already exists, or no source knows it. A failure while a
     folder is built removes the half-built folder.
@@ -790,7 +799,9 @@ filing one **moves** it into the **library folder**.
   tag not yet in the list is created on save), the **Personal note** from its
   `<personal_note>` (what Tools → Video Library Preparation writes; cut to 2,000 characters,
   with a note on the form when it was), every `.mp4` as the parts in name order, and
-  `<ID>.jpg` as the **thumbnail** — or `fanart.jpg` when there is no `<ID>.jpg`. A missing
+  `<ID>.jpg` as the **thumbnail** — or `fanart.jpg` when there is no `<ID>.jpg` — and any
+  `<ID>_SS_##.jpg` (up to 3, what Video Library Preparation downloads) as the
+  **screenshots**; with those, Autopilot grabs no frames. A missing
   `.nfo` or picture only leaves that blank, and
   the form says so. Filing moves the video file(s) and the `.nfo`. A title from the folder
   name or the `.nfo` longer than the 400-character limit is simply cut to fit.
@@ -806,6 +817,13 @@ filing one **moves** it into the **library folder**.
     drive or share root are never erased. CLI: `erase-source-folder [on|off]`, and
     `file --folder … --erase-folder yes`.
   - Deleting the video for good with its files deletes its `.nfo` too; recycling leaves it.
+  - **Check for duplicate video ID before saving** (Configuration → Intake, admin-only,
+    **on** by default; all three kinds of intake): once intake has read the video ID, the
+    New Video form asks *"Would you like to open the existing <ID> in separate tab to
+    check it?"* if another video already has that ID. Yes opens that video's editor as
+    its own tab beside the form. A red line stays under the Video ID field, and the
+    check runs again when the ID is typed over. It uses the same rule as Save (case-blind,
+    exact). Autopilot is never asked. CLI: `check-duplicate-id [on|off]`.
   A folder inside the library is refused. A folder **inside the intake folder** can be
   previewed in the summary (below); one elsewhere on the NAS can't, and gets no frame
   grab — the player only reads the configured folders.

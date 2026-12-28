@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { parseVideoNfo } from "@/lib/video-library";
-import { DMM_PLACEHOLDER_SHA256, MIN_COVER_BYTES, coverImageProblem, downloadCover } from "./cover-image";
+import {
+  DMM_PLACEHOLDER_SHA256,
+  MIN_COVER_BYTES,
+  coverImageProblem,
+  downloadCover,
+  downloadScreenshot,
+  imageFormatOf,
+  imageProblem,
+} from "./cover-image";
 import { awsimgsrcCoverUrl, coverDownloadCandidates, refererFor, upgradeCoverResolution } from "./dmm-urls";
 import { retryAfterMs } from "./http";
 import { escapeXml, writeMovieNfo } from "./nfo-writer";
@@ -88,6 +96,32 @@ describe("cover-image", () => {
     expect(cover.url).toBe(movie.coverUrl);
     expect(asked.map((entry) => entry.url)).toEqual([awsimgsrcCoverUrl(movie.coverUrl), movie.coverUrl]);
     expect(asked.every((entry) => entry.referer === "https://www.dmm.co.jp/")).toBe(true);
+  });
+
+  it("recognises JPEG, PNG and WebP, and refuses anything else (2026-12-27)", () => {
+    const png = new Uint8Array(MIN_COVER_BYTES).fill(1);
+    png.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const webp = new Uint8Array(MIN_COVER_BYTES).fill(1);
+    webp.set([...new TextEncoder().encode("RIFF"), 0, 0, 0, 0, ...new TextEncoder().encode("WEBP")]);
+    expect(imageFormatOf(fakeJpeg(10))).toBe("jpeg");
+    expect(imageFormatOf(png)).toBe("png");
+    expect(imageFormatOf(webp)).toBe("webp");
+    expect(imageFormatOf(new TextEncoder().encode("<html>"))).toBeUndefined();
+    expect(coverImageProblem(png)).toBeUndefined();
+    expect(imageProblem(fakeJpeg(100), "screenshot")).toBe("it is too small to be a screenshot");
+  });
+
+  it("downloads one screenshot with the same checks, naming why when it fails", async () => {
+    const http: MetadataHttp = {
+      getText: async () => ({ status: 404, contentType: "", body: "" }),
+      getBytes: async (url) =>
+        url.includes("good")
+          ? { status: 200, contentType: "image/jpeg", bytes: fakeJpeg(MIN_COVER_BYTES) }
+          : { status: 404, contentType: "", bytes: new Uint8Array() },
+      postForm: async () => ({ status: 404, contentType: "", body: "" }),
+    };
+    expect((await downloadScreenshot(http, "//pics.dmm.co.jp/good-1.jpg")).url).toBe("https://pics.dmm.co.jp/good-1.jpg");
+    await expect(downloadScreenshot(http, "https://pics.dmm.co.jp/gone.jpg")).rejects.toThrow("answered HTTP 404");
   });
 
   it("says why when no candidate is usable", async () => {

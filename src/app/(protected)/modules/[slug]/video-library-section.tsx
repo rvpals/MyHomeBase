@@ -3,6 +3,7 @@ import { attachTagIcons, buildTaxonomyTree, isInTreeSelection, treeSelectionFilt
 import { joinVideoPath } from "@/lib/video";
 import {
   bookmarksInGroup,
+  findExistingVideoForIntake,
   getResumePoints,
   groupBookmarks,
   listAllBookmarks,
@@ -230,6 +231,13 @@ export async function VideoLibrarySection({
       }
     }
   }
+
+  // "Check for duplicate video ID before saving" (2026-12-27): the video already holding
+  // the ID intake just parsed, so the form warns before anything is typed, not at Save.
+  const duplicateOf =
+    view === "new" && prefill && settings.checkDuplicateVideoId
+      ? findExistingVideoForIntake(deps.videoLibraryRepo, prefill.videoCode)
+      : undefined;
 
   const existing = view === "edit" && videoId !== undefined ? getVideo(deps.videoLibraryRepo, videoId) : undefined;
 
@@ -543,6 +551,7 @@ export async function VideoLibrarySection({
               showBookmarkNote={settings.showBookmarkNote}
               eraseSourceFolder={settings.eraseSourceFolder}
               autoEraseSourceFolder={settings.autoEraseSourceFolder}
+              checkDuplicateVideoId={settings.checkDuplicateVideoId}
               intakeQueueLimit={settings.intakeQueueLimit}
               autopilotPauseSeconds={settings.autopilotPauseSeconds}
               ffmpegPath={settings.ffmpegPath}
@@ -579,6 +588,8 @@ export async function VideoLibrarySection({
                 }
                 prefill={prefill}
                 prefillTemplates={templates}
+                checkDuplicateVideoId={settings.checkDuplicateVideoId}
+                duplicateOf={duplicateOf}
                 eraseSourceFolder={settings.eraseSourceFolder}
                 autoEraseSourceFolder={settings.autoEraseSourceFolder}
                 // The intake folder is a playable root (module-guarded), so the frame

@@ -459,6 +459,26 @@ function VideoPrepInstructions() {
           of the input folder are read.
         </p>
       </Section>
+      <Section title="VR videos (the VR Video switch)">
+        <p>
+          A VR video usually comes as several <code className="font-mono text-xs">.mp4</code>{" "}
+          files. Turn on <em>VR Video</em> and give each video its own sub-folder in the input
+          folder, named after its video ID (a note in brackets works here too):{" "}
+          <code className="font-mono text-xs">DEVR-066 (some note)\</code>. Every{" "}
+          <code className="font-mono text-xs">.mp4</code> in that folder is a part of the video:
+          they are moved or copied together into{" "}
+          <code className="font-mono text-xs">DEVR-066\</code> in the output folder, under their
+          own names (the Video Library&apos;s intake names the parts when it files them).
+        </p>
+        <p>
+          It is all or nothing per video: if one part can&apos;t be moved, the ones already moved
+          go back. With clean-up on, the emptied input sub-folder is removed; a folder still
+          holding other files is kept. With <em>VR Video</em> on, loose{" "}
+          <code className="font-mono text-xs">.mp4</code> files at the top of the input folder
+          are left alone. A folder with more than 20 <code className="font-mono text-xs">.mp4</code>{" "}
+          files is skipped: the Video Library takes at most 20 parts.
+        </p>
+      </Section>
       <Section title="What Start Processing does">
         <ol className="flex list-decimal flex-col gap-1 pl-5">
           <li>
@@ -475,7 +495,16 @@ function VideoPrepInstructions() {
             took.
           </li>
           <li>
-            Saves the cover as <code className="font-mono text-xs">fanart.jpg</code>.
+            Saves the cover as <code className="font-mono text-xs">fanart.jpg</code>. When the
+            source that found the video has no usable cover, the other sources are asked for
+            theirs.
+          </li>
+          <li>
+            With <em>Download screenshots</em> on (the default), saves two screenshots as{" "}
+            <code className="font-mono text-xs">NSIS-0449_SS_01.jpg</code> and{" "}
+            <code className="font-mono text-xs">NSIS-0449_SS_02.jpg</code>. The Video
+            Library&apos;s intake takes them as the video&apos;s screenshots, and grabs no frames
+            from the video when they are there.
           </li>
           <li>
             Writes <code className="font-mono text-xs">NSIS-0449.nfo</code> with what r18.dev

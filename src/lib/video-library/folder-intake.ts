@@ -107,6 +107,30 @@ export function findThumbnailFileName(fileNames: readonly string[], videoCode: s
   return fileNames.find((name) => /^fanart\.jpe?g$/i.test(name));
 }
 
+/** `ABP-073_SS_01.jpg`: a downloaded screenshot's name, any case, `.jpg` or `.jpeg`. */
+const SCREENSHOT_FILE = /^(.+)_SS_(\d{2})\.jpe?g$/i;
+
+/** Whether a file is a screenshot named `<anything>_SS_##.jpg` — never a thumbnail. */
+export function isScreenshotFileName(fileName: string): boolean {
+  return SCREENSHOT_FILE.test(fileName);
+}
+
+/**
+ * A metadata folder's screenshots (Min, 2026-12-27): `<ID>_SS_##.jpg` / `.jpeg`, any
+ * case — what Tools → Video Library Preparation downloads — in number order, at most
+ * `max`. Another video's `_SS_` files are not this one's. None without an ID.
+ */
+export function findScreenshotFileNames(fileNames: readonly string[], videoCode: string, max: number): string[] {
+  if (videoCode.trim() === "") return [];
+  const id = videoCode.trim().toLowerCase();
+  return fileNames
+    .map((name) => ({ name, match: SCREENSHOT_FILE.exec(name) }))
+    .filter((entry) => entry.match !== null && entry.match[1].toLowerCase() === id)
+    .sort((a, b) => Number(a.match![2]) - Number(b.match![2]) || a.name.localeCompare(b.name))
+    .slice(0, Math.max(0, max))
+    .map((entry) => entry.name);
+}
+
 // ---------------------------------------------------------------------------
 // Picking files on the NAS (Min, 2026-12-10): one folder holding many releases side by
 // side — `ABP-4444 (my description).mp4`, `ABP-4444.nfo`, `ABP-4444.jpg`, and the next
@@ -145,6 +169,8 @@ function bestRelated(fileNames: readonly string[], videoCode: string, extensions
   let best: { name: string; rank: number } | undefined;
   for (const name of fileNames) {
     if (!extensions.test(name)) continue;
+    // `<ID>_SS_01.jpg` is a screenshot, never the thumbnail — which is deleted after filing.
+    if (isScreenshotFileName(name)) continue;
     const rank = relatedFileRank(name, videoCode);
     if (rank === undefined) continue;
     if (!best || rank < best.rank || (rank === best.rank && name.localeCompare(best.name) < 0)) best = { name, rank };

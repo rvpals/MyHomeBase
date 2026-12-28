@@ -107,6 +107,16 @@ export class FakeVideoPrepFileStore implements VideoPrepFileStore {
     this.files.delete(path.resolve(file));
   }
 
+  async removeFolderIfEmpty(folder: string) {
+    const resolved = path.resolve(folder);
+    const occupied =
+      [...this.files.keys()].some((file) => file.startsWith(resolved + path.sep)) ||
+      [...this.folders].some((entry) => entry.startsWith(resolved + path.sep));
+    if (occupied) return false;
+    this.folders.delete(resolved);
+    return true;
+  }
+
   async removeFolder(folder: string) {
     const resolved = path.resolve(folder);
     this.folders.delete(resolved);
@@ -170,11 +180,25 @@ export function fakeSource(
   return Object.assign(new FallbackMovieSource([only]), { asked: only.asked });
 }
 
-export function fakeCovers(fail = false): CoverFetcher {
+/**
+ * Pictures that always download (or, with `fail`, a cover that never does). Covers are
+ * answered by URL from `coversByUrl` when given; a screenshot URL containing `bad` fails.
+ * `asked` lists every URL, in order.
+ */
+export function fakeCovers(fail = false, coversByUrl?: Record<string, boolean>): CoverFetcher & { asked: string[] } {
+  const asked: string[] = [];
   return {
-    async fetchCover() {
-      if (fail) throw new Error("No usable cover (it is too small to be a cover).");
+    asked,
+    async fetchCover(url) {
+      asked.push(url);
+      const ok = coversByUrl ? coversByUrl[url] === true : !fail;
+      if (!ok) throw new Error("No usable cover (it is too small to be a cover).");
       return new Uint8Array([0xff, 0xd8, 0xff, 1, 2, 3]);
+    },
+    async fetchScreenshot(url) {
+      asked.push(url);
+      if (url.includes("bad")) throw new Error("Not a usable screenshot (it is too small to be a screenshot).");
+      return new Uint8Array([0xff, 0xd8, 0xff, 9, 9, 9]);
     },
   };
 }

@@ -120,9 +120,9 @@ import {
   JavbusSource,
   LibredmmSource,
   R18DevSource,
-  downloadCover,
 } from "./video-metadata";
 import { NodeVideoPrepFileStore } from "./video-prep/file-store";
+import { createImageFetcher } from "./video-prep/images";
 import type { VideoPrepDeps } from "./video-prep";
 import { SqliteStockAnalyticsRepository } from "./stock-analytics/repository";
 import { SqliteDailySnapshotRepository } from "./stock-daily-snapshot/repository";
@@ -176,7 +176,9 @@ const videoPrepDeps: VideoPrepDeps = {
     new JavbusSource(videoMetadataClients.javbus, "en"),
     new Jav321Source(videoMetadataClients.jav321),
   ]),
-  covers: { fetchCover: async (coverUrl) => (await downloadCover(videoMetadataClients.covers, coverUrl)).bytes },
+  // The cover and two screenshots, as JPEG: a PNG/WebP is converted with the Video
+  // Library's own lazy sharp adapter (2026-12-27).
+  covers: createImageFetcher(videoMetadataClients.covers, new SharpVideoImageProcessor()),
 };
 
 const dbPath = process.env.MYHOMEBASE_DB ?? path.join(process.cwd(), "data", "myhomebase.db");

@@ -101,6 +101,18 @@ describe("runIntakeAutopilot", () => {
     expect(registry.snapshot()?.filed).toBe(1);
   });
 
+  it("uses the folder's own <ID>_SS_## screenshots and grabs no frames (2026-12-27)", async () => {
+    const items = [folder("/abp-2")];
+    const { steps, done } = fakeSteps({
+      prefill: (item) => prefillOf(item, { thumbnail: IMAGE, screenshots: [IMAGE, IMAGE] }),
+    });
+    const { reporter, texts } = reporterFor(items);
+    await runIntakeAutopilot(items, steps, { shouldErase: () => false, random: () => 0 }, reporter);
+    expect(done.filter((step) => step.startsWith("grab"))).toEqual([]);
+    expect(done.filter((step) => step === "screenshot #1")).toHaveLength(2);
+    expect(texts()).toContain("abp-2: 2 screenshots from the folder (no frames grabbed).");
+  });
+
   it("keeps the parsed thumbnail, and never erases picked files", async () => {
     const { steps, done } = fakeSteps({ prefill: (item) => prefillOf(item, { thumbnail: IMAGE }) });
     const { reporter, texts } = reporterFor([picked]);

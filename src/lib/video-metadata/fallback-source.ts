@@ -40,6 +40,12 @@ export interface MovieSourceChain extends MovieMetadataSource {
   exhausted(): boolean;
   /** The sources tripped so far, in chain order. */
   trippedSources(): string[];
+  /**
+   * The OTHER sources' answers for a video, in chain order, skipping `exceptSource` and
+   * any tripped one (2026-12-27: when the finding source's cover fails, another's may
+   * do). Each is asked only when the caller pulls the next; breakers count as usual.
+   */
+  alternatives(videoId: string, exceptSource: string): AsyncGenerator<{ attempt: SourceAttempt; movie?: ScrapedMovie }>;
 }
 
 export class FallbackMovieSource implements MovieSourceChain {
@@ -69,33 +75,48 @@ export class FallbackMovieSource implements MovieSourceChain {
     return this.sources.filter((source) => this.isTripped(source.name)).map((source) => source.name);
   }
 
+  /** Asks one source, keeping its breaker: what happened, and the movie when found. */
+  private async ask(source: MovieMetadataSource, videoId: string): Promise<{ attempt: SourceAttempt; movie?: ScrapedMovie; error?: unknown }> {
+    if (this.isTripped(source.name)) {
+      return { attempt: { source: source.name, outcome: "tripped", message: `left out after ${this.tripAfter} failures in a row` } };
+    }
+    try {
+      const movie = await source.lookup(videoId);
+      this.troubleInARow.set(source.name, 0);
+      return {
+        attempt: { source: source.name, outcome: "found", message: "found" },
+        movie: movie.source === "" ? { ...movie, source: source.name } : movie,
+      };
+    } catch (error) {
+      const message = error instanceof Error ? error.message.replace(/\.$/, "") : String(error);
+      if (isSourceTrouble(error)) {
+        this.troubleInARow.set(source.name, (this.troubleInARow.get(source.name) ?? 0) + 1);
+        return { attempt: { source: source.name, outcome: "trouble", message }, error };
+      }
+      // An answer (not found, or a page for another video): the source is fine.
+      this.troubleInARow.set(source.name, 0);
+      return { attempt: { source: source.name, outcome: "not_found", message }, error };
+    }
+  }
+
+  async *alternatives(videoId: string, exceptSource: string) {
+    for (const source of this.sources) {
+      if (source.name === exceptSource || this.isTripped(source.name)) continue;
+      const { attempt, movie } = await this.ask(source, videoId);
+      yield { attempt, movie };
+    }
+  }
+
   async lookupDetailed(videoId: string): Promise<ChainLookup> {
     const attempts: SourceAttempt[] = [];
     let trouble: ScrapeError | undefined;
     let anyAnswered = false;
     for (const source of this.sources) {
-      if (this.isTripped(source.name)) {
-        attempts.push({ source: source.name, outcome: "tripped", message: `left out after ${this.tripAfter} failures in a row` });
-        continue;
-      }
-      try {
-        const movie = await source.lookup(videoId);
-        this.troubleInARow.set(source.name, 0);
-        attempts.push({ source: source.name, outcome: "found", message: "found" });
-        return { movie: movie.source === "" ? { ...movie, source: source.name } : movie, attempts };
-      } catch (error) {
-        const message = error instanceof Error ? error.message.replace(/\.$/, "") : String(error);
-        if (isSourceTrouble(error)) {
-          this.troubleInARow.set(source.name, (this.troubleInARow.get(source.name) ?? 0) + 1);
-          trouble = error as ScrapeError;
-          attempts.push({ source: source.name, outcome: "trouble", message });
-        } else {
-          // An answer (not found, or a page for another video): the source is fine.
-          this.troubleInARow.set(source.name, 0);
-          anyAnswered = true;
-          attempts.push({ source: source.name, outcome: "not_found", message });
-        }
-      }
+      const { attempt, movie, error } = await this.ask(source, videoId);
+      attempts.push(attempt);
+      if (movie) return { movie, attempts };
+      if (attempt.outcome === "trouble") trouble = error as ScrapeError;
+      if (attempt.outcome === "not_found") anyAnswered = true;
     }
     const summary = attempts.map((attempt) => `${attempt.source}: ${attempt.message}`).join("; ");
     const error =

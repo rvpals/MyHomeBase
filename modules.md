@@ -2640,6 +2640,25 @@ part from Javinizer-Go, MIT — see `JAVINIZER_PORTING_PLAN.md`), one module set
 - **Nothing is overwritten.** An existing `<output>/<ID>` skips the file; the folder is
   created with a plain `mkdir`, the copy and writes are exclusive. Any failure while the
   folder is built removes it and leaves the input.
+- **Pictures** (2026-12-27, `images.ts`): the cover as `fanart.jpg`, and — with
+  **Download screenshots** on (the default; CLI `--screenshots false` turns it off) —
+  two screenshots from the source's list as `<ID>_SS_01.jpg` and `<ID>_SS_02.jpg`,
+  trying the next URL when one fails (at most 6 tries). PNG/WebP is converted to JPEG
+  with the Video Library's lazy sharp adapter. When the finding source's cover fails,
+  the other sources are asked for theirs (`FallbackMovieSource.alternatives`, breakers
+  counting). The Video Library's metadata-folder intake reads `<ID>_SS_##.jpg` as the
+  video's screenshots (`findScreenshotFileNames`, at most 3) and both Autopilots grab
+  no frames when the folder brought them; the pick-files path never takes an `_SS_`
+  file as the thumbnail.
+- **VR mode** (the **VR Video** switch, 2026-12-27; `vrMode`, CLI `--vr true`): each
+  input SUB-FOLDER is one video, named by its ID (`DEVR-066 (note)`), and every `.mp4`
+  in it is a part, in natural order (`planVrItems`). The parts keep their own names in
+  the output folder — the Video Library's intake names them when it files them (Min).
+  All or nothing: a part that fails to move puts the moved ones back. Clean-up removes
+  the emptied input sub-folder (`rmdir`, so one with other files is kept). Loose `.mp4`
+  files at the top are ignored in VR mode, as sub-folders are outside it. More than 20
+  parts (`VIDEO_MAX_PARTS`) skips the folder. Clean-up's switch starts ON on the screen
+  (Min, 2026-12-27); the CLI still needs `--clean-up true`.
 - **Clean-up on MOVES the video; off COPIES it** (2026-12-23). A move is a `rename` on
   one volume — instant, whatever the size, where the first version copied every byte
   and then deleted the original — falling back to copy, size check, delete across

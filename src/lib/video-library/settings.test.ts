@@ -55,6 +55,7 @@ describe("resolveVideoLibrarySettings", () => {
       intakeQueueLimit: 50,
       autopilotPauseSeconds: 1,
       ffmpegPath: "",
+      checkDuplicateVideoId: true,
     });
     expect(resolveVideoLibrarySettings([])).toEqual({
       intakeFolder: "",
@@ -67,6 +68,7 @@ describe("resolveVideoLibrarySettings", () => {
       intakeQueueLimit: 50,
       autopilotPauseSeconds: 1,
       ffmpegPath: "",
+      checkDuplicateVideoId: true,
     });
   });
 
@@ -202,6 +204,18 @@ describe("setVideoLibrarySwitch", () => {
     expect(setVideoLibrarySwitch(moduleRepo, settingsRepo, "autoEraseSourceFolder", false).autoEraseSourceFolder).toBe(
       false,
     );
+  });
+
+  it("reads Check for duplicate video ID as ON unless the row says off, and turns it off and on", () => {
+    expect(resolveVideoLibrarySettings([]).checkDuplicateVideoId).toBe(true);
+    expect(
+      resolveVideoLibrarySettings([{ key: "check_duplicate_video_id", value: " Off " }]).checkDuplicateVideoId,
+    ).toBe(false);
+    const { moduleRepo, settingsRepo } = settingsFakes();
+    const off = setVideoLibrarySwitch(moduleRepo, settingsRepo, "checkDuplicateVideoId", false);
+    expect(off.checkDuplicateVideoId).toBe(false);
+    expect(off.resumePlayback).toBe(true);
+    expect(setVideoLibrarySwitch(moduleRepo, settingsRepo, "checkDuplicateVideoId", true).checkDuplicateVideoId).toBe(true);
   });
 
   it("allows an intake erase when either erase switch is on, and only then", () => {

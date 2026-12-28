@@ -224,3 +224,137 @@ describe("prepareVideos", () => {
     expect(javbus.asked).toHaveLength(5);
   });
 });
+
+describe("prepareVideos in VR mode (2026-12-27)", () => {
+  const VR_FOLDER = path.join(INPUT, "DEVR-066 (beach)");
+  const PARTS = ["devr066_part1.mp4", "devr066_part2.mp4", "devr066_part10.mp4"];
+
+  function vrSetup(extra: string[] = []) {
+    const files = new FakeVideoPrepFileStore([ROOT, INPUT, OUTPUT, VR_FOLDER]);
+    for (const name of [...PARTS, ...extra]) files.addFile(path.join(VR_FOLDER, name));
+    files.addFile(path.join(INPUT, "LOOSE-001.mp4")); // not read in VR mode
+    return files;
+  }
+  const vrInput = (cleanUpInput: boolean) => ({ inputPath: INPUT, outputPath: OUTPUT, cleanUpInput, vrMode: true });
+  const source = () => fakeSource({ "DEVR-066": fakeMovie("DEVR-066") });
+
+  it("moves every part, keeping its name, then removes the emptied input folder", async () => {
+    const files = vrSetup();
+    const { reporter, logs } = recorder();
+    const summary = await prepareVideos(vrInput(true), ROOT, { files, source: source(), covers: fakeCovers() }, reporter);
+
+    const out = path.join(OUTPUT, "DEVR-066");
+    for (const part of PARTS) expect(files.read(path.join(out, part))).toBeDefined();
+    expect(files.read(path.join(out, "DEVR-066.nfo"))).toContain("<personal_note>beach</personal_note>");
+    expect(files.read(path.join(out, "fanart.jpg"))).toBeDefined();
+    expect(files.moves.map((move) => path.basename(move.split(" -> ")[1]))).toEqual(PARTS); // natural order
+    expect(await files.isFolder(VR_FOLDER)).toBe(false);
+    expect(files.read(path.join(INPUT, "LOOSE-001.mp4"))).toBeDefined();
+    expect(summary).toMatchObject({ total: 1, prepared: 1, cleanedUp: 1 });
+    expect(logs[0].text).toContain("1 loose .mp4 file at the top left alone");
+    expect(logs.some((line) => line.text.includes("the empty folder DEVR-066 (beach) removed"))).toBe(true);
+  });
+
+  it("keeps an input folder that still holds other files", async () => {
+    const files = vrSetup(["cover.jpg"]);
+    const { reporter, logs } = recorder();
+    await prepareVideos(vrInput(true), ROOT, { files, source: source(), covers: fakeCovers() }, reporter);
+    expect(await files.isFolder(VR_FOLDER)).toBe(true);
+    expect(files.read(path.join(VR_FOLDER, "cover.jpg"))).toBeDefined();
+    expect(logs.some((line) => line.text.includes("is kept, as other files are still in it"))).toBe(true);
+  });
+
+  it("copies every part when clean-up is off, leaving the input as it was", async () => {
+    const files = vrSetup();
+    const summary = await prepareVideos(vrInput(false), ROOT, { files, source: source(), covers: fakeCovers() }, recorder().reporter);
+    expect(files.copies).toHaveLength(3);
+    expect(files.moves).toEqual([]);
+    for (const part of PARTS) expect(files.read(path.join(VR_FOLDER, part))).toBeDefined();
+    expect(summary).toMatchObject({ prepared: 1, cleanedUp: 0 });
+  });
+
+  it("puts every moved part back when a later part fails — all or nothing", async () => {
+    const files = vrSetup();
+    files.failMoveTo = "devr066_part10.mp4";
+    const summary = await prepareVideos(vrInput(true), ROOT, { files, source: source(), covers: fakeCovers() }, recorder().reporter);
+    expect(summary).toMatchObject({ prepared: 0, failed: 1, cleanedUp: 0 });
+    for (const part of PARTS) expect(files.read(path.join(VR_FOLDER, part))).toBeDefined();
+    expect(await files.exists(path.join(OUTPUT, "DEVR-066"))).toBe(false);
+    // Two moved there, two moved back (last first).
+    expect(files.moves.map((move) => path.basename(move.split(" -> ")[0]))).toEqual([
+      "devr066_part1.mp4",
+      "devr066_part2.mp4",
+      "devr066_part2.mp4",
+      "devr066_part1.mp4",
+    ]);
+  });
+
+  it("leaves top-level files alone with VR off, and folders alone with VR on", async () => {
+    const files = vrSetup();
+    const plain = await prepareVideos(input(true), ROOT, { files, source: fakeSource({}), covers: fakeCovers() }, recorder().reporter);
+    expect(plain.total).toBe(1); // LOOSE-001.mp4 only
+    for (const part of PARTS) expect(files.read(path.join(VR_FOLDER, part))).toBeDefined();
+  });
+});
+
+describe("screenshots and the cover fallback (2026-12-27)", () => {
+  const shots = ["https://x.test/a-1.jpg", "https://x.test/bad-2.jpg", "https://x.test/a-3.jpg", "https://x.test/a-4.jpg"];
+
+  it("saves two screenshots as <ID>_SS_01.jpg and _02, skipping one that fails", async () => {
+    const files = setup(["DEVR-0333.mp4"]);
+    const covers = fakeCovers();
+    const source = fakeSource({ "DEVR-0333": fakeMovie("DEVR-0333", { screenshotUrls: shots }) });
+    const { reporter, logs } = recorder();
+    await prepareVideos(input(true), ROOT, { files, source, covers }, reporter);
+    const out = path.join(OUTPUT, "DEVR-0333");
+    expect(files.read(path.join(out, "DEVR-0333_SS_01.jpg"))).toBeDefined();
+    expect(files.read(path.join(out, "DEVR-0333_SS_02.jpg"))).toBeDefined();
+    expect(files.read(path.join(out, "DEVR-0333_SS_03.jpg"))).toBeUndefined();
+    // a-1 saved, bad-2 skipped, a-3 saved; a-4 never asked.
+    expect(covers.asked.filter((url) => shots.includes(url))).toEqual(shots.slice(0, 3));
+    expect(logs.map((line) => line.text)).toContain("  Screenshots: 2 of 2 downloaded.");
+  });
+
+  it("downloads none when the switch is off, and none when the source lists none", async () => {
+    const off = setup(["DEVR-0333.mp4"]);
+    const covers = fakeCovers();
+    await prepareVideos(
+      { ...input(true), downloadScreenshots: false },
+      ROOT,
+      { files: off, source: fakeSource({ "DEVR-0333": fakeMovie("DEVR-0333", { screenshotUrls: shots }) }), covers },
+      recorder().reporter,
+    );
+    expect(off.read(path.join(OUTPUT, "DEVR-0333", "DEVR-0333_SS_01.jpg"))).toBeUndefined();
+    expect(covers.asked.some((url) => shots.includes(url))).toBe(false);
+
+    const none = setup(["DEVR-0333.mp4"]);
+    const { reporter, logs } = recorder();
+    const summary = await prepareVideos(input(true), ROOT, { files: none, source: fakeSource({ "DEVR-0333": fakeMovie("DEVR-0333") }), covers: fakeCovers() }, reporter);
+    expect(summary.prepared).toBe(1);
+    expect(logs.some((line) => line.text.includes("No screenshots"))).toBe(true);
+  });
+
+  it("takes the cover from the next source when the finding source's cover fails", async () => {
+    const files = setup(["ABP-073.mp4"]);
+    const r18dev = fakeOneSource("r18dev", { "ABP-073": fakeMovie("ABP-073", { coverUrl: "https://r18.test/broken.jpg" }) });
+    const libredmm = fakeOneSource("libredmm", { "ABP-073": fakeMovie("ABP-073", { coverUrl: "https://libre.test/good.jpg" }) });
+    const covers = fakeCovers(false, { "https://libre.test/good.jpg": true });
+    const { reporter, logs } = recorder();
+    await prepareVideos(input(true), ROOT, { files, source: new FallbackMovieSource([r18dev, libredmm]), covers }, reporter);
+    expect(files.read(path.join(OUTPUT, "ABP-073", "fanart.jpg"))).toBeDefined();
+    expect(logs.map((line) => line.text)).toContain("  The cover comes from libredmm instead.");
+    // The .nfo still describes what r18dev found.
+    expect(String(files.read(path.join(OUTPUT, "ABP-073", "ABP-073.nfo")))).toContain("<title>Title of ABP-073</title>");
+  });
+
+  it("builds the folder without fanart.jpg when no source has a usable cover", async () => {
+    const files = setup(["ABP-073.mp4"]);
+    const r18dev = fakeOneSource("r18dev", { "ABP-073": fakeMovie("ABP-073") });
+    const libredmm = fakeOneSource("libredmm", {});
+    const { reporter, logs } = recorder();
+    const summary = await prepareVideos(input(true), ROOT, { files, source: new FallbackMovieSource([r18dev, libredmm]), covers: fakeCovers(true) }, reporter);
+    expect(summary.prepared).toBe(1);
+    expect(files.read(path.join(OUTPUT, "ABP-073", "fanart.jpg"))).toBeUndefined();
+    expect(logs.some((line) => line.text.includes("no source has a usable cover"))).toBe(true);
+  });
+});

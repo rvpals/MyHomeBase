@@ -49,6 +49,7 @@ import {
   eraseIntakeFolderAction,
   fileVideoAction,
   filePickedVideoAction,
+  findExistingVideoForIntakeAction,
   inspectIntakePartsAction,
   setFavoriteAction,
   removeScreenshotAction,
@@ -60,7 +61,8 @@ import { VideoLibraryAlbumDialog } from "./video-library-album-dialog";
 import { NewPartsPanel, VideoPartsPanel } from "./video-library-parts-panel";
 import { VideoBookmarkList } from "./video-library-bookmark-list";
 import { VideoPersonalPanel } from "./video-library-personal-panel";
-import { videoComboGroupIconUrl, videoLibrarySectionHref } from "./video-library-sections";
+import { videoComboGroupIconUrl, videoLibraryEditHref, videoLibrarySectionHref } from "./video-library-sections";
+import type { ExistingVideoForIntake } from "@/lib/video-library/video-library";
 import { readFileAsBase64 } from "@/components/read-file";
 import {
   appendIntakeQueueLog,
@@ -201,6 +203,35 @@ function delay(milliseconds: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, milliseconds));
 }
 
+/**
+ * The duplicate-ID prompt's answers, per browser tab: an ID already answered isn't asked
+ * again when the New form renders afresh (back from the existing video's tab). Storage
+ * that throws (private mode) just means asking again.
+ */
+const DUPLICATE_PROMPT_STORAGE_KEY = "video-library:duplicate-id-answered";
+
+function answeredDuplicateIds(): string[] {
+  try {
+    const parsed: unknown = JSON.parse(window.sessionStorage.getItem(DUPLICATE_PROMPT_STORAGE_KEY) ?? "[]");
+    return Array.isArray(parsed) ? parsed.filter((entry): entry is string => typeof entry === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function wasDuplicatePromptAnswered(videoCode: string): boolean {
+  return answeredDuplicateIds().includes(videoCode);
+}
+
+function rememberDuplicatePromptAnswered(videoCode: string): void {
+  try {
+    const next = [...answeredDuplicateIds().filter((entry) => entry !== videoCode), videoCode].slice(-50);
+    window.sessionStorage.setItem(DUPLICATE_PROMPT_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // Nothing to do: the prompt simply comes back next time.
+  }
+}
+
 /** A picture held in the browser until the video is filed, as a data URL for its preview. */
 function previewUrlOf(image: ImageUploadInput): string {
   return `data:${image.mimeType};base64,${image.base64Data}`;
@@ -224,6 +255,8 @@ export function VideoLibraryEditorView({
   showBookmarkNote = true,
   eraseSourceFolder = false,
   autoEraseSourceFolder = false,
+  checkDuplicateVideoId = false,
+  duplicateOf,
 }: {
   /** New mode: what the server worked out about the intake file(s). */
   prefill?: IntakePrefill;
@@ -264,6 +297,13 @@ export function VideoLibraryEditorView({
    * is erased with no question, alone or in a queue.
    */
   autoEraseSourceFolder?: boolean;
+  /**
+   * "Check for duplicate video ID before saving" (2026-12-27), New mode: on, a video ID
+   * typed over is checked again when the field is left.
+   */
+  checkDuplicateVideoId?: boolean;
+  /** New mode: the video already holding the ID intake parsed — the server's check. */
+  duplicateOf?: ExistingVideoForIntake;
 }) {
   const router = useRouter();
   // On the one-screen shell the editor is a tab: leaving it (Save, File, Cancel) closes
@@ -333,7 +373,10 @@ export function VideoLibraryEditorView({
   const [pendingThumbnail, setPendingThumbnail] = useState<ImageUploadInput | undefined>(
     prefill?.thumbnail as ImageUploadInput | undefined,
   );
-  const [pendingScreenshots, setPendingScreenshots] = useState<ImageUploadInput[]>([]);
+  // A metadata folder's `<ID>_SS_##.jpg` arrive the same way (Min, 2026-12-27).
+  const [pendingScreenshots, setPendingScreenshots] = useState<ImageUploadInput[]>(
+    (prefill?.screenshots ?? []) as ImageUploadInput[],
+  );
   // New mode: the parts the reader has picked (with what their headers said), and their
   // play order — both changeable before filing, without leaving the form.
   const [parts, setParts] = useState<IntakePartPrefill[]>(prefill?.parts ?? []);
@@ -378,6 +421,46 @@ export function VideoLibraryEditorView({
 
   const durationSeconds = parseDuration(durationText);
   const trimmedCode = videoCode.trim().toUpperCase();
+
+  // "Check for duplicate video ID before saving" (Min, 2026-12-27). `duplicate` is the
+  // video holding the ID in the field now (the server's check of the parsed ID, then the
+  // field's own on leaving it); `duplicatePrompt` is the one the dialog is asking about.
+  // Autopilot never gets the dialog — it would stall the run; Save refuses and it logs.
+  const [duplicate, setDuplicate] = useState<ExistingVideoForIntake | undefined>(duplicateOf);
+  const [duplicatePrompt, setDuplicatePrompt] = useState<ExistingVideoForIntake>();
+  const lastCheckedCode = useRef((prefill?.videoCode ?? "").trim().toUpperCase());
+  // Opened after mount, not in the initial state: whether this ID was already answered
+  // lives in sessionStorage, so coming back from the existing video's tab (which renders
+  // this form afresh from its URL) doesn't ask the same question again.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- syncing state to browser-only data (sessionStorage) that is unknowable during render; runs on mount or when the server's match changes, not in a loop.
+    if (duplicateOf && !wasDuplicatePromptAnswered(duplicateOf.videoCode)) setDuplicatePrompt(duplicateOf);
+  }, [duplicateOf]);
+
+  function answerDuplicatePrompt(openExisting: boolean) {
+    if (!duplicatePrompt) return;
+    rememberDuplicatePromptAnswered(duplicatePrompt.videoCode);
+    setDuplicatePrompt(undefined);
+    // A link to the editor route: on the one-screen shell it opens as its own tab beside
+    // this one, which stays in the bar with its intake URL.
+    if (openExisting) router.push(videoLibraryEditHref(duplicatePrompt.id));
+  }
+
+  /** Leaving the Video ID field: check a changed ID by Save's rule. */
+  async function recheckDuplicate() {
+    if (isEditing || !checkDuplicateVideoId) return;
+    if (trimmedCode === lastCheckedCode.current) return;
+    lastCheckedCode.current = trimmedCode;
+    if (trimmedCode === "") {
+      setDuplicate(undefined);
+      return;
+    }
+    const result = await findExistingVideoForIntakeAction(trimmedCode);
+    // A newer ID was typed while this one was being checked: its own blur decides.
+    if (lastCheckedCode.current !== trimmedCode || !result.ok) return;
+    setDuplicate(result.existing);
+    if (result.existing && !isAutopilot) setDuplicatePrompt(result.existing);
+  }
 
   // What the frame grabber can play: the intake parts before filing, the library parts after.
   const frameSources: FrameSource[] = video
@@ -602,7 +685,11 @@ export function VideoLibraryEditorView({
       if (!control) {
         log("warning", autopilotLog.noPlayablePart(label));
       } else {
-        const room = Math.min(SAMPLE_SCREENSHOT_COUNT, VIDEO_MAX_SCREENSHOTS - screenshots.length);
+        // The folder brought its own `<ID>_SS_##.jpg` (Min, 2026-12-27): those are the
+        // screenshots, and no frame is grabbed.
+        const fromFolder = prefill?.screenshots?.length ?? 0;
+        if (fromFolder > 0) log("info", autopilotLog.screenshotsFromFolder(label, fromFolder));
+        const room = fromFolder > 0 ? 0 : Math.min(SAMPLE_SCREENSHOT_COUNT, VIDEO_MAX_SCREENSHOTS - screenshots.length);
         if (room > 0) {
           const shots = await control.captureSamples(room);
           if (!isStillOn()) return;
@@ -743,8 +830,46 @@ export function VideoLibraryEditorView({
                 value={videoCode}
                 placeholder="3DVR-344 (optional)"
                 onChange={(event) => setVideoCode(event.target.value)}
+                onBlur={() => void recheckDuplicate()}
               />
+              {!isEditing && duplicate && duplicate.videoCode === trimmedCode && (
+                <span className="text-xs text-danger">
+                  {duplicate.videoCode} is already in the library (“{duplicate.title}”) — Save will refuse it.{" "}
+                  <button
+                    type="button"
+                    className="underline"
+                    onClick={(event) => {
+                      // Inside the label: keep the click from focusing the input.
+                      event.preventDefault();
+                      setDuplicatePrompt(duplicate);
+                    }}
+                  >
+                    Open it…
+                  </button>
+                </span>
+              )}
             </label>
+            {duplicatePrompt && !isAutopilot && (
+              <Modal
+                title="Video ID already exists"
+                onClose={() => answerDuplicatePrompt(false)}
+                footer={
+                  <div className="flex justify-end gap-2">
+                    <Button variant="secondary" onClick={() => answerDuplicatePrompt(false)}>
+                      No
+                    </Button>
+                    <Button onClick={() => answerDuplicatePrompt(true)}>Yes</Button>
+                  </div>
+                }
+              >
+                <div className="flex flex-col gap-3 text-sm text-ink">
+                  <p>
+                    <strong>{duplicatePrompt.videoCode}</strong> is already in the library as “{duplicatePrompt.title}”.
+                  </p>
+                  <p>Would you like to open the existing {duplicatePrompt.videoCode} in separate tab to check it?</p>
+                </div>
+              </Modal>
+            )}
             <label className="flex flex-col gap-1">
               <span className={LABEL_CLASS}>Length</span>
               <input

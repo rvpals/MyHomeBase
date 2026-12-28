@@ -5133,18 +5133,22 @@ note) and `fanart.jpg` — the shape the Video Library's intake reads from a fol
 ```
 npm run cli -- video-prep --in /volume1/video/inbox --out /volume1/video/ready
 npm run cli -- video-prep --in … --out … --clean-up true
+npm run cli -- video-prep --in … --out … --clean-up true --vr true
 ```
 
 | Flag | Type | Notes |
 |---|---|---|
 | `--in` | path | Required. The folder of `.mp4` files; must be inside the root |
 | `--out` | path | Required. Where one folder per video is created; must be inside the root |
-| `--clean-up` | `true`/`false` | Default `false`. `true` erases each input file once its folder is complete. Give it a value: a bare `--clean-up` swallows the next flag |
+| `--clean-up` | `true`/`false` | Default `false` (the screen's switch starts on). `true` MOVES each video into its folder (instant on one volume), so the input is gone once it is built; `false` copies. Give it a value: a bare `--clean-up` swallows the next flag |
+| `--screenshots` | `true`/`false` | Default `true`. Two screenshots per video as `<ID>_SS_01.jpg` and `_02`, which the Video Library's intake takes as the video's screenshots. `false` skips them |
+| `--vr` | `true`/`false` | Default `false`. `true`: each sub-folder of `--in` is one video (`DEVR-066 (note)`), every `.mp4` in it a part, kept under its own name; loose top-level `.mp4` files are ignored. With `--clean-up true` the emptied sub-folder is removed |
 
 **Output** — the run log, one line per step, then a one-line tally. **No Stop** between
 files here; Ctrl+C is the hard way.
 
 **Exit** — 0 when the run finished and nothing failed (skipped files are not failures); 1
 for a schema rejection, no root configured, a folder outside the root or missing, when any
-folder failed to build, or when the run gave up after three refusals in a row from r18.dev.
+folder failed to build, or when the run gave up because every source failed three lookups
+in a row.
 Source: [src/cli/video-prep.ts](src/cli/video-prep.ts)

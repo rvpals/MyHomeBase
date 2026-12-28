@@ -73,6 +73,7 @@ import {
   type RelocateScreenshotsInput,
   reorderVideoPartsSchema,
   updateVideoSchema,
+  videoCodeSchema,
   videoFilterSchema,
   videoImageUploadSchema,
   videoTaxonomySchema,
@@ -98,6 +99,7 @@ import {
   findRelatedFiles,
   findSameNameFiles,
   findThumbnailFileName,
+  findScreenshotFileNames,
   findNfoFileName,
   folderBaseName,
   isPathInside,
@@ -159,6 +161,31 @@ function assertCodeIsFree(repo: VideoLibraryRepository, videoCode: string, excep
   if (holder && holder.id !== exceptId) {
     throw new Error(`Video ID ${videoCode} is already used by “${holder.title}”.`);
   }
+}
+
+/** The video already holding an ID the New Video form is about to file. */
+export interface ExistingVideoForIntake {
+  id: number;
+  /** As stored — upper-case. */
+  videoCode: string;
+  title: string;
+}
+
+/**
+ * "Check for duplicate video ID before saving" (Min, 2026-12-27): the live video that
+ * already holds `rawVideoCode`, or `undefined`. The **same rule as Save**
+ * (`assertCodeIsFree`): the schema's normalising, then an exact, case-blind match — so the
+ * early warning fires exactly when Save would refuse. A blank or malformed ID (half
+ * typed) is no match, not an error: Save reports a malformed one in its own words.
+ */
+export function findExistingVideoForIntake(
+  repo: VideoLibraryRepository,
+  rawVideoCode: unknown,
+): ExistingVideoForIntake | undefined {
+  const parsed = videoCodeSchema.safeParse(rawVideoCode);
+  if (!parsed.success || parsed.data === "") return undefined;
+  const holder = repo.findVideoByCode(parsed.data);
+  return holder ? { id: holder.id, videoCode: holder.videoCode, title: holder.title } : undefined;
 }
 
 // ---------------------------------------------------------------------------
@@ -316,6 +343,8 @@ export async function inspectIntakeFolder(files: VideoLibraryFiles, folder: stri
     mp4Files,
     nfoFileName: findNfoFileName(names, videoCode),
     thumbnailFileName: findThumbnailFileName(names, videoCode),
+    // `<ID>_SS_##.jpg` (2026-12-27): what Tools → Video Library Preparation downloads.
+    screenshotFileNames: findScreenshotFileNames(names, videoCode, VIDEO_MAX_SCREENSHOTS),
   };
 }
 
@@ -352,9 +381,11 @@ export async function prefillFromIntakeFolder(
   const thumbnail = await readThumbnail(files, processor, root, summary.thumbnailFileName, notes, () =>
     `No ${summary.videoCode || "<ID>"}.jpg or fanart.jpg was found, so there is no thumbnail.`,
   );
+  const screenshots = await readScreenshots(files, processor, root, summary.screenshotFileNames, notes);
 
   return {
     ...base,
+    screenshots,
     videoCode: summary.videoCode || base.videoCode,
     // The folder name's description is the title (Min's call); then the .nfo's; then the
     // guess. Cut to the title limit, never refused (Min, 2026-12-22).
@@ -442,6 +473,36 @@ async function readNfo(
  * Shrinks a picture to the thumbnail size, or says in `notes` why there is none. A
  * missing, oversized or unreadable picture is a note, never an error.
  */
+/**
+ * A metadata folder's `<ID>_SS_##.jpg` files as the form's screenshots (2026-12-27),
+ * shrunk to the screenshot size, in order. One that can't be read or isn't a picture is
+ * a note, not an error — the others still come.
+ */
+async function readScreenshots(
+  files: VideoLibraryFiles,
+  processor: VideoImageProcessor,
+  root: string,
+  fileNames: readonly string[],
+  notes: string[],
+): Promise<NonNullable<IntakePrefill["screenshots"]>> {
+  const shots: NonNullable<IntakePrefill["screenshots"]> = [];
+  for (const fileName of fileNames) {
+    const stat = await files.store.statFile(root, fileName);
+    const bytes = stat && stat.bytes <= MAX_FANART_BYTES ? await files.store.readFile(root, fileName) : undefined;
+    if (!bytes) {
+      notes.push(stat ? `${fileName} is too large to use (over 30 MB).` : `${fileName} could not be read.`);
+      continue;
+    }
+    try {
+      const shrunk = await processor.shrinkToJpeg({ data: bytes, mimeType: "image/jpeg" }, VIDEO_SCREENSHOT_MAX_EDGE);
+      shots.push({ mimeType: "image/jpeg", base64Data: shrunk.data.toString("base64") });
+    } catch (error) {
+      notes.push(`${fileName} is not a picture this server can read (${error instanceof Error ? error.message : String(error)}).`);
+    }
+  }
+  return shots;
+}
+
 async function readThumbnail(
   files: VideoLibraryFiles,
   processor: VideoImageProcessor,

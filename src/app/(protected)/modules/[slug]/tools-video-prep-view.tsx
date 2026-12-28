@@ -47,7 +47,7 @@ function finishedMessageOf(summary: VideoPrepSummary | undefined, cleanUp: boole
     `${summary.prepared} of ${summary.total} video${summary.total === 1 ? "" : "s"} prepared` +
     (summary.skipped > 0 ? `, ${summary.skipped} skipped` : "") +
     (summary.failed > 0 ? `, ${summary.failed} failed` : "") +
-    (cleanUp ? `, ${summary.cleanedUp} input file${summary.cleanedUp === 1 ? "" : "s"} cleaned up` : "") +
+    (cleanUp ? `, ${summary.cleanedUp} cleaned up from the input` : "") +
     "." +
     (summary.stopped ? ` Stopped early: ${summary.notReached} not processed.` : "") +
     (summary.gaveUp ? ` Gave up early (${summary.gaveUp}): ${summary.notReached} not processed.` : "") +
@@ -65,7 +65,12 @@ export interface ToolsVideoPrepViewProps {
 export function ToolsVideoPrepView({ root, activeRunId }: ToolsVideoPrepViewProps) {
   const [inputPath, setInputPath] = useState("");
   const [outputPath, setOutputPath] = useState("");
-  const [cleanUpInput, setCleanUpInput] = useState(false);
+  // On by default (Min, 2026-12-27): with it on each video is moved, which is instant.
+  const [cleanUpInput, setCleanUpInput] = useState(true);
+  // VR mode (Min, 2026-12-27): off each visit, so a plain run is never read as VR.
+  const [vrMode, setVrMode] = useState(false);
+  // Two screenshots per video, `<ID>_SS_01.jpg` and `_02` (Min, 2026-12-27): on by default.
+  const [downloadScreenshots, setDownloadScreenshots] = useState(true);
   const [browsing, setBrowsing] = useState<"input" | "output">();
   const [error, setError] = useState<string>();
   const [isStarting, setIsStarting] = useState(false);
@@ -119,7 +124,7 @@ export function ToolsVideoPrepView({ root, activeRunId }: ToolsVideoPrepViewProp
     setError(undefined);
     setIsStarting(true);
     try {
-      const result = await startVideoPrepAction({ inputPath, outputPath, cleanUpInput });
+      const result = await startVideoPrepAction({ inputPath, outputPath, cleanUpInput, vrMode, downloadScreenshots });
       if (!result.ok || result.runId === undefined) {
         setError(result.error ?? "Could not start the preparation.");
         return;
@@ -154,16 +159,20 @@ export function ToolsVideoPrepView({ root, activeRunId }: ToolsVideoPrepViewProp
       ? undefined
       : run.status === "running"
         ? run.stopRequested
-          ? "Stopping after the current file…"
-          : `File ${Math.min(run.done + 1, Math.max(run.total, 1))} of ${run.total}`
-        : `${run.done} of ${run.total} files processed`;
+          ? "Stopping after the current video…"
+          : `Video ${Math.min(run.done + 1, Math.max(run.total, 1))} of ${run.total}`
+        : `${run.done} of ${run.total} videos processed`;
 
   return (
     <div className="flex flex-col gap-4">
       <section className="flex flex-col gap-4 rounded-lg border border-line bg-surface p-4">
         <PathField
           label="Input folder"
-          hint="The folder holding the .mp4 files, named like NSIS-0449 (some note).mp4. Only its top level is read."
+          hint={
+            vrMode
+              ? "VR Video: the folder holding one sub-folder per video, named like DEVR-066 (some note). Every .mp4 in a sub-folder is a part of that video."
+              : "The folder holding the .mp4 files, named like NSIS-0449 (some note).mp4. Only its top level is read."
+          }
           value={inputPath}
           onChange={setInputPath}
           onBrowse={() => setBrowsing("input")}
@@ -178,13 +187,30 @@ export function ToolsVideoPrepView({ root, activeRunId }: ToolsVideoPrepViewProp
           disabled={isRunning}
         />
 
-        <ToggleSwitch
-          label="Clean up input after each item being process"
-          description="On: each input file is erased once its output folder is complete. Off: the input files are left untouched."
-          checked={cleanUpInput}
-          onChange={setCleanUpInput}
-          disabled={isRunning}
-        />
+        {/* Side by side on a desktop, stacked on a phone. */}
+        <div className="grid grid-cols-2 gap-4 max-lg:grid-cols-1">
+          <ToggleSwitch
+            label="Clean up input after each item being process"
+            description="On: each video is moved into its folder, so the input is gone once the folder is complete. Off: it is copied, and the input files are left untouched."
+            checked={cleanUpInput}
+            onChange={setCleanUpInput}
+            disabled={isRunning}
+          />
+          <ToggleSwitch
+            label="VR Video"
+            description="On: each sub-folder of the input folder is one video (DEVR-066\), and every .mp4 in it is a part of that video, moved or copied together under its own name. Off: each .mp4 file is one video."
+            checked={vrMode}
+            onChange={setVrMode}
+            disabled={isRunning}
+          />
+          <ToggleSwitch
+            label="Download screenshots"
+            description="On: two screenshots per video are saved as <ID>_SS_01.jpg and <ID>_SS_02.jpg beside fanart.jpg. The Video Library's intake takes them as the video's screenshots."
+            checked={downloadScreenshots}
+            onChange={setDownloadScreenshots}
+            disabled={isRunning}
+          />
+        </div>
 
         {error && (
           <p role="alert" className="text-sm text-red-400">

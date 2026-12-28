@@ -221,6 +221,12 @@ export interface IntakePrefill {
   sourceFiles?: IntakeFile[];
   /** `<ID>.jpg` (else `fanart.jpg`), shrunk to the thumbnail size, ready to save once the video is filed. */
   thumbnail?: { mimeType: string; base64Data: string };
+  /**
+   * The folder's `<ID>_SS_##.jpg` files (Min, 2026-12-27), at most three, shrunk to the
+   * screenshot size: the form's screenshots, saved once the video is filed. When there
+   * are any, Autopilot grabs no frames. Absent or `[]` = none.
+   */
+  screenshots?: { mimeType: string; base64Data: string }[];
   /** What was missing or unreadable in the folder, for the form to say. */
   notes?: string[];
   /**
@@ -273,6 +279,8 @@ export interface IntakeFolderSummary {
   nfoFileName?: string;
   /** The picture the thumbnail is made from: `<ID>.jpg`, else `fanart.jpg`. */
   thumbnailFileName?: string;
+  /** `<ID>_SS_##.jpg`, in number order, at most three (2026-12-27). */
+  screenshotFileNames: string[];
 }
 
 /**
