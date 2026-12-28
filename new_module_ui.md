@@ -262,7 +262,7 @@ geometry reads `useIsCompact()`, because it is computed numbers, not CSS.
 
 | | Desktop | Compact |
 |---|---|---|
-| Hero | Name 34px, one row; the summary and primary action sit at its right end; right padding (`pr-44`) keeps the row clear of the cluster. An open hero search grows into the space between the menu and the right-hand block | Name 24px, icon 40px; starts a row lower so the cluster has its own row. The summary drops to a line under the name; an open search form takes its own line (`order-last basis-full`); a primary action hides its label and keeps its glyph |
+| Hero | Name 17px, one row; the summary and primary action sit at its right end; right padding (`pr-44`) keeps the row clear of the cluster. An open hero search grows into the space between the menu and the right-hand block | Name 12px, icon 40px; starts a row lower so the cluster has its own row. The summary drops to a line under the name; an open search form takes its own line (`order-last basis-full`); a primary action hides its label and keeps its glyph |
 | Menu | Spiral, pills to the right | Straight drop, pills to the left |
 | Tabs | Full labels | Same, horizontally scrollable |
 | Bottom edge | Free | **Free**: no bottom bar. The music player keeps its place |

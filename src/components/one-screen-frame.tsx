@@ -147,7 +147,7 @@ export function OneScreenFrame({
             <span className="relative z-[1] grid h-[3.25rem] w-[3.25rem] shrink-0 place-items-center rounded-2xl bg-brass-soft text-brass max-lg:h-10 max-lg:w-10 max-lg:rounded-xl">
               <ModuleIcon slug={module.slug} name={module.icon} className="h-7 w-7 max-lg:h-5 max-lg:w-5" />
             </span>
-            <h1 className="relative z-[1] min-w-0 truncate font-display text-[2.125rem] leading-tight text-ink max-lg:text-2xl">
+            <h1 className="relative z-[1] min-w-0 truncate font-display text-[1.0625rem] leading-tight text-ink max-lg:text-xs">
               {module.name}
             </h1>
             {/* The description, behind the green dot (2026-12-26): it was a paragraph

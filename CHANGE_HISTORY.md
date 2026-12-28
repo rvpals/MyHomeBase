@@ -1,5 +1,12 @@
 # Change History
 
+## 2026-12-27 (night) — One-screen hero module name shrinks
+
+No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.
+
+- The module name in the one-screen hero drops from 34px to 17px on desktop and from 24px to 12px on compact (`OneScreenFrame`).
+- `new_module_ui.md` hero table updated to the new sizes.
+
 ## 2026-12-27 — Video Library Preparation gets screenshots and VR mode; intake warns early about a duplicate video ID
 
 No migration, no `DEFAULT_MODULES` change, no new npm dependency, no new icon slot. One new Video Library setting row (`check_duplicate_video_id`, on when unset).
