@@ -4897,6 +4897,7 @@ server call arrives as a prop.
 | `duplicateHint?` | `string` | One line saying what makes two rows the same record. |
 | `hideDuplicateToggles?` | `boolean` | Hides the **Skip … that already exist** and **Overwrite** toggles, for an importer whose duplicate rule is fixed rather than the reader's choice. `duplicateHint` then shows on its own as a plain note, so put the rule there. Off by default. Credit Card Usage is the first: it always replaces the card's entry for the month. |
 | `dropzoneLabel?` | `string` | |
+| `valueMatch?` | `CsvValueMatchConfig` | A **Match table** for one field whose cells name a record the app already has (`{ field, heading, description?, options: {id,name}[], optionNoun? }`). Each different value in the file gets a dropdown of `options`, pre-filled from the loaded saved mapping's `accountNameMapping`, then by exact name (`suggestValueMatches`). The matched values (`value -> id`) go to `onSaveMapping`, `onUpdateMapping`, `onTest` and `onImport` as their **last argument**; save them with `toAccountNameMapping`. Unmatched ticked rows get a warning line; the importer decides what unmatched means. Omit for no table. Credit Card Usage is the first (Card column → cards). |
 | `children?` | `ReactNode` | Rendered above the dropzone — the module's own notes on its file format. |
 
 ```tsx

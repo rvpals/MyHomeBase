@@ -35,6 +35,7 @@ export {
   saveTransactionSchema,
   cardBalanceEntrySchema,
   saveCardBalanceSchema,
+  cardMatchesSchema,
   postImportRuleSchema,
   savePostImportRuleSchema,
   bulkTransactionEditSchema,
@@ -62,6 +63,7 @@ export {
   type TransactionWriteData,
   type SaveCardBalanceInput,
   type CardBalanceWriteData,
+  type CardMatches,
   type BulkTransactionEditData,
   type PostImportRuleWriteData,
 } from "./schema";
@@ -287,6 +289,7 @@ export {
   autoMapCardBalanceHeaders,
   defaultCardBalanceFieldOptions,
   importCardBalancesCsv,
+  resolveCard,
   resolveCardByName,
   testCardBalanceImport,
   type CardBalanceImportOptions,

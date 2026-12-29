@@ -451,7 +451,15 @@ export function ExpenseCardUsageView({
             recordNoun="balance"
             recordNounPlural="balances"
             hideDuplicateToggles
-            duplicateHint="A row for a card and month that already has an entry replaces it, so re-importing a file is safe. Card names must match the cards under Meta Data."
+            duplicateHint="A row for a card and month that already has an entry replaces it, so re-importing a file is safe."
+            valueMatch={{
+              field: "card",
+              heading: "Match cards",
+              description:
+                "Which card each value in the Card column means. A value that is exactly a card's name is matched for you.",
+              options: accounts,
+              optionNoun: "card",
+            }}
           >
             <p className="text-sm text-muted">
               One row per card per month: a date, the card&apos;s name, and the balance due. A file can hold

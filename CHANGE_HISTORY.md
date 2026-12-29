@@ -1,5 +1,14 @@
 # Change History
 
+## 2026-12-28 (evening) — Card import gets a Match cards table; Video edit gets an Art tab
+
+No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.
+
+- **Match cards** (Expense → Credit Card Usage → Import CSV): each different Card value in the file gets a dropdown of the cards, pre-filled from the saved mapping, then by exact name. Matches are saved with the mapping (by card name, so a rename survives). A cell with no match still falls back to exact name; otherwise the row is skipped with its reason. CLI imports honour saved matches.
+- `CsvImportPanel` gains `valueMatch`; `csv-import` gains `distinctMappedValues` and `suggestValueMatches`; `components.md` updated.
+- **Video Library → Edit**: the pictures move to an **Art** tab, and Save / Back sit in a sticky toolbar top-right on every tab, with Delete below the form.
+- `MyHomeBase_feature.md` updated.
+
 ## 2026-12-28 (midday) — Expense Credit Card Usage; My Journal drafts follow you between devices
 
 Two migrations (0218, 0219), no `DEFAULT_MODULES` change, no new dependency. One new icon slot (`expense_section_credit_card_usage`, default concept `chart`). One new import type, `CardBalance` (permanent).

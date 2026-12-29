@@ -6,6 +6,7 @@ import {
   deleteNamedMapping,
   listNamedMappings,
   previewCsv,
+  toAccountNameMapping,
   updateNamedMapping,
   type ColumnMapping,
   type CsvPreview,
@@ -16,6 +17,7 @@ import {
 import {
   CARD_BALANCE_IMPORT_TYPE,
   autoMapCardBalanceHeaders,
+  cardMatchesSchema,
   deleteCardBalances,
   importCardBalancesCsv,
   listAccounts,
@@ -105,10 +107,20 @@ export async function previewCardBalanceCsvAction(fileText: string): Promise<Car
   }
 }
 
+/**
+ * The Match cards choices in their savable form: each card id paired with the card's
+ * current name, so a saved match survives a rename or a delete-and-recreate. Done here
+ * because only this side can read the cards (see `toAccountNameMapping`).
+ */
+function savableCardMatches(cardMatches: Record<string, number>) {
+  return toAccountNameMapping(cardMatchesSchema.parse(cardMatches), listAccounts(deps.expenseRepo));
+}
+
 export async function saveCardBalanceMappingAction(
   name: string,
   columnMapping: ColumnMapping,
   fieldOptions: FieldOptionsMap,
+  cardMatches: Record<string, number> = {},
 ): Promise<ActionResult> {
   await requireModuleAccess(ACCESS_MODULE_SLUG);
   try {
@@ -117,6 +129,7 @@ export async function saveCardBalanceMappingAction(
       importType: CARD_BALANCE_IMPORT_TYPE,
       columnMapping,
       fieldOptions,
+      accountNameMapping: savableCardMatches(cardMatches),
     });
   } catch (error) {
     return toErrorResult(error, "Failed to save mapping.");
@@ -129,10 +142,16 @@ export async function updateCardBalanceMappingAction(
   name: string,
   columnMapping: ColumnMapping,
   fieldOptions: FieldOptionsMap,
+  cardMatches: Record<string, number> = {},
 ): Promise<ActionResult> {
   await requireModuleAccess(ACCESS_MODULE_SLUG);
   try {
-    updateNamedMapping(deps.csvImportMappingRepo, id, { name, columnMapping, fieldOptions });
+    updateNamedMapping(deps.csvImportMappingRepo, id, {
+      name,
+      columnMapping,
+      fieldOptions,
+      accountNameMapping: savableCardMatches(cardMatches),
+    });
   } catch (error) {
     return toErrorResult(error, "Failed to update mapping.");
   }
@@ -164,6 +183,7 @@ export async function runCardBalanceImportAction(
   _skipDuplicates: boolean,
   _overwrite: boolean,
   excludedRowIndexes: number[] = [],
+  cardMatches: Record<string, number> = {},
 ): Promise<CardBalanceImportResult> {
   await requireModuleAccess(ACCESS_MODULE_SLUG);
   try {
@@ -173,7 +193,7 @@ export async function runCardBalanceImportAction(
       fileText,
       columnMapping,
       fieldOptions,
-      { excludedRowIndexes },
+      { excludedRowIndexes, cardMatches },
     );
     revalidatePath(EXPENSE_MODULE_PATH, "layout");
     return { ok: true, summary };
@@ -192,6 +212,7 @@ export async function testCardBalanceImportAction(
   columnMapping: ColumnMapping,
   fieldOptions: FieldOptionsMap,
   excludedRowIndexes: number[] = [],
+  cardMatches: Record<string, number> = {},
 ): Promise<CardBalanceTestResult> {
   await requireModuleAccess(ACCESS_MODULE_SLUG);
   try {
@@ -203,6 +224,7 @@ export async function testCardBalanceImportAction(
         columnMapping,
         fieldOptions,
         excludedRowIndexes,
+        cardMatches,
       ),
     };
   } catch (error) {

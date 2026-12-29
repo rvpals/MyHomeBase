@@ -3,7 +3,9 @@ import {
   applyMapping,
   assignFieldToColumn,
   constantValuesByField,
+  distinctMappedValues,
   findDuplicateFieldMappings,
+  suggestValueMatches,
   restrictMappingToColumns,
   parseDateWithFormat,
   parseStoredMapping,
@@ -370,5 +372,46 @@ describe("assignFieldToColumn", () => {
     }
     expect(mapping).toEqual({ "5": "quantity" });
     expect(findDuplicateFieldMappings(mapping)).toEqual([]);
+  });
+});
+
+describe("distinctMappedValues", () => {
+  const rows = [
+    ["11/05/2026", " CHASE 4421 ", "10"],
+    ["11/06/2026", "chase 4421", "20"],
+    ["11/07/2026", "AMEX", "30"],
+    ["11/08/2026", "", "40"],
+  ];
+
+  it("lists each value once, first spelling kept, with its row count", () => {
+    expect(distinctMappedValues(rows, { "1": "card" }, "card")).toEqual([
+      { value: "CHASE 4421", rowCount: 2 },
+      { value: "AMEX", rowCount: 1 },
+    ]);
+  });
+
+  it("returns nothing when no column is mapped to the field", () => {
+    expect(distinctMappedValues(rows, { "0": "recordDate" }, "card")).toEqual([]);
+  });
+});
+
+describe("suggestValueMatches", () => {
+  const accounts = [
+    { id: 1, name: "Chase Sapphire" },
+    { id: 2, name: "Amex Gold" },
+  ];
+
+  it("prefers a saved match, then an exact name, and leaves the rest unmatched", () => {
+    const saved = { "chase 4421": { accountId: 1, accountName: "Chase Sapphire" } };
+    expect(suggestValueMatches(["CHASE 4421", " amex gold", "Discover"], accounts, saved)).toEqual({
+      "CHASE 4421": 1,
+      " amex gold": 2,
+    });
+  });
+
+  it("does not guess when two accounts share the name, or when a saved match is gone", () => {
+    const twins = [...accounts, { id: 3, name: "amex gold" }];
+    const stale = { X: { accountId: 99, accountName: "Gone" } };
+    expect(suggestValueMatches(["Amex Gold", "X"], twins, stale)).toEqual({});
   });
 });

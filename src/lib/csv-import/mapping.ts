@@ -287,6 +287,73 @@ export function resolveAccountNameMapping(
   return resolved;
 }
 
+/** One value a mapped column holds, as the match table lists it. */
+export interface DistinctMappedValue {
+  /** The cell text, trimmed, in the spelling it first appeared with. */
+  value: string;
+  /** How many of the given rows hold it (case-insensitively). */
+  rowCount: number;
+}
+
+/**
+ * The different values the columns mapped to `field` hold across `rows`, in the
+ * order they first appear. Trimmed, compared case-insensitively, blanks left out:
+ * the same rule `resolveAccountNameMapping`'s callers match a cell with, so each
+ * entry here is exactly one thing the reader has to match.
+ */
+export function distinctMappedValues(
+  rows: readonly string[][],
+  columnMapping: ColumnMapping,
+  field: string,
+): DistinctMappedValue[] {
+  const byKey = new Map<string, DistinctMappedValue>();
+  for (const row of rows) {
+    for (const cell of applyMapping(row, columnMapping)) {
+      if (cell.field !== field) continue;
+      const value = cell.rawValue.trim();
+      if (value === "") continue;
+      const key = value.toLowerCase();
+      const entry = byKey.get(key);
+      if (entry) entry.rowCount += 1;
+      else byKey.set(key, { value, rowCount: 1 });
+    }
+  }
+  return [...byKey.values()];
+}
+
+/**
+ * The pre-filled choice for each CSV value in a match table, `value -> account id`.
+ *
+ * A saved match wins (through `resolveAccountNameMapping`, so it survives a rename
+ * or a delete-and-recreate); otherwise a value that is exactly an account's name,
+ * case and surrounding space ignored, matches that account, unless two accounts
+ * share the name. Anything else is left out: unmatched, never guessed.
+ */
+export function suggestValueMatches(
+  values: readonly string[],
+  accounts: readonly { id: number; name: string }[],
+  saved: AccountNameMapping = {},
+): Record<string, number> {
+  const savedByKey = new Map(
+    Object.entries(resolveAccountNameMapping(saved, accounts)).map(([csvName, id]) => [
+      csvName.trim().toLowerCase(),
+      id,
+    ]),
+  );
+  const result: Record<string, number> = {};
+  for (const value of values) {
+    const key = value.trim().toLowerCase();
+    const savedId = savedByKey.get(key);
+    if (savedId !== undefined) {
+      result[value] = savedId;
+      continue;
+    }
+    const named = accounts.filter((account) => account.name.trim().toLowerCase() === key);
+    if (named.length === 1) result[value] = named[0].id;
+  }
+  return result;
+}
+
 /**
  * Builds the savable form from what the match dialog produced, pairing each
  * chosen id with that account's current name so the match can survive either

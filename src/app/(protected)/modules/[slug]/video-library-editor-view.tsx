@@ -1037,14 +1037,7 @@ export function VideoLibraryEditorView({
           {video && (
             <VideoPartsPanel video={video} intakeFiles={intakeFiles} disabled={isPending} />
           )}
-          {video && (
-            <VideoImages
-              video={video}
-              screenshots={screenshots}
-              frameSources={frameSources}
-              disabled={isPending}
-            />
-          )}
+          {/* On Edit the pictures live on the Art tab (Min, 2026-12-28). */}
           {!video && prefill && (
             <PendingImages
               thumbnail={pendingThumbnail}
@@ -1060,13 +1053,20 @@ export function VideoLibraryEditorView({
         </div>
       </div>
 
-      {error && (
-        <p role="alert" className="mt-4 rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink">
-          {error}
-        </p>
+      {video && (
+        <div className="mt-6 flex flex-wrap gap-2">
+          <DeleteVideoButton video={video} disabled={isPending} />
+        </div>
       )}
+    </>
+  );
 
-      <div className="mt-6 flex flex-wrap gap-2">
+  // Save and Back stay in reach on every tab and at any scroll (Min, 2026-12-28): a
+  // sticky toolbar pinned to the page's top-right, not a floating-layer surface. It sticks
+  // at `--shell-sticky-top` so the floating Home + bell + profile pill never covers it.
+  const actions = (
+    <div className="pointer-events-none sticky top-[var(--shell-sticky-top,0px)] z-20 mb-2 flex justify-end">
+      <div className="pointer-events-auto flex flex-wrap gap-2 rounded-md border border-line bg-paper p-1.5 shadow-md">
         <Button
           variant="primary"
           disabled={
@@ -1083,18 +1083,36 @@ export function VideoLibraryEditorView({
         >
           {isEditing ? "Back to videos" : "Cancel"}
         </Button>
-        {/* Pushed right, away from Save; wraps under the others when narrow. */}
-        {video && <DeleteVideoButton video={video} disabled={isPending} />}
       </div>
-    </>
+    </div>
   );
 
   return (
     <div className={PAGE_CONTAINER}>
+      {actions}
+      {error && (
+        <p role="alert" className="mb-4 rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink">
+          {error}
+        </p>
+      )}
       {video !== undefined ? (
         <Tabs
           items={[
             { key: "details", label: "Details", content: details },
+            {
+              key: "art",
+              label: "Art",
+              content: (
+                <div className="max-w-3xl pt-2">
+                  <VideoImages
+                    video={video}
+                    screenshots={screenshots}
+                    frameSources={frameSources}
+                    disabled={isPending}
+                  />
+                </div>
+              ),
+            },
             {
               key: "personal",
               label: "Personal",

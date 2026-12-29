@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   autoMapCardBalanceHeaders,
   importCardBalancesCsv,
+  resolveCard,
   resolveCardByName,
   testCardBalanceImport,
 } from "./card-usage-csv-import";
@@ -94,7 +95,7 @@ describe("importCardBalancesCsv", () => {
     const summary = importCardBalancesCsv(repo, ACCOUNTS, file, columnMapping, fieldOptions);
     expect(summary.importedCount).toBe(1);
     expect(summary.results.filter((r) => r.status === "skipped").map((r) => [r.rowNumber, r.reason])).toEqual([
-      [2, expect.stringMatching(/No card named "Discover"/)],
+      [2, expect.stringMatching(/"Discover" is not matched to a card/)],
       [3, expect.stringMatching(/Month 13 out of range/)],
       [4, '"lots" is not an amount'],
       [5, expect.stringMatching(/no Card column/)],
@@ -121,7 +122,7 @@ describe("testCardBalanceImport", () => {
         label: "Chase Sapphire, 2026-11",
         fields: [
           { label: "Date", rawValue: "11/05/2026", value: "2026-11-05" },
-          { label: "Card (name as under Meta Data)", rawValue: "Chase Sapphire", value: "Chase Sapphire" },
+          { label: "Card", rawValue: "Chase Sapphire", value: "Chase Sapphire" },
           { label: "Balance Amount", rawValue: "$1,234.56", value: "$1234.56" },
           // Mapped, so listed, even though this row's cell is blank.
           { label: "Note", rawValue: "", value: "" },
@@ -133,6 +134,74 @@ describe("testCardBalanceImport", () => {
   it("reports a row's error", () => {
     const { columnMapping, fieldOptions } = mapping();
     const rows = testCardBalanceImport([], CLEAN_FILE, columnMapping, fieldOptions, [1, 2]);
-    expect(rows[0].error).toMatch(/No card named/);
+    expect(rows[0].error).toMatch(/is not matched to a card/);
+  });
+});
+
+describe("card matches", () => {
+  const BANK_FILE = [
+    "Date,Account,Balance",
+    "11/05/2026,CHASE ...4421,100.00",
+    "11/06/2026,chase ...4421 ,50.00",
+    "11/07/2026,Amex Gold,25.00",
+    "11/08/2026,DISCOVER 9,10.00",
+  ].join("\n");
+
+  function bankMapping() {
+    return autoMapCardBalanceHeaders(["Date", "Account", "Balance"]);
+  }
+
+  it("resolveCard prefers a match, ignoring case and space, then falls back to the name", () => {
+    const matches = { "Chase ...4421": 1 };
+    expect(resolveCard(ACCOUNTS, " CHASE ...4421 ", matches).id).toBe(1);
+    expect(resolveCard(ACCOUNTS, "amex gold", matches).id).toBe(2);
+  });
+
+  it("resolveCard ignores a match to a card that no longer exists", () => {
+    expect(() => resolveCard(ACCOUNTS, "CHASE ...4421", { "CHASE ...4421": 99 })).toThrow(
+      /is not matched to a card/,
+    );
+  });
+
+  it("imports matched rows and skips an unmatched one with its reason", () => {
+    const repo = fakeCardBalanceRepo();
+    const { columnMapping, fieldOptions } = bankMapping();
+    const summary = importCardBalancesCsv(repo, ACCOUNTS, BANK_FILE, columnMapping, fieldOptions, {
+      cardMatches: { "CHASE ...4421": 1 },
+    });
+    // Rows 2 and 3 are the same card and month, so the second replaces the first.
+    expect(summary.importedCount).toBe(2);
+    expect(summary.updatedCount).toBe(1);
+    expect(summary.results.filter((r) => r.status === "skipped").map((r) => r.rowNumber)).toEqual([5]);
+    expect(repo.listCardBalances().map((entry) => [entry.accountId, entry.balanceCents])).toEqual(
+      expect.arrayContaining([
+        [1, 5000],
+        [2, 2500],
+      ]),
+    );
+  });
+
+  it("testCardBalanceImport applies the matches the same way", () => {
+    const { columnMapping, fieldOptions } = bankMapping();
+    const rows = testCardBalanceImport(ACCOUNTS, BANK_FILE, columnMapping, fieldOptions, [], {
+      "CHASE ...4421": 1,
+    });
+    expect(rows.map((row) => row.label || row.error)).toEqual([
+      "Chase Sapphire, 2026-11",
+      "Chase Sapphire, 2026-11",
+      "Amex Gold, 2026-11",
+      expect.stringMatching(/"DISCOVER 9" is not matched/),
+    ]);
+  });
+
+  it("rejects a malformed match before writing anything", () => {
+    const repo = fakeCardBalanceRepo();
+    const { columnMapping, fieldOptions } = bankMapping();
+    expect(() =>
+      importCardBalancesCsv(repo, ACCOUNTS, BANK_FILE, columnMapping, fieldOptions, {
+        cardMatches: { "CHASE ...4421": -1 },
+      }),
+    ).toThrow();
+    expect(repo.listCardBalances()).toEqual([]);
   });
 });

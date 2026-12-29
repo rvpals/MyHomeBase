@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { listNamedMappings, parseCsv } from "@/lib/csv-import";
+import { listNamedMappings, parseCsv, resolveAccountNameMapping } from "@/lib/csv-import";
 import {
   CARD_BALANCE_IMPORT_TYPE,
   autoMapCardBalanceHeaders,
@@ -13,7 +13,8 @@ import { parseFlags } from "./parse-flags";
 // the file's headers), run the import, print the summary. The same use-case and the
 // same saved mappings as Expense → Credit Card Usage → Import CSV, which live in
 // `csv_named_mappings` under the "CardBalance" import type. A row for a card and month
-// that already has an entry replaces it, exactly as on the screen.
+// that already has an entry replaces it, exactly as on the screen. A saved mapping's
+// card matches (Match cards) apply too; without --mapping only exact card names match.
 export async function importCardBalancesCsvCommand(args: string[]): Promise<void> {
   const flags = parseFlags(args);
   const filePath = flags.file;
@@ -29,6 +30,8 @@ export async function importCardBalancesCsvCommand(args: string[]): Promise<void
 
     let columnMapping;
     let fieldOptions;
+    let cardMatches: Record<string, number> = {};
+    const accounts = listAccounts(deps.expenseRepo);
     if (flags.mapping) {
       const named = listNamedMappings(deps.csvImportMappingRepo, CARD_BALANCE_IMPORT_TYPE).find(
         (mapping) => mapping.name === flags.mapping,
@@ -40,16 +43,19 @@ export async function importCardBalancesCsvCommand(args: string[]): Promise<void
       }
       columnMapping = named.columnMapping;
       fieldOptions = named.fieldOptions;
+      // The Match cards choices saved with it, against the cards that exist now.
+      cardMatches = resolveAccountNameMapping(named.accountNameMapping, accounts);
     } else {
       ({ columnMapping, fieldOptions } = autoMapCardBalanceHeaders(parseCsv(fileText).headers));
     }
 
     const summary = importCardBalancesCsv(
       deps.cardBalanceRepo,
-      listAccounts(deps.expenseRepo),
+      accounts,
       fileText,
       columnMapping,
       fieldOptions,
+      { cardMatches },
     );
     console.log(
       `Imported ${summary.importedCount}, replaced ${summary.updatedCount}, ` +

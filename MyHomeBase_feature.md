@@ -433,7 +433,7 @@ Credit-card spending by category.
   **Trend** chart switches between the monthly total and one line per card, a **By month**
   table puts cards across and months down, and the entries list can be edited and deleted.
   **Import CSV** takes several cards and months in one file, matching card names to the
-  cards under Meta Data, with saved mappings; `import-card-balances-csv` on the CLI does
+  cards under Meta Data — or, when a Card cell reads nothing like a card's name ("CHASE ...4421"), through a **Match cards** table that pairs each different cell with a card and is saved with the mapping — with saved mappings; `import-card-balances-csv` on the CLI does
   the same. Kept apart from transactions, so nothing is counted twice.
 
 ## Music Library
@@ -988,7 +988,7 @@ filing one **moves** it into the **library folder**.
 - Each video has a **video ID** (unique, optional), **title** (up to 400 characters), **description**, **length**,
   **VR** flag, **language** (Japanese, Chinese, English), **captions** flag, its **parts**
   (each with its original name, size and length), **categories and tags** (managed, with
-  icons drawn at 40px in the managers and tree, 32px as chips), a **thumbnail** and up to **three screenshots** — uploaded, or grabbed from a
+  icons drawn at 40px in the managers and tree, 32px as chips), a **thumbnail** and up to **three screenshots** (on Edit they live on an **Art** tab; **Save** and **Back** stay pinned top-right on every tab) — uploaded, or grabbed from a
   paused part, and shrunk. Both are saved as files beside the video, named after its
   video ID (`ABP-073.jpg`, `ABP-073-01.jpg`…).
 - **Home screen** lists every video with its thumbnail, filters by text, VR/flat, category

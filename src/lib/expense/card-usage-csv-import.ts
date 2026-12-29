@@ -6,6 +6,11 @@
 // column, matched against the card names under Meta Data. There is no skip/overwrite
 // choice: a row for a card and month that already has an entry replaces it, as the
 // form does, and a later row in the same file replaces an earlier one.
+//
+// A Card cell rarely reads like the card's name ("CHASE ...4421"), so the import takes
+// card matches (Min, 2026-12-28): cell text -> card id, chosen in the dialog's Match
+// cards table and saved with the mapping. A match wins; a cell with none still matches
+// a card by exact name; anything else is skipped with its reason.
 import {
   applyMapping,
   parseCsvRecords,
@@ -23,7 +28,12 @@ import { ZodError } from "zod";
 import { saveCardBalance } from "./card-usage";
 import { parseMoneyToCents } from "./csv-import";
 import type { CardBalanceRepository } from "./ports";
-import { saveCardBalanceSchema, type CardBalanceWriteData } from "./schema";
+import {
+  cardMatchesSchema,
+  saveCardBalanceSchema,
+  type CardBalanceWriteData,
+  type CardMatches,
+} from "./schema";
 import type { CreditCardAccount } from "./types";
 
 /** The value tying a saved mapping to this importer. Permanent: see `ImportType`. */
@@ -32,7 +42,7 @@ export const CARD_BALANCE_IMPORT_TYPE = "CardBalance" as const;
 /** The fields a CSV column can be mapped to. */
 export const CARD_BALANCE_IMPORT_FIELDS = [
   { value: "recordDate", label: "Date" },
-  { value: "card", label: "Card (name as under Meta Data)" },
+  { value: "card", label: "Card" },
   { value: "balance", label: "Balance Amount" },
   { value: "note", label: "Note" },
 ] as const;
@@ -102,6 +112,35 @@ export function resolveCardByName(
   throw new Error(`No card named "${cell.trim()}". Add it under Meta Data, or fix the name in the file.`);
 }
 
+/**
+ * The card a CSV cell means: its card match first (keys compared trimmed and
+ * case-insensitively), then `resolveCardByName`. A match naming a card that no longer
+ * exists is ignored, not trusted. Throws, as `resolveCardByName` does, when neither
+ * finds one card.
+ */
+export function resolveCard(
+  accounts: readonly CreditCardAccount[],
+  cell: string,
+  cardMatches: CardMatches = {},
+): CreditCardAccount {
+  const wanted = cell.trim().toLowerCase();
+  for (const [csvValue, accountId] of Object.entries(cardMatches)) {
+    if (csvValue.trim().toLowerCase() !== wanted) continue;
+    const account = accounts.find((candidate) => candidate.id === accountId);
+    if (account) return account;
+  }
+  try {
+    return resolveCardByName(accounts, cell);
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith("No card named")) {
+      throw new Error(
+        `"${cell.trim()}" is not matched to a card. Pick one under Match cards, or add the card under Meta Data.`,
+      );
+    }
+    throw error;
+  }
+}
+
 interface ParsedRow {
   input: CardBalanceWriteData;
   cardName: string;
@@ -113,6 +152,7 @@ function recordToEntry(
   columnMapping: ColumnMapping,
   fieldOptions: FieldOptionsMap,
   accounts: readonly CreditCardAccount[],
+  cardMatches: CardMatches,
 ): ParsedRow {
   let recordDate: string | undefined;
   let cardCell: string | undefined;
@@ -151,7 +191,7 @@ function recordToEntry(
         : `"${balanceCell}" is not an amount`,
     );
   }
-  const card = resolveCardByName(accounts, cardCell);
+  const card = resolveCard(accounts, cardCell, cardMatches);
   const input = saveCardBalanceSchema.parse({
     recordDate,
     accountId: card.id,
@@ -208,14 +248,16 @@ export function testCardBalanceImport(
   columnMapping: ColumnMapping,
   fieldOptions: FieldOptionsMap = {},
   excludedRowIndexes: readonly number[] = [],
+  cardMatches: CardMatches = {},
 ): CardBalanceTestRow[] {
+  const matches = cardMatchesSchema.parse(cardMatches);
   return selectedRecords(fileText, excludedRowIndexes).map(({ record, rowNumber }) => {
     const raw = new Map<string, string>();
     for (const cell of applyMapping(record, columnMapping, fieldOptions)) {
       raw.set(cell.field, [raw.get(cell.field), cell.rawValue.trim()].filter(Boolean).join(" | "));
     }
     try {
-      const { input, cardName } = recordToEntry(record, columnMapping, fieldOptions, accounts);
+      const { input, cardName } = recordToEntry(record, columnMapping, fieldOptions, accounts, matches);
       const values: Record<string, string> = {
         recordDate: input.recordDate,
         card: cardName,
@@ -240,6 +282,8 @@ export function testCardBalanceImport(
 export interface CardBalanceImportOptions {
   /** Rows the reader unticked, as 0-based data-row indexes. Dropped, not reported. */
   excludedRowIndexes?: readonly number[];
+  /** Card cell text -> card id, checked before the exact-name match. */
+  cardMatches?: CardMatches;
 }
 
 /**
@@ -258,10 +302,11 @@ export function importCardBalancesCsv(
   fieldOptions: FieldOptionsMap = {},
   options: CardBalanceImportOptions = {},
 ): ImportSummary {
+  const matches = cardMatchesSchema.parse(options.cardMatches ?? {});
   const results: ImportRowResult[] = [];
   for (const { record, rowNumber } of selectedRecords(fileText, options.excludedRowIndexes ?? [])) {
     try {
-      const { input } = recordToEntry(record, columnMapping, fieldOptions, accounts);
+      const { input } = recordToEntry(record, columnMapping, fieldOptions, accounts, matches);
       const { replacedIds } = saveCardBalance(repo, accounts, undefined, input);
       results.push({ rowNumber, status: replacedIds.length > 0 ? "updated" : "imported" });
     } catch (error) {

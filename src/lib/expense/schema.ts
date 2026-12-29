@@ -159,6 +159,15 @@ export const saveCardBalanceSchema = z.object({
   note: z.string().trim().default(""),
 });
 
+/**
+ * The CSV import's card matches: a Card cell's text -> the card it means, e.g.
+ * `"CHASE ...4421"` -> Chase Sapphire's id. Chosen in the import dialog's Match cards
+ * table, or resolved from a saved mapping.
+ */
+export const cardMatchesSchema = z.record(z.string(), z.number().int().positive());
+
+export type CardMatches = z.output<typeof cardMatchesSchema>;
+
 export type SaveCardBalanceInput = z.input<typeof saveCardBalanceSchema>;
 export type CardBalanceWriteData = z.output<typeof saveCardBalanceSchema>;
 

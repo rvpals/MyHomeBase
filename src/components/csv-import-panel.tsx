@@ -25,6 +25,7 @@ import {
 import { FileDropzone } from "@/components/file-dropzone";
 import { Modal } from "@/components/modal";
 import type {
+  AccountNameMapping,
   ColumnMapping,
   CsvPreview,
   FieldOptions,
@@ -32,6 +33,9 @@ import type {
   ImportSummary,
   NamedMapping,
 } from "@/lib/csv-import";
+// The pure module directly, not the barrel: the barrel also exports the SQLite
+// repository, which must never reach a client bundle.
+import { distinctMappedValues, suggestValueMatches } from "@/lib/csv-import/mapping";
 import { readFileAsText } from "@/components/read-file";
 
 /** Shared form-input styling from design.md. Copied, not invented. */
@@ -126,6 +130,27 @@ export interface CsvImportPreviewResult extends CsvImportActionResult {
   namedMappings?: NamedMapping[];
 }
 
+/**
+ * A Match table for one field whose cells name a record the app already has, e.g.
+ * Credit Card Usage's Card column: each different value in the file gets a dropdown
+ * of `options`. The choices go to save, update, test and import as their last
+ * argument (`value -> option id`, matched values only), and a loaded saved mapping's
+ * `accountNameMapping` pre-fills them. A value with no choice is sent as unmatched;
+ * the importer decides what that means (Credit Card Usage skips those rows).
+ */
+export interface CsvValueMatchConfig {
+  /** The mappable field whose cells are matched, e.g. "card". */
+  field: string;
+  /** The table's heading, e.g. "Match cards". */
+  heading: string;
+  /** A line under the heading. */
+  description?: string;
+  /** What a value can be matched to. */
+  options: readonly { id: number; name: string }[];
+  /** The noun for one option, for the warning copy. E.g. "card". */
+  optionNoun?: string;
+}
+
 export interface CsvImportPanelProps {
   /** The fields a column can be mapped to. */
   fields: readonly CsvImportField[];
@@ -158,12 +183,15 @@ export interface CsvImportPanelProps {
     name: string,
     columnMapping: ColumnMapping,
     fieldOptions: FieldOptionsMap,
+    /** The Match table's choices; passed only when `valueMatch` is set. */
+    valueMatches?: Record<string, number>,
   ) => Promise<CsvImportActionResult>;
   onUpdateMapping: (
     id: number,
     name: string,
     columnMapping: ColumnMapping,
     fieldOptions: FieldOptionsMap,
+    valueMatches?: Record<string, number>,
   ) => Promise<CsvImportActionResult>;
   onDeleteMapping: (id: number) => Promise<CsvImportActionResult>;
   /**
@@ -185,6 +213,7 @@ export interface CsvImportPanelProps {
     skipDuplicates: boolean,
     overwrite: boolean,
     excludedRowIndexes: number[],
+    valueMatches?: Record<string, number>,
   ) => Promise<CsvImportActionResult & { summary?: ImportSummary }>;
   /**
    * Parses the ticked rows **without writing anything**, for the Test dialog:
@@ -199,6 +228,7 @@ export interface CsvImportPanelProps {
     columnMapping: ColumnMapping,
     fieldOptions: FieldOptionsMap,
     excludedRowIndexes: number[],
+    valueMatches?: Record<string, number>,
   ) => Promise<CsvImportActionResult & { rows?: CsvImportTestRow[] }>;
   /** Called after a successful import, for the caller to refresh its list. */
   onImported?: () => void;
@@ -216,6 +246,11 @@ export interface CsvImportPanelProps {
    */
   hideDuplicateToggles?: boolean;
   dropzoneLabel?: string;
+  /**
+   * Match one field's cell values to existing records, saved with the mapping.
+   * Omit for no Match table. See `CsvValueMatchConfig`.
+   */
+  valueMatch?: CsvValueMatchConfig;
   /** Rendered above the dropzone — a module's own notes about its file format. */
   children?: ReactNode;
 }
@@ -240,6 +275,7 @@ export function CsvImportPanel({
   duplicateHint,
   hideDuplicateToggles = false,
   dropzoneLabel = "Drag a CSV here, or click to browse",
+  valueMatch,
   children,
 }: CsvImportPanelProps) {
   const [fileText, setFileText] = useState<string | undefined>(undefined);
@@ -268,6 +304,12 @@ export function CsvImportPanel({
   const [excludedRows, setExcludedRows] = useState<Set<number>>(new Set());
   // The parsed rows behind the Test dialog. Set only while that dialog is up.
   const [testRows, setTestRows] = useState<CsvImportTestRow[] | undefined>(undefined);
+  // Match table. The loaded saved mapping's matches feed the suggestions; `valueChoices`
+  // holds only what the reader picked by hand, keyed by the value lower-cased, with
+  // null for "deliberately unmatched". Everything else falls back to the suggestion,
+  // so remapping the column or loading a mapping re-suggests without an effect.
+  const [savedValueMatches, setSavedValueMatches] = useState<AccountNameMapping>({});
+  const [valueChoices, setValueChoices] = useState<Record<string, number | null>>({});
 
   const listFieldSet = new Set(listFields);
   const dateFieldSet = new Set(dateFields);
@@ -287,6 +329,39 @@ export function CsvImportPanel({
     const index = tableIndexByRowNumber.get(rowNumber);
     return index === undefined ? `File row ${rowNumber}` : `Row ${index + 1}`;
   }
+
+  const matchValues =
+    valueMatch && preview ? distinctMappedValues(preview.rows, mapping, valueMatch.field) : [];
+  const suggestedMatches = valueMatch
+    ? suggestValueMatches(
+        matchValues.map((entry) => entry.value),
+        valueMatch.options,
+        savedValueMatches,
+      )
+    : {};
+  function matchFor(value: string): number | undefined {
+    const key = value.toLowerCase();
+    // Own keys only: a CSV value such as "constructor" must not hit Object.prototype.
+    if (Object.hasOwn(valueChoices, key)) return valueChoices[key] ?? undefined;
+    return Object.hasOwn(suggestedMatches, value) ? suggestedMatches[value] : undefined;
+  }
+  /** What save, update, test and import receive: matched values only. */
+  const valueMatches: Record<string, number> = {};
+  for (const entry of matchValues) {
+    const id = matchFor(entry.value);
+    if (id !== undefined) valueMatches[entry.value] = id;
+  }
+  // Ticked rows whose value is unmatched: the importer will skip them, so say so first.
+  const unmatchedTicked =
+    valueMatch && preview
+      ? distinctMappedValues(
+          preview.rows.filter((_, index) => !excludedRows.has(index)),
+          mapping,
+          valueMatch.field,
+        ).filter((entry) => matchFor(entry.value) === undefined)
+      : [];
+  const unmatchedRowCount = unmatchedTicked.reduce((sum, entry) => sum + entry.rowCount, 0);
+  const matchArg = valueMatch ? valueMatches : undefined;
 
   // After an import, each skipped row's reason, keyed by table row: drawn as a flag.
   const rowFlags = new Map<number, string>();
@@ -318,6 +393,8 @@ export function CsvImportPanel({
       // file's row numbers and would silently drop unrelated rows here.
       setExcludedRows(new Set());
       setTestRows(undefined);
+      setSavedValueMatches({});
+      setValueChoices({});
     } finally {
       setIsBusy(false);
     }
@@ -372,6 +449,13 @@ export function CsvImportPanel({
     setFieldOptions(named.fieldOptions);
     setSelectedMappingId(named.id);
     setMappingName(named.name);
+    // The mapping's matches replace any picked by hand: loading a mapping means "use it".
+    setSavedValueMatches(named.accountNameMapping ?? {});
+    setValueChoices({});
+  }
+
+  function chooseMatch(value: string, id: number | null) {
+    setValueChoices((current) => ({ ...current, [value.toLowerCase()]: id }));
   }
 
   async function refreshNamedMappings() {
@@ -383,7 +467,7 @@ export function CsvImportPanel({
     const name = mappingName.trim();
     if (name === "") return;
     setError(undefined);
-    const result = await onSaveMapping(name, mapping, fieldOptions);
+    const result = await onSaveMapping(name, mapping, fieldOptions, matchArg);
     if (!result.ok) {
       setError(result.error);
       return;
@@ -396,7 +480,7 @@ export function CsvImportPanel({
     const name = mappingName.trim();
     if (name === "") return;
     setError(undefined);
-    const result = await onUpdateMapping(selectedMappingId, name, mapping, fieldOptions);
+    const result = await onUpdateMapping(selectedMappingId, name, mapping, fieldOptions, matchArg);
     if (!result.ok) {
       setError(result.error);
       return;
@@ -458,7 +542,7 @@ export function CsvImportPanel({
     setIsBusy(true);
     setError(undefined);
     try {
-      const result = await onTest(fileText, mapping, fieldOptions, [...excludedRows]);
+      const result = await onTest(fileText, mapping, fieldOptions, [...excludedRows], matchArg);
       if (!result.ok || !result.rows) {
         setError(result.error ?? "Failed to parse the selected rows.");
         return;
@@ -481,6 +565,7 @@ export function CsvImportPanel({
         skipDuplicates,
         overwrite,
         [...excludedRows],
+        matchArg,
       );
       if (!result.ok) {
         setError(result.error);
@@ -607,6 +692,65 @@ export function CsvImportPanel({
               return null;
             }}
           />
+
+          {valueMatch && matchValues.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <div>
+                <h3 className="text-sm font-medium text-ink">{valueMatch.heading}</h3>
+                {valueMatch.description && (
+                  <p className="text-xs text-muted">{valueMatch.description}</p>
+                )}
+              </div>
+              {/* Two columns on a desktop; on a phone each value stacks over its
+                  dropdown, so a long bank label never squeezes the select. */}
+              <ul className="flex max-h-72 flex-col divide-y divide-line overflow-y-auto rounded-md border border-line">
+                {matchValues.map((entry) => {
+                  const chosen = matchFor(entry.value);
+                  return (
+                    <li
+                      key={entry.value.toLowerCase()}
+                      className="grid grid-cols-[minmax(0,1fr)_minmax(0,16rem)] items-center gap-3 px-3 py-2 text-sm max-lg:grid-cols-1 max-lg:gap-1"
+                    >
+                      <span className="break-words text-ink">
+                        {entry.value}
+                        <span className="ml-2 text-xs text-muted">
+                          {entry.rowCount} row{entry.rowCount === 1 ? "" : "s"}
+                        </span>
+                      </span>
+                      <select
+                        value={chosen ?? ""}
+                        onChange={(event) =>
+                          chooseMatch(
+                            entry.value,
+                            event.target.value === "" ? null : Number(event.target.value),
+                          )
+                        }
+                        aria-label={`${valueMatch.optionNoun ?? "Match"} for ${entry.value}`}
+                        className={`${INPUT_CLASS} w-full ${chosen === undefined ? "text-muted" : ""}`}
+                      >
+                        <option value="">Not matched (rows skipped)</option>
+                        {valueMatch.options.map((option) => (
+                          <option key={option.id} value={option.id}>
+                            {option.name}
+                          </option>
+                        ))}
+                      </select>
+                    </li>
+                  );
+                })}
+              </ul>
+              {unmatchedTicked.length > 0 && (
+                <p className="text-xs font-medium text-brass-dark">
+                  {unmatchedTicked.length} value{unmatchedTicked.length === 1 ? "" : "s"} not matched
+                  to a {valueMatch.optionNoun ?? "record"}: {unmatchedRowCount} selected row
+                  {unmatchedRowCount === 1 ? "" : "s"} will be skipped.
+                </p>
+              )}
+              <p className="text-xs text-muted">
+                Matches are saved with the mapping below.
+              </p>
+            </div>
+          )}
 
           <div className="flex flex-wrap items-end gap-2">
             <label className="block text-sm">
