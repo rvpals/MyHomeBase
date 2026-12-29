@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compact Data Grid v2 — five borrowings from Gmail</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Default theme tokens, copied from src/app/globals.css :root */
+  :root {
+    --paper: #12161a;
+    --paper-raised: #1a1f26;
+    --ink: #eef2f3;
+    --line: #2b323b;
+    --muted: #8b96a1;
+    --brass: #33e2b8;
+    --brass-dark: #1c8a71;
+    --brass-soft: #15332d;
+    --page: #0b0e11;
+    --danger: #f87171;
+    --font-body: "Inter", system-ui, sans-serif;
+    --font-display: "Space Grotesk", var(--font-body);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font-family: var(--font-body); font-size: 14px; line-height: 1.45; }
+  button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; padding: 0; }
+
+  header.doc { max-width: 1240px; margin: 0 auto; padding: 32px 16px 8px; }
+  header.doc h1 { font-family: var(--font-display); font-size: 26px; margin: 0 0 6px; }
+  header.doc p { color: var(--muted); margin: 0 0 8px; max-width: 860px; }
+
+  /* ---------- controls ---------- */
+  .controls { max-width: 1240px; margin: 12px auto 0; padding: 0 16px; display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
+  .controls .group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .controls .label { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-right: 4px; }
+  .toggle { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--paper-raised); font-size: 12.5px; }
+  .toggle[aria-pressed="true"] { border-color: var(--brass-dark); background: var(--brass-soft); color: var(--brass); font-weight: 600; }
+  .toggle .n { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--line); color: var(--ink); font-size: 10.5px; font-weight: 700; }
+  .toggle[aria-pressed="true"] .n { background: var(--brass); color: var(--paper); }
+
+  .frames { max-width: 1240px; margin: 0 auto; padding: 20px 16px 40px; display: flex; flex-wrap: wrap; gap: 36px 28px; justify-content: center; }
+  figure { margin: 0; width: 360px; max-width: 100%; }
+  figcaption { margin-top: 12px; }
+  figcaption b { font-family: var(--font-display); font-size: 15px; display: block; margin-bottom: 4px; }
+  figcaption ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 12.5px; }
+  figcaption li { margin: 3px 0; }
+  .tag { display: inline-block; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; padding: 1px 6px; border-radius: 4px; margin-left: 6px; vertical-align: 2px; }
+  .tag.old { background: #3a2626; color: #f3a6a6; }
+  .tag.new { background: var(--brass-soft); color: var(--brass); }
+
+  /* ---------- phone frame ---------- */
+  .phone { position: relative; width: 360px; max-width: 100%; height: 760px; overflow: hidden; border-radius: 38px; border: 8px solid #262c33; background: var(--paper); box-shadow: 0 20px 50px rgba(0,0,0,.5); display: flex; flex-direction: column; }
+  .status { height: 30px; flex: none; display: flex; justify-content: space-between; align-items: center; padding: 0 22px; font-size: 11px; color: var(--muted); }
+  .modhead { flex: none; height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; }
+  .modhead .name { font-family: var(--font-display); font-weight: 600; font-size: 17px; }
+  .modhead .name::after { content: " ▾"; color: var(--muted); font-size: 12px; }
+  .modhead .cluster { display: flex; gap: 8px; }
+  .modhead .cluster span { width: 28px; height: 28px; border-radius: 50%; background: var(--paper-raised); border: 1px solid var(--line); }
+  .tabs { flex: none; display: flex; gap: 4px; padding: 0 10px; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .tabs span { padding: 8px 10px; color: var(--muted); }
+  .tabs span.on { color: var(--ink); border-bottom: 2px solid var(--brass); }
+  .homebar { flex: none; height: 18px; display: grid; place-items: center; }
+  .homebar::before { content: ""; width: 110px; height: 4px; border-radius: 4px; background: #4a525c; }
+  .scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; padding: 0 10px; }
+  .scroll::-webkit-scrollbar { display: none; }
+
+  /* ---------- toolbar (unchanged in v2) ---------- */
+  .toolbar { position: sticky; top: 0; z-index: 10; background: var(--paper); border-bottom: 1px solid var(--line); padding: 6px 4px 8px; margin: 0 -4px 4px; }
+  .tb-row { display: flex; gap: 6px; align-items: center; min-height: 40px; }
+  .search { flex: 1; height: 40px; border-radius: 999px; border: 1px solid var(--line); background: var(--paper-raised); display: flex; align-items: center; gap: 8px; padding: 0 12px; color: var(--muted); font-size: 13px; }
+  .tbtn { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--paper-raised); display: grid; place-items: center; flex: none; }
+  .statusline { margin-top: 8px; display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+  .count { background: var(--brass-soft); color: var(--brass-dark); border-radius: 999px; padding: 1px 8px; font-weight: 600; margin-right: 4px; }
+  .statusline b { color: var(--ink); font-weight: 600; }
+  .selbar .x { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--brass-dark); color: var(--brass); display: grid; place-items: center; flex: none; }
+  .selbar .what { flex: 1; min-width: 0; }
+  .selbar .what div:first-child { font-family: var(--font-display); font-size: 15px; }
+  .selbar .what div:last-child { font-size: 12px; color: var(--muted); }
+  .pillbtn { height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); font-size: 12px; flex: none; }
+  .primary { height: 34px; padding: 0 14px; border-radius: 8px; background: var(--brass); color: var(--paper); font-weight: 600; font-size: 13px; flex: none; }
+
+  /* ---------- group header (unchanged) ---------- */
+  .ghead { position: sticky; z-index: 5; display: flex; justify-content: space-between; gap: 8px; padding: 6px 12px; background: var(--paper-raised); border-bottom: 1px solid var(--line); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  .ghead span:last-child { text-transform: none; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+  .list { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li.row { border-bottom: 1px solid var(--line); }
+  li.row:last-child { border-bottom: 0; }
+
+  /* ---------- the row ---------- */
+  .r { display: flex; align-items: flex-start; gap: 12px; padding: 10px 4px 10px 12px; min-height: 60px; user-select: none; cursor: pointer; transition: background .15s; }
+  .r.today { align-items: center; padding: 8px 4px 8px 12px; }
+  .r:active { background: var(--paper-raised); }
+  .r.sel { background: color-mix(in srgb, var(--brass-soft) 70%, var(--paper)); }
+  .r.unread { background: color-mix(in srgb, var(--paper-raised) 60%, var(--paper)); }
+  .r.unread.sel { background: color-mix(in srgb, var(--brass-soft) 70%, var(--paper)); }
+
+  /* today: square thumb + separate checkbox */
+  .thumb { width: 44px; height: 44px; border-radius: 6px; background: var(--paper-raised); flex: none; display: grid; place-items: center; font-size: 18px; }
+  .cb { width: 24px; height: 24px; border-radius: 6px; border: 2px solid var(--muted); flex: none; display: grid; place-items: center; }
+  .cb.on { border-color: var(--brass); background: var(--brass); color: var(--paper); }
+
+  /* v2 #1 + #2: round avatar / monogram that flips to a check */
+  .av { position: relative; width: 40px; height: 40px; flex: none; perspective: 400px; margin-top: 2px; }
+  .av .face { position: absolute; inset: 0; border-radius: 50%; display: grid; place-items: center; backface-visibility: hidden; transition: transform .25s; font-weight: 600; font-size: 17px; overflow: hidden; }
+  .av .front { font-size: 18px; }
+  .av .back { background: var(--brass); color: var(--paper); transform: rotateY(180deg); }
+  .av.flipped .front { transform: rotateY(180deg); }
+  .av.flipped .back { transform: rotateY(0); }
+  .av.square .face { border-radius: 6px; }
+
+  .body { flex: 1; min-width: 0; }
+  .l1 { display: flex; align-items: baseline; gap: 8px; }
+  .title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 15px; font-weight: 500; color: var(--ink); }
+  .trail { flex: none; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .trail.neg { color: var(--ink); }
+  .trail.pos { color: var(--brass); }
+  .meta { margin-top: 2px; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .meta .dot { opacity: .6; padding: 0 4px; }
+  .catpill { display: inline-flex; align-items: center; gap: 4px; }
+
+  /* v2 #3: preview line */
+  .preview { margin-top: 1px; font-size: 12.5px; color: color-mix(in srgb, var(--muted) 80%, var(--ink)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* v2 #4: unread */
+  .r.unread .title { font-weight: 700; }
+  .r.unread .meta { color: color-mix(in srgb, var(--muted) 50%, var(--ink)); }
+  .newdot { width: 8px; height: 8px; border-radius: 50%; background: var(--brass); flex: none; align-self: center; margin-left: -2px; }
+
+  /* v2 #5: action pills on the row */
+  .acts { margin-top: 8px; display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; overflow: hidden; }
+  .act { height: 30px; padding: 0 12px; border-radius: 999px; font-size: 12.5px; font-weight: 600; flex: none; display: inline-flex; align-items: center; gap: 6px; }
+  .act.fill { background: var(--brass-soft); color: var(--brass); border: 1px solid var(--brass-dark); }
+  .act.ghost { border: 1px solid var(--line); color: var(--ink); font-weight: 500; }
+  .statuslbl { font-size: 12px; color: var(--muted); display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+
+  .chev { width: 36px; height: 44px; display: grid; place-items: center; color: var(--muted); flex: none; }
+  .chev.open { color: var(--brass); }
+  .chev.open svg { transform: rotate(180deg); }
+  .exp { background: var(--paper-raised); padding: 0 12px 12px; }
+  .exp dl { display: grid; grid-template-columns: 2fr 3fr; margin: 0; }
+  .exp dt, .exp dd { border-top: 1px solid var(--line); padding: 6px 0; margin: 0; }
+  .exp dt { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); border-right: 1px solid var(--line); padding-right: 12px; }
+  .exp dd { padding-left: 12px; font-size: 13px; }
+
+  .toast { position: absolute; left: 50%; bottom: 30px; transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: 8px 14px; border-radius: 8px; font-size: 12.5px; opacity: 0; transition: opacity .2s; pointer-events: none; white-space: nowrap; }
+  .toast.show { opacity: 1; }
+
+  section.notes { max-width: 900px; margin: 0 auto 60px; padding: 0 16px; color: var(--muted); font-size: 13px; }
+  section.notes h2 { font-family: var(--font-display); color: var(--ink); font-size: 18px; }
+  section.notes table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  section.notes th, section.notes td { text-align: left; vertical-align: top; padding: 8px 10px; border-top: 1px solid var(--line); }
+  section.notes th { color: var(--ink); font-weight: 600; font-size: 12px; }
+  section.notes code { color: var(--brass); font-size: 12px; }
+</style>
+</head>
+<body>
+
+<header class="doc">
+  <h1>Compact Data Grid v2: five ideas borrowed from Gmail</h1>
+  <p>Left: <code>CompactDataGrid</code> as it ships today (<code>compactLayout="list"</code>). Right: the same list with the five proposals. Switch each one on or off to see what it costs in rows per screen. The toolbar, filter chips, status line and sticky group headers don't change.</p>
+  <p>Try: <b>tap a round avatar</b> (or long-press a row) to start selecting, then tap the row actions. Switch the data between a numeric list (Expense) and a reading list (Document intake). Gmail's look fits the second far better.</p>
+</header>
+
+<div class="controls">
+  <div class="group">
+    <span class="label">Proposals</span>
+    <button class="toggle" data-f="flip" aria-pressed="true"><span class="n">1</span>Avatar → ✓ select</button>
+    <button class="toggle" data-f="mono" aria-pressed="true"><span class="n">2</span>Monogram fallback</button>
+    <button class="toggle" data-f="preview" aria-pressed="true"><span class="n">3</span>Preview line</button>
+    <button class="toggle" data-f="unread" aria-pressed="true"><span class="n">4</span>Unread emphasis</button>
+    <button class="toggle" data-f="acts" aria-pressed="true"><span class="n">5</span>Row actions</button>
+  </div>
+  <div class="group">
+    <span class="label">Data</span>
+    <button class="toggle" data-ds="expense" aria-pressed="false">Expense</button>
+    <button class="toggle" data-ds="intake" aria-pressed="true">Document intake</button>
+  </div>
+</div>
+
+<div class="frames">
+  <figure>
+    <div class="phone" id="phone-today"></div>
+    <figcaption>
+      <b>Today <span class="tag old">shipping</span></b>
+      <ul>
+        <li>Square 44px thumbnail, only when a column has the <code>leading</code> role.</li>
+        <li>Two lines. Anything else is behind the chevron.</li>
+        <li>Selecting adds a checkbox on the left and pushes the row right.</li>
+        <li>No way to mark a row as new. No actions on the row itself.</li>
+      </ul>
+    </figcaption>
+  </figure>
+  <figure>
+    <div class="phone" id="phone-v2"></div>
+    <figcaption>
+      <b>v2 <span class="tag new">proposed</span></b>
+      <ul id="v2-notes"></ul>
+    </figcaption>
+  </figure>
+</div>
+
+<section class="notes">
+  <h2>What each proposal needs in code</h2>
+  <table>
+    <tr><th>#</th><th>Proposal</th><th>Column / prop API</th><th>Size</th></tr>
+    <tr><td>1</td><td>The avatar turns into a ✓ when selecting. Tapping the avatar starts select mode, the way Gmail does it.</td><td>None. Only <code>ListRow</code> changes. If there's no avatar, the checkbox stays as it is today.</td><td>Small, one file</td></tr>
+    <tr><td>2</td><td>Letter-in-a-circle fallback when no column is <code>leading</code></td><td><code>compactMonogram?: boolean</code> on <code>DataGrid</code>. Takes the letter from the title's <code>value</code> and the colour from a hash of it. The hash goes in <code>src/lib/shared/table</code>, with a test. The colours would be theme tokens, not literal values.</td><td>Small</td></tr>
+    <tr><td>3</td><td>Preview line (line 3)</td><td>New role <code>compact: "preview"</code>, at most one per grid. One line, cut off with "…", muted. Stays in the expansion too, written out in full.</td><td>Small, plus <code>resolveCompactRoles</code></td></tr>
+    <tr><td>4</td><td>Unread / new emphasis: bold title, dot, lighter background</td><td><code>isRowEmphasized?: (row) =&gt; boolean</code> on <code>DataGrid</code>. Only for callers that track a "seen" state.</td><td>Small</td></tr>
+    <tr><td>5</td><td>Action pills + status label on the row</td><td>New role <code>compact: "actions"</code>, with the column's <code>renderCompact</code> drawing the pills. Taps on them already skip the row via <code>isInteractiveTarget</code>. Hidden while selecting.</td><td>Medium. Rows get about 40px taller.</td></tr>
+  </table>
+  <p>Skipped on purpose: a card per row (fewer rows per screen), the Compose button (the floating-layer list is closed), swiping (clashes with the shell's touch gestures) and a per-row star (that's a row action, which #5 already covers).</p>
+</section>
+
+<script>
+const F = { flip: true, mono: true, preview: true, unread: true, acts: true };
+let DS = "intake";
+
+const MONO = ["#3b82f6", "#f59e0b", "#ef4444", "#10b981", "#a855f7", "#ec4899", "#14b8a6", "#f97316"];
+function monoColor(s) { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return MONO[h % MONO.length]; }
+
+const DATA = {
+  intake: {
+    module: "Documents", tab: "Intake", total: "Pages", totalVal: "61",
+    rows: [
+      { id: 1, group: "Today", title: "PSE&G — bill December", trail: "3 pp", meta: ["Utilities", "PDF", "scanner"], preview: "Account 7731-xx · Amount due $214.80 by Jan 14 · Service 11/20–12/19", unread: true, acts: [["File", "fill"], ["Rename", "ghost"]], status: "Suggested: Utilities/2026", img: null },
+      { id: 2, group: "Today", title: "the one.pdf", trail: "1 p", meta: ["From Skylar", "email"], preview: "Print please, don't ask why. — Lots of love, S.", unread: true, acts: [["Print", "fill"]], status: "No category", img: null },
+      { id: 3, group: "Today", title: "Home Depot receipt #4417", trail: "1 p", meta: ["Receipts", "photo"], preview: "Pickup order ready · 2 items · $86.12", unread: false, acts: [["File", "fill"]], status: "Matched to Expense", img: "🧾" },
+      { id: 4, group: "Yesterday", title: "Target order #102004107", trail: "2 pp", meta: ["Receipts", "email"], preview: "An item has arrived from your order · Delivered Dec 27", unread: false, acts: [["File", "fill"], ["Split", "ghost"]], status: "Delivered", img: null },
+      { id: 5, group: "Yesterday", title: "Tracy Frederick — letter", trail: "2 pp", meta: ["Personal", "scanner"], preview: "Dear Jason: How are you? How is your father doing?", unread: false, acts: [["Reply note", "ghost"]], status: "", img: null },
+      { id: 6, group: "Yesterday", title: "1099-INT Fidelity", trail: "4 pp", meta: ["Tax", "download"], preview: "Tax year 2026 · Interest income $1,204.33", unread: true, acts: [["File", "fill"]], status: "Suggested: Tax/2026", img: null },
+      { id: 7, group: "Dec 27", title: "Car insurance renewal", trail: "12 pp", meta: ["Insurance", "email"], preview: "Policy period Feb 1 2027 – Jan 31 2028 · Premium change +4.1%", unread: false, acts: [["File", "fill"], ["Remind", "ghost"]], status: "Due Jan 31", img: null },
+      { id: 8, group: "Dec 27", title: "School newsletter", trail: "2 pp", meta: ["Kids", "email"], preview: "Winter concert schedule, early dismissal on Jan 9", unread: false, acts: [["File", "fill"]], status: "", img: null },
+    ],
+  },
+  expense: {
+    module: "Expense", tab: "Transactions", total: "Amount total", totalVal: "−$1,342.18",
+    rows: [
+      { id: 1, group: "Mon, Dec 29", title: "The Home Depot", trail: "−$86.12", meta: ["🛠 Home", "Chase ••4417"], preview: "Pickup: 2× furnace filter 16×25", unread: true, acts: [["Categorize", "fill"], ["Split", "ghost"]], status: "Auto: Home", img: null },
+      { id: 2, group: "Mon, Dec 29", title: "Shell", trail: "−$52.40", meta: ["⛽ Auto", "Amex ••1009"], preview: "", unread: true, acts: [["Categorize", "fill"]], status: "Auto: Auto", img: null },
+      { id: 3, group: "Sun, Dec 28", title: "Target", trail: "−$214.77", meta: ["🛒 Household", "Chase ••4417"], preview: "Order #102004107 · 6 items", unread: false, acts: [["Split", "ghost"]], status: "Matched receipt", img: "🎯" },
+      { id: 4, group: "Sun, Dec 28", title: "Payroll", trail: "+$4,120.00", meta: ["💼 Income", "Checking"], preview: "", unread: false, acts: [], status: "", img: null, pos: true },
+      { id: 5, group: "Sun, Dec 28", title: "Wegmans", trail: "−$143.06", meta: ["🍎 Groceries", "Amex ••1009"], preview: "", unread: false, acts: [["Split", "ghost"]], status: "", img: null },
+      { id: 6, group: "Sat, Dec 27", title: "PSE&G", trail: "−$214.80", meta: ["💡 Utilities", "Checking"], preview: "Autopay · Bill Dec", unread: false, acts: [], status: "Bill matched", img: null },
+      { id: 7, group: "Sat, Dec 27", title: "Netflix", trail: "−$22.99", meta: ["🎬 Subscriptions", "Amex ••1009"], preview: "", unread: false, acts: [], status: "Recurring", img: null },
+      { id: 8, group: "Sat, Dec 27", title: "Princeton Tiger Aquatics", trail: "−$310.00", meta: ["🏊 Kids", "Chase ••4417"], preview: "January dues · AG3", unread: true, acts: [["Categorize", "fill"]], status: "Auto: Kids", img: null },
+    ],
+  },
+};
+
+const state = {
+  today: { select: false, sel: new Set(), open: null },
+  v2: { select: false, sel: new Set(), open: null },
+};
+
+const ICON = {
+  search: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+  sort: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg>',
+  select: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 12 3 3 5-6"/></svg>',
+  close: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  chev: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="transition:transform .2s"><path d="m6 9 6 6 6-6"/></svg>',
+  check: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg>',
+  checkSm: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg>',
+  tag: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12 12 20 4 12V4h8z"/><circle cx="8.5" cy="8.5" r="1.3"/></svg>',
+};
+
+function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
+
+function toolbar(which, d) {
+  const st = state[which];
+  const rows = d.rows;
+  if (st.select) {
+    return `<div class="toolbar"><div class="tb-row selbar">
+      <button class="x" data-act="clear">${ICON.close}</button>
+      <div class="what"><div>${st.sel.size} selected</div><div>${st.sel.size ? "Tap rows to add more" : "Tap rows to add them"}</div></div>
+      <button class="pillbtn" data-act="all">${st.sel.size === rows.length ? "Select none" : "Select all " + rows.length}</button>
+      <button class="primary" data-act="actions">Actions</button>
+    </div></div>`;
+  }
+  return `<div class="toolbar">
+    <div class="tb-row">
+      <div class="search">${ICON.search}Search ${rows.length}</div>
+      <div class="tbtn">${ICON.sort}</div>
+      <button class="tbtn" data-act="selmode">${ICON.select}</button>
+    </div>
+    <div class="statusline"><span><span class="count">${rows.length}</span>records</span><span>${esc(d.total)} <b>${esc(d.totalVal)}</b></span></div>
+  </div>`;
+}
+
+function leadingToday(r) {
+  return r.img ? `<span class="thumb">${r.img}</span>` : "";
+}
+
+function leadingV2(r, st) {
+  const selected = st.sel.has(r.id);
+  let front;
+  if (r.img) front = `<span class="face front" style="background:var(--paper-raised)">${r.img}</span>`;
+  else if (F.mono) front = `<span class="face front" style="background:${monoColor(r.title)};color:#111">${esc(r.title.replace(/^[^A-Za-z0-9]+/, "")[0].toUpperCase())}</span>`;
+  else return null;
+  const flipped = F.flip && st.select && selected;
+  const back = `<span class="face back">${ICON.check}</span>`;
+  return `<span class="av${flipped ? " flipped" : ""}" data-act="avatar">${front}${back}</span>`;
+}
+
+function rowToday(r, st) {
+  const selected = st.sel.has(r.id);
+  const open = st.open === r.id;
+  const meta = r.meta.map(esc).join('<span class="dot">·</span>');
+  return `<li class="row"><div class="r today${st.select && selected ? " sel" : ""}" data-id="${r.id}">
+    ${st.select ? `<span class="cb${selected ? " on" : ""}">${selected ? ICON.checkSm : ""}</span>` : ""}
+    ${leadingToday(r)}
+    <div class="body">
+      <div class="l1"><span class="title">${esc(r.title)}</span><span class="trail${r.pos ? " pos" : ""}">${esc(r.trail)}</span></div>
+      <div class="meta">${meta}</div>
+    </div>
+    ${st.select ? '<span style="width:8px"></span>' : `<button class="chev${open ? " open" : ""}" data-act="chev">${ICON.chev}</button>`}
+  </div>${open && !st.select ? expansion(r) : ""}</li>`;
+}
+
+function rowV2(r, st) {
+  const selected = st.sel.has(r.id);
+  const open = st.open === r.id;
+  const lead = leadingV2(r, st);
+  const unread = F.unread && r.unread;
+  // Without the flip (or with no avatar) select mode falls back to today's checkbox.
+  const needsBox = st.select && (!F.flip || !lead);
+  const meta = r.meta.map(esc).join('<span class="dot">·</span>');
+  const hasActs = F.acts && !st.select && (r.acts.length || r.status);
+  return `<li class="row"><div class="r${unread ? " unread" : ""}${st.select && selected ? " sel" : ""}" data-id="${r.id}">
+    ${needsBox ? `<span class="cb${selected ? " on" : ""}" style="margin-top:10px">${selected ? ICON.checkSm : ""}</span>` : ""}
+    ${lead || ""}
+    <div class="body">
+      <div class="l1">
+        <span class="title">${esc(r.title)}</span>
+        <span class="trail${r.pos ? " pos" : ""}">${esc(r.trail)}</span>
+        ${unread ? '<span class="newdot" title="New"></span>' : ""}
+      </div>
+      <div class="meta">${meta}</div>
+      ${F.preview && r.preview ? `<div class="preview">${esc(r.preview)}</div>` : ""}
+      ${hasActs ? `<div class="acts">
+        ${r.acts.map(([label, kind]) => `<button class="act ${kind}" data-act="rowact" data-label="${esc(label)}">${esc(label)}</button>`).join("")}
+        ${r.status ? `<span class="statuslbl">${ICON.tag}${esc(r.status)}</span>` : ""}
+      </div>` : ""}
+    </div>
+    ${st.select ? '<span style="width:8px"></span>' : `<button class="chev${open ? " open" : ""}" data-act="chev">${ICON.chev}</button>`}
+  </div>${open && !st.select ? expansion(r) : ""}</li>`;
+}
+
+function expansion(r) {
+  const fields = [["Title", r.title], ["Value", r.trail], ["Category", r.meta[0]], ["Source", r.meta.slice(1).join(", ")]];
+  if (r.preview) fields.push(["Notes", r.preview]);
+  if (r.status) fields.push(["Status", r.status]);
+  return `<div class="exp"><dl>${fields.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl></div>`;
+}
+
+function render(which) {
+  const d = DATA[DS];
+  const st = state[which];
+  const phone = document.getElementById("phone-" + which);
+  const scrollTop = phone.querySelector(".scroll")?.scrollTop ?? 0;
+  const groups = [];
+  for (const r of d.rows) {
+    const g = groups[groups.length - 1];
+    if (g && g.key === r.group) g.rows.push(r); else groups.push({ key: r.group, rows: [r] });
+  }
+  const rowFn = which === "today" ? rowToday : rowV2;
+  phone.innerHTML = `
+    <div class="status"><span>8:37</span><span>82%</span></div>
+    <div class="modhead"><span class="name">${esc(d.module)}</span><span class="cluster"><span></span><span></span></span></div>
+    <div class="tabs"><span class="on">${esc(d.tab)}</span><span>Overview</span></div>
+    <div class="scroll">
+      ${toolbar(which, d)}
+      <div class="list">
+        ${groups.map((g) => `<section><div class="ghead" style="top:${st.select ? 57 : 85}px"><span>${esc(g.key)}</span><span>${g.rows.length}</span></div><ul>${g.rows.map((r) => rowFn(r, st)).join("")}</ul></section>`).join("")}
+      </div>
+      <div style="height:24px"></div>
+    </div>
+    <div class="homebar"></div>
+    <div class="toast"></div>`;
+  phone.querySelector(".scroll").scrollTop = scrollTop;
+  if (which === "v2") notes();
+}
+
+function notes() {
+  const items = [];
+  if (F.flip) items.push("<b>1</b> Tap the round avatar to start selecting; it flips to a ✓ and nothing shifts.");
+  if (F.mono) items.push("<b>2</b> Rows with no picture get a letter in a coloured circle (from a hash of the title).");
+  if (F.preview) items.push("<b>3</b> Optional third line: notes, memo or the start of the text. One line, cut off with \u201c\u2026\u201d.");
+  if (F.unread) items.push("<b>4</b> New rows: bold title, a brass dot, a slightly lighter background.");
+  if (F.acts) items.push("<b>5</b> Up to two action pills and a status label on the row. Hidden while selecting.");
+  if (!items.length) items.push("All proposals off: this is today's row with a round avatar.");
+  document.getElementById("v2-notes").innerHTML = items.map((t) => `<li>${t}</li>`).join("");
+}
+
+function toast(which, msg) {
+  const t = document.querySelector(`#phone-${which} .toast`);
+  t.textContent = msg; t.classList.add("show");
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 1400);
+}
+
+function wire(which) {
+  const phone = document.getElementById("phone-" + which);
+  let pressTimer = null, longPressed = false;
+  phone.addEventListener("pointerdown", (e) => {
+    longPressed = false;
+    const row = e.target.closest(".r");
+    if (!row || e.target.closest("button") || state[which].select) return;
+    pressTimer = setTimeout(() => {
+      longPressed = true;
+      state[which].select = true;
+      state[which].sel.add(+row.dataset.id);
+      render(which);
+    }, 500);
+  });
+  ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => phone.addEventListener(ev, () => clearTimeout(pressTimer)));
+  phone.addEventListener("click", (e) => {
+    const st = state[which];
+    if (longPressed) { longPressed = false; return; }
+    const act = e.target.closest("[data-act]")?.dataset.act;
+    const row = e.target.closest(".r");
+    const id = row ? +row.dataset.id : null;
+    if (act === "clear") { st.select = false; st.sel.clear(); }
+    else if (act === "all") { const all = DATA[DS].rows; if (st.sel.size === all.length) st.sel.clear(); else all.forEach((r) => st.sel.add(r.id)); }
+    else if (act === "actions") { toast(which, `Actions sheet for ${st.sel.size} rows`); return; }
+    else if (act === "selmode") { st.select = true; }
+    else if (act === "rowact") { toast(which, `${e.target.closest("[data-act]").dataset.label}: ${DATA[DS].rows.find((r) => r.id === id).title}`); return; }
+    else if (act === "chev") { st.open = st.open === id ? null : id; }
+    else if (act === "avatar" && which === "v2" && F.flip && !st.select) { st.select = true; st.sel.add(id); }
+    else if (row) {
+      if (st.select) { st.sel.has(id) ? st.sel.delete(id) : st.sel.add(id); }
+      else st.open = st.open === id ? null : id;
+    } else return;
+    render(which);
+  });
+}
+
+document.querySelectorAll("[data-f]").forEach((b) => b.addEventListener("click", () => {
+  const f = b.dataset.f; F[f] = !F[f]; b.setAttribute("aria-pressed", F[f]); render("v2");
+}));
+document.querySelectorAll("[data-ds]").forEach((b) => b.addEventListener("click", () => {
+  DS = b.dataset.ds;
+  document.querySelectorAll("[data-ds]").forEach((x) => x.setAttribute("aria-pressed", x.dataset.ds === DS));
+  for (const w of ["today", "v2"]) { state[w].select = false; state[w].sel.clear(); state[w].open = null; render(w); }
+}));
+
+wire("today"); wire("v2");
+render("today"); render("v2");
+</script>
+</body>
+</html>

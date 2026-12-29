@@ -65,16 +65,34 @@ export function saveArrowRun(repo: SavedRunRepository, input: unknown): { savedA
  */
 export function loadArrowRun(repo: SavedRunRepository, input: unknown): SavedArrowRun | undefined {
   const { userId, difficulty } = loadArrowRunSchema.parse(input);
-  const gameKey = ARROW_DIFFICULTY_SETUP[difficulty].gameKey;
+  const { gameKey, legacyGameKey } = ARROW_DIFFICULTY_SETUP[difficulty];
 
   const row = repo.getSavedRun(userId, gameKey);
-  if (!row) return undefined;
-
-  const loaded = readArrowRow(row);
-  if (!loaded) {
-    repo.deleteSavedRun(userId, gameKey);
-    return undefined;
+  if (row) {
+    const loaded = readArrowRow(row);
+    if (!loaded) repo.deleteSavedRun(userId, gameKey);
+    return loaded;
   }
+
+  /*
+    No save under the current key: look for one from before full-coverage boards. A run
+    saved on an old board still resumes, and it is moved to the current key here, once,
+    so every later save, load and discard deals with one row under one key.
+  */
+  const legacy = repo.getSavedRun(userId, legacyGameKey);
+  if (!legacy) return undefined;
+
+  const loaded = readArrowRow(legacy);
+  repo.deleteSavedRun(userId, legacyGameKey);
+  if (!loaded) return undefined;
+
+  repo.upsertSavedRun({
+    userId,
+    gameKey,
+    formatVersion: legacy.formatVersion,
+    state: legacy.state,
+    savedAt: legacy.savedAt,
+  });
   return loaded;
 }
 
@@ -86,7 +104,11 @@ export function loadArrowRun(repo: SavedRunRepository, input: unknown): SavedArr
  */
 export function discardArrowRun(repo: SavedRunRepository, input: unknown): boolean {
   const { userId, difficulty } = loadArrowRunSchema.parse(input);
-  return repo.deleteSavedRun(userId, ARROW_DIFFICULTY_SETUP[difficulty].gameKey);
+  const { gameKey, legacyGameKey } = ARROW_DIFFICULTY_SETUP[difficulty];
+  // Both keys: an old-board save that was never loaded is still this tier's save.
+  const current = repo.deleteSavedRun(userId, gameKey);
+  const legacy = repo.deleteSavedRun(userId, legacyGameKey);
+  return current || legacy;
 }
 
 /** Deletes a player's saved run for one game. Returns whether there was one. */
@@ -129,7 +151,7 @@ function readArrowRow(row: StoredSavedRun): SavedArrowRun | undefined {
 
   const restored = restoreArrowRun(parsed);
   if (!restored.ok) return undefined;
-  if (ARROW_DIFFICULTY_SETUP[restored.run.difficulty].gameKey !== row.gameKey) return undefined;
+  if (arrowDifficultyOf(row.gameKey) !== restored.run.difficulty) return undefined;
 
   const { run } = restored;
   return {

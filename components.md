@@ -633,7 +633,8 @@ and an optional "Show SQL" re-run dialog. Do not build another table.
 | `minWidth?` | `number` | Resize floor in pixels. Default `64`. |
 | `excludeFromRecordView?` | `boolean` | Keep this column out of the record modal. **Set it on action columns** — a row's Edit/Delete buttons don't belong in a read-out of the record. |
 | `renderRecord?` | `(row: T) => ReactNode` | Draw this column differently *in the record modal*, instead of `render`. For the column that carries real content **and** a control — a title cell with a `RowActionBar` docked in its corner. Excluding it would lose the title; rendering it as-is would put Edit and Delete in a read-out. Unset means the modal uses `render`. |
-| `compact?` | `"title" \| "trailing" \| "meta" \| "group" \| "detail" \| "hidden" \| "leading"` | The column's slot in the phone **list** layout (`compactLayout="list"`). Ignored everywhere else. See [`CompactDataGrid`](#compactdatagrid). |
+| `compact?` | `"title" \| "trailing" \| "meta" \| "group" \| "detail" \| "hidden" \| "leading" \| "preview"` | The column's slot in the phone **list** layout (`compactLayout="list"`). Ignored everywhere else. See [`CompactDataGrid`](#compactdatagrid). |
+| `compactOnly?` | `boolean` | Draw the column **only** in the phone list layout. The table, the other compact layouts, CSV export and the record modal never see it. |
 | `renderCompact?` | `(row: T) => ReactNode` | What the column draws on that layout's summary row, instead of `render`. The expansion still uses `render`. Ignored everywhere else. |
 
 ### Grid props — `DataGridProps<T>`
@@ -994,7 +995,10 @@ using it is Journal → Entries.
 
 - **Source:** [src/components/compact-data-grid.tsx](src/components/compact-data-grid.tsx)
 - **Client component:** yes
-- **Mockup:** [docs/mockups/compact-data-grid-mockup.html](docs/mockups/compact-data-grid-mockup.html)
+- **Mockup:** [docs/mockups/compact-data-grid-mockup.html](docs/mockups/compact-data-grid-mockup.html).
+  The preview line (proposal 3) is from
+  [docs/mockups/compact-data-grid-v2-mockup.html](docs/mockups/compact-data-grid-v2-mockup.html);
+  the other four proposals there were declined.
 - **Sticky toolbar:** sticks at `--shell-sticky-top` (globals.css), 0 on most shells and
   clear of the floating bell + profile pill on a one-screen module; the group headers
   stick that far down plus the toolbar's height.
@@ -1078,6 +1082,14 @@ under the row via a chevron.
 | `detail` | Only in the expansion |
 | `hidden` | Nowhere (an actions column) |
 | `leading` | A fixed 44px box at the row's left edge, with any image inside cropped to fill it (a thumbnail). Never guessed |
+| `preview` | An optional muted line three, one line, truncated; skipped when its `value` is blank. The first one wins, any extra goes to the detail. Repeated in full in the expansion, but it only adds a chevron when the grid has no `onRowClick` (a tap already opens the whole record). Never guessed |
+
+**`compactOnly`** on a column keeps it out of everything except this layout: the table,
+the cards, the record panel, CSV export and the record modal never see it. Pair it with
+`preview` when the text isn't a desktop column: Journal's body excerpt
+(`JOURNAL_ENTRY_COLUMNS`, so every Journal entry list shows it), or Documents' description,
+which the desktop table draws inside the Title cell. Household → Recipes uses its existing
+Description column as `preview` with no `compactOnly`.
 
 **`renderCompact`** on a column replaces `render` on the summary row only. Use it for a
 cell that's too much for one line, such as a title with its description stacked
@@ -8784,7 +8796,9 @@ spot a wrong one, remove it, drop more — rather than a single event.
 Like `FileDropzone` it never reads a file's contents; the caller decides how.
 
 **Used by:** Household → HSA Tracker, the expense editor's receipt field ([household-hsa-editor.tsx](src/app/(protected)/modules/[slug]/household-hsa-editor.tsx)), where several dropped files are zipped into one archive on save; CSV Analysis → Import Files
-([csv-multi-import-view.tsx](src/app/(protected)/modules/[slug]/csv-multi-import-view.tsx)).
+([csv-multi-import-view.tsx](src/app/(protected)/modules/[slug]/csv-multi-import-view.tsx)); Video Library → Intake →
+Upload several files ([video-library-intake-upload-many.tsx](src/app/(protected)/modules/[slug]/video-library-intake-upload-many.tsx)),
+where each chosen video is uploaded to the intake folder in turn.
 
 | Prop | Type | Notes |
 |---|---|---|

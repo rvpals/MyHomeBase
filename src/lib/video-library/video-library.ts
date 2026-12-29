@@ -62,6 +62,7 @@ import {
   deleteVideoSchema,
   filePickedVideoSchema,
   fileShortVideosSchema,
+  discardIntakeUploadsSchema,
   fileVideoSchema,
   VideoUploadTooLargeError,
   intakeFileNamesSchema,
@@ -85,6 +86,7 @@ import {
   type DeleteVideoInput,
   type FilePickedVideoInput,
   type FileShortVideosInput,
+  type DiscardIntakeUploadsInput,
   type FileVideoInput,
   type PurgeRecycledVideosInput,
   type ReorderVideoPartsInput,
@@ -235,6 +237,31 @@ export async function uploadToIntake(
   }
   const { byteSize } = await files.store.saveIntakeUpload(intakeRoot, fileName, input.stream, maxBytes);
   return { fileName, byteSize };
+}
+
+/**
+ * "Upload several files" (Min, 2026-12-29): deletes uploads from the intake folder again
+ * — the ones that failed to file, or that the reader removed from the list before filing.
+ * Permanent, not to a recycle bin. Top-level video files of the intake folder only
+ * (`intakeFileNameSchema` refuses a path); a name already gone counts as deleted. One
+ * that cannot be deleted is reported and the rest carry on.
+ */
+export async function discardIntakeUploads(
+  files: VideoLibraryFiles,
+  input: DiscardIntakeUploadsInput,
+): Promise<{ deleted: string[]; failed: { fileName: string; error: string }[] }> {
+  const { fileNames } = discardIntakeUploadsSchema.parse(input);
+  const intakeRoot = requireIntakeRoot(files);
+  const result: { deleted: string[]; failed: { fileName: string; error: string }[] } = { deleted: [], failed: [] };
+  for (const fileName of fileNames) {
+    try {
+      await files.store.deleteFile(intakeRoot, fileName);
+      result.deleted.push(fileName);
+    } catch (error) {
+      result.failed.push({ fileName, error: error instanceof Error ? error.message : String(error) });
+    }
+  }
+  return result;
 }
 
 /** What one intake file's header says: its length, and whether it carries VR metadata. */

@@ -65,6 +65,7 @@ import type { DashboardTextureItem } from "@/lib/dashboard-texture";
 import {
   ENCRYPTED_TITLE_PLACEHOLDER,
   displayEntryTitle,
+  excerptWords,
   type JournalEntry,
   type JournalPreferences,
   type JournalPrefillTemplate,
@@ -114,8 +115,11 @@ const CLIP_SLOT = getIconSlot("clips_linked_badge")!;
 // layout (`compactLayout="list"`, which every host of this grid passes). Date
 // heads each day's group, so it
 // isn't repeated on every row; Title and Time make line one; Categories and Tags
-// make the muted line two. That leaves nothing for an expansion, so these rows
-// have no chevron — a tap opens the entry.
+// make the muted line two; the phone-only Preview the third. That leaves nothing
+// for an expansion, so these rows have no chevron — a tap opens the entry.
+/** Words of body on the phone list's preview line — a line's worth and some. */
+const JOURNAL_PREVIEW_WORDS = 30;
+
 export const JOURNAL_ENTRY_COLUMNS: DataGridColumn<JournalEntry>[] = [
   {
     key: "date",
@@ -170,6 +174,20 @@ export const JOURNAL_ENTRY_COLUMNS: DataGridColumn<JournalEntry>[] = [
     compact: "meta",
     value: (entry) => entry.tags.join(", "),
     render: (entry) => entry.tags.join(", "),
+  },
+  {
+    // Phone list only (`compactOnly`): the start of the body as the muted third
+    // line, so an entry can be told apart from the title alone. The desktop table
+    // never had a body column and still doesn't. Blank — so the line is skipped —
+    // for an encrypted entry and on rows whose body is blanked in transit
+    // (Duplicates); Today in history drops it for its own Content column.
+    key: "preview",
+    header: "Preview",
+    compact: "preview",
+    compactOnly: true,
+    sortable: false,
+    value: (entry) => excerptWords(entry.content, JOURNAL_PREVIEW_WORDS),
+    render: (entry) => excerptWords(entry.content, JOURNAL_PREVIEW_WORDS),
   },
 ];
 

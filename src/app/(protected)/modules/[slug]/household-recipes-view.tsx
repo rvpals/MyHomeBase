@@ -497,7 +497,8 @@ export function HouseholdRecipesView({
       value: (row) => row.name,
     },
     {
-      key: "description",
+      // Phone list: the muted third line under the tags, one line, truncated.
+      key: "description", compact: "preview",
       header: "Description",
       render: (row) =>
         row.description ? row.description : <span className="text-muted">—</span>,

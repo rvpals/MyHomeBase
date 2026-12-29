@@ -1653,7 +1653,7 @@ and touch swipes.
 #### Arrow Clearing
 
 A logic puzzle, following the mechanic of the mobile game *Arrows – Puzzle Escape*. Each
-arrow is a **winding path** of up to twelve cells with a head at the leading end; tap it
+arrow is a **winding path** of up to 36 cells with a head at the leading end; tap it
 and it snakes off the board along its own route — but only if the straight line from its
 head to the edge is clear. A blocked tap costs a life. Five lives, then the run ends.
 Rules in [game-arrows.ts](src/lib/games/game-arrows.ts), board in
@@ -1666,60 +1666,53 @@ is entirely the *shape* of the pieces, set by `lengthWeights` and `straightBias`
 
 Decisions worth keeping:
 
-- **Levels are generated in reverse, which is what guarantees they are solvable.**
-  Arrows are "shot in" from outside: each is placed only where its own exit is clear *at
-  the moment it is placed*. Since clearing an arrow only ever frees cells, an arrow whose
-  exit was clear when placed still has a clear exit once everything placed after it has
-  gone — so replaying the placements backwards always empties the board. Scattering
-  arrows and then testing solvability would need a search per candidate and an unbounded
-  retry loop; this construction cannot produce a bad board at all. The test asserts it
-  over 180 random boards rather than trusting the argument.
+- **Boards are tiled first and checked afterwards, so every cell is covered.**
+  `generatePuzzle` splits the whole grid into winding runs (ignoring exit lanes
+  entirely), gives each a head at a random end, then peels the board and repairs whatever
+  jams. A board is always 100% covered and always solvable.
+
+  This replaced *reverse construction* — placing each arrow only where its lane was clear
+  at that moment — which was solvable by construction but walled in its own free space:
+  boards stopped at ~70% coverage, and on one measured board 1159 of 1166 empty cells had
+  no line to any edge. Reverse construction was chosen because checking a finished board
+  looked like it needed a search. It does not:
+- **The game is monotone, so a plain loop is a complete solver.** Clearing an arrow only
+  ever frees cells, so it can never block an arrow that was free. "Clear anything free
+  until nothing is" reaches the same end state whatever order it takes things in, and the
+  board is solvable exactly when that loop empties it. `Peeler` runs the loop by counting:
+  each piece holds the number of occupied cells in its lane, each cell lists the pieces
+  whose lane crosses it, and removing a piece decrements its watchers. ~20-30ms a board.
+- **A jam is repaired by moving a head, never a cell.** When the peel stalls, the pieces
+  left are blocking each other or themselves. One is **reversed** (tried across every
+  stuck piece first, since it keeps the piece long), or failing that **split** at a turn
+  so a new head faces a clear lane. Both halves stay at least two cells. The peel then
+  carries on from where it stopped, which is safe because no cell was added or moved.
+  Every repair frees at least one piece, so the loop ends with the board empty.
+- **The tiling walk steps into the most cramped neighbour** (`SNUG`, the Warnsdorff rule
+  from knight's tours) most of the time, and each run starts at the most cramped free
+  cell. A plain random walk leaves one-cell orphans everywhere. The few that remain are
+  attached to a neighbouring run, cutting it at the touching cell if needed.
+- **`peelRounds` measures depth**: the number of waves when every free arrow is cleared
+  at once each wave. Measured ~30 / ~28 / ~27 on Hard / Harder / Nightmare. Nothing is
+  tuned against it yet, and note it barely moves with the length ladder (if anything,
+  shorter pieces make slightly longer chains).
 - **Only the cells *ahead* of the head are checked — but they are checked against every
   arrow, including this one.** The geometry does the exclusion: a straight arrow's tail is
   entirely behind it, so it never appears in `pathAhead` and cannot report itself blocked.
   A **winding** arrow can, and must: a U-shaped piece whose head points back into its own
   tail can never leave the board, so tapping it is a bad move and costs a life.
 
-  This was wrong in both directions at once, from one bad assumption — that "the tail
-  follows exactly where the head has already been", which holds for a straight arrow and
-  fails as soon as paths turn. `isBlocked` excluded the arrow from its own check, so a
-  self-blocked piece cleared straight through its own tail; and `growPath` validated exits
-  against only the cells already on the board, so it *created* such pieces —
-  **265 across 10 boards, making every one of them unsolvable.** `growPath` now refuses
-  any tail cell in the head's exit lane, and `occupancy` no longer takes a `skipId` at
-  all. Three tests cover it: the U-shape rule, a winding arrow that bends away from its
-  lane (which must stay clear), and a generator invariant asserting no placed arrow blocks
-  itself.
-- **Placements are scored, because taking the first legal spot produced easy boards.**
-  This was measured, not guessed: with placements in shuffled order, a 9×9 came out with
-  ~12 of 22 arrows already free on move one, and **421 of 448** such arrows across 40
-  boards had their head sitting *on the board edge*, where `pathAhead` is empty and
-  nothing can ever block them. A third of every board was clearable in any order.
-  `findPlacement` now ranks candidates on `exit.length * 3 + cells.length` — depth
-  dominant so heads are pushed inward, length secondary so paths stay long. Ranking on
-  depth *alone* was also tried and was worse in a different way: it picks the deepest
-  head regardless of what fits behind it, which on a filling board meant 40 single-cell
-  arrows and no winding paths at all. Both terms are needed. Result: ~92% full, ~5 free
-  at the start. A test guards the ratio.
-- **Arrow lengths come from a weighted distribution, sampled once per placement.** A
-  board wants a mix, and each tier's `lengthWeights` encodes a different one. Two ways this has been got wrong, both
-  measured: asking `growPath` for the maximum every time produced a **barbell** (6.3
-  single-cell and 4.6 max-length arrows a board, nothing between), because a walk either
-  found room and ran to the cap or was boxed in at one cell. Then rolling the length
-  *inside* the candidate loop was worse in a subtler way — `findPlacement` evaluates
-  every free cell in every direction, so it rolled thousands of times and kept whichever
-  candidate rolled longest. A weighted sample is only a sample if it is drawn **once per
-  thing being decided**.
-- **Depth and length are satisfied in priority order, not summed.** Scoring
-  `depth * 3 + length` let the ranking re-pick the length. Scoring depth alone picked the
-  deepest head regardless of what fitted behind it — the deepest spots on a filling board
-  are cramped, so every arrow came out 1-2 cells and the board sat at 37% full. Now:
-  collect all legal heads, keep those within `DEPTH_BAND` of the deepest, then take the
-  first that can hold the rolled length (with the roomiest near-miss as fallback).
-- **`arrows` is a ceiling the generator will not reach, and raising it does nothing.**
-  Generation stops when no legal placement remains, and that saturation point is a
-  property of the *board size*: at 18x18 a target of 120 and a target of 170 both settled
-  at 84 arrows. To get more arrows, grow the board.
+  This was once wrong in both directions at once, from one bad assumption — that "the
+  tail follows exactly where the head has already been", which holds for a straight arrow
+  and fails as soon as paths turn. `isBlocked` excluded the arrow from its own check, so a
+  self-blocked piece cleared straight through its own tail, and the old generator created
+  such pieces (**265 across 10 boards, every one unsolvable**). `occupancy` no longer
+  takes a `skipId`, and the peel counts a piece's own cells as blockers, so a generated
+  board never contains one. Tests cover the U-shape rule, a winding arrow that bends away
+  from its lane, and a generator invariant that no arrow blocks itself.
+- **Arrow lengths come from a weighted distribution, sampled once per run.** Each tier's
+  `lengthWeights` encodes a different mix. A run that walks into a wall comes out shorter
+  than its target, so measured means sit well below what the weights suggest.
 - **Solvable is not the same as winnable, and only the second matters to a player.** This
   shipped once as a 9x9 packed to 92% (~22 tangled pieces) against five lives. Every board
   was solvable by construction and a greedy solver cleared 200 of 200 — but a person ran
@@ -1727,58 +1720,40 @@ Decisions worth keeping:
   on the board" is indistinguishable from a broken generator. A test now plays every board
   the careful way and requires it to come out empty, and the loss panel states outright
   that the board had a solution.
-
-- **Harder tiers mean _longer and straighter_, not messier — which is backwards from the
-  intuition and so is spelled out in a test.** A knot of short tangled arrows is fiddly
-  rather than hard: each tap removes almost nothing, which is what made the original board
-  unsatisfying to clear. A long arrow crosses more of the grid, so it stands in front of
-  far more of its neighbours and the clearing *order* matters more — and clearing one
-  sweeps a whole run off the board. Measured across the ladder: mean length
-  **4.84 / 6.98 / 7.18** and turn density **73% / 47% / 40%**, with two-cell pieces
-  falling from 88 a board to 4. The top two tiers are close in *length* on purpose — see
-  the note on gaps below; what separates them is mostly how little Nightmare winds.
-- **A finished board has gaps in it because the remaining cells are _walled in_, not
-  because the generator stopped looking.** Every placement needs a clear straight exit
-  lane at the moment it is made, so free cells get enclosed as the board fills. Measured
-  on a finished 50x50 Nightmare board: **only 7 of 1166 free cells still had a clear line
-  to any edge.** An arrow in one of the other 1159 could never leave, so placing one would
-  break solvability outright. Boards therefore saturate around 70%, and that is a property
-  of the rules, not a tuning failure. Two fixes that look obvious and are not — both
-  measured, both rejected:
-  - **Raising `arrows`.** Generation already stops well short of the target; going from
-    900 to 2000 changed nothing at all.
-  - **Searching past the depth band in `findPlacement`.** Made boards *worse* — 205
-    arrows down to 151, with larger voids — because the wider pool returns short shallow
-    near-misses that burn a placement a better spot could have used. There is a note at
-    that code saying so.
-
-  What actually shrinks the holes is **arrow length**: a maximal arrow walls off far more
-  ground than it covers. Nightmare originally ramped its weights straight to the 12-cell
-  cap and left 42 fully-empty 5x5 patches a board, with gaps up to 24 cells wide — visible
-  enough to be reported from a screenshot. Peaking in the middle of the long range instead
-  cut that to ~17 while *keeping* the arrows long (mean 7.21 against 7.89) and fitting more
-  of them (244 against 221). A test pins the symptom rather than the tuning.
+- **Harder tiers mean _longer and straighter_, not messier.** A knot of short tangled
+  arrows is fiddly rather than hard: each tap removes almost nothing. A long arrow crosses
+  more of the grid, so the clearing *order* matters more — and clearing one sweeps a whole
+  run off the board. Measured over eight full boards: mean length **9.9 / 11.5 / 12.7**,
+  turn density **55% / 48% / 32%**, ~254 / ~217 / ~197 pieces, 8.7% / 9.0% / 6.1% free
+  at the start. Nightmare's weights ramp
+  to the cap; they used to peak mid-range to avoid holes, which a full tiling cannot have,
+  and with the peaked weights it came out shorter than Harder.
 - **Turn _density_ is the metric, not "does the piece bend at all".** The obvious version
   cannot see `straightBias` working: it moved only 94% → 84% across the original ladder,
   because a 12-cell run that bends once still counts as bent. Density separates the tiers
   properly and is also what a player perceives.
-- **`straightBias` falls back to a random neighbour rather than stopping.** A walk that
+- **`straightBias` falls back to another neighbour rather than stopping.** A walk that
   could *only* go straight would halt at the first obstacle and come out short — the
-  opposite of what the setting is for. It is also never 1.0, so pieces can still route
-  around a blockage and reach their target length.
-- **Each tier keeps its own `gameKey`, but only the entry tier is a catalogue entry.**
+  opposite of what the setting is for. It is also never 1.0.
+- **Each tier keeps its own `gameKey`, but only the card is a catalogue entry.**
   A Nightmare clear is far more work than a Hard one, so ranking them together would be
   meaningless — three scoreboards. But three *cards* is the shape migration 0077 withdrew,
-  so the tier keys deliberately have no catalogue row. That has two consequences, both of
-  which bit during the build and are now covered by tests:
+  so the tier keys deliberately have no catalogue row. Consequences, covered by tests:
   - `isKnownGame` gates `recordScoreSchema`, so it must accept the tier keys or **every
     Harder and Nightmare score is silently refused** while the game looks fine. It
     enumerates the tiers rather than matching an `arrow-clearing-` prefix, which would let
     a crafted request open a leaderboard nobody can play.
   - The Scores table resolves a row through `scoreCardKey` / `scoreGameName` for its name
     and icon (icon slot ids are derived from the key), otherwise a Nightmare row renders as
-    the bare string `arrow-clearing-nightmare`. The tier is appended to the name so the
-    three leaderboards stay distinguishable.
+    a bare key string. The tier is appended to the name so the leaderboards stay
+    distinguishable.
+- **Full-coverage boards got fresh scoreboards (2026-12-29).** They hold ~30% more arrows
+  at 100 points each, so old scores are not comparable. Tiers now post to
+  `arrow-clearing-{hard,harder,nightmare}-full`; the old keys live on as `legacyGameKey`.
+  Old scores read as "Arrow Clearing — Hard (old boards)" and do not count toward a tier's
+  best, and a run saved on an old board still resumes and is moved to the new key the
+  first time it loads. The Arcade **card** stays keyed `arrow-clearing-hard`
+  (`ARROW_CARD_KEY`), because its icon slot id is built from it.
 - **Unlimited lives is a practice mode, and the "not scored" flag is sticky.** The five
   lives exist to stop a board being brute-forced by tapping everything, so a run played
   without them does not post a score. Turning the toggle back off part way through does
@@ -1788,30 +1763,10 @@ Decisions worth keeping:
   the leaderboard would need a migration. Misses are still counted either way, so the end
   panel can still say how cleanly a practice board was played.
 - **No single-cell arrows.** `MIN_ARROW_LENGTH` is 2 and every tier's `lengthWeights[1]`
-  is 0, so
-  every piece has a head *and* a tail. A one-cell arrow draws as a bare arrowhead with no
-  line behind it, which reads as a stray mark rather than part of the maze. `growPath` can
-  still return a 1-cell run when a spot is cramped; those are refused outright, even as the
-  fallback, which is what ends the run of placements late in generation.
-- **Generation is O(1) per candidate, via `OccupancyGrid`.** This is what makes a board
-  this size possible at all. The naive version — a `Set` of `"row,col"` keys plus
-  `pathAhead` per candidate — cost O(size^5) for a whole board: measured **16 seconds at
-  50x50**, which would visibly freeze the tab on "New board". The observation that removes
-  the inner walk: a head's straight run to the edge is clear exactly when no occupied cell
-  lies beyond it in that direction, so tracking the min/max occupied column per row (and
-  row per column) answers all four directions with a comparison. Those extremes only grow
-  as cells fill, so maintaining them is O(1) per cell. **41ms at 50x50** — a ~390x
-  speedup. Cells live in a flat `Uint8Array`, so there is no per-cell string allocation.
-  `ATTEMPT_LIMIT` bounds the path-growing loop, which is the other quadratic term.
-
-**Current shape** (50x50, target 1500): ~359 arrows over ~71% of the board, ~360 taps to
-clear. Lengths per board run roughly 76 at length 2, 155 mid (3-5), 79 long (6-8) and 48
-very long (9-12). Simulated, a careful player who only taps what is visibly free wins
-5/5; a random guesser never does. Generation takes ~41ms.
-
-Note that **board fill falls as the board grows** (~80% at 20x20, ~71% at 50x50): a larger
-grid has proportionally more interior, and the depth band keeps heads away from the edges,
-so the generator runs out of legal deep placements with more surface still open.
+  is 0, so every piece has a head *and* a tail. A one-cell arrow draws as a bare
+  arrowhead with no line behind it, which reads as a stray mark rather than part of the
+  maze. The tiling attaches any lone cell to a neighbouring run, and the repair never
+  splits off a piece shorter than two.
 
 The board is **SVG**, not a grid of divs: a run of bordered divs cannot draw the corner
 where a winding path turns, which `stroke-linejoin` gives for free. Arrows are drawn as

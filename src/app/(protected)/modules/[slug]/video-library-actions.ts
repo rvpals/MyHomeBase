@@ -53,6 +53,8 @@ import {
   browseIntakeFiles,
   fileVideoFromPickedFiles,
   fileShortVideos,
+  discardIntakeUploads,
+  type DiscardIntakeUploadsInput,
   type FilePickedVideoInput,
   type FileShortVideosInput,
   type ShortVideoBatchResult,
@@ -201,6 +203,19 @@ export async function fileShortVideosAction(
     return { ok: true, result };
   } catch (error) {
     return toErrorResult(error, "Could not file those videos.");
+  }
+}
+
+/** "Upload several files": deletes uploads that failed to file or were removed before filing. */
+export async function discardIntakeUploadsAction(
+  input: DiscardIntakeUploadsInput,
+): Promise<ActionResult & { result?: { deleted: string[]; failed: { fileName: string; error: string }[] } }> {
+  try {
+    await requireModuleAccess(ACCESS_MODULE_SLUG);
+    const result = await discardIntakeUploads(videoLibraryFiles(), input);
+    return { ok: true, result };
+  } catch (error) {
+    return toErrorResult(error, "Could not delete those uploads.");
   }
 }
 

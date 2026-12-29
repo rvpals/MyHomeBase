@@ -40,12 +40,6 @@ export type Random = () => number;
 export const MAX_ARROW_LENGTH = 36;
 
 /**
- * Lengths the seed phase draws from: short pieces laid down first so the long ones have
- * something to wrap around. Index = length, index 0 and 1 unused.
- */
-const SEED_WEIGHTS: readonly number[] = [0, 0, 6, 5, 4, 3, 2];
-
-/**
  * The shortest arrow the generator will place.
  *
  * Two cells, so every piece has a head *and* a tail. A one-cell arrow renders as an
@@ -53,25 +47,6 @@ const SEED_WEIGHTS: readonly number[] = [0, 0, 6, 5, 4, 3, 2];
  * part of the maze, and it is the one shape that made the board look unfinished.
  */
 export const MIN_ARROW_LENGTH = 2;
-
-/**
- * The generator knobs that differ between tiers, read from `ARROW_DIFFICULTY_SETUP`.
- *
- * These were module constants when there was one board. They are a parameter now because
- * **the difficulty ladder _is_ this tuning** — every tier is the same 50x50 grid and the
- * same rules, differing only in how long the pieces are and how much they wind. See the
- * field docs on `ARROW_DIFFICULTY_SETUP`.
- */
-interface Tuning {
-  /** Relative weights indexed by length; see `ARROW_DIFFICULTY_SETUP.lengthWeights`. */
-  lengthWeights: readonly number[];
-  /** How strongly a tail carries straight on, in [0, 1). */
-  straightBias: number;
-  /** Chance a turning step hugs the most-occupied neighbour; see `ARROW_DIFFICULTY_SETUP.hug`. */
-  hug: number;
-  /** Board share laid as short seed arrows first; see `ARROW_DIFFICULTY_SETUP.seedCoverage`. */
-  seedCoverage: number;
-}
 
 /**
  * Picks a target length from the tier's weights.
@@ -82,8 +57,9 @@ interface Tuning {
  * per board with almost nothing between them (0.2 at length 4, 0.0 at length 5) — the
  * opposite of a varied board.
  *
- * `growPath` can still return a shorter run than asked for when a spot is too cramped —
- * `MIN_ARROW_LENGTH` is what stops a 1-cell result being placed.
+ * The tiling can still return a shorter run than asked for when a spot is too cramped,
+ * and a run that comes out as a single cell is attached to a neighbour rather than
+ * kept — see `MIN_ARROW_LENGTH`.
  */
 function pickLength(weights: readonly number[], random: Random): number {
   const total = weights.reduce((sum, weight) => sum + weight, 0);
@@ -104,19 +80,6 @@ const STEPS: Record<Direction, Cell> = {
 };
 
 const ALL_DIRECTIONS: readonly Direction[] = ["up", "down", "left", "right"];
-
-/**
- * The reverse of each direction.
- *
- * Used by `growPath`: a tail is laid away from the head, so the direction it travels is
- * the opposite of the arrow's exit direction.
- */
-const OPPOSITE: Record<Direction, Direction> = {
-  up: "down",
-  down: "up",
-  left: "right",
-  right: "left",
-};
 
 /** Whether a cell is on a board of `size` x `size`. */
 export function isOnBoard(cell: Cell, size: number): boolean {
@@ -241,7 +204,7 @@ export function isStuck(board: ArrowBoard): boolean {
 }
 
 /* ---------------------------------------------------------------------------------
-   Level generation.
+   Level generation: tile the whole board, then peel it, repairing what will not peel.
 --------------------------------------------------------------------------------- */
 
 /** Fisher-Yates against the supplied `random`, so a shuffle is reproducible. */
@@ -254,446 +217,502 @@ function shuffled<T>(items: readonly T[], random: Random): T[] {
   return copy;
 }
 
+/*
+  Generation works on flat cell indices (`row * size + col`) rather than `Cell` objects:
+  a board is 2500 cells and the peel touches each lane many times, so no per-cell object
+  or string is allocated until the finished board is handed back.
+*/
+
+/** The index one step from `index` in `direction`, or -1 off the board. */
+function neighbour(index: number, direction: Direction, size: number): number {
+  const row = Math.floor(index / size);
+  const col = index % size;
+  switch (direction) {
+    case "up":
+      return row > 0 ? index - size : -1;
+    case "down":
+      return row < size - 1 ? index + size : -1;
+    case "left":
+      return col > 0 ? index - 1 : -1;
+    case "right":
+      return col < size - 1 ? index + 1 : -1;
+  }
+}
+
+/** The direction of the single step from `from` to the adjacent `to`. */
+function directionFrom(from: number, to: number, size: number): Direction {
+  const delta = to - from;
+  if (delta === -size) return "up";
+  if (delta === size) return "down";
+  return delta === -1 ? "left" : "right";
+}
+
+/** The head's exit direction for a head-first run: the way from its second cell to its first. */
+function headDirection(cells: readonly number[], size: number): Direction {
+  return directionFrom(cells[1], cells[0], size);
+}
+
 /**
- * Grows a winding path of up to `length` cells, head first, starting at `head`.
+ * How many fresh tilings `generatePuzzle` tries before it gives up.
  *
- * The tail is laid **backwards** from the head, one free cell at a time, and it may
- * turn: at each step it picks among the neighbours that are on the board, unoccupied,
- * and not already part of this path. That is what produces the long tangled runs the
- * board is made of, rather than the short straight sticks this generator first drew.
- *
- * `straightBias` is what makes the higher tiers less tangled. At 0 the next cell is a
- * uniform pick among the free neighbours — knotty pieces. Above 0 the walk first tries
- * to **carry straight on**, and only falls back to a random neighbour when the cell
- * ahead is unusable or the roll fails. Falling back rather than stopping is what lets a
- * mostly-straight piece route around an obstacle and still reach its target length; a
- * walk that could only go straight would stop at the first thing in its way and come out
- * short, which is the opposite of what the setting is for.
- *
- * Two invariants the tests pin down, because both are easy to lose here:
- *
- * - **`cells[0]` is the head and stays the head.** The piece leaves the board head
- *   first along its own route, and every collision check walks forward from `cells[0]`,
- *   so the order is load-bearing rather than cosmetic.
- * - **A path never crosses itself.** `own` tracks the cells this walk has already used,
- *   which `taken` cannot do — the path is not committed to the board until it is
- *   returned, so without `own` a walk could double back onto its own tail and produce
- *   an arrow that occupies fewer cells than it claims.
- *
- * Returns a shorter path when it walks into a dead end rather than failing: a 5-cell
- * run in a tight corner is a perfectly good piece, and rejecting it would bias the
- * board towards open ground. Never returns fewer than one cell (the head itself).
+ * An attempt fails only when the tiling strands a single cell it cannot attach to any
+ * neighbour, or when the repair finds no head anywhere it can free. Both are rare
+ * enough that the test sweep never needs a second attempt; the bound is there so a
+ * future tuning change fails loudly rather than spinning.
  */
-function growPath(
-  head: Cell,
-  direction: Direction,
-  length: number,
-  board: OccupancyGrid,
-  random: Random,
+const GENERATION_ATTEMPTS = 8;
+
+/**
+ * How often a turning step of the tiling walk takes the free neighbour that has the
+ * *fewest* free neighbours of its own, rather than a random one.
+ *
+ * This is the Warnsdorff rule from knight's-tour search: stepping into the most
+ * cramped cell first means the walk fills nooks as it passes them instead of leaving
+ * them behind as one-cell orphans. Without it, a random walk fragments the board into
+ * a scatter of stubs. Not 1.0, so pieces still wander rather than all hugging walls.
+ */
+const SNUG = 0.7;
+
+/**
+ * Splits every cell of a `size` x `size` board into winding runs of at least
+ * `MIN_ARROW_LENGTH` cells. Undefined when a stray single cell could not be attached.
+ *
+ * Each run starts at the most cramped free cell (fewest free neighbours, ties random),
+ * so corners and pockets are taken while they can still be part of a run. It grows
+ * from one end towards a length drawn from the tier's weights, carrying straight on
+ * with probability `straightBias`, and grows from its other end if the first runs into
+ * a wall. Runs come back in no particular order and with no head chosen: either end
+ * can become the head.
+ */
+function tileBoard(
+  size: number,
+  lengthWeights: readonly number[],
   straightBias: number,
-  hug: number,
-): Cell[] {
-  const cells: Cell[] = [head];
-  const own = new Set<number>([head.row * board.size + head.col]);
+  random: Random,
+): number[][] | undefined {
+  const area = size * size;
+  const owner = new Int32Array(area).fill(-1);
+  const paths: (number[] | null)[] = [];
 
-  /*
-    The head's exit lane: every cell between the head and the edge.
+  const freeDegree = (index: number): number => {
+    let free = 0;
+    for (const direction of ALL_DIRECTIONS) {
+      const next = neighbour(index, direction, size);
+      if (next >= 0 && owner[next] === -1) free += 1;
+    }
+    return free;
+  };
 
-    The tail may not enter it. A tail cell here would sit directly in front of the head,
-    so the piece could never leave the board — it would be blocked by itself from the
-    moment it was created, and no amount of clearing other arrows could ever free it.
-    Generation once ignored this and produced **265 such arrows across 10 boards, making
-    every one of them unsolvable**.
+  /** The most cramped free cell, ties broken at random; -1 when the board is full. */
+  const pickStart = (): number => {
+    let best = -1;
+    let bestDegree = 5;
+    let ties = 0;
+    for (let index = 0; index < area; index += 1) {
+      if (owner[index] !== -1) continue;
+      const degree = freeDegree(index);
+      if (degree < bestDegree) {
+        best = index;
+        bestDegree = degree;
+        ties = 1;
+      } else if (degree === bestDegree) {
+        ties += 1;
+        if (random() * ties < 1) best = index;
+      }
+    }
+    return best;
+  };
 
-    Cheap to enforce because the lane is a straight line: a cell is in it when it shares
-    the head's row or column and lies on the far side in `direction`.
-  */
-  const inExitLane = (cell: Cell): boolean => {
-    switch (direction) {
-      case "up":
-        return cell.col === head.col && cell.row < head.row;
-      case "down":
-        return cell.col === head.col && cell.row > head.row;
-      case "left":
-        return cell.row === head.row && cell.col < head.col;
-      case "right":
-        return cell.row === head.row && cell.col > head.col;
+  /** Grows `path` from its last cell until it reaches `target` or runs out of room. */
+  const extend = (path: number[], id: number, target: number): void => {
+    let heading: Direction | undefined =
+      path.length >= 2
+        ? directionFrom(path[path.length - 2], path[path.length - 1], size)
+        : undefined;
+
+    while (path.length < target) {
+      const end = path[path.length - 1];
+      // Both rolls are taken every step, so the random stream does not depend on what
+      // the grid happens to look like. A seeded test stays reproducible that way.
+      const goStraight = random() < straightBias;
+      const goSnug = random() < SNUG;
+
+      let next = -1;
+      if (goStraight && heading) {
+        const ahead = neighbour(end, heading, size);
+        if (ahead >= 0 && owner[ahead] === -1) next = ahead;
+      }
+      if (next < 0) {
+        const options = shuffled(ALL_DIRECTIONS, random)
+          .map((direction) => neighbour(end, direction, size))
+          .filter((cell) => cell >= 0 && owner[cell] === -1);
+        if (options.length === 0) break;
+        next = options[0];
+        if (goSnug) {
+          let fewest = 5;
+          for (const option of options) {
+            const degree = freeDegree(option);
+            if (degree < fewest) {
+              fewest = degree;
+              next = option;
+            }
+          }
+        }
+      }
+
+      heading = directionFrom(end, next, size);
+      path.push(next);
+      owner[next] = id;
     }
   };
 
-  const usable = (cell: Cell): boolean =>
-    board.isFree(cell.row, cell.col) &&
-    !own.has(cell.row * board.size + cell.col) &&
-    !inExitLane(cell);
-
-  // The first tail cell must sit directly behind the head, so the piece reads as
-  // pointing where it is going. After that the walk is free to turn.
-  const forward = STEPS[direction];
-  let cursor = { row: head.row - forward.row, col: head.col - forward.col };
+  for (let start = pickStart(); start >= 0; start = pickStart()) {
+    const id = paths.length;
+    const path = [start];
+    owner[start] = id;
+    const target = pickLength(lengthWeights, random);
+    extend(path, id, target);
+    if (path.length < target) {
+      path.reverse();
+      extend(path, id, target);
+    }
+    paths.push(path);
+  }
 
   /*
-    The direction the tail is currently travelling, which is *away* from the head — the
-    opposite of the arrow's exit direction. Tracked so `straightBias` has something to
-    carry on along; it is updated to whatever direction each step actually took.
+    Attaching the single cells the walk left behind.
+
+    A lone cell joins the end of a neighbouring run when it touches one. When it touches
+    a run in the middle, that run is cut at the touching cell and the lone cell goes on
+    the end of one half — whichever cut leaves both halves at least two long. A run that
+    is two cells long and touched in the middle cannot be cut that way, so the lone cell
+    tries its other neighbours, and a few passes catch the cells a cut freed up.
   */
-  let heading: Direction = OPPOSITE[direction];
+  const absorb = (loneId: number, cell: number): boolean => {
+    for (const direction of shuffled(ALL_DIRECTIONS, random)) {
+      const touching = neighbour(cell, direction, size);
+      if (touching < 0) continue;
+      const pathId = owner[touching];
+      if (pathId === loneId) continue;
+      const path = paths[pathId];
+      if (!path) continue;
 
-  for (let placed = 1; placed < length; placed += 1) {
-    if (!usable(cursor)) break;
+      const at = path.indexOf(touching);
+      const last = path.length - 1;
+      let pieces: number[][] | undefined;
+      if (at === last && path.length < MAX_ARROW_LENGTH) pieces = [[...path, cell]];
+      else if (at === 0 && path.length < MAX_ARROW_LENGTH) pieces = [[cell, ...path]];
+      else if (last - at >= 2) pieces = [[...path.slice(0, at + 1), cell], path.slice(at + 1)];
+      else if (at >= 2) pieces = [path.slice(0, at), [cell, ...path.slice(at)]];
+      if (!pieces) continue;
 
-    cells.push(cursor);
-    own.add(cursor.row * board.size + cursor.col);
-
-    // Carry straight on when the tier asks for it and the cell ahead is free. The roll
-    // comes first so the random stream is consumed identically whether or not the
-    // straight cell happens to be usable — otherwise a tier's boards would depend on
-    // the grid state in a way that makes a seeded test unreproducible.
-    const goStraight = random() < straightBias;
-    const ahead = step(cursor, heading);
-    if (goStraight && usable(ahead)) {
-      cursor = ahead;
-      continue;
-    }
-
-    // Where the tail could continue from here.
-    const options = shuffled(ALL_DIRECTIONS, random)
-      .map((next) => ({ next, cell: step(cursor, next) }))
-      .filter((option) => usable(option.cell));
-
-    // Rolled before the empty check, for the same reproducibility reason as `goStraight`.
-    const goHug = random() < hug;
-    if (options.length === 0) break;
-
-    /*
-      Hugging: take the option touching the most cells already on the board, so the tail
-      curls around existing arrows instead of wandering into open ground. `options` is
-      already shuffled, so ties fall to a random one. This is what lets a long piece
-      engulf the short ones seeded earlier — its tail ends up across their exit lanes.
-    */
-    let chosen = options[0];
-    if (goHug) {
-      let best = -1;
-      for (const option of options) {
-        let touching = 0;
-        for (const around of ALL_DIRECTIONS) {
-          const neighbour = step(option.cell, around);
-          if (neighbour.row < 0 || neighbour.row >= board.size) continue;
-          if (neighbour.col < 0 || neighbour.col >= board.size) continue;
-          if (board.isTaken(neighbour.row, neighbour.col)) touching += 1;
-        }
-        if (touching > best) {
-          best = touching;
-          chosen = option;
-        }
+      paths[loneId] = null;
+      paths[pathId] = pieces[0];
+      for (const member of pieces[0]) owner[member] = pathId;
+      if (pieces[1]) {
+        const newId = paths.length;
+        paths.push(pieces[1]);
+        for (const member of pieces[1]) owner[member] = newId;
       }
+      return true;
     }
-    cursor = chosen.cell;
-    heading = chosen.next;
-  }
+    return false;
+  };
 
-  return cells;
+  for (let pass = 0; pass < 4; pass += 1) {
+    let stranded = 0;
+    for (let id = 0; id < paths.length; id += 1) {
+      const path = paths[id];
+      if (path && path.length === 1 && !absorb(id, path[0])) stranded += 1;
+    }
+    if (stranded === 0) return paths.filter((path): path is number[] => path !== null);
+  }
+  return undefined;
 }
 
-
-
-/**
- * Generates a puzzle by reverse construction, which is what guarantees it is solvable.
- *
- * Arrows are "shot in" from outside: each new arrow is placed only where its own path
- * to the edge is clear *at the moment it is placed*. Because clearing an arrow only
- * frees cells, an arrow whose exit was clear when it was placed still has a clear exit
- * once every arrow placed after it has gone — so playing the placements back in
- * reverse order always empties the board. That reversed order is returned as
- * `solution`.
- *
- * The alternative — scatter arrows at random, then check solvability — needs a search
- * per candidate board and can fail, so it would need a retry loop with no bound. This
- * construction cannot produce an unsolvable board at all.
- *
- * Placement is best-effort: on a dense board some attempts find nowhere legal to go,
- * so the arrow count is a target rather than a promise. A board one arrow short is
- * still a good puzzle; a generator that spun until it hit the number exactly would
- * not be.
- */
-export function generatePuzzle(difficulty: ArrowDifficulty, random: Random): ArrowPuzzle {
-  const { size, arrows: target, lengthWeights, straightBias, hug, seedCoverage } =
-    ARROW_DIFFICULTY_SETUP[difficulty];
-  const board = new OccupancyGrid(size);
-  const placed: Arrow[] = [];
-  const tuning: Tuning = { lengthWeights, straightBias, hug, seedCoverage };
-  const seedTuning: Tuning = { lengthWeights: SEED_WEIGHTS, straightBias: 0, hug: 0, seedCoverage };
-
-  for (let index = 0; index < target; index += 1) {
-    // Seed phase first: short pieces until the board is `seedCoverage` full, then the
-    // tier's long, hugging pieces wrap around them.
-    const seeding = board.filledCount < seedCoverage * size * size;
-    const placement = findPlacement(board, random, seeding ? seedTuning : tuning);
-    if (!placement) break;
-
-    placed.push({ id: index + 1, cells: placement.cells, direction: placement.direction });
-    board.fill(placement.cells);
-  }
-
-  // Placed first must be cleared last: the reverse of the placement order.
-  const solution = placed.map((arrow) => arrow.id).reverse();
-
-  return { board: { size: board.size, arrows: placed }, solution };
+/** One run during the peel: head-first cells, its exit direction and the lane ahead of it. */
+interface Piece {
+  cells: number[];
+  direction: Direction;
+  /** Every cell from just past the head to the edge. */
+  lane: number[];
+  /** `live` is still on the board; `gone` has left; `replaced` was reversed or split. */
+  state: "live" | "gone" | "replaced";
 }
 
 /**
- * The board as it is being built: which cells are taken, and enough bookkeeping to
- * answer "is this head's exit clear?" without walking the path.
+ * Clears a board the way the rules allow, as fast as it can be done, and repairs it
+ * when it jams.
  *
- * The naive version — a `Set` of "row,col" plus `pathAhead` per candidate — is what made
- * large boards unusable. `findPlacement` considers every free cell in all four
- * directions, and each check walked up to `size` cells, so a placement cost O(size^3)
- * and a whole board O(size^5). Measured end to end: 136ms at 20x20 but **16 seconds at
- * 50x50**, which would visibly freeze the tab on "New board".
+ * **Why a plain loop is a complete solver here.** Clearing an arrow only ever frees
+ * cells, so it can never block an arrow that was free. Whatever order the free arrows
+ * are taken in, everything that can ever leave eventually does: "clear anything free
+ * until nothing is" reaches the same end state every time. A board is solvable exactly
+ * when that loop empties it. No search, no backtracking.
  *
- * The observation that removes the inner walk: a head's straight run to the edge is
- * clear exactly when there is no occupied cell **beyond it** in that direction. So
- * tracking, per row, the smallest and largest occupied column (and per column, the
- * smallest and largest occupied row) answers all four directions with a comparison.
- * Those extremes only ever grow as cells fill, which is why maintaining them is O(1) per
- * cell rather than a rescan.
- *
- * Cells live in one flat `Uint8Array` rather than a Set of strings — no per-cell string
- * allocation, and a 2500-cell board is 2.5KB.
+ * The loop is made cheap by counting rather than rescanning. Each piece keeps a count
+ * of the occupied cells in its lane, and each cell keeps the pieces whose lane crosses
+ * it. Removing a piece walks its own cells and decrements whoever was watching them, so
+ * a whole board peels in time proportional to its lanes, not arrows squared.
  */
-class OccupancyGrid {
+class Peeler {
   readonly size: number;
-  private readonly cells: Uint8Array;
-  /** Per row: the lowest and highest occupied column, or -1 / size when the row is empty. */
-  private readonly rowMinCol: Int16Array;
-  private readonly rowMaxCol: Int16Array;
-  /** Per column: the lowest and highest occupied row. */
-  private readonly colMinRow: Int16Array;
-  private readonly colMaxRow: Int16Array;
+  readonly pieces: Piece[] = [];
+  /** Piece indices in the order they left the board: a valid clearing order. */
+  readonly order: number[] = [];
+  /** How many pieces are still on the board. */
+  live = 0;
 
-  constructor(size: number) {
+  private readonly taken: Uint8Array;
+  /** Per cell: the pieces whose lane crosses it. Entries for gone pieces are skipped. */
+  private readonly watchers: number[][];
+  private readonly blockers: number[] = [];
+  private ready: number[] = [];
+
+  constructor(size: number, runs: readonly { cells: number[]; direction: Direction }[]) {
     this.size = size;
-    this.cells = new Uint8Array(size * size);
-    // Seeded so that an empty row reports "nothing to the left of anywhere" and
-    // "nothing to the right of anywhere" without a special case at every read.
-    this.rowMinCol = new Int16Array(size).fill(size);
-    this.rowMaxCol = new Int16Array(size).fill(-1);
-    this.colMinRow = new Int16Array(size).fill(size);
-    this.colMaxRow = new Int16Array(size).fill(-1);
+    this.taken = new Uint8Array(size * size);
+    this.watchers = Array.from({ length: size * size }, () => []);
+    // Every cell is marked before any lane is counted, so the counts see the whole board.
+    for (const run of runs) for (const cell of run.cells) this.taken[cell] = 1;
+    for (const run of runs) this.add(run.cells, run.direction);
   }
 
-  isTaken(row: number, col: number): boolean {
-    return this.cells[row * this.size + col] === 1;
+  /** The cells from just past `head` to the edge in `direction`. */
+  laneOf(head: number, direction: Direction): number[] {
+    const lane: number[] = [];
+    for (let cell = neighbour(head, direction, this.size); cell >= 0; ) {
+      lane.push(cell);
+      cell = neighbour(cell, direction, this.size);
+    }
+    return lane;
   }
 
-  isFree(row: number, col: number): boolean {
-    return (
-      row >= 0 && row < this.size && col >= 0 && col < this.size && !this.isTaken(row, col)
-    );
+  private isClear(lane: readonly number[]): boolean {
+    return lane.every((cell) => this.taken[cell] === 0);
   }
 
-  /** How many cells are taken; the seed phase reads it to know when to stop. */
-  filledCount = 0;
+  /** Puts a run on the peel. Its cells must already be marked taken. */
+  private add(cells: number[], direction: Direction): void {
+    const id = this.pieces.length;
+    const lane = this.laneOf(cells[0], direction);
+    let count = 0;
+    for (const cell of lane) {
+      if (this.taken[cell]) count += 1;
+      this.watchers[cell].push(id);
+    }
+    this.pieces.push({ cells, direction, lane, state: "live" });
+    this.blockers.push(count);
+    this.live += 1;
+    if (count === 0) this.ready.push(id);
+  }
 
-  fill(cells: readonly Cell[]): void {
-    this.filledCount += cells.length;
-    for (const { row, col } of cells) {
-      this.cells[row * this.size + col] = 1;
-      if (col < this.rowMinCol[row]) this.rowMinCol[row] = col;
-      if (col > this.rowMaxCol[row]) this.rowMaxCol[row] = col;
-      if (row < this.colMinRow[col]) this.colMinRow[col] = row;
-      if (row > this.colMaxRow[col]) this.colMaxRow[col] = row;
+  /** Takes a live piece off the peel without freeing its cells, ready to be re-added. */
+  private retire(id: number): void {
+    const piece = this.pieces[id];
+    for (const cell of piece.lane) {
+      this.watchers[cell] = this.watchers[cell].filter((watcher) => watcher !== id);
+    }
+    piece.state = "replaced";
+    this.live -= 1;
+  }
+
+  private remove(id: number): void {
+    const piece = this.pieces[id];
+    piece.state = "gone";
+    this.live -= 1;
+    this.order.push(id);
+    for (const cell of piece.cells) {
+      this.taken[cell] = 0;
+      for (const watcher of this.watchers[cell]) {
+        if (this.pieces[watcher].state !== "live") continue;
+        this.blockers[watcher] -= 1;
+        if (this.blockers[watcher] === 0) this.ready.push(watcher);
+      }
     }
   }
 
   /**
-   * Whether the straight run from this cell to the edge is unoccupied — the check the
-   * whole solvability argument rests on, in constant time.
+   * Clears every piece that can leave, in waves: each wave is what was free when it
+   * started. Returns how many waves ran, which is how deep the board is.
    */
-  isExitClear(row: number, col: number, direction: Direction): boolean {
-    switch (direction) {
-      case "left":
-        return this.rowMinCol[row] >= col;
-      case "right":
-        return this.rowMaxCol[row] <= col;
-      case "up":
-        return this.colMinRow[col] >= row;
-      case "down":
-        return this.colMaxRow[col] <= row;
+  peel(): number {
+    let waves = 0;
+    while (this.ready.length > 0) {
+      waves += 1;
+      const wave = this.ready;
+      this.ready = [];
+      for (const id of wave) this.remove(id);
     }
+    return waves;
   }
 
-  /** How many cells stand between this one and the edge in `direction`. */
-  depth(row: number, col: number, direction: Direction): number {
-    switch (direction) {
-      case "left":
-        return col;
-      case "right":
-        return this.size - 1 - col;
-      case "up":
-        return row;
-      case "down":
-        return this.size - 1 - row;
+  /**
+   * Unjams a stalled peel by changing one stuck piece so that some piece is free right
+   * now. False when no piece can be changed that way.
+   *
+   * The change never adds or moves a cell, only where heads are, which is what makes
+   * it safe to carry on from here: everything already peeled left through cells that
+   * are exactly as occupied as they were.
+   *
+   * Reversing a whole piece is tried across every stuck piece first, because it keeps
+   * the piece long. Only then is one split at a point where a new head would face a
+   * clear lane — necessarily a turn, since a straight cut puts the other half directly
+   * in front of the new head. Both halves stay at least `MIN_ARROW_LENGTH` long.
+   */
+  repair(random: Random): boolean {
+    const stuck = shuffled(
+      this.pieces.flatMap((piece, id) => (piece.state === "live" ? [id] : [])),
+      random,
+    );
+
+    for (const id of stuck) {
+      const reversed = [...this.pieces[id].cells].reverse();
+      const direction = headDirection(reversed, this.size);
+      if (this.isClear(this.laneOf(reversed[0], direction))) {
+        this.retire(id);
+        this.add(reversed, direction);
+        return true;
+      }
     }
+
+    for (const id of stuck) {
+      const { cells, direction: original } = this.pieces[id];
+      const last = cells.length - 1;
+
+      const options: (() => boolean)[] = [];
+      // Cut before `at`: the back half leaves head first from `at`, the front keeps its head.
+      for (let at = MIN_ARROW_LENGTH; at <= last + 1 - MIN_ARROW_LENGTH; at += 1) {
+        options.push(() => {
+          const back = cells.slice(at);
+          const direction = headDirection(back, this.size);
+          if (!this.isClear(this.laneOf(back[0], direction))) return false;
+          this.retire(id);
+          this.add(cells.slice(0, at), original);
+          this.add(back, direction);
+          return true;
+        });
+      }
+      // Cut after `at`: the front half turns round and leaves from `at`.
+      for (let at = MIN_ARROW_LENGTH - 1; at <= last - MIN_ARROW_LENGTH; at += 1) {
+        options.push(() => {
+          const front = cells.slice(0, at + 1).reverse();
+          const direction = headDirection(front, this.size);
+          if (!this.isClear(this.laneOf(front[0], direction))) return false;
+          const back = cells.slice(at + 1);
+          this.retire(id);
+          this.add(front, direction);
+          this.add(back, headDirection(back, this.size));
+          return true;
+        });
+      }
+
+      for (const option of shuffled(options, random)) {
+        if (option()) return true;
+      }
+    }
+
+    return false;
+  }
+
+  /**
+   * The finished puzzle: every piece that left, with ids handed out in a shuffled order
+   * so an id says nothing about when the piece can leave.
+   */
+  toPuzzle(random: Random): ArrowPuzzle {
+    const ids = shuffled(
+      this.order.map((_, index) => index + 1),
+      random,
+    );
+    const idOf = new Map<number, number>();
+    this.order.forEach((pieceIndex, position) => idOf.set(pieceIndex, ids[position]));
+
+    const toCell = (index: number): Cell => ({
+      row: Math.floor(index / this.size),
+      col: index % this.size,
+    });
+    const arrows: Arrow[] = this.order
+      .map((pieceIndex) => {
+        const piece = this.pieces[pieceIndex];
+        return {
+          id: idOf.get(pieceIndex) ?? 0,
+          cells: piece.cells.map(toCell),
+          direction: piece.direction,
+        };
+      })
+      .sort((a, b) => a.id - b.id);
+
+    return {
+      board: { size: this.size, arrows },
+      solution: this.order.map((pieceIndex) => idOf.get(pieceIndex) ?? 0),
+    };
   }
 }
-
 
 /**
- * Finds one legal spot for a new arrow: a head whose straight run to the edge is clear
- * given what is already down, plus a winding tail grown behind it. Undefined when the
- * board has no room left.
+ * Generates a puzzle that covers **every cell** of the board and is guaranteed solvable.
  *
- * The exit check comes **first** and is done against the head alone, before any tail is
- * grown. That ordering is deliberate on two counts: it is the cheap test, so most of
- * the grid is rejected without walking a path at all; and it is the entire solvability
- * argument, so keeping it adjacent to the head rather than buried after the walk makes
- * it hard to accidentally weaken. The tail cannot affect it — a tail is laid backwards,
- * away from the exit.
+ * Three steps:
+ *
+ * 1. **Tile.** `tileBoard` splits the whole grid into winding runs. Exit lanes are
+ *    ignored entirely at this stage, which is what lets the board fill.
+ * 2. **Choose heads.** Each run gets a head at a random end.
+ * 3. **Peel and repair.** `Peeler` clears whatever can leave until nothing can. If
+ *    pieces are left, they are jammed against each other (or themselves); one is
+ *    reversed or split so that something is free, and the peel carries on. Every repair
+ *    frees at least one piece, so this ends, and it ends with the board empty.
+ *
+ * The order the peel cleared things in is the returned `solution`.
+ *
+ * This replaced reverse construction ("shoot each arrow in only where its lane is clear
+ * right now"), which was solvable by construction but walled in its own free space:
+ * boards stopped at ~70% coverage with almost every empty cell enclosed. Checking a
+ * finished board for solvability looked like it would need a search, which is why that
+ * design was chosen; it does not, because the game is monotone (see `Peeler`).
  */
-function findPlacement(
-  board: OccupancyGrid,
-  random: Random,
-  tuning: Tuning,
-): { cells: Cell[]; direction: Direction } | undefined {
-  /*
-    The target length is rolled ONCE, here, for the whole placement.
+export function generatePuzzle(difficulty: ArrowDifficulty, random: Random): ArrowPuzzle {
+  const { size, lengthWeights, straightBias } = ARROW_DIFFICULTY_SETUP[difficulty];
 
-    Rolling it per candidate — which is what this did first — silently destroys the
-    distribution: `findPlacement` evaluates every free cell in every direction, so a
-    large board rolled it thousands of times and kept whichever candidate happened to
-    roll longest. A weighted sample is only a sample if it is drawn once per thing
-    being decided.
-  */
-  const targetLength = pickLength(tuning.lengthWeights, random);
+  for (let attempt = 0; attempt < GENERATION_ATTEMPTS; attempt += 1) {
+    const runs = tileBoard(size, lengthWeights, straightBias, random);
+    if (!runs) continue;
 
-  /*
-    Collect every legal head, then choose among them — rather than tracking a single
-    running best.
+    const peeler = new Peeler(
+      size,
+      runs.map((run) => {
+        const cells = random() < 0.5 ? run : [...run].reverse();
+        return { cells, direction: headDirection(cells, size) };
+      }),
+    );
 
-    Ranking candidates against each other pits depth and length against one another, and
-    every version of that trade came out badly. Scoring `depth * 3 + length` let the
-    ranking re-pick the length (16 long snakes, 2 mid-length pieces). Scoring depth alone
-    picked the deepest head regardless of what fitted behind it — the deepest spots on a
-    filling board are the cramped ones, so every arrow came out 1-2 cells and the board
-    sat at 37% full.
-
-    Both properties are wanted, so they are satisfied in order of priority instead of
-    summed: keep the candidates whose head is deep (hard to unblock), and among those
-    prefer one that can actually hold the length that was rolled.
-  */
-  const candidates: { row: number; col: number; direction: Direction; depth: number }[] = [];
-  let deepest = -1;
-
-  for (let row = 0; row < board.size; row += 1) {
-    for (let col = 0; col < board.size; col += 1) {
-      if (board.isTaken(row, col)) continue;
-
-      for (const direction of ALL_DIRECTIONS) {
-        // The exit must be clear *now* — this is the whole solvability argument, and it
-        // is an O(1) lookup rather than a walk. See OccupancyGrid.
-        if (!board.isExitClear(row, col, direction)) continue;
-
-        const depth = board.depth(row, col, direction);
-        candidates.push({ row, col, direction, depth });
-        if (depth > deepest) deepest = depth;
-      }
-    }
+    peeler.peel();
+    while (peeler.live > 0 && peeler.repair(random)) peeler.peel();
+    if (peeler.live === 0) return peeler.toPuzzle(random);
   }
 
-  if (candidates.length === 0) return undefined;
-
-  /*
-    Why a depth *band* rather than the single deepest cell.
-
-    A head on the board edge has depth 0 and can never be blocked by anything, which is
-    what made early boards trivially easy — a third of every board was clearable in any
-    order because 421 of 448 free arrows sat on an edge. Depth is therefore the property
-    that has to be defended.
-
-    But insisting on the maximum leaves one or two cells to choose from, and no room to
-    honour the length. Taking everything within `DEPTH_BAND` of the deepest keeps heads
-    well away from the edge while leaving a pool wide enough to find a spot that fits.
-  */
-  const DEPTH_BAND = 2;
-  const deepEnough = candidates.filter((entry) => entry.depth >= deepest - DEPTH_BAND);
-
-  /*
-    `ATTEMPT_LIMIT` bounds each pass: on a large board a band can hold thousands of
-    candidates, and growing a path for every one of them when none fits is what made
-    generation quadratic in the band size. Sixty attempts is ample to find a spot when
-    one exists.
-  */
-  const ATTEMPT_LIMIT = 60;
-
-  /*
-    Tries candidates in random order and takes the first that fits the rolled length.
-    Growing a path is the expensive step, so this stops at the first success rather than
-    growing every candidate to compare them.
-
-    Returns the roomiest near-miss when nothing fits, so a board with no room for a long
-    arrow still places the longest one available rather than giving up on the placement.
-    A run below MIN_ARROW_LENGTH is never kept, even as a fallback: a lone arrowhead with
-    no tail is the one shape worth refusing to draw.
-  */
-  const tryPool = (
-    pool: typeof candidates,
-  ): { cells: Cell[]; direction: Direction; exact: boolean } | undefined => {
-    let fallback: { cells: Cell[]; direction: Direction; exact: boolean } | undefined;
-    let attempts = 0;
-
-    for (const entry of shuffled(pool, random)) {
-      if (attempts >= ATTEMPT_LIMIT) break;
-      attempts += 1;
-
-      const head = { row: entry.row, col: entry.col };
-      const cells = growPath(
-        head,
-        entry.direction,
-        targetLength,
-        board,
-        random,
-        tuning.straightBias,
-        tuning.hug,
-      );
-      if (cells.length >= targetLength) {
-        return { cells, direction: entry.direction, exact: true };
-      }
-
-      if (
-        cells.length >= MIN_ARROW_LENGTH &&
-        (!fallback || cells.length > fallback.cells.length)
-      ) {
-        fallback = { cells, direction: entry.direction, exact: false };
-      }
-    }
-
-    return fallback;
-  };
-
-  /*
-    The deep band only, and **widening this does not fill the board** — that was tried.
-
-    The intuition is that generation stops with open ground left because it is only
-    looking at a thin slice of the grid, so a second pass over every candidate should
-    mop up the rest. It does the opposite: measured, it took Nightmare from 205 arrows
-    down to 151 and *increased* the empty regions, because the wider pool hands back
-    short shallow near-misses that the deep pass would have rejected, and each one burns
-    a placement that a better spot could have used.
-
-    The real reason the board stops filling is structural, not a search limit. Every
-    placement needs a clear straight exit lane at the moment it is made; as the board
-    fills, the surviving free cells get walled in. On a finished 50x50 Nightmare board,
-    **only 7 of 1166 free cells still have a clear line to any edge** — the other 1159
-    are enclosed, and an arrow in one of them could never leave. They are not space the
-    generator overlooked; they are space it is forbidden to use. See the note on gaps in
-    `ARROW_DIFFICULTY_SETUP`.
-  */
-  const placement = tryPool(deepEnough);
-  return placement ? { cells: placement.cells, direction: placement.direction } : undefined;
+  throw new Error("Could not generate an Arrow Clearing board.");
 }
 
-
-
+/**
+ * How many waves it takes to clear `board` when every free arrow is cleared at once in
+ * each wave, or undefined when the board cannot be cleared.
+ *
+ * A measure of depth: a board clearing in 3 waves is wide open, one needing 40 waves of
+ * one or two free arrows each forces a long chain of right answers. Exported so the
+ * tests can compare tiers by it; nothing tunes against it yet.
+ */
+export function peelRounds(board: ArrowBoard): number | undefined {
+  const { size } = board;
+  const peeler = new Peeler(
+    size,
+    board.arrows.map((arrow) => ({
+      cells: arrow.cells.map((cell) => cell.row * size + cell.col),
+      direction: arrow.direction,
+    })),
+  );
+  const rounds = peeler.peel();
+  return peeler.live === 0 ? rounds : undefined;
+}
 
 /**
  * Replays `solution` against the puzzle and reports whether it empties the board.

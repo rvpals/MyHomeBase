@@ -383,6 +383,22 @@ describe("resolveCompactRoles", () => {
     expect(roles.title).toBe("thumb");
   });
 
+  it("assigns a declared preview column and details a second one", () => {
+    const roles = resolveCompactRoles([
+      column("title", { compact: "title" }),
+      column("body", { compact: "preview" }),
+      column("summary", { compact: "preview" }),
+    ]);
+    expect(roles.preview).toBe("body");
+    expect(roles.detail).toEqual(["summary"]);
+  });
+
+  it("never guesses a preview column", () => {
+    const roles = resolveCompactRoles([column("title"), column("a"), column("b"), column("body")]);
+    expect(roles.preview).toBeUndefined();
+    expect(roles.detail).toEqual(["body"]);
+  });
+
   it("returns empty roles for no columns", () => {
     expect(resolveCompactRoles([])).toEqual({ meta: [], detail: [] });
   });

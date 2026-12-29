@@ -4,17 +4,16 @@ import { useState } from "react";
 import { BusyOverlay } from "@/components/busy-overlay";
 import { Button } from "@/components/button";
 import { ServerFileBrowser } from "@/components/server-file-browser";
-import { TaxonomyComboPicker } from "@/components/taxonomy-combo-picker";
 import { notifySuccess, notifyWarning } from "@/components/toast-notify";
-import { TokenPicker } from "@/components/token-picker";
 import { formatBytes } from "@/lib/system-info/format-bytes";
 // Pure leaves, not the barrel — see the note in video-library-main-view.tsx.
-import { applyVideoCombo, type VideoTaxonomyCombo } from "@/lib/video-library/combos";
+import type { VideoTaxonomyCombo } from "@/lib/video-library/combos";
 import { SHORT_VIDEO_BATCH_CHUNK, SHORT_VIDEO_CATEGORY } from "@/lib/video-library/short-videos";
 import type { IntakeBrowseFile, VideoTaxonomyItem } from "@/lib/video-library/types";
 import { browseIntakeFilesAction, fileShortVideosAction } from "./video-library-actions";
+import { VideoLibraryIntakeBatchTaxonomy } from "./video-library-intake-batch-taxonomy";
 import { VideoLibraryIntakeInstructions } from "./video-library-intake-instructions";
-import { videoComboGroupIconUrl, videoLibrarySectionHref } from "./video-library-sections";
+import { videoLibrarySectionHref } from "./video-library-sections";
 
 // Video Library → Intake → "Short videos (several at once)" (Min, 2026-12-11).
 //
@@ -49,20 +48,11 @@ export function VideoLibraryIntakeShorts({
   const [picked, setPicked] = useState<IntakeBrowseFile[]>([]);
   const [chosenCategories, setChosenCategories] = useState<string[]>([SHORT_VIDEO_CATEGORY]);
   const [chosenTags, setChosenTags] = useState<string[]>([]);
-  const [isComboPickerOpen, setIsComboPickerOpen] = useState(false);
   const [progress, setProgress] = useState<{ value: number; max: number }>();
   const [lastRun, setLastRun] = useState<{ filed: number; failures: Failure[]; error?: string }>();
   const [reloadKey, setReloadKey] = useState(0);
 
   const canFile = isLibraryConfigured && picked.length > 0 && progress === undefined;
-
-  /** By the library's rule: REPLACE both lists, as on the File a video form. */
-  function pickCombo(combo: VideoTaxonomyCombo) {
-    const next = applyVideoCombo(combo);
-    setChosenCategories(next.categories.length > 0 ? next.categories : [SHORT_VIDEO_CATEGORY]);
-    setChosenTags(next.tags);
-    setIsComboPickerOpen(false);
-  }
 
   async function fileAll() {
     const names = picked.map((file) => file.fileName);
@@ -121,33 +111,15 @@ export function VideoLibraryIntakeShorts({
             ? "Tick the files to file. Each becomes its own video, titled by its file name."
             : `${picked.length} file${picked.length === 1 ? "" : "s"} ticked — each becomes its own video, titled by its file name.`}
         </p>
-        {combos.length > 0 && (
-          <div className="flex flex-col items-start gap-1 max-lg:items-stretch">
-            <Button size="sm" variant="secondary" onClick={() => setIsComboPickerOpen(true)}>
-              Prefill Category/Tags Combo
-            </Button>
-            <span className="text-xs text-muted">Replaces both fields with a saved combo.</span>
-          </div>
-        )}
-        <TokenPicker
-          label="Categories"
-          kind="category"
-          hint={`Every ticked file gets these. Left empty, they are filed as ${SHORT_VIDEO_CATEGORY}. The first one is the folder they are filed into.`}
-          value={chosenCategories}
-          onChange={setChosenCategories}
-          options={categories.map((item) => item.name)}
-          allowCreate
-          createPlaceholder="Filter or add a category…"
-        />
-        <TokenPicker
-          label="Tags"
-          kind="tag"
-          hint="Every ticked file gets these. For different tags, file the files in groups."
-          value={chosenTags}
-          onChange={setChosenTags}
-          options={tags.map((item) => item.name)}
-          allowCreate
-          createPlaceholder="Filter or add a tag…"
+        <VideoLibraryIntakeBatchTaxonomy
+          categories={categories}
+          tags={tags}
+          combos={combos}
+          chosenCategories={chosenCategories}
+          onCategoriesChange={setChosenCategories}
+          chosenTags={chosenTags}
+          onTagsChange={setChosenTags}
+          noun="ticked file"
         />
         <div className="flex flex-wrap items-center gap-2 max-lg:[&>*]:w-full">
           <Button variant="primary" disabled={!canFile} onClick={() => void fileAll()}>
@@ -190,15 +162,6 @@ export function VideoLibraryIntakeShorts({
         </div>
       )}
 
-      {isComboPickerOpen && (
-        <TaxonomyComboPicker
-          combos={combos}
-          onPick={pickCombo}
-          onClose={() => setIsComboPickerOpen(false)}
-          groupIconUrl={videoComboGroupIconUrl}
-          recordNoun="video"
-        />
-      )}
       <BusyOverlay
         isBusy={progress !== undefined}
         message="Filing short videos…"

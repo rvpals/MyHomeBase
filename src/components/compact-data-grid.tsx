@@ -178,6 +178,7 @@ export function CompactDataGrid<T>({
   const trailingColumn = roles.trailing ? byKey.get(roles.trailing) : undefined;
   const groupColumn = roles.group ? byKey.get(roles.group) : undefined;
   const metaColumns = roles.meta.map((key) => byKey.get(key)!).filter(Boolean);
+  const previewColumn = roles.preview ? byKey.get(roles.preview) : undefined;
   const detailColumns = roles.detail.map((key) => byKey.get(key)!).filter(Boolean);
   // The column whose total the summary line, the group headers and the selection
   // bar show: the trailing column when it carries an aggregate — it is the number
@@ -477,6 +478,7 @@ export function CompactDataGrid<T>({
                       titleColumn={titleColumn}
                       trailingColumn={trailingColumn}
                       metaColumns={metaColumns}
+                      previewColumn={previewColumn}
                       detailColumns={detailColumns}
                       isExpanded={expandedKey === key}
                       onToggleExpanded={() =>
@@ -702,6 +704,7 @@ function ListRow<T>({
   titleColumn,
   trailingColumn,
   metaColumns,
+  previewColumn,
   detailColumns,
   isExpanded,
   onToggleExpanded,
@@ -717,6 +720,7 @@ function ListRow<T>({
   titleColumn: DataGridColumn<T>;
   trailingColumn?: DataGridColumn<T>;
   metaColumns: DataGridColumn<T>[];
+  previewColumn?: DataGridColumn<T>;
   detailColumns: DataGridColumn<T>[];
   isExpanded: boolean;
   onToggleExpanded: () => void;
@@ -736,16 +740,27 @@ function ListRow<T>({
   // their full cell — a description, an action bar, a skip reason — for the
   // expansion, so the row must expand even with no detail columns, or what was
   // left off the summary would be unreachable. The title is always repeated there
-  // (the summary truncates it); the others only when they were abbreviated.
+  // (the summary truncates it); the others only when they were abbreviated. The
+  // preview is repeated too — its line is truncated by design — but it only makes
+  // a row expandable when a tap doesn't already open the record, where it is read
+  // in full anyway; otherwise every row of a Journal list would grow a chevron.
   const abbreviatedColumns = [leadingColumn, trailingColumn, ...metaColumns].filter(
     (column): column is DataGridColumn<T> => column?.renderCompact !== undefined,
   );
-  const expansionColumns = [titleColumn, ...abbreviatedColumns, ...detailColumns];
+  const expansionColumns = [
+    titleColumn,
+    ...abbreviatedColumns,
+    ...(previewColumn ? [previewColumn] : []),
+    ...detailColumns,
+  ];
   const canExpand =
     detailColumns.length > 0 ||
+    (previewColumn !== undefined && !onRowClick) ||
     titleColumn.renderCompact !== undefined ||
     abbreviatedColumns.length > 0;
   const shownMeta = metaColumns.filter((column) => !column.value || !isBlank(column.value(row)));
+  const showPreview =
+    previewColumn !== undefined && (!previewColumn.value || !isBlank(previewColumn.value(row)));
   // What a plain tap does: tick in select mode, else open, else expand.
   const tapAction = selectMode
     ? onToggleSelected
@@ -870,6 +885,13 @@ function ListRow<T>({
                   </span>
                 </span>
               ))}
+            </div>
+          )}
+          {showPreview && (
+            // Line three: one truncated line, a shade brighter than the meta line so
+            // the two read as different things. The expansion shows it in full.
+            <div className="mt-px truncate text-[12.5px] text-[color-mix(in_srgb,var(--muted)_80%,var(--ink))]">
+              {renderSummary(previewColumn!, row)}
             </div>
           )}
         </div>

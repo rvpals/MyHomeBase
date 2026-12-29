@@ -117,9 +117,11 @@ export interface DataGridColumn<T> {
    * The part this column plays in the compact **list** layout
    * (`compactLayout="list"`, `CompactDataGrid`), where a row is a two-line
    * summary: `title` and `trailing` on line one, `meta` columns on a muted line
-   * two, `group` as a sticky header over each run of rows sharing its value,
-   * `detail` only when the row is expanded, `hidden` nowhere. Ignored by the
-   * table and by the other compact layouts.
+   * two, `preview` as an optional muted third line truncated to one line (the
+   * start of an entry's text — opt-in, never guessed), `group` as a sticky header
+   * over each run of rows sharing its value, `detail` only when the row is
+   * expanded, `hidden` nowhere. Ignored by the table and by the other compact
+   * layouts.
    *
    * Optional: with no roles on any column the list guesses a summary — see
    * `resolveCompactRoles` in `@/lib/shared/table`.
@@ -134,6 +136,14 @@ export interface DataGridColumn<T> {
    * Ignored by the table and by the other compact layouts.
    */
   renderCompact?: (row: T) => ReactNode;
+  /**
+   * Draw this column **only** in the compact list layout (`compactLayout="list"`).
+   * The table, the other compact layouts, CSV export and the record modal never
+   * see it. For a phone-list slot whose text the table already shows some other
+   * way (a description drawn inside the Title cell) or deliberately doesn't (a
+   * journal body excerpt) — usually with `compact: "preview"`.
+   */
+  compactOnly?: boolean;
 }
 
 export type PageSize = number | "ALL";
@@ -365,6 +375,17 @@ function RecordViewIcon() {
  */
 export function DataGrid<T>(props: DataGridProps<T>) {
   const isCompact = useIsCompact();
+  // `compactOnly` columns exist for the phone list alone; every other layout —
+  // the table, the cards, the record panel — gets the set without them, so a
+  // grid that adds one provably keeps its desktop shape. Memoized so a grid with
+  // none keeps its own array reference.
+  const otherColumns = useMemo(
+    () =>
+      props.columns.some((column) => column.compactOnly)
+        ? props.columns.filter((column) => !column.compactOnly)
+        : props.columns,
+    [props.columns],
+  );
 
   if (isCompact && props.compactLayout === "record") {
     // The reading layout. Takes a smaller subset again: it has its own sort, and
@@ -372,7 +393,7 @@ export function DataGrid<T>(props: DataGridProps<T>) {
     // ticking boxes across a long list, so grids with bulk actions stay on cards.
     return (
       <DataGridCompact2
-        columns={props.columns}
+        columns={otherColumns}
         rows={props.rows}
         getRowKey={props.getRowKey}
         emptyMessage={props.emptyMessage}
@@ -407,7 +428,7 @@ export function DataGrid<T>(props: DataGridProps<T>) {
   if (isCompact) {
     return (
       <DataGridCompact
-        columns={props.columns}
+        columns={otherColumns}
         rows={props.rows}
         getRowKey={props.getRowKey}
         emptyMessage={props.emptyMessage}
@@ -427,7 +448,7 @@ export function DataGrid<T>(props: DataGridProps<T>) {
     );
   }
 
-  return <DataGridFull {...props} />;
+  return <DataGridFull {...props} columns={otherColumns} />;
 }
 
 function DataGridFull<T>({

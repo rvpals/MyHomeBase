@@ -163,7 +163,12 @@ export function JournalOnThisDayDialog({
     return [
       yearsAgoColumn,
       ...(JOURNAL_ENTRY_COLUMNS as DataGridColumn<OnThisDayRow>[])
-        .filter((column) => column.key !== "categories" && column.key !== "tags")
+        // Preview too: these rows' body is blanked, and the excerpt column below
+        // already does its job.
+        .filter(
+          (column) =>
+            column.key !== "categories" && column.key !== "tags" && column.key !== "preview",
+        )
         // Phone list only: the shared Date is a group header, but here every row
         // is a different year of one date, so each header would cover one row.
         // Years ago carries that instead; Date moves to the expansion. A copy with

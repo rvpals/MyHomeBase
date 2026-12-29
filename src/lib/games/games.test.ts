@@ -210,6 +210,16 @@ describe("the catalogue", () => {
       recordScore(repo, { gameKey: "arrow-clearing-trivial", userId: 7, score: 100 }),
     ).toThrow();
   });
+
+  it("refuses new scores under an old-board key", () => {
+    // The old leaderboards are read-only: every new result belongs on a full board.
+    // The entry tier's old key is also the card's key, so it alone stays a known game.
+    const repo = fakeRepo();
+    for (const tier of ["harder", "nightmare"] as const) {
+      const key = ARROW_DIFFICULTY_SETUP[tier].legacyGameKey;
+      expect(() => recordScore(repo, { gameKey: key, userId: 7, score: 100 })).toThrow();
+    }
+  });
 });
 
 describe("formatScore", () => {
@@ -254,6 +264,18 @@ describe("scoreCardKey and scoreGameName", () => {
     expect(names).toContain("Arrow Clearing — Nightmare");
   });
 
+  it("still names old-board scores, as their own leaderboard", () => {
+    // Scores posted before full-coverage boards stay under the old keys. They must keep
+    // a name and an icon rather than falling back to the raw key.
+    for (const tier of ARROW_DIFFICULTIES) {
+      expect(scoreCardKey(ARROW_DIFFICULTY_SETUP[tier].legacyGameKey)).toBe("arrow-clearing-hard");
+    }
+    expect(scoreGameName("arrow-clearing-nightmare")).toBe(
+      "Arrow Clearing — Nightmare (old boards)",
+    );
+    expect(formatScore("arrow-clearing-harder", 1500)).toBe("1,500 pts");
+  });
+
   it("falls back to the raw key for a retired game", () => {
     // A score outlives its game leaving the catalogue; the row must still render.
     expect(scoreGameName("pong")).toBe("pong");
@@ -263,9 +285,9 @@ describe("scoreCardKey and scoreGameName", () => {
 describe("arrowBestScores", () => {
   it("reports a best per tier, not per card", () => {
     const repo = fakeRepo([
-      score({ id: 1, gameKey: "arrow-clearing-hard", score: 500 }),
-      score({ id: 2, gameKey: "arrow-clearing-hard", score: 900 }),
-      score({ id: 3, gameKey: "arrow-clearing-nightmare", score: 300 }),
+      score({ id: 1, gameKey: ARROW_DIFFICULTY_SETUP.hard.gameKey, score: 500 }),
+      score({ id: 2, gameKey: ARROW_DIFFICULTY_SETUP.hard.gameKey, score: 900 }),
+      score({ id: 3, gameKey: ARROW_DIFFICULTY_SETUP.nightmare.gameKey, score: 300 }),
     ]);
 
     const bests = arrowBestScores(repo);
@@ -274,6 +296,13 @@ describe("arrowBestScores", () => {
     expect(bests.nightmare).toBe(300);
     // Reported as 0 rather than undefined, so the view has a number to render.
     expect(bests.harder).toBe(0);
+  });
+
+  it("does not count old-board scores toward a tier's best", () => {
+    // Full-coverage boards started fresh scoreboards; a best set on an old ~70% board
+    // is not the number to beat on a full one.
+    const repo = fakeRepo([score({ id: 1, gameKey: "arrow-clearing-hard", score: 9000 })]);
+    expect(arrowBestScores(repo).hard).toBe(0);
   });
 
   it("covers every tier, so a new one cannot be missed", () => {

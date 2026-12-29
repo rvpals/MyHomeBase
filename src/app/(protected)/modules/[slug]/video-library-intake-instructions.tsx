@@ -16,7 +16,7 @@ import { VIDEO_EXTENSIONS_TEXT } from "@/lib/video/formats";
 // Narrow: the card is full width; the example trees scroll sideways inside their box
 // rather than widening the page.
 
-export type IntakeInstructionSource = "folder" | "upload" | "pick" | "shorts";
+export type IntakeInstructionSource = "folder" | "upload" | "upload-many" | "pick" | "shorts";
 
 function Heading({ children }: { children: ReactNode }) {
   return <h3 className="mt-2 text-sm font-medium text-ink first:mt-0">{children}</h3>;
@@ -357,9 +357,76 @@ function ShortsInstructions() {
   );
 }
 
+function UploadManyInstructions() {
+  return (
+    <>
+      <p>
+        For <strong>many videos on this device</strong> that should all share one category and one set of tags — phone
+        clips, for example. They are copied into the intake folder, then filed in one go, each as its own video.
+      </p>
+
+      <Heading>Steps</Heading>
+      <ol className={STEPS_CLASS}>
+        <li>
+          Drag videos onto the box, or click it to choose several ({VIDEO_EXTENSIONS_TEXT}). Remove a wrong one with ×.
+        </li>
+        <li>
+          <strong>Upload</strong>. They go one at a time; <strong>Cancel after this file</strong> stops once the file in
+          flight is done, and the rest stay on the list to upload later.
+        </li>
+        <li>
+          Look over the uploaded list. × on a row <strong>deletes</strong> that file from the intake folder.
+        </li>
+        <li>
+          Check the category (<strong>Short Video</strong> is already chosen) and add the tags — or use{" "}
+          <strong>Prefill Category/Tags Combo</strong>. Then <strong>File</strong>.
+        </li>
+      </ol>
+
+      <Heading>What each video gets</Heading>
+      <ul className={LIST_CLASS}>
+        <li>Title: the file name without its extension. No video ID, no description.</li>
+        <li>Length: read from the file. VR: only when the file says so itself.</li>
+        <li>Categories and tags: the ones chosen here. A new tag or category is created.</li>
+        <li>No thumbnail and no screenshots — add one later on Edit if you want.</li>
+      </ul>
+
+      <Heading>What happens to the files</Heading>
+      <ul className={LIST_CLASS}>
+        <li>
+          Each one lands at the top of the intake folder under its own name; a name already there is refused — rename yours
+          and add it again.
+        </li>
+        <li>
+          Filing moves it into the library under its own name, e.g. <code>Short Video/MISC/&lt;file name&gt;</code>. A name
+          already taken there gets <code>-2</code>.
+        </li>
+        <li>
+          A file that <strong>fails to file is deleted</strong> from the intake folder — for good, not to a recycle bin —
+          and listed with the reason.
+        </li>
+        <li>
+          Leave the page before filing and the uploads wait in the intake folder; file them later from Short videos
+          (several at once).
+        </li>
+      </ul>
+
+      <Heading>Example</Heading>
+      <Example>{`IMG_0001.mp4
+IMG_0002.mp4
+beach day.mov`}</Example>
+      <p>
+        Upload all three, add the tag <em>Holiday</em>, File 3 videos: three videos titled <em>IMG_0001</em>,{" "}
+        <em>IMG_0002</em> and <em>beach day</em>, in <code>Short Video/MISC/</code>, each tagged Holiday.
+      </p>
+    </>
+  );
+}
+
 const TITLES: Record<IntakeInstructionSource, string> = {
   folder: "Instruction: Intake from a folder",
   upload: "Instruction: Upload a file",
+  "upload-many": "Instruction: Upload several files",
   pick: "Instruction: Pick files on the NAS",
   shorts: "Instruction: Short videos (several at once)",
 };
@@ -375,6 +442,7 @@ export function VideoLibraryIntakeInstructions({ source }: { source: IntakeInstr
       <div className="flex flex-col gap-2 text-sm text-muted [&_code]:text-ink">
         {source === "folder" && <FolderInstructions />}
         {source === "upload" && <UploadInstructions />}
+        {source === "upload-many" && <UploadManyInstructions />}
         {source === "pick" && <PickInstructions />}
         {source === "shorts" && <ShortsInstructions />}
       </div>

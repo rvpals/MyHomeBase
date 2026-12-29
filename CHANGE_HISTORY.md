@@ -1,5 +1,14 @@
 # Change History
 
+## 2026-12-29 — Arrow Clearing fills every cell; phone lists get a preview line; Intake uploads several files
+
+No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.
+
+- **Arrow Clearing** boards now fill **every cell** with winding arrows up to 36 cells long, and every board is still solvable. Boards are tiled first, then peeled and repaired (a jammed piece is reversed or split), replacing reverse construction that stopped near 70% coverage. Each tier has its own scoreboard; scores and saved runs from the old boards stay listed as "(old boards)" and still resume.
+- **Phone list rows get an optional preview line** (`compact: "preview"`, `compactOnly`): Journal entries show the start of the text, Documents and Household → Recipes show their description. `DataGrid` / `CompactDataGrid` gain the slot; mockup `docs/mockups/compact-data-grid-v2-mockup.html`.
+- **Video Library → Intake → Upload several files**: pick many videos, each is uploaded to the intake folder in turn and filed under one shared category/tag set (with the combo prefill, now a shared `VideoLibraryIntakeBatchTaxonomy`). Uploads that fail or are removed can be deleted again. CLI: `discard-uploads --names A,B`.
+- `MyHomeBase_feature.md`, `components.md`, `modules.md` updated.
+
 ## 2026-12-28 (night) — Home gets an optional one-screen layout
 
 One migration (0220, data-only), no `DEFAULT_MODULES` change, no new dependency, no new icon slot.

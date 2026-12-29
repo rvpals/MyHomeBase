@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   MAX_ARROW_LENGTH,
+  MIN_ARROW_LENGTH,
   clearArrow,
   generatePuzzle,
   isBlocked,
   isSolved,
   isStuck,
   pathAhead,
+  peelRounds,
   scoreBoard,
   solutionClearsBoard,
   step,
@@ -249,7 +251,7 @@ describe("generatePuzzle", () => {
   it("places arrows within the length cap", () => {
     const puzzle = generatePuzzle("hard", seededRandom(3));
     for (const entry of puzzle.board.arrows) {
-      expect(entry.cells.length).toBeGreaterThanOrEqual(1);
+      expect(entry.cells.length).toBeGreaterThanOrEqual(MIN_ARROW_LENGTH);
       expect(entry.cells.length).toBeLessThanOrEqual(MAX_ARROW_LENGTH);
     }
   });
@@ -290,7 +292,7 @@ describe("generatePuzzle", () => {
       Guards the weighted length distribution, which has failed twice in ways a
       solvability test cannot see.
 
-      Asking `growPath` for the maximum every time produced a barbell — a walk either
+      Asking the (old) path walker for the maximum every time produced a barbell — a walk either
       found room and ran to the cap or was boxed in at one cell, giving 6.3 single-cell
       and 4.6 max-length pieces with nothing between. Later, rolling the length inside
       the candidate loop let the ranking keep whichever candidate rolled longest, which
@@ -299,13 +301,20 @@ describe("generatePuzzle", () => {
       So this asserts the shape of the histogram: every band populated, and short pieces
       the most common, per LENGTH_WEIGHTS.
     */
+    /*
+      Bands on the stretched scale: the weights are written on 2-12 and multiplied by
+      ARROW_LENGTH_SCALE (3), so these are the original 2 / 5 / 8 boundaries times three.
+      They were left on the old scale when the lengths were tripled, which only passed
+      while the old generator kept truncating pieces. Measured over eight full boards:
+      869 / 755 / 305 / 102.
+    */
     const bands = { short: 0, mid: 0, long: 0, veryLong: 0 };
     for (let seed = 1; seed <= 10; seed += 1) {
       for (const entry of generatePuzzle("hard", seededRandom(seed)).board.arrows) {
         const length = entry.cells.length;
-        if (length <= 2) bands.short += 1;
-        else if (length <= 5) bands.mid += 1;
-        else if (length <= 8) bands.long += 1;
+        if (length <= 6) bands.short += 1;
+        else if (length <= 15) bands.mid += 1;
+        else if (length <= 24) bands.long += 1;
         else bands.veryLong += 1;
       }
     }
@@ -316,13 +325,7 @@ describe("generatePuzzle", () => {
     expect(bands.long).toBeGreaterThan(0);
     expect(bands.veryLong).toBeGreaterThan(0);
 
-    /*
-      Short-to-mid dominates the tail. Note the bands are not equal widths — `short` is
-      only length 2 (a 1-cell arrow is refused outright, see MIN_ARROW_LENGTH) while
-      `mid` spans 3-5 — so `mid` is legitimately the largest band and `short` alone is
-      not expected to beat `long`. What matters is that the common lengths outnumber the
-      rare ones.
-    */
+    // Short-to-mid dominates the tail: the common lengths outnumber the rare ones.
     expect(bands.short + bands.mid).toBeGreaterThan(bands.long + bands.veryLong);
     expect(bands.mid).toBeGreaterThan(bands.veryLong);
   });
@@ -369,10 +372,9 @@ describe("generatePuzzle", () => {
 
   it("keeps most arrows blocked at the start, so there is something to deduce", () => {
     /*
-      The difficulty guard, and the reason `findPlacement` scores placements at all.
-      Taking the first legal spot produced boards where ~12 of 22 arrows were already
-      free on move one — a third of the puzzle clearable in any order. Nearly all of
-      those had a head sitting on the board edge, where nothing can ever block it.
+      The difficulty guard. An early generator produced boards where ~12 of 22 arrows
+      were already free on move one — a third of the puzzle clearable in any order.
+      A full board measures under 10% free at the start.
 
       Asserted as a ratio over many boards rather than per board: generation is random,
       so an occasional loose board is fine and only the average is meaningful.
@@ -387,28 +389,25 @@ describe("generatePuzzle", () => {
     expect(free / total).toBeLessThan(0.4);
   });
 
-  it("fills most of the board", () => {
+  it("covers every cell of the board, on every tier", () => {
     /*
-      `arrows` is a target the generator is not expected to reach — it is set above what
-      a 9x9 can hold so that generation stops when it runs out of room rather than while
-      space is left. So this asserts the useful property (the board comes out dense)
-      rather than a piece count, which would just re-state the tuning.
+      The point of tile-then-peel. The reverse-construction generator this replaced
+      stopped at ~70% coverage, with almost every empty cell walled in where no arrow
+      could ever leave. A full tiling has no gaps at all, so this asserts exactly that:
+      every cell covered, none twice (the overlap test above covers "none twice" more
+      directly).
     */
-    const { size, arrows: target } = ARROW_DIFFICULTY_SETUP.hard;
-    const puzzle = generatePuzzle("hard", seededRandom(11));
-    const covered = puzzle.board.arrows.reduce((sum, entry) => sum + entry.cells.length, 0);
-
-    expect(puzzle.board.arrows.length).toBeLessThanOrEqual(target);
-    /*
-      0.6, not 0.8. Saturation falls as the board grows — a bigger grid has proportionally
-      more interior, and the depth band keeps heads away from the edges, so the generator
-      runs out of legal deep placements with more of the surface still open. Measured
-      ~71% at 50x50 against ~80% at 20x20. This guards "densely covered", not a
-      particular tuning.
-    */
-    // 0.5, lowered from 0.6 for the 3x-longer arrows. Not yet re-measured.
-    expect(covered / (size * size)).toBeGreaterThan(0.5);
-  });
+    for (const difficulty of ARROW_DIFFICULTIES) {
+      for (let seed = 1; seed <= 3; seed += 1) {
+        const { size, arrows } = generatePuzzle(difficulty, seededRandom(seed)).board;
+        const covered = new Set<number>();
+        for (const entry of arrows) {
+          for (const cell of entry.cells) covered.add(cell.row * size + cell.col);
+        }
+        expect(covered.size).toBe(size * size);
+      }
+    }
+  }, 60000);
 
   it("returns a solution covering every arrow exactly once", () => {
     const puzzle = generatePuzzle("hard", seededRandom(5));
@@ -418,14 +417,13 @@ describe("generatePuzzle", () => {
   });
 
   /**
-   * The load-bearing test. Reverse construction is only worth anything if the boards
-   * it produces really are solvable, so this generates a spread of them at every
+   * The load-bearing test. Tile-then-peel is only worth anything if the repair really
+   * does leave every board solvable, so this generates a spread of them at every
    * difficulty and plays each solution through to an empty board.
    */
   it("generates solvable boards across many seeds", () => {
-    // 20 seeds rather than 60: each board is a 20x20 with ~100 arrows, so `solutionClearsBoard`
-    // replays a hundred moves and each one rescans the board. Still a broad sweep of the
-    // construction argument, and it runs in a couple of seconds rather than half a minute.
+    // 20 seeds per tier: each board is 50x50 with ~200-250 arrows, and
+    // `solutionClearsBoard` rescans the board on every move, so this is the slow test.
     for (const difficulty of ARROW_DIFFICULTIES) {
       for (let seed = 1; seed <= 20; seed += 1) {
         const puzzle = generatePuzzle(difficulty, seededRandom(seed));
@@ -515,7 +513,9 @@ describe("generatePuzzle difficulty ladder", () => {
     let turnRatio = 0;
     let eligible = 0;
 
-    for (let seed = 1; seed <= 3; seed += 1) {
+    // Six boards: single boards swing by about two cells in mean length, which three
+    // boards could not average out.
+    for (let seed = 1; seed <= 6; seed += 1) {
       for (const entry of generatePuzzle(difficulty, seededRandom(seed)).board.arrows) {
         const length = entry.cells.length;
         pieces += 1;
@@ -527,7 +527,7 @@ describe("generatePuzzle difficulty ladder", () => {
           The naive version — counting a piece as bent if it turns anywhere — cannot see
           this setting working: measured, it moved only 94% to 84% across the whole
           ladder, because a 12-cell run that bends once still counts as bent. Density
-          separates them properly (73% / 47% / 40%), and it is also the thing the player
+          separates them properly (on full boards 55% / 48% / 32%), and it is also the thing the player
           actually perceives: a long sweep that bends once reads as clean, a 5-cell piece
           that bends three times reads as a knot.
         */
@@ -558,18 +558,15 @@ describe("generatePuzzle difficulty ladder", () => {
     // A floor on the gap, not just an ordering: three tiers a tenth of a cell apart
     // would satisfy the comparisons above while being indistinguishable to play.
     //
-    // Measured 4.84 / 6.98 / 7.18, so this clears by ~0.34. The top two tiers are
-    // deliberately close in *length* — Nightmare stopped chasing the 12-cell cap because
-    // maximal arrows left visible holes in the board (see ARROW_DIFFICULTY_SETUP), and
-    // what separates it from Harder is mostly how little it winds.
+    // Measured over eight full boards: 9.9 / 11.5 / 12.7.
     expect(nightmare.meanLength - hard.meanLength).toBeGreaterThan(2);
   });
 
   it("entangles the upper tiers: more arrows start blocked than on Hard", () => {
     /*
-      Long arrows hug the short seed pieces, so their tails cross other arrows' exit
-      lanes. The symptom is a smaller share of the board free to clear at the start.
-      Not yet re-measured against the new generator, so only the ordering is asserted.
+      Longer arrows cross more of the grid, so each sits in more lanes. The symptom is a
+      smaller share of the board free to clear at the start. Measured over eight boards:
+      8.7% free on Hard, 6.1% on Nightmare — close, so only the ordering is asserted.
     */
     const freeShare = (difficulty: (typeof ARROW_DIFFICULTIES)[number]) => {
       let free = 0;
@@ -595,107 +592,29 @@ describe("generatePuzzle difficulty ladder", () => {
     }
   });
 
-  it("leaves no large empty regions on the top tier", () => {
-    /*
-      Reported from a screenshot: Nightmare boards had obvious holes in them — wide
-      stretches of blank grid that read as an unfinished board rather than a hard one.
-
-      The cause is structural and is not fixable by searching harder: every placement
-      needs a clear exit lane when it is made, so free cells get walled in as the board
-      fills (on one measured board, only 7 of 1166 free cells still had a line to an
-      edge). What *does* control the hole size is arrow length — a maximal arrow walls
-      off much more ground than it covers — which is why Nightmare's weights peak in the
-      middle of the long range instead of ramping to the 12-cell cap.
-
-      So this asserts the symptom, not the tuning: no fully-empty 5x5 neighbourhood
-      should be common. Measured per board, the ramp-to-cap version left 42 of them and
-      gaps up to 24 cells wide; the shipped tuning leaves ~20 and a worst gap of 18.
-      Hard is included as the control — it never had this problem (1 a board), because
-      its pieces are short.
-    */
-    const emptyPatches = (difficulty: (typeof ARROW_DIFFICULTIES)[number], seed: number) => {
-      const board = generatePuzzle(difficulty, seededRandom(seed)).board;
-      const { size } = board;
-      const filled = Array.from({ length: size }, () => new Array<boolean>(size).fill(false));
-      for (const entry of board.arrows) {
-        for (const cell of entry.cells) filled[cell.row][cell.col] = true;
-      }
-
-      let patches = 0;
-      for (let row = 2; row < size - 2; row += 1) {
-        for (let col = 2; col < size - 2; col += 1) {
-          let clear = true;
-          for (let dr = -2; dr <= 2 && clear; dr += 1) {
-            for (let dc = -2; dc <= 2; dc += 1) {
-              if (filled[row + dr][col + dc]) {
-                clear = false;
-                break;
-              }
-            }
-          }
-          if (clear) patches += 1;
-        }
-      }
-      return patches;
-    };
-
-    /*
-      Twelve boards, not four.
-
-      This metric is far noisier than it looks: at one fixed setting it was measured
-      swinging between 68 and 224 on single boards. Four of them is not a sample, it is
-      four draws from that spread — seeds 1-4 happen to be kind to Harder (10.25) and
-      harsh to Nightmare (46.75), while the twelve-board averages are 38.8 and 30.6, the
-      other way round. The old four-seed average is why this read as a tuning signal when
-      it was mostly luck.
-    */
-    const seeds = Array.from({ length: 12 }, (_, index) => index + 1);
-    const average = (difficulty: (typeof ARROW_DIFFICULTIES)[number]) =>
-      seeds.reduce((sum, seed) => sum + emptyPatches(difficulty, seed), 0) / seeds.length;
-
-    /*
-      45, against a measured 30.6 for Nightmare over these twelve boards.
-
-      Raised from 35 deliberately, and the trade is worth naming: Nightmare's arrows were
-      lengthened (see `seedCoverage` in ARROW_DIFFICULTY_SETUP) so the ladder climbs in
-      length the way it is meant to, and on this generator a longer arrow walls off more
-      ground than it covers. Holes and long pieces cannot both be minimised here — the
-      tier sits deliberately on the long side of that curve now.
-
-      Still a real guard: it catches the 42-and-climbing ramp-to-the-cap regime this was
-      written for, which measured far above this even on a kind sample. Worth knowing
-      that **Harder is at 38.8 and nothing asserts anything about it**, so this limit is
-      not out of line with what the game already ships.
-    */
-    expect(average("nightmare")).toBeLessThan(45);
-  }, 120000);
-
-  it("keeps every tier dense and worth a sitting", () => {
-    // The higher tiers settle at fewer pieces because each is longer, so the piece count
-    // is not comparable across tiers — coverage is. All three should still fill the board
-    // and still be a long sitting rather than a handful of taps.
+  it("keeps every tier worth a sitting", () => {
+    // Coverage is now always total, so the piece count is what says a board is a real
+    // sitting rather than a handful of taps. Measured ~254 / ~217 / ~197.
     for (const difficulty of ARROW_DIFFICULTIES) {
-      const { size } = ARROW_DIFFICULTY_SETUP[difficulty];
       const board = generatePuzzle(difficulty, seededRandom(6)).board;
-      const covered = board.arrows.reduce((sum, entry) => sum + entry.cells.length, 0);
-
-      // Lowered from 0.6 / 150 pieces when arrows became 3x longer (fewer, bigger pieces,
-      // and long runs leave more voids). Not yet re-measured — tighten once it has been.
-      expect(covered / (size * size)).toBeGreaterThan(0.5);
-      expect(board.arrows.length).toBeGreaterThan(40);
+      expect(board.arrows.length).toBeGreaterThan(120);
     }
   }, 60000);
 
-  it("gives every tier its own scoreboard key", () => {
+  it("gives every tier its own scoreboard key, apart from the old-board keys", () => {
     // The keys are stored in `gam_scores.game_key` and are permanent. A duplicate would
-    // silently merge two tiers' leaderboards, which is the thing separate keys exist to
-    // prevent.
-    const keys = ARROW_DIFFICULTIES.map((tier) => ARROW_DIFFICULTY_SETUP[tier].gameKey);
-    expect(new Set(keys).size).toBe(keys.length);
+    // silently merge two leaderboards, which is the thing separate keys exist to prevent.
+    const current = ARROW_DIFFICULTIES.map((tier) => ARROW_DIFFICULTY_SETUP[tier].gameKey);
+    const legacy = ARROW_DIFFICULTIES.map((tier) => ARROW_DIFFICULTY_SETUP[tier].legacyGameKey);
+    expect(new Set([...current, ...legacy]).size).toBe(current.length + legacy.length);
 
-    // The entry tier's key is load-bearing history: every score posted before the ladder
-    // existed is filed under it. Renaming it orphans them.
-    expect(ARROW_DIFFICULTY_SETUP.hard.gameKey).toBe("arrow-clearing-hard");
+    // The old keys are load-bearing history: every score and save from before
+    // full-coverage boards is filed under them. Renaming one orphans those rows.
+    expect(legacy).toEqual([
+      "arrow-clearing-hard",
+      "arrow-clearing-harder",
+      "arrow-clearing-nightmare",
+    ]);
   });
 
   it("caps every tier's length weights at MAX_ARROW_LENGTH", () => {
@@ -708,6 +627,45 @@ describe("generatePuzzle difficulty ladder", () => {
       expect(lengthWeights[1]).toBe(0);
     }
   });
+});
+
+describe("peelRounds", () => {
+  it("counts the waves of a chain: each arrow freed only by the one before", () => {
+    // 1 is free. 2 points up into 1. 3 points right into 2. Three waves.
+    const chain = board(5, [
+      arrow(1, [[0, 2], [1, 2]], "up"),
+      arrow(2, [[2, 2], [3, 2]], "up"),
+      arrow(3, [[2, 1], [2, 0]], "right"),
+    ]);
+    expect(peelRounds(chain)).toBe(3);
+  });
+
+  it("counts arrows that are all free at once as one wave", () => {
+    const open = board(5, [
+      arrow(1, [[0, 0], [1, 0]], "up"),
+      arrow(2, [[4, 4], [3, 4]], "down"),
+    ]);
+    expect(peelRounds(open)).toBe(1);
+  });
+
+  it("is undefined for a board that cannot be cleared", () => {
+    // Two arrows pointing at each other: each sits in the other's way.
+    const jammed = board(4, [
+      arrow(1, [[1, 1], [1, 0]], "right"),
+      arrow(2, [[1, 2], [1, 3]], "left"),
+    ]);
+    expect(isStuck(jammed)).toBe(true);
+    expect(peelRounds(jammed)).toBeUndefined();
+  });
+
+  it("agrees with the generator: every generated board peels empty", () => {
+    for (const difficulty of ARROW_DIFFICULTIES) {
+      const rounds = peelRounds(generatePuzzle(difficulty, seededRandom(2)).board);
+      expect(rounds).toBeDefined();
+      // A full board is deep, not wide open. Measured ~27-30 waves.
+      expect(rounds).toBeGreaterThan(8);
+    }
+  }, 60000);
 });
 
 describe("scoreBoard", () => {

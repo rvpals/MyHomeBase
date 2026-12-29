@@ -133,6 +133,59 @@ describe("saveArrowRun / loadArrowRun", () => {
   });
 });
 
+describe("saves from before full-coverage boards", () => {
+  const LEGACY_KEY = ARROW_DIFFICULTY_SETUP.hard.legacyGameKey;
+
+  function legacyRow(state: string): StoredSavedRun {
+    return {
+      userId: 7,
+      userName: "User 7",
+      gameKey: LEGACY_KEY,
+      formatVersion: ARROW_SAVE_VERSION,
+      state,
+      savedAt: "2026-12-01T10:00:00.000Z",
+    };
+  }
+
+  it("resumes an old-board save and moves it to the current key", () => {
+    const repo = fakeRepo();
+    repo.rows.set(`7:${LEGACY_KEY}`, legacyRow(JSON.stringify(save([1]))));
+
+    const loaded = loadArrowRun(repo, { userId: 7, difficulty: "hard" });
+
+    expect(loaded).toMatchObject({ cleared: 1, savedAt: "2026-12-01T10:00:00.000Z" });
+    expect(repo.rows.has(`7:${LEGACY_KEY}`)).toBe(false);
+    expect(repo.rows.get(`7:${HARD_KEY}`)?.savedAt).toBe("2026-12-01T10:00:00.000Z");
+  });
+
+  it("prefers a current save over an old one", () => {
+    const repo = fakeRepo();
+    repo.rows.set(`7:${LEGACY_KEY}`, legacyRow(JSON.stringify(save([1]))));
+    saveArrowRun(repo, { userId: 7, save: save([1, 2]) });
+
+    expect(loadArrowRun(repo, { userId: 7, difficulty: "hard" })?.cleared).toBe(2);
+  });
+
+  it("drops an old-board save that cannot be resumed", () => {
+    const repo = fakeRepo();
+    repo.rows.set(`7:${LEGACY_KEY}`, legacyRow("{not json"));
+
+    expect(loadArrowRun(repo, { userId: 7, difficulty: "hard" })).toBeUndefined();
+    expect(repo.rows.size).toBe(0);
+  });
+
+  it("discards an old-board save with the tier, and by its key", () => {
+    const repo = fakeRepo();
+    repo.rows.set(`7:${LEGACY_KEY}`, legacyRow(JSON.stringify(save([1]))));
+    expect(discardArrowRun(repo, { userId: 7, difficulty: "hard" })).toBe(true);
+
+    const nightmareLegacy = ARROW_DIFFICULTY_SETUP.nightmare.legacyGameKey;
+    repo.rows.set(`7:${nightmareLegacy}`, { ...legacyRow("{}"), gameKey: nightmareLegacy });
+    expect(discardSavedRun(repo, { userId: 7, gameKey: nightmareLegacy })).toBe(true);
+    expect(repo.rows.size).toBe(0);
+  });
+});
+
 describe("discarding", () => {
   it("removes one tier's save and reports whether there was one", () => {
     const repo = fakeRepo();

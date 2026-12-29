@@ -289,6 +289,8 @@ export function computeRowBands<T>(rows: T[], getGroupKey: (row: T) => CellValue
  * - `detail` — shown only when the row is expanded.
  * - `hidden` — not shown in the list layout at all (an actions column).
  * - `leading` — a small fixed box at the row's left edge (a photo thumbnail).
+ * - `preview` — an optional third line under the meta line, truncated to one line
+ *   (the start of an entry's text, a description). Opt-in only.
  */
 export type CompactRole =
   | "title"
@@ -297,7 +299,8 @@ export type CompactRole =
   | "group"
   | "detail"
   | "hidden"
-  | "leading";
+  | "leading"
+  | "preview";
 
 /** What `resolveCompactRoles` needs to know about each column. */
 export interface CompactRoleInput {
@@ -315,6 +318,7 @@ export interface CompactRoles {
   title?: string;
   trailing?: string;
   meta: string[];
+  preview?: string;
   group?: string;
   detail: string[];
 }
@@ -335,8 +339,8 @@ const FALLBACK_META_COUNT = 2;
  * list layout — a guess: the first column is the title, the first other column
  * with an `aggregate` is trailing (a total-bearing column is usually the number
  * the row is about), the next two columns with a `value` form the meta line, and
- * the rest go to the detail. No group header and no leading thumbnail is guessed:
- * both change how the list reads, so they are only ever asked for.
+ * the rest go to the detail. No group header, leading thumbnail or preview line is
+ * guessed: each changes how the list reads, so they are only ever asked for.
  */
 export function resolveCompactRoles(columns: CompactRoleInput[]): CompactRoles {
   const roles: CompactRoles = { meta: [], detail: [] };
@@ -360,6 +364,10 @@ export function resolveCompactRoles(columns: CompactRoleInput[]): CompactRoles {
           break;
         case "leading":
           if (roles.leading === undefined) roles.leading = column.key;
+          else roles.detail.push(column.key);
+          break;
+        case "preview":
+          if (roles.preview === undefined) roles.preview = column.key;
           else roles.detail.push(column.key);
           break;
         case "meta":

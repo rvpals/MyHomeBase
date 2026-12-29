@@ -350,6 +350,20 @@ export const fileShortVideosSchema = z.object({
 });
 export type FileShortVideosInput = z.input<typeof fileShortVideosSchema>;
 
+/**
+ * "Upload several files" (Min, 2026-12-29): the uploads to delete again — those that
+ * failed to file, or that the reader removed before filing. Top-level video files of the
+ * intake folder only, by bare name: no path, no folder, never the library.
+ */
+export const discardIntakeUploadsSchema = z.object({
+  fileNames: z
+    .array(intakeFileNameSchema)
+    .min(1, "Name at least one file to delete.")
+    .max(SHORT_VIDEO_BATCH_MAX, `Delete at most ${SHORT_VIDEO_BATCH_MAX} files at a time.`),
+});
+
+export type DiscardIntakeUploadsInput = z.input<typeof discardIntakeUploadsSchema>;
+
 /** Adding intake files to a filed video, as its next parts. */
 export const addVideoPartsSchema = z.object({
   videoId: z.number().int().positive(),

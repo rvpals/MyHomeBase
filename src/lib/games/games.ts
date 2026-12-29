@@ -15,9 +15,11 @@ import {
   wordBankQuerySchema,
 } from "./schema";
 import {
+  ARROW_CARD_KEY,
   ARROW_DIFFICULTIES,
   ARROW_DIFFICULTY_SETUP,
   arrowDifficultyOf,
+  isLegacyArrowKey,
   type ArrowDifficulty,
   type CatalogueGame,
   PICTIONARY_TIERS,
@@ -126,7 +128,7 @@ export function listRecentScores(repo: ScoreRepository, limit = 10): Score[] {
  */
 export function scoreCardKey(gameKey: string): string {
   const tier = arrowDifficultyOf(gameKey);
-  return tier ? ARROW_DIFFICULTY_SETUP.hard.gameKey : gameKey;
+  return tier ? ARROW_CARD_KEY : gameKey;
 }
 
 /**
@@ -141,7 +143,11 @@ export function scoreGameName(gameKey: string): string {
   if (!game) return gameKey;
 
   const tier = arrowDifficultyOf(gameKey);
-  return tier ? `${game.name} — ${ARROW_DIFFICULTY_SETUP[tier].label}` : game.name;
+  if (!tier) return game.name;
+  // Scores from before full-coverage boards keep their own leaderboard, labelled so it
+  // does not read as a second copy of the current one.
+  const label = ARROW_DIFFICULTY_SETUP[tier].label;
+  return isLegacyArrowKey(gameKey) ? `${game.name} — ${label} (old boards)` : `${game.name} — ${label}`;
 }
 
 /**

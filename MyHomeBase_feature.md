@@ -473,8 +473,9 @@ against three bots), **Pac-Man**, **Bridge**, **Pictionary**, **Word Wizard**,
 **Battleship**, **Chess** and **24**.
 
 - The arcade shows each game as a **square tile** — three across on a desktop, two on a phone.
-- **Arrow Clearing** boards can hold arrows up to 36 cells long: short pieces are laid first and
-  the long ones hug them, so tails curl around the shorter arrows.
+- **Arrow Clearing** boards fill **every cell** with winding arrows up to 36 cells long, and
+  every board is solvable. Each tier has its own scoreboard. Scores from before full boards
+  stay listed as that tier's "(old boards)".
   A run is **saved as you play** (one per player per tier) and offers **Resume** or **New board** the next
   time that tier is opened, on any device; a won or lost board's save is deleted.
 - **Pictionary** is pass-and-play on one device under typed names — no accounts — with a
@@ -819,6 +820,9 @@ filing one **moves** it into the **library folder**.
   The cap is checked before sending and enforced again by the server as the bytes arrive;
   a name already in the folder is refused. The upload box warns that a NAS reverse proxy
   may impose a lower limit of its own.
+  **Upload several files** does the same for many videos at once: each is uploaded in turn and the whole
+  batch is filed under one category and tag list (with the combo prefill). An upload that failed, or that you
+  removed before filing, can be deleted from the intake folder again.
 - **Intake from a folder** — pick a release folder
   anywhere on the NAS with the folder browser (`ABP-073 [Prestige] - some text`), see what
   it holds, and **File it**. The form opens filled: the **video ID** from the folder name

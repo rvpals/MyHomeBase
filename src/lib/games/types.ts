@@ -125,69 +125,54 @@ export const ARROW_LIVES = 5;
  *
  * Each tier still keeps **its own** `gameKey`, so a Nightmare clear is not ranked against
  * a Hard one — they are different amounts of work. Those ids live in
- * `gam_scores.game_key` and are permanent once anyone has played, which is why the entry
- * tier is still keyed `arrow-clearing-hard` even though it is now the *easiest* of three.
- * Renaming it would orphan every score already posted, exactly as renaming an icon slot
- * id orphans an upload.
+ * `gam_scores.game_key` and are permanent once anyone has played. The full-coverage
+ * boards post under new `-full` keys; the old keys are kept as `legacyGameKey` so what
+ * was filed under them still reads. Note the Arcade *card* is still keyed
+ * `arrow-clearing-hard` (see `ARROW_CARD_KEY`): its icon slot id is built from it.
  */
 export const ARROW_DIFFICULTIES = ["hard", "harder", "nightmare"] as const;
+
+/**
+ * The Arcade card's catalogue key, which every tier's scores display under.
+ *
+ * Was read off `ARROW_DIFFICULTY_SETUP.hard.gameKey` while the two were the same string.
+ * They parted when the full-coverage boards got their own score keys; the card kept
+ * this one because its icon slot id (`games_card_arrow_clearing_hard`) is built from it
+ * and renaming it would orphan an uploaded icon.
+ */
+export const ARROW_CARD_KEY = "arrow-clearing-hard";
 
 export type ArrowDifficulty = (typeof ARROW_DIFFICULTIES)[number];
 
 /**
- * Board size, arrow count and generator tuning per tier.
+ * Board size, score keys and generator tuning per tier.
  *
  * **Every tier is 50x50.** The ladder is in how the arrows are *shaped*, not in how big
  * the grid is — growing the board would also grow the tap-precision problem the zoom
  * controls exist to solve, and a bigger grid mostly adds scrolling rather than
  * difficulty. See `lengthWeights` and `straightBias`.
  *
- * `arrows` is a ceiling the generator is not expected to reach. It stops when no legal
- * placement is left, and that saturation point is a property of the board *size*, not of
- * this number: at 18x18 a target of 120 and a target of 170 both settled at 84 arrows.
- * **To get more arrows, grow the board — not this.** Note the higher tiers settle at
- * *fewer* pieces for the same coverage, because each piece is longer.
+ * **Every board covers every cell.** The generator tiles the whole grid, then peels it
+ * and repairs whatever jams (see `generatePuzzle` in `game-arrows.ts`). The piece count
+ * is therefore a consequence of the length weights, not a setting: longer weights mean
+ * fewer, bigger pieces over the same 2500 cells.
  *
- * ## Why a finished board has gaps in it, and what actually shrinks them
- *
- * A board stops filling at ~70% coverage, and the leftover space is **not** space the
- * generator failed to search. Every placement needs a clear straight exit lane at the
- * moment it is made, so as the board fills the surviving free cells get walled in.
- * Measured on a finished 50x50 Nightmare board: of 1166 free cells, **only 7 still had a
- * clear line to any edge.** The other 1159 are enclosed — an arrow placed in one could
- * never leave, so putting one there would break the solvability guarantee outright.
- *
- * Two things that look like the fix and are not:
- *
- * - **Raising `arrows`.** Generation already stops before reaching the target. Measured:
- *   no change whatsoever (Nightmare sat at 220 arrows with a target of 900 and of 2000).
- * - **Widening the search past the depth band** in `findPlacement`. Tried, and it made
- *   boards *worse* — 205 arrows down to 151, with larger voids — because the wider pool
- *   returns short shallow near-misses that burn a placement a better spot could have
- *   used. There is a note at that code saying so.
- *
- * What does work is **arrow length**: a maximal arrow walls off much more ground than it
- * covers, so a tier whose weights ramp straight to the 12-cell cap produces the biggest
- * voids. Peaking in the middle of the long range keeps pieces long while roughly halving
- * the empty regions. That is why Nightmare's weights are shaped the way they are.
- *
- * A board this size is only viable because generation is O(1) per candidate rather than
- * walking each exit path — see `OccupancyGrid` in `game-arrows.ts`. Before that, 50x50
- * took **16 seconds** and would have frozen the tab on "New board"; it now takes ~41ms.
+ * This replaced a reverse-construction generator that stopped at ~70% coverage, because
+ * placing an arrow only where its lane was already clear walled in the free space as the
+ * board filled (on one measured board, 1159 of 1166 empty cells had no line to an edge).
+ * That is why older notes and scores talk about gaps and voids; neither exists now.
  *
  * History, because this has been wrong in both directions. It shipped as 9x9/40: ~22
  * tangled pieces against five lives, effectively unwinnable, and a player running out of
  * lives with most of the board standing looks exactly like a broken generator.
  * Overcorrecting to 7x7/14 made it winnable but trivial — eleven arrows is eleven taps.
- * Size is now driven by how long a board should take to clear, and difficulty by the
- * generator's placement rules rather than by scarcity.
+ * Size is now driven by how long a board should take to clear.
  */
 /**
  * How much longer every tier's arrows are than the original 2-12 cell tuning.
  *
- * The three weight tables below are the *original* shapes, stretched by this factor, so
- * each tier keeps its character (Hard short-heavy, Nightmare peaking high) at three times
- * the length. The generator's cap, `MAX_ARROW_LENGTH`, is 12 x this.
+ * The three weight tables below are written on the original 2-12 scale and stretched by
+ * this factor. The generator's cap, `MAX_ARROW_LENGTH`, is 12 x this.
  */
 const ARROW_LENGTH_SCALE = 3;
 
@@ -213,23 +198,25 @@ export const ARROW_DIFFICULTY_SETUP: Record<
   ArrowDifficulty,
   {
     size: number;
-    arrows: number;
+    /**
+     * Where this tier's scores and saved run are filed (`gam_scores.game_key`,
+     * `gam_saved_runs.game_key`). Permanent once anyone has played.
+     *
+     * The `-full` suffix marks the full-coverage boards. They are a different amount of
+     * work from the ~70%-covered boards that came before, so they got fresh scoreboards
+     * rather than being ranked against old results. See `legacyGameKey`.
+     */
     gameKey: string;
+    /**
+     * The key this tier used before full-coverage boards, kept so that what was filed
+     * under it still reads correctly: old scores show as this tier's "(old boards)"
+     * leaderboard, and a run saved on an old board still resumes (and moves to `gameKey`
+     * the first time it loads). The app never writes a new score under it. `isKnownGame`
+     * accepts only `gameKey` for Harder and Nightmare; Hard's old key is also the card's
+     * catalogue key (`ARROW_CARD_KEY`), so it stays a known game.
+     */
+    legacyGameKey: string;
     label: string;
-    /**
-     * Share of the board, in [0, 1), laid down as short "seed" arrows before the long ones
-     * start. The long arrows placed afterwards wrap around these, which is what makes a
-     * big piece *engulf* small ones: the small pieces' exit lanes end up running through
-     * the long piece's tail, so the long one has to leave first. Still solvable, because
-     * a later placement may sit across an earlier one's lane — only the reverse is banned.
-     */
-    seedCoverage: number;
-    /**
-     * How strongly a growing tail hugs existing arrows, in [0, 1]. At each step that does
-     * not carry straight on, the tail steps onto the free neighbour touching the most
-     * occupied cells with this probability. 0 is a plain random walk.
-     */
-    hug: number;
     /**
      * How often each arrow length is aimed for, as relative weights indexed by length.
      *
@@ -237,108 +224,65 @@ export const ARROW_DIFFICULTY_SETUP: Record<
      * tier**: a single-cell arrow draws as a bare arrowhead with no line behind it, which
      * reads as a stray glyph rather than a piece of the maze. See `MIN_ARROW_LENGTH`.
      *
-     * The tiers differ only in where the mass sits. Hard is weighted toward short, which
-     * is what gives it texture at the cost of a lot of two-cell pieces; the higher tiers
-     * move the mass up the scale, so clearing one piece sweeps a long run off the board
-     * rather than nibbling a corner. That is the whole point of the ladder — a long arrow
-     * leaving is the satisfying part.
+     * A target, not a promise: a run that walks into a wall comes out shorter, which is
+     * why measured means sit well below what the weights alone suggest.
      */
     lengthWeights: readonly number[];
     /**
-     * How strongly a growing tail prefers to carry straight on, in [0, 1).
+     * How strongly a growing run prefers to carry straight on, in [0, 1).
      *
-     * 0 is the original behaviour: at each step the tail picks a random free neighbour,
-     * which produces the tangled, knotted pieces of the entry tier. At 0.8 the tail
-     * continues in the direction it was already going whenever that cell is free, so
-     * pieces come out as long clean runs with the occasional deliberate bend.
+     * At 0 each step picks among the free neighbours (mostly the most cramped one, see
+     * `SNUG` in `game-arrows.ts`), which gives tangled, knotted pieces. Higher values
+     * carry on in the current direction whenever that cell is free, so pieces come out
+     * as longer clean runs with fewer bends.
      *
-     * This is the "less entangled" half of the ladder, and it is deliberately *inverse*
-     * to the usual intuition that harder means messier. A knot of short tangled arrows is
-     * fiddly rather than hard; a board of long straight runs is harder to *order*, because
-     * each piece crosses more of the grid and so blocks more of its neighbours.
-     *
-     * Not 1.0 even at the top: a tail that can never turn is a straight stick, and
-     * `growPath` would stop dead at the first obstacle instead of routing around it,
-     * which caps how long pieces can actually get on a filling board.
+     * Not 1.0 even at the top: a run that can never turn stops dead at the first
+     * obstacle instead of routing around it, which caps how long pieces can get.
      */
     straightBias: number;
   }
 > = {
   hard: {
     size: 50,
-    arrows: 1500,
-    gameKey: "arrow-clearing-hard",
+    gameKey: "arrow-clearing-hard-full",
+    legacyGameKey: "arrow-clearing-hard",
     label: "Hard",
-    // The original tuning, untouched: this is the board every existing score was set on.
+    // Weighted toward short pieces. Measured over eight boards: 9.9 mean cells, ~254 pieces.
     lengthWeights: stretchWeights([0, 0, 20, 16, 13, 10, 8, 7, 6, 5, 4, 3, 3], ARROW_LENGTH_SCALE),
     straightBias: 0,
-    seedCoverage: 0.12,
-    hug: 0.6,
   },
   harder: {
     size: 50,
-    arrows: 1200,
-    gameKey: "arrow-clearing-harder",
+    gameKey: "arrow-clearing-harder-full",
+    legacyGameKey: "arrow-clearing-harder",
     label: "Harder",
-    // Mass moved off the two-cell end and onto the middle and upper lengths.
+    // Mass moved onto the middle and upper lengths. Measured: 11.5 mean cells, ~217 pieces.
     lengthWeights: stretchWeights([0, 0, 3, 5, 8, 11, 13, 14, 14, 13, 12, 11, 10], ARROW_LENGTH_SCALE),
-    // Down from 0.55: the brief is *more* entangled, so tails turn more often.
     straightBias: 0.25,
-    seedCoverage: 0.15,
-    hug: 0.75,
   },
   nightmare: {
     size: 50,
-    arrows: 900,
-    gameKey: "arrow-clearing-nightmare",
+    gameKey: "arrow-clearing-nightmare-full",
+    legacyGameKey: "arrow-clearing-nightmare",
     label: "Nightmare",
     /*
-      Long runs, peaking at 8-9 cells rather than running flat-out to the 12 cap.
+      Ramps all the way to the cap. Measured over eight boards: 12.7 mean cells.
 
-      The first attempt did ramp straight to the cap (`…18, 20, 22, 24` with bias 0.8)
-      and it looked wrong on the board: mean length was higher (7.89) but it left
-      **large empty regions** — 42 fully-empty 5x5 neighbourhoods a board, with gaps up
-      to 24 cells wide. A maximal arrow walls off far more ground than it covers, so the
-      enclosed-cell problem below bites hardest exactly when every piece is maximal.
-
-      Peaking in the middle of the long range instead keeps the pieces long (7.21 mean,
-      barely changed) while halving the voids to 20 and the worst gap to 18, and it fits
-      *more* arrows on the board (240 against 221). Index 2 is zero here, not just index
-      1: on this tier a two-cell stub is the shape the ladder exists to remove, and
-      cramped spots have the 3-cell weight to fall back on.
+      It used to peak in the middle of the range, because on the old generator a maximal
+      arrow walled off more ground than it covered and left visible holes. A full tiling
+      has no holes to leave, and with the peaked weights this tier came out *shorter*
+      than Harder (11.2 against 11.5), so the ladder ran backwards. Index 2 is zero: a
+      two-cell stub is the shape this tier exists to avoid, though the tiling still makes
+      a few where a lone cell is attached to a neighbour.
     */
-    lengthWeights: stretchWeights([0, 0, 0, 2, 4, 7, 11, 14, 16, 15, 13, 10, 8], ARROW_LENGTH_SCALE),
-    // Down from 0.7, for the same reason as Harder.
-    straightBias: 0.35,
+    lengthWeights: stretchWeights([0, 0, 0, 1, 2, 4, 7, 10, 13, 16, 18, 20, 22], ARROW_LENGTH_SCALE),
     /*
-      The fewest seeds of the three tiers, not the most — down from 0.2.
-
-      Seeds are drawn from `SEED_WEIGHTS`, which tops out at six cells, so this knob is
-      really "what share of the board is guaranteed to be short pieces". It used to climb
-      with difficulty (0.12 / 0.15 / 0.2), which was harmless when every tier's arrows
-      were short anyway. Once `ARROW_LENGTH_SCALE` stretched the long phase, the seeds
-      became the only thing holding the average down — and Nightmare, with the most of
-      them, came out with the *shortest* arrows and the *most* pieces of the whole
-      ladder. Measured: 8.06 / 8.51 / **7.33** mean cells, 232 / 226 / **266** pieces.
-      That is the ladder upside down: the top tier was the one nibbling corners.
-
-      At 0.06 the tier reads the way it is meant to — long runs that each cross a lot of
-      board, so clearing one sweeps a real line off it and the ordering is what makes it
-      hard. Measured over twelve boards: **11.51 mean cells over 163 pieces**, against
-      Hard's 8.09/235 and Harder's 8.32/228. The ladder climbs in length and falls in
-      piece count, which is the shape it was always meant to have.
-
-      On the empty-region guard in the tests it averages 30.6 five-by-five holes a board —
-      inside that test's limit of 35, and lower than **Harder's own 38.8**, which nothing
-      tests. Read that metric carefully: at a fixed setting it swings from 68 to 224
-      across seeds, so it is dominated by which board you drew rather than by this knob.
-      Three or four boards cannot tell you whether a change to it is real; twelve barely
-      can.
-
-      `hard` and `harder` are deliberately left alone — see the note on `hard`.
+      0.65, up from 0.35. The weights alone left Nightmare only ~0.8 cells longer than
+      Harder, inside the ±2-cell swing between single boards, because long targets mostly
+      end where a winding run walks into a wall. A straighter run travels further before
+      it does. Measured mean 12.3 at 0.35, 12.0 at 0.5, 12.7 at 0.65.
     */
-    seedCoverage: 0.06,
-    hug: 0.9,
+    straightBias: 0.65,
   },
 };
 
@@ -348,12 +292,24 @@ export const ARROW_DIFFICULTY_SETUP: Record<
  * The Arcade no longer uses it — with one card and the picker inside the game, the view
  * owns the tier. What does use it is the scoreboard: `gam_scores` stores one key per
  * tier, so `scoreCardKey` and `scoreGameName` need this to turn a stored
- * `arrow-clearing-nightmare` back into a catalogue entry it can name and draw an icon
- * for. Changing it changes how the Scores table reads.
+ * `arrow-clearing-nightmare-full` back into a catalogue entry it can name and draw an
+ * icon for. Changing it changes how the Scores table reads.
+ *
+ * Matches a tier's `legacyGameKey` as well as its `gameKey`, so old-board scores and
+ * saves still resolve to their tier. `isLegacyArrowKey` tells the two apart.
  */
 export function arrowDifficultyOf(gameKey: string): ArrowDifficulty | undefined {
   return ARROW_DIFFICULTIES.find(
-    (difficulty) => ARROW_DIFFICULTY_SETUP[difficulty].gameKey === gameKey,
+    (difficulty) =>
+      ARROW_DIFFICULTY_SETUP[difficulty].gameKey === gameKey ||
+      ARROW_DIFFICULTY_SETUP[difficulty].legacyGameKey === gameKey,
+  );
+}
+
+/** Whether `gameKey` is a tier's pre-full-coverage key: old boards, read-only. */
+export function isLegacyArrowKey(gameKey: string): boolean {
+  return ARROW_DIFFICULTIES.some(
+    (difficulty) => ARROW_DIFFICULTY_SETUP[difficulty].legacyGameKey === gameKey,
   );
 }
 

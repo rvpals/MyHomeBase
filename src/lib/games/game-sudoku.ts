@@ -139,9 +139,7 @@ export function solvedGrid(random: Random): SudokuGrid {
  *
  * Picks the most-constrained empty cell rather than the next one in order. On a board
  * stripped to ~26 clues, cell-order backtracking explores an enormous tree; choosing
- * the cell with fewest candidates prunes it hard and is what keeps generation fast —
- * the same lesson as `OccupancyGrid` in `game-arrows.ts`, where a 50x50 board went
- * from 16s to 41ms.
+ * the cell with fewest candidates prunes it hard and is what keeps generation fast.
  */
 export function countSolutions(grid: SudokuGrid, limit = 2): number {
   const working = [...grid] as SudokuDigit[];

@@ -567,6 +567,15 @@ export function DocumentsMainView({
       value: (row) => row.updatedAt,
       render: (row) => <span className="text-muted">{row.updatedAt.slice(0, 10)}</span>,
     },
+    {
+      // Phone list only (`compactOnly`): the description as the muted third line.
+      // The table already draws it under the title, inside the Title cell, so a
+      // desktop column would say it twice.
+      key: "description", compact: "preview", compactOnly: true,
+      header: "Description",
+      value: (row) => row.description,
+      render: (row) => row.description,
+    },
   ];
 
   return (

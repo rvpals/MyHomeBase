@@ -7,6 +7,7 @@ import {
   fileShortVideos,
   prefillFromPickedFiles,
   deleteVideo,
+  discardIntakeUploads,
   eraseIntakeSourceFolder,
   removeVideoPart,
   reorderVideoParts,
@@ -135,6 +136,42 @@ describe("uploadToIntake", () => {
   it("refuses an empty file", async () => {
     const { files } = setup();
     await expect(uploadToIntake(files, { fileName: "empty.mp4", stream: bodyOf(0) }, 100)).rejects.toThrow("empty");
+  });
+});
+
+describe("discardIntakeUploads", () => {
+  it("deletes the named intake files, counts a missing one as deleted, and leaves the rest", async () => {
+    const { files, store } = setup();
+    store.put(INTAKE, "a.mp4");
+    store.put(INTAKE, "b.mp4");
+    store.put(INTAKE, "keep.mp4");
+    const result = await discardIntakeUploads(files, { fileNames: ["a.mp4", "b.mp4", "gone.mp4"] });
+    expect(result).toEqual({ deleted: ["a.mp4", "b.mp4", "gone.mp4"], failed: [] });
+    expect(store.has(INTAKE, "a.mp4")).toBe(false);
+    expect(store.has(INTAKE, "keep.mp4")).toBe(true);
+  });
+
+  it("reports a file it cannot delete and carries on", async () => {
+    const { files, store } = setup();
+    store.put(INTAKE, "stuck.mp4");
+    store.put(INTAKE, "b.mp4");
+    store.undeletable.add("stuck.mp4");
+    const result = await discardIntakeUploads(files, { fileNames: ["stuck.mp4", "b.mp4"] });
+    expect(result.deleted).toEqual(["b.mp4"]);
+    expect(result.failed).toEqual([{ fileName: "stuck.mp4", error: "Cannot delete stuck.mp4." }]);
+  });
+
+  it("refuses a path, a non-video, an empty list and a missing intake folder", async () => {
+    const { files, store } = setup();
+    store.put(INTAKE, "sub/a.mp4");
+    await expect(discardIntakeUploads(files, { fileNames: ["sub/a.mp4"] })).rejects.toThrow("not a file in the intake folder");
+    await expect(discardIntakeUploads(files, { fileNames: ["../x.mp4"] })).rejects.toThrow("not a file in the intake folder");
+    await expect(discardIntakeUploads(files, { fileNames: ["notes.txt"] })).rejects.toThrow("files can be filed");
+    await expect(discardIntakeUploads(files, { fileNames: [] })).rejects.toThrow("at least one");
+    await expect(discardIntakeUploads({ ...files, intakeRoot: "" }, { fileNames: ["a.mp4"] })).rejects.toThrow(
+      "No intake folder is set",
+    );
+    expect(store.has(INTAKE, "sub/a.mp4")).toBe(true);
   });
 });
 

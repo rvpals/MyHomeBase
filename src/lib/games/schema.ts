@@ -10,6 +10,7 @@ import {
   CHESS_TIME_CONTROLS,
   DIRECTIONS,
   PICTIONARY_TIERS,
+  isLegacyArrowKey,
 } from "./types";
 
 /**
@@ -157,10 +158,17 @@ export const loadArrowRunSchema = z.object({
   difficulty: z.enum(ARROW_DIFFICULTIES),
 });
 
-/** Deleting one player's saved run for one game. */
+/**
+ * Deleting one player's saved run for one game. Also accepts an Arrow Clearing tier's
+ * old-board key, so a save from before full-coverage boards can still be removed.
+ */
 export const discardSavedRunSchema = z.object({
   userId: z.number().int().positive(),
-  gameKey: gameKeySchema,
+  gameKey: z
+    .string()
+    .trim()
+    .min(1, "A game key is required.")
+    .refine((key) => isKnownGame(key) || isLegacyArrowKey(key), "Unknown game."),
 });
 
 /** Listing saved runs, for everyone or for one player. */

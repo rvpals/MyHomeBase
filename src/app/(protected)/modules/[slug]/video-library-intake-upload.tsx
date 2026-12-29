@@ -20,43 +20,35 @@ import { VIDEO_INTAKE_MAX_UPLOAD_BYTES } from "@/lib/video-library/schema";
 
 const UPLOAD_URL = "/api/video-library/intake/upload";
 
-const MAX_MB = Math.round(VIDEO_INTAKE_MAX_UPLOAD_BYTES / (1024 * 1024));
+export const INTAKE_UPLOAD_MAX_MB = Math.round(VIDEO_INTAKE_MAX_UPLOAD_BYTES / (1024 * 1024));
+const MAX_MB = INTAKE_UPLOAD_MAX_MB;
 
-export function VideoLibraryIntakeUpload({ onUploaded }: { onUploaded: (fileName: string) => void }) {
-  const [progress, setProgress] = useState<{ fileName: string; sent: number; total: number }>();
-  const [error, setError] = useState<string>();
-  const requestRef = useRef<XMLHttpRequest | undefined>(undefined);
+/** Why a file can't be sent at all — checked before a byte goes out. `undefined` = fine. */
+export function intakeUploadRefusal(file: File): string | undefined {
+  if (!isVideoFileName(file.name)) return `Only ${VIDEO_EXTENSIONS_TEXT} files can be uploaded.`;
+  if (file.size > VIDEO_INTAKE_MAX_UPLOAD_BYTES) {
+    return `“${file.name}” is ${formatBytes(file.size)} — over the ${MAX_MB} MB limit. Copy it into the NAS intake folder instead.`;
+  }
+  return undefined;
+}
 
-  function upload(file: File) {
-    setError(undefined);
-    if (!isVideoFileName(file.name)) {
-      setError(`Only ${VIDEO_EXTENSIONS_TEXT} files can be uploaded.`);
-      return;
-    }
-    if (file.size > VIDEO_INTAKE_MAX_UPLOAD_BYTES) {
-      setError(
-        `“${file.name}” is ${formatBytes(file.size)} — over the ${MAX_MB} MB limit. Copy it into the NAS intake folder instead.`,
-      );
-      return;
-    }
-
+/**
+ * Sends one file to the intake-upload route. Resolves `{ ok }` or `{ ok: false, error }`,
+ * never rejects. `onStart` hands back the request so the caller can abort it; an abort
+ * resolves with `cancelled: true`. Shared by "Upload a file" and "Upload several files".
+ */
+export function uploadIntakeFile(
+  file: File,
+  onProgress: (sent: number, total: number) => void,
+  onStart?: (request: XMLHttpRequest) => void,
+): Promise<{ ok: boolean; error?: string; cancelled?: boolean }> {
+  return new Promise((resolve) => {
     const request = new XMLHttpRequest();
-    requestRef.current = request;
     request.open("POST", UPLOAD_URL);
     request.setRequestHeader("content-type", "application/octet-stream");
     request.setRequestHeader("x-upload-filename", encodeURIComponent(file.name));
     request.setRequestHeader("x-upload-size", String(file.size));
-    request.upload.onprogress = (event) =>
-      setProgress({ fileName: file.name, sent: event.loaded, total: event.lengthComputable ? event.total : file.size });
-
-    function finish(ok: boolean, message?: string) {
-      requestRef.current = undefined;
-      setProgress(undefined);
-      notifyResult({ ok, error: message }, "Uploaded to the intake folder", "upload the file");
-      if (ok) onUploaded(file.name);
-      else setError(message);
-    }
-
+    request.upload.onprogress = (event) => onProgress(event.loaded, event.lengthComputable ? event.total : file.size);
     request.onload = () => {
       let body: { ok?: boolean; error?: string } = {};
       try {
@@ -64,16 +56,41 @@ export function VideoLibraryIntakeUpload({ onUploaded }: { onUploaded: (fileName
       } catch {
         // A non-JSON answer is something in front of the app (a NAS proxy's own 413 page).
       }
-      if (request.status >= 200 && request.status < 300 && body.ok) finish(true);
+      if (request.status >= 200 && request.status < 300 && body.ok) resolve({ ok: true });
       else if (request.status === 413 && !body.error)
-        finish(false, "Something in front of the app refused a file this size. See the note below.");
-      else finish(false, body.error ?? `The upload failed (HTTP ${request.status}).`);
+        resolve({ ok: false, error: "Something in front of the app refused a file this size. See the note below." });
+      else resolve({ ok: false, error: body.error ?? `The upload failed (HTTP ${request.status}).` });
     };
-    request.onerror = () => finish(false, "The upload was cut off. Check the connection and try again.");
-    request.onabort = () => finish(false, "Upload cancelled.");
-
-    setProgress({ fileName: file.name, sent: 0, total: file.size });
+    request.onerror = () => resolve({ ok: false, error: "The upload was cut off. Check the connection and try again." });
+    request.onabort = () => resolve({ ok: false, error: "Upload cancelled.", cancelled: true });
+    onStart?.(request);
+    onProgress(0, file.size);
     request.send(file);
+  });
+}
+
+export function VideoLibraryIntakeUpload({ onUploaded }: { onUploaded: (fileName: string) => void }) {
+  const [progress, setProgress] = useState<{ fileName: string; sent: number; total: number }>();
+  const [error, setError] = useState<string>();
+  const requestRef = useRef<XMLHttpRequest | undefined>(undefined);
+
+  async function upload(file: File) {
+    setError(undefined);
+    const refusal = intakeUploadRefusal(file);
+    if (refusal) {
+      setError(refusal);
+      return;
+    }
+    const outcome = await uploadIntakeFile(
+      file,
+      (sent, total) => setProgress({ fileName: file.name, sent, total }),
+      (request) => (requestRef.current = request),
+    );
+    requestRef.current = undefined;
+    setProgress(undefined);
+    notifyResult({ ok: outcome.ok, error: outcome.error }, "Uploaded to the intake folder", "upload the file");
+    if (outcome.ok) onUploaded(file.name);
+    else setError(outcome.error);
   }
 
   const percent = progress && progress.total > 0 ? Math.min(100, Math.round((progress.sent / progress.total) * 100)) : 0;
@@ -103,7 +120,7 @@ export function VideoLibraryIntakeUpload({ onUploaded }: { onUploaded: (fileName
           </Button>
         </div>
       ) : (
-        <FileDropzone accept={VIDEO_FILE_ACCEPT} label="Drag a video here, or click to browse" onFile={upload} />
+        <FileDropzone accept={VIDEO_FILE_ACCEPT} label="Drag a video here, or click to browse" onFile={(file) => void upload(file)} />
       )}
 
       <ul className="flex flex-col gap-1 text-xs text-muted">
