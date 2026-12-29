@@ -12,6 +12,7 @@ import { SystemLogControl } from "./system-log-control";
 import { PhotoResizeControl } from "./photo-resize-control";
 import { PublicSignupControl } from "./signup-control";
 import { SecurityAlertsControl } from "./security-alerts-control";
+import { HomeLayoutControl } from "./home-layout-control";
 import { VrVideoRootControl } from "./vr-video-root-control";
 import { VideoPrepRootControl } from "./video-prep-root-control";
 
@@ -48,6 +49,7 @@ export default function ApplicationConfigurationPage() {
         <SystemLogControl />
         <PhotoResizeControl />
         <PublicSignupControl />
+        <HomeLayoutControl />
         <SecurityAlertsControl />
         <HttpTimeoutControl />
       </div>

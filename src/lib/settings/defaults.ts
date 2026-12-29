@@ -57,6 +57,12 @@ import {
   SECURITY_ALERTS_SETTING_KEY,
   securityAlertsValue,
 } from "./security-alerts";
+import {
+  DEFAULT_HOME_SCREEN_LAYOUT,
+  HOME_SCREEN_LAYOUT_DESCRIPTION,
+  HOME_SCREEN_LAYOUT_SETTING_KEY,
+  homeScreenLayoutValue,
+} from "./home-screen-layout";
 import { DEFAULT_SCRIPT_FONT, SCRIPT_FONT_SETTING_KEYS } from "./script-fonts";
 import { DEFAULT_CHROME_STYLE } from "./chrome-style";
 import { DEFAULT_ICON_SET_ID } from "./icon-sets";
@@ -301,6 +307,13 @@ export const DEFAULT_APP_SETTINGS: Setting[] = [
     key: SECURITY_ALERTS_SETTING_KEY,
     value: securityAlertsValue(DEFAULT_SHOW_SECURITY_ALERTS),
     description: SECURITY_ALERTS_DESCRIPTION,
+  },
+  {
+    // Which home screen `/` draws — see migrations/0220. Classic: a reset goes back
+    // to the original screen, the known-good fallback.
+    key: HOME_SCREEN_LAYOUT_SETTING_KEY,
+    value: homeScreenLayoutValue(DEFAULT_HOME_SCREEN_LAYOUT),
+    description: HOME_SCREEN_LAYOUT_DESCRIPTION,
   },
   {
     // Code Tester → VR Video's folder — see migrations/0192. Blank = the card is off;

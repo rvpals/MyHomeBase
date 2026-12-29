@@ -822,6 +822,13 @@ closing a card is done once.
 **This is the target design for every module.** Read this section before adding any
 navigation element, and before building a new module's shell.
 
+> **Where it still applies (2026-12-28):** every module is one-screen
+> (`new_module_ui.md`), so the tree and the two-tier bar are drawn only by Admin,
+> `/account`, and Home under its **classic** layout. Home's **one-screen** layout
+> (switch `home_screen_layout`, migration 0220; `new_module_ui.md` §9) draws neither: its
+> menu lists the systems and its tabs are Today plus one per opened system, on phone and
+> desktop alike.
+
 **The two layouts answer the same questions with genuinely different shapes, and that
 is deliberate.** A desktop has vertical space and a pointer, so it gets one tree
 carrying every module and every section at once. A phone has neither, so it keeps the

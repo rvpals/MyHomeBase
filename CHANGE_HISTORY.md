@@ -1,5 +1,14 @@
 # Change History
 
+## 2026-12-28 (night) — Home gets an optional one-screen layout
+
+One migration (0220, data-only), no `DEFAULT_MODULES` change, no new dependency, no new icon slot.
+
+- **Home screen layout** (Administration → Configuration → Application): one household switch, **Classic** (default, unchanged) or **One-screen**. Setting `home_screen_layout`, seeded by 0220; a missing or mistyped value reads as Classic.
+- **One-screen Home** draws Home like a module: greeting, summary line, **+ Capture** (new journal entry, to-do, clip, expense or document) and a ≡ menu of the systems. Each system opens as a closable tab; the pinned **Today** tab holds review chips (failed sign-ins, suspicious visits), My Shortcuts, TODO, a systems grid with one live figure per system, and Moments. No tree, no phone bottom bar.
+- New `AttentionStrip`, `CaptureMenu`, `SystemTile` components; library logic in `home-dashboard` (`attention`, `glance`) and `settings/home-screen-layout`, with tests. The old home page moved to `classic-home.tsx`.
+- `MyHomeBase_feature.md`, `components.md`, `design.md`, `new_module_ui.md` updated. Mockup: `docs/mockups/home-one-screen.html`.
+
 ## 2026-12-28 (evening) — Card import gets a Match cards table; Video edit gets an Art tab
 
 No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.

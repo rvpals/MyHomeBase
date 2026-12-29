@@ -13,4 +13,4 @@ export {
   type HomeSystemId,
 } from "./types";
 
-export { groupModulesBySystem } from "./home-systems";
+export { findHomeSystem, groupModulesBySystem } from "./home-systems";

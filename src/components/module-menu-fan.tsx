@@ -53,6 +53,8 @@ interface Entry {
   hint?: string;
   href: string;
   icon?: string;
+  /** Overrides the `<namespace>_section_<id>` slot; see `MenuLink.slotId`. */
+  slotId?: string;
 }
 
 const OPEN_STAGGER_MS = 45;
@@ -148,7 +150,7 @@ export function ModuleMenuFan({
   function renderLink(entry: Entry, point: MenuPoint) {
     const focusIndex = linkIndex++;
     const style = fanStyle(point, delayFor(order++));
-    const slot = getIconSlot(sectionSlotId(iconNamespace, entry.id));
+    const slot = getIconSlot(entry.slotId ?? sectionSlotId(iconNamespace, entry.id));
     return (
       <Link
         key={entry.id}

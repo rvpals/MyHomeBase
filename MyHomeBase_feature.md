@@ -54,6 +54,17 @@ The shell, the chrome and the services every module sits on.
 - **Module carousel**: a grid on desktop, coverflow on phones, with per-module artwork.
 - **MyHomeBase Control Center card**: every module you can open, grouped by what it is for — Money, Journal & Notes, Household, Media, Classroom, Workbench — as tinted panels, with Everything else catching any module no grouping claims. Money shows today’s portfolio move with its top gainers and losers and a **T-Bill** row beside Investments and Expenses, Household **Home Products** and **HSA Tracker** rows beside Household and Tools, the TODO completion bar and random **Recipes to try** (each opens its recipe; a button draws a fresh set), Media your **Most played** songs (click to play) and a random photo from the archive (click to open it in the photo viewer, with its own re-draw button), Journal & Notes the latest entries, and Classroom a **Take attendance** and a **Report** button plus classes (today’s first) that each open straight into taking attendance. How many rows each panel lists, and whether Media draws a photo at all, are set in Admin → Display Settings → Dashboard Widgets → **Dashboard Widget Configuration**. A card added after you rearranged your home screen lands beside its neighbours rather than at the end. Panel icons are replaceable icon slots; the card can be hidden from Dashboard Widgets or closed per reader.
 - **Deployment announcements** and one-shot startup notices.
+- **Two layouts, one household switch** (Admin → Configuration → Application → **Home
+  screen layout**). **Classic** is everything above and stays the fallback.
+  **One-screen** draws Home like a module: a greeting, a summary line (date, open
+  to-dos, today's portfolio move), **+ Capture** (straight to a new journal entry,
+  to-do, clip, expense or document), and the ≡ menu listing the systems. Each system
+  opens as a closable tab listing its modules and their sections. The pinned **Today**
+  tab has review chips for failed sign-ins and suspicious visits, My Shortcuts and
+  TODO, a **systems grid** (one tile per system with one live figure, its modules as
+  chips), and Moments (photo, Today in History, Random Journal, quote). There's no
+  tree and no phone bottom bar. Cards hidden in Dashboard Widgets stay hidden on both
+  layouts.
 
 ### Appearance
 

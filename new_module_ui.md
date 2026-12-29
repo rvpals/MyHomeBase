@@ -9,6 +9,10 @@ phone bottom bar *for that module only*.
   start** ([§7](#7-building-a-new-module)); it never gets a `ModuleShell` / two-tier
   shell. Only **Home** and **Admin** still draw the two-tier shell (`TwoTierShell` with
   the `NavTree` column and the compact `SectionPanel` bar), and they are not modules.
+- **Home has a one-screen layout too (2026-12-28), behind a household switch.**
+  `home_screen_layout` (migration 0220) picks `classic` (the default and the fallback,
+  still two-tier) or `one-screen`. See [§9](#9-the-one-screen-home). Admin and
+  `/account` stay two-tier.
 - **First built:** Document Library (`documents`, 2026-12-24), the pilot; its shell is
   still the simplest example to copy.
 - **Reference mockup:** `docs/mockups/document-library-one-screen.html` (updated 2026-12-25
@@ -484,6 +488,40 @@ first like any multi-file change (`CLAUDE.md`). Journal is the reference:
   inactive tab: they were replaced on purpose (2026-12-26).
 - Hero row: no navigation in it (sections belong to the menu and the tabs), at most one
   primary action, and no summary text built in a `.tsx`: it comes from `src/lib/`.
+
+## 9. The one-screen home
+
+Home is not a module, but its `one-screen` layout (2026-12-28, switch
+`home_screen_layout`, migration 0220) is drawn by the same `OneScreenFrame`. The classic
+layout (`classic-home.tsx`, `HomeShell`, two-tier) is unchanged and is the default.
+Mockup: `docs/mockups/home-one-screen.html`.
+
+| Piece | File |
+|---|---|
+| Dispatcher: reads the switch, renders one or the other | `src/app/(protected)/page.tsx` |
+| Classic, moved as it was | `src/app/(protected)/classic-home.tsx` |
+| The Today tab | `src/app/(protected)/one-screen-home.tsx` |
+| Shell (instead of `OneScreenShell`: Home has no `sys_modules` row and no sections) | `src/app/(protected)/home-one-screen-shell.tsx` |
+| System tabs, `/systems/<id>` (redirect home under classic) | `src/app/(protected)/systems/[id]/page.tsx` |
+| Words (greeting, summary line, tile figures, attention chips) | `src/lib/home-dashboard/glance.ts`, `attention.ts` |
+
+**Frame props added for it, all optional, so no module changed:**
+
+| Prop | What it does |
+|---|---|
+| `rootPath` | The pinned tab's route. Default `/modules/<slug>`; Home passes `/` |
+| `heroTitle` | The hero heading when it differs from `module.name` (the greeting). `module.name` still names the pinned tab ("Today") |
+| `atHome` | Draws the cluster's Home button lit, as the current page |
+| `slotId` on a `MenuLink` / `ModuleTabRoute` | A slot to draw instead of `<namespace>_section_<id>`. Home's systems use `homescreen_system_<id>`, the Control Center's existing slots |
+
+**The menu lists systems, not sections.** Each entry opens the system's tab. A system
+with no module the reader can open is left out, as in the Control Center.
+
+**Phases.** Phase 1 (shipped) covers the switch, the shell, the attention strip,
+Today, the system tabs and Moments. Phase 2 adds recently visited sections and
+*Jump back in* (`sys_user_recent_visits`), which replaces My Shortcuts on Today.
+Phase 3 adds a per-person *Arrange* tab (`today_layout`) and the Ctrl K *Go to*
+palette. Each phase's new slots are registered only when that phase ships.
 
 ## Converted modules
 

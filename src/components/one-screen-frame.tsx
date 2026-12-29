@@ -52,6 +52,20 @@ export interface OneScreenFrameProps {
   /** The application home screen: the Home button in the floating cluster. */
   homeHref: string;
   /**
+   * The pinned tab's route. Default `/modules/<slug>`; the one-screen home passes `/`.
+   */
+  rootPath?: string;
+  /**
+   * The hero's heading, when it should read differently from `module.name` (which
+   * still names the pinned tab and the menu). The one-screen home's greeting.
+   */
+  heroTitle?: string;
+  /**
+   * True on the home screen itself: the cluster's Home button is drawn lit, as the
+   * current page, rather than as a way back.
+   */
+  atHome?: boolean;
+  /**
    * Module-specific controls right after the menu button, on every tab (the Journal's
    * search). Rendered as flex items of the hero row: a fragment's pieces can each
    * place themselves, e.g. a form that takes `max-lg:order-last max-lg:basis-full`
@@ -81,6 +95,9 @@ export function OneScreenFrame({
   module,
   iconNamespace,
   homeHref,
+  rootPath: rootPathOverride,
+  heroTitle,
+  atHome = false,
   menuItems,
   menuGroups,
   tabRoutes,
@@ -95,7 +112,7 @@ export function OneScreenFrame({
   children,
 }: OneScreenFrameProps) {
   const pathname = usePathname();
-  const rootPath = `/modules/${module.slug}`;
+  const rootPath = rootPathOverride ?? `/modules/${module.slug}`;
 
   useEffect(() => {
     const root = document.documentElement;
@@ -115,8 +132,11 @@ export function OneScreenFrame({
         <Link
           href={homeHref}
           aria-label="Home"
-          title="Home: back to the application home screen"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-line/60 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass"
+          aria-current={atHome ? "page" : undefined}
+          title={atHome ? "You are on Home" : "Home: back to the application home screen"}
+          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass ${
+            atHome ? "bg-brass-soft text-brass" : "text-muted hover:bg-line/60 hover:text-ink"
+          }`}
         >
           <SlotIcon slot={HOME_SLOT} className="h-4 w-4" />
         </Link>
@@ -148,7 +168,7 @@ export function OneScreenFrame({
               <ModuleIcon slug={module.slug} name={module.icon} className="h-7 w-7 max-lg:h-5 max-lg:w-5" />
             </span>
             <h1 className="relative z-[1] min-w-0 truncate font-display text-[1.0625rem] leading-tight text-ink max-lg:text-xs">
-              {module.name}
+              {heroTitle ?? module.name}
             </h1>
             {/* The description, behind the green dot (2026-12-26): it was a paragraph
                 under the name, read once and then only in the way. */}

@@ -26,6 +26,12 @@ export interface MenuLink {
   href: string;
   hint?: string;
   icon?: string;
+  /**
+   * An icon slot to draw instead of `<namespace>_section_<id>`, for a destination that
+   * is not one of the module's own sections (the one-screen home's systems, which use
+   * `homescreen_system_<id>`). Omit it and nothing changes.
+   */
+  slotId?: string;
 }
 
 /** A group heading and the destinations under it. */

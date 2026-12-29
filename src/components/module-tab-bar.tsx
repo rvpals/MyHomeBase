@@ -47,6 +47,8 @@ export interface ModuleTabRoute extends TabRoute {
   icon?: string;
   /** True for a section, whose icon is its `<namespace>_section_<id>` slot. */
   isSection?: boolean;
+  /** A slot to draw instead of the section slot (the one-screen home's system tabs). */
+  slotId?: string;
 }
 
 interface ModuleTabsContextValue {
@@ -181,7 +183,11 @@ export function ModuleTabBar({
       };
     }
     const route = routes.find((candidate) => candidate.id === tab.routeId);
-    const slot = route?.isSection ? getIconSlot(sectionSlotId(iconNamespace, route.id)) : undefined;
+    const slot = route?.slotId
+      ? getIconSlot(route.slotId)
+      : route?.isSection
+        ? getIconSlot(sectionSlotId(iconNamespace, route.id))
+        : undefined;
     return {
       key: tab.key,
       label: route?.label ?? tab.routeId,

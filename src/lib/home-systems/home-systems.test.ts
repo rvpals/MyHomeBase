@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { TINT_COLORS } from "@/lib/shared/tint";
-import { groupModulesBySystem } from "./home-systems";
+import { findHomeSystem, groupModulesBySystem } from "./home-systems";
 import { HOME_SYSTEMS, type HomeSystem } from "./types";
 
 /** The caller's shape, reduced to what the function actually reads. */
@@ -98,5 +98,19 @@ describe("groupModulesBySystem", () => {
     const cards = groupModulesBySystem([mod("investments"), mod("nowhere")], systems);
     expect(cards).toHaveLength(1);
     expect(cards[0].modules.map((m) => m.slug)).toEqual(["investments"]);
+  });
+});
+
+describe("findHomeSystem", () => {
+  it("finds every registered system by its id", () => {
+    for (const system of HOME_SYSTEMS) {
+      expect(findHomeSystem(system.id)).toBe(system);
+    }
+  });
+
+  it("returns undefined for anything else, matched exactly", () => {
+    for (const id of ["", "Money", " money", "money ", "nope", "__proto__", "constructor"]) {
+      expect(findHomeSystem(id)).toBeUndefined();
+    }
   });
 });

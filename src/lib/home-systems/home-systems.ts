@@ -55,3 +55,15 @@ export function groupModulesBySystem<M extends { slug: string }>(
     .map((system) => ({ system, modules: buckets.get(system) ?? [] }))
     .filter((card) => card.modules.length > 0);
 }
+
+/**
+ * The system a URL segment names (`/systems/<id>`, the one-screen home's system tab),
+ * or `undefined` for anything that is not a registered id. The segment is untrusted
+ * input, so it is matched exactly: no trimming, no case folding.
+ */
+export function findHomeSystem(
+  id: string,
+  systems: readonly HomeSystem[] = HOME_SYSTEMS,
+): HomeSystem | undefined {
+  return systems.find((system) => system.id === id);
+}

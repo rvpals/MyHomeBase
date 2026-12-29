@@ -91,6 +91,9 @@ belongs in `src/components/` as usual.
 | [`ShipPicture`](#shippicture) | A flat side-on silhouette of a Battleship ship — carrier, battleship, cruiser, submarine, destroyer | [src/components/ship-picture.tsx](src/components/ship-picture.tsx) | no |
 | [`Comments`](#comments) | A note/instruction parked beside a feature, behind a small accent glyph | [src/components/comments.tsx](src/components/comments.tsx) | yes |
 | [`HeroSearch`](#herosearch) | The search button in a one-screen module's hero row: opens a field inline, Enter navigates to the section that shows results | [src/components/hero-search.tsx](src/components/hero-search.tsx) | yes |
+| [`CaptureMenu`](#capturemenu) | "+ Capture" on the one-screen home's hero: a menu of links to each module's existing "new" form | [src/components/capture-menu.tsx](src/components/capture-menu.tsx) | yes |
+| [`SystemTile`](#systemtile) | One system on the one-screen home's Today tab: one live figure, modules as chips, tint key | [src/components/system-tile.tsx](src/components/system-tile.tsx) | no |
+| [`AttentionStrip`](#attentionstrip) | A row of review chips (failed sign-ins, suspicious visits) on the one-screen home; nothing on a quiet day | [src/components/attention-strip.tsx](src/components/attention-strip.tsx) | no |
 | [`PopUpHint`](#popuphint) | A short hint behind a small 3D green dot — pops up on hover, gone the moment the pointer leaves; a long one ends in "More…" → dialog (the hover twin of `Comments`) | [src/components/popup-hint.tsx](src/components/popup-hint.tsx) | yes |
 | [`CollapsibleCard`](#collapsiblecard) | A titled section that expands/collapses | [src/components/collapsible-card.tsx](src/components/collapsible-card.tsx) | yes |
 | [`CullControls`](#cullcontrols) | **Photo culling controls** — the Cull button, keep-best-N, the keeper/set-aside counts and the dim toggle | [src/components/cull-controls.tsx](src/components/cull-controls.tsx) | yes |
@@ -2005,6 +2008,77 @@ from a prop, a hero search made while that tab is open changes the results but l
 old text showing; resync on prop change (Documents' `syncedSearch`).
 
 **Used by:** My Journal (→ Entries), Document Library (→ home tab), Video Library (→ home tab), Clips (→ home tab), Code Library (→ home tab), Music Library (→ All Songs, `param="q"`).
+
+---
+
+## CaptureMenu
+
+**"+ Capture": the one-screen home's primary action.** A brass button that opens a small
+menu of places to write something new (journal entry, to-do, clip, expense, document).
+Each entry is a plain link to the module's own existing form; nothing is created here.
+Closes on a pick, Escape or a click outside. Created 2026-12-28 for the one-screen home
+(`home_screen_layout`, migration 0220).
+
+- **Source:** [src/components/capture-menu.tsx](src/components/capture-menu.tsx)
+- **Import:** `import { CaptureMenu } from "@/components/capture-menu";`
+- **Client component:** yes (open state)
+
+| Prop | Type | Notes |
+|------|------|-------|
+| `items` | `{ id, label, moduleName, href }[]` | The caller filters to modules the reader can open. Empty draws nothing. |
+| `label?` | `string` | Button text on desktop. Default `"Capture"`. Below 1024px only the + shows. |
+| `className?` | `string` | On the wrapper. |
+
+**Used by:** the one-screen home's hero, through `OneScreenFrame`'s `heroPrimaryAction`
+([home-one-screen-shell.tsx](<src/app/(protected)/home-one-screen-shell.tsx>)).
+
+---
+
+## SystemTile
+
+**One system on the one-screen home's Today tab**: name, tagline, one live figure, and the
+system's modules as chips. The upper block links to the system's tab (`/systems/<id>`);
+each chip links straight to its module. The two links are never nested. The colour is a
+**tint key**, drawn with the same `.clip-tint-*` classes as the Control Center's panels.
+Created 2026-12-28.
+
+- **Source:** [src/components/system-tile.tsx](src/components/system-tile.tsx)
+- **Import:** `import { SystemTile } from "@/components/system-tile";`
+- **Client component:** no
+
+| Prop | Type | Notes |
+|------|------|-------|
+| `name`, `tagline` | `string` | From `HOME_SYSTEMS`. |
+| `tint` | `TintColor \| ""` | `""` is the plain surface (Everything else). |
+| `icon` | `ReactNode` | The rendered `homescreen_system_<id>` slot. |
+| `href` | `string` | The system's tab. |
+| `headline`, `detail`, `tone?` | `string`, `string`, `"up" \| "down"` | From `describeSystemGlance` in `src/lib/home-dashboard/glance.ts`. Never word them in the caller. |
+| `modules` | `{ slug, name, href }[]` | Already access-filtered. |
+| `className?` | `string` | Merged last. |
+
+**Used by:** [one-screen-home.tsx](<src/app/(protected)/one-screen-home.tsx>), in a
+`grid-cols-3 max-lg:grid-cols-1` grid.
+
+---
+
+## AttentionStrip
+
+**One row of chips for what needs the reader**, replacing the classic home's stacked
+security banners on the one-screen home. Draws nothing for an empty list, so a quiet day
+has no strip. Chips are links (Review), not dismissable: each clears when the thing behind
+it is reviewed, the banners' rule. Items come from `buildAttentionItems` in
+`src/lib/home-dashboard/attention.ts`. Created 2026-12-28.
+
+- **Source:** [src/components/attention-strip.tsx](src/components/attention-strip.tsx)
+- **Import:** `import { AttentionStrip } from "@/components/attention-strip";`
+- **Client component:** no
+
+| Prop | Type | Notes |
+|------|------|-------|
+| `items` | `{ id, tone: "danger" \| "warning", text, actionLabel, href }[]` | Most urgent first. |
+| `className?` | `string` | Merged last. |
+
+**Used by:** [one-screen-home.tsx](<src/app/(protected)/one-screen-home.tsx>).
 
 ---
 

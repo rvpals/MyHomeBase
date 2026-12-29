@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup — Home, one screen</title>
+<style>
+  /* ---- Theme tokens (same values as document-library-one-screen.html) ---- */
+  :root, [data-theme="signal"] {
+    --paper:#12161A; --paper-raised:#1A1F26; --ink:#EEF2F3; --line:#2B323B;
+    --muted:#8B96A1; --brass:#33E2B8; --brass-dark:#1C8A71;
+    --brass-soft: color-mix(in srgb, var(--brass) 15%, var(--paper-raised));
+    --scrim: rgba(0,0,0,.5); --good:#4ADE80; --bad:#F87171; --info:#60A5FA;
+  }
+  [data-theme="daybreak"] {
+    --paper:#F4F1F2; --paper-raised:#FFFFFF; --ink:#232830; --line:#E7E2E4;
+    --muted:#6B7280; --brass:#F43F5E; --brass-dark:#C21E48;
+    --brass-soft:#FCE4EA; --scrim: rgba(35,40,48,.28); --good:#16A34A; --bad:#DC2626; --info:#2563EB;
+  }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; }
+  body { background:#0b0d10; color:var(--ink); font-family:"Manrope", system-ui, "Segoe UI", sans-serif;
+    display:flex; flex-direction:column; align-items:center; }
+  body[data-theme="daybreak"] { background:#d9d4d6; }
+  .display { font-family:"Space Grotesk", system-ui, sans-serif; }
+  button { font:inherit; }
+
+  /* ---- Mockup controls (not part of the design) ---- */
+  .mock-bar { width:100%; display:flex; gap:10px; align-items:center; justify-content:center; flex-wrap:wrap;
+    padding:10px; font-size:12px; color:#9aa3ad; background:#07090b; border-bottom:1px solid #1d2228; }
+  .mock-bar b { color:#cfd6dc; }
+  .mock-bar button { color:#cfd6dc; background:#141920; border:1px solid #2b323b; border-radius:999px; padding:5px 12px; cursor:pointer; font-size:12px; }
+  .mock-bar button[aria-pressed="true"] { border-color:#33E2B8; color:#33E2B8; }
+
+  /* ---- Stage = the app viewport ---- */
+  .stage { position:relative; overflow:hidden; background:var(--paper); color:var(--ink); width:100%; flex:1; min-height:0; }
+  .stage.phone { max-width:390px; flex:none; height:min(820px, calc(100vh - 70px)); margin:12px 0;
+    border-radius:28px; border:1px solid var(--line); box-shadow:0 20px 60px rgba(0,0,0,.45); }
+  .scroll { position:absolute; inset:0; overflow:auto; }
+  .page { max-width:1240px; margin:0 auto; padding:30px 32px 90px; }
+  .phone .page { padding:64px 16px 90px; }
+
+  /* ---- Floating utility cluster (Home · bell · you), pinned top-right ---- */
+  .cluster { position:absolute; top:16px; right:20px; z-index:40; display:flex; gap:4px; padding:4px;
+    background:var(--paper-raised); border:1px solid var(--line); border-radius:999px; box-shadow:0 8px 24px rgba(0,0,0,.3); }
+  .phone .cluster { top:12px; right:12px; }
+  .cbtn { position:relative; width:34px; height:34px; border-radius:50%; border:0; background:transparent; color:var(--muted);
+    display:grid; place-items:center; cursor:pointer; }
+  .cbtn:hover { color:var(--ink); background:var(--paper); }
+  .cbtn.here { color:var(--brass); background:var(--brass-soft); cursor:default; }
+  .cbtn .badge { position:absolute; top:3px; right:3px; min-width:15px; height:15px; border-radius:8px; background:var(--bad);
+    color:#fff; font-size:9.5px; font-weight:800; display:grid; place-items:center; padding:0 3px; }
+  .avatar { width:28px; height:28px; border-radius:50%; background:var(--brass); color:var(--paper); display:grid; place-items:center; font-weight:800; font-size:12px; }
+
+  /* ---- Hero row ---- */
+  .hero { position:relative; z-index:30; display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding-right:150px; }
+  .phone .hero { padding-right:0; gap:10px; }
+  .mod-icon { width:44px; height:44px; border-radius:13px; display:grid; place-items:center; background:var(--brass-soft); color:var(--brass); flex:none; }
+  .phone .mod-icon { width:36px; height:36px; border-radius:10px; }
+  h1 { margin:0; font-size:26px; line-height:1.1; letter-spacing:-.01em; font-weight:700; }
+  .phone h1 { font-size:19px; }
+  .hint-dot { width:9px; height:9px; border-radius:50%; background:var(--good); box-shadow:0 0 0 3px color-mix(in srgb, var(--good) 25%, transparent); cursor:help; flex:none; }
+  .sq { width:40px; height:40px; border-radius:12px; border:1px solid var(--line); background:var(--paper-raised); color:var(--ink);
+    display:grid; place-items:center; cursor:pointer; flex:none; padding:0; transition:transform .45s cubic-bezier(.3,1.4,.5,1), background .2s, border-color .2s, color .2s; }
+  .sq:hover { border-color:var(--brass); color:var(--brass); }
+  .menu-anchor { position:relative; }
+  .open .menu-btn { transform:rotate(180deg); background:var(--brass); border-color:var(--brass); color:var(--paper); }
+  .search-pill { height:40px; display:flex; align-items:center; gap:8px; padding:0 12px; border-radius:12px; border:1px solid var(--line);
+    background:var(--paper-raised); color:var(--muted); cursor:pointer; font-size:13.5px; min-width:250px; }
+  .search-pill:hover { border-color:var(--brass); }
+  .search-pill kbd { margin-left:auto; font:600 11px/1 inherit; padding:3px 6px; border-radius:5px; border:1px solid var(--line); color:var(--muted); }
+  .phone .search-pill { min-width:0; width:40px; padding:0; justify-content:center; }
+  .phone .search-pill span, .phone .search-pill kbd { display:none; }
+  .hero-spacer { flex:1; }
+  .summary { color:var(--muted); font-size:13.5px; white-space:nowrap; }
+  .summary b { color:var(--ink); font-weight:600; } .summary .up { color:var(--good); font-weight:700; }
+  .phone .summary { order:10; flex-basis:100%; white-space:normal; font-size:12.5px; }
+  .primary { height:40px; padding:0 16px; border-radius:12px; border:0; background:var(--brass); color:var(--paper); font-weight:700; font-size:14px;
+    display:flex; align-items:center; gap:8px; cursor:pointer; position:relative; }
+  .phone .primary { padding:0 12px; }
+  .phone .primary .lbl { display:none; }
+  .cap-menu { position:absolute; right:0; top:48px; width:220px; background:var(--paper-raised); border:1px solid var(--line); border-radius:12px;
+    padding:6px; box-shadow:0 14px 40px rgba(0,0,0,.4); display:none; z-index:45; color:var(--ink); text-align:left; }
+  .cap-menu.show { display:block; animation:rise .2s ease both; }
+  .cap-menu div { padding:9px 10px; border-radius:8px; font-size:13.5px; font-weight:600; display:flex; gap:10px; align-items:center; }
+  .cap-menu div:hover { background:var(--brass-soft); }
+  .cap-menu small { margin-left:auto; color:var(--muted); font-weight:500; }
+
+  /* ---- Spin-out menu: the systems, replacing the 260px tree ---- */
+  .fan { position:absolute; left:0; top:0; z-index:1; }
+  .fan-item { position:absolute; left:0; top:0; display:flex; align-items:center; gap:10px; white-space:nowrap; border:0; background:none; padding:0;
+    color:var(--ink); cursor:pointer; opacity:0; pointer-events:none; transform:translate(0,0) scale(.3);
+    transition: transform .5s cubic-bezier(.22,1.25,.36,1) var(--d), opacity .2s ease var(--d); }
+  .open .fan-item { opacity:1; pointer-events:auto; transform:translate(var(--x), var(--y)) scale(1); }
+  .fan-dot { width:40px; height:40px; border-radius:50%; display:grid; place-items:center; background:var(--paper-raised); border:1px solid var(--line);
+    box-shadow:0 6px 18px rgba(0,0,0,.3); }
+  .fan-dot i { width:12px; height:12px; border-radius:4px; background:var(--tint); }
+  .fan-label { padding:7px 12px; border-radius:999px; font-size:13.5px; font-weight:600; background:var(--paper-raised); border:1px solid var(--line);
+    box-shadow:0 6px 18px rgba(0,0,0,.25); }
+  .fan-label small { color:var(--muted); font-weight:500; margin-left:6px; }
+  .fan-item:hover .fan-label { border-color:var(--brass); color:var(--brass); }
+  .fan-item:hover .fan-dot { border-color:var(--brass); transform:scale(1.08); }
+  .scrim { position:absolute; inset:0; z-index:20; background:var(--scrim); backdrop-filter:blur(3px); opacity:0; pointer-events:none; transition:opacity .3s; }
+  .stage.menu-open .scrim, .stage.palette-open .scrim { opacity:1; pointer-events:auto; }
+
+  /* ---- Tabs ---- */
+  .tabs { display:flex; gap:6px; margin:22px 0 0; padding:4px 0 10px; border-bottom:1px solid var(--line); overflow-x:auto; scrollbar-width:none; }
+  .tab { display:flex; align-items:center; gap:8px; height:38px; padding:0 8px 0 12px; flex:none; border-radius:10px; cursor:pointer;
+    border:1px solid color-mix(in srgb, var(--ink) 12%, var(--line)); background:color-mix(in srgb, var(--paper) 60%, var(--paper-raised));
+    color:var(--muted); font-size:13.5px; font-weight:600; animation:tabIn .3s cubic-bezier(.2,1.2,.4,1) both; }
+  .tab:hover { color:var(--ink); background:var(--paper-raised); }
+  .tab.active { background:color-mix(in srgb, var(--brass) 8%, var(--paper-raised)); border-color:var(--brass); color:var(--ink);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.08), 0 4px 12px -4px rgba(0,0,0,.35); }
+  .tab.pinned { padding-right:12px; }
+  .tab .tint { width:9px; height:9px; border-radius:3px; background:var(--tint); }
+  .tab-x { width:22px; height:22px; border-radius:6px; display:grid; place-items:center; border:0; background:transparent; color:var(--muted); cursor:pointer; }
+  .tab-x:hover { background:var(--paper); color:var(--ink); }
+  @keyframes tabIn { from { opacity:0; transform:scaleX(.4) translateY(6px) } to { opacity:1; transform:none } }
+  .view { display:none; padding-top:20px; } .view.active { display:block; animation:rise .35s ease both; }
+  @keyframes rise { from { opacity:0; transform:translateY(8px) } to { opacity:1; transform:none } }
+
+  /* ---- Today: shared card bits ---- */
+  .card { background:var(--paper-raised); border:1px solid var(--line); border-radius:16px; padding:16px 18px; }
+  .card-h { display:flex; align-items:center; gap:8px; margin-bottom:12px; font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); font-weight:700; }
+  .card-h .more { margin-left:auto; text-transform:none; letter-spacing:0; font-weight:600; color:var(--brass); cursor:pointer; font-size:12.5px; }
+  .section-h { display:flex; align-items:baseline; gap:10px; margin:30px 0 12px; }
+  .section-h h2 { margin:0; font-size:17px; } .section-h p { margin:0; color:var(--muted); font-size:13px; }
+  .section-h .more { margin-left:auto; color:var(--brass); font-size:12.5px; font-weight:600; cursor:pointer; }
+
+  /* (1) attention strip */
+  .attention { display:flex; gap:8px; flex-wrap:wrap; }
+  .att { display:flex; align-items:center; gap:8px; padding:8px 8px 8px 12px; border-radius:12px; font-size:13px; font-weight:600;
+    border:1px solid color-mix(in srgb, var(--c) 45%, var(--line)); background:color-mix(in srgb, var(--c) 10%, var(--paper-raised)); }
+  .att .dot { width:8px; height:8px; border-radius:50%; background:var(--c); }
+  .att .act { color:var(--c); cursor:pointer; margin-left:4px; }
+  .att .x { border:0; background:none; color:var(--muted); cursor:pointer; width:22px; height:22px; border-radius:6px; }
+  .att .x:hover { background:var(--paper); color:var(--ink); }
+
+  /* (2) top row: jump back in + today */
+  .top { display:grid; grid-template-columns: 1.65fr 1fr; gap:16px; margin-top:16px; }
+  .phone .top { grid-template-columns:1fr; }
+  .recents { display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; }
+  .phone .recents { grid-template-columns:1fr 1fr; }
+  .rec { display:flex; flex-direction:column; gap:6px; padding:12px; border-radius:12px; border:1px solid var(--line); background:var(--paper); cursor:pointer; min-width:0;
+    transition:border-color .15s, transform .15s; position:relative; }
+  .rec:hover { border-color:var(--brass); transform:translateY(-2px); }
+  .rec .m { display:flex; align-items:center; gap:7px; font-size:11.5px; color:var(--muted); font-weight:600; }
+  .rec .m i { width:8px; height:8px; border-radius:3px; background:var(--tint); }
+  .rec .s { font-size:14px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .rec .t { font-size:11.5px; color:var(--muted); }
+  .rec .pin { position:absolute; top:9px; right:10px; color:var(--brass); font-size:12px; }
+  .agenda .row { display:flex; align-items:center; gap:10px; padding:9px 0; border-top:1px solid var(--line); font-size:13.5px; }
+  .agenda .row:first-of-type { border-top:0; }
+  .chk { width:18px; height:18px; border-radius:6px; border:1.5px solid var(--muted); flex:none; cursor:pointer; }
+  .chk.done { background:var(--brass); border-color:var(--brass); }
+  .row.done span { text-decoration:line-through; color:var(--muted); }
+  .when { margin-left:auto; font-size:11.5px; color:var(--muted); white-space:nowrap; }
+  .when.due { color:var(--bad); font-weight:700; }
+  .time-ico { width:18px; text-align:center; color:var(--muted); flex:none; }
+
+  /* (3) systems: one tile per system replaces carousel + Control Center + tree */
+  .systems { display:grid; grid-template-columns:repeat(3, 1fr); gap:14px; }
+  .phone .systems { grid-template-columns:1fr; }
+  .sys { position:relative; overflow:hidden; background:var(--paper-raised); border:1px solid var(--line); border-radius:16px; padding:16px 18px 14px;
+    display:flex; flex-direction:column; gap:10px; cursor:pointer; transition:border-color .15s, transform .15s; }
+  .sys::before { content:""; position:absolute; inset:0 0 auto 0; height:3px; background:var(--tint); }
+  .sys::after { content:""; position:absolute; right:-40px; top:-40px; width:140px; height:140px; border-radius:50%;
+    background:radial-gradient(circle, color-mix(in srgb, var(--tint) 22%, transparent), transparent 70%); pointer-events:none; }
+  .sys:hover { border-color:color-mix(in srgb, var(--tint) 60%, var(--line)); transform:translateY(-2px); }
+  .sys-top { display:flex; align-items:center; gap:10px; }
+  .sys-ico { width:34px; height:34px; border-radius:10px; display:grid; place-items:center; background:color-mix(in srgb, var(--tint) 20%, var(--paper-raised)); color:var(--tint); }
+  .sys h3 { margin:0; font-size:15px; } .sys .tag { font-size:12px; color:var(--muted); margin-top:1px; }
+  .stat { font-family:"Space Grotesk", system-ui, sans-serif; font-size:24px; font-weight:700; line-height:1.1; }
+  .stat small { font-family:"Manrope", system-ui, sans-serif; font-size:12.5px; color:var(--muted); font-weight:600; margin-left:6px; }
+  .stat .up { color:var(--good); } .stat .down { color:var(--bad); }
+  .spark { height:28px; width:100%; }
+  .mods { display:flex; gap:6px; flex-wrap:wrap; margin-top:auto; }
+  .mod { font-size:12px; font-weight:600; padding:5px 10px; border-radius:999px; border:1px solid var(--line); background:var(--paper); color:var(--ink); cursor:pointer; }
+  .mod:hover { border-color:var(--tint); color:var(--tint); }
+
+  /* (4) moments: the quiet row */
+  .moments { display:grid; grid-template-columns:1.2fr 1fr 1fr; gap:14px; }
+  .phone .moments { grid-template-columns:1fr; }
+  .photo { min-height:190px; padding:0; overflow:hidden; display:flex; flex-direction:column; }
+  .photo .img { flex:1; min-height:150px; background:
+      radial-gradient(ellipse at 30% 80%, #f59e0b55, transparent 55%), radial-gradient(ellipse at 75% 30%, #38bdf855, transparent 60%),
+      linear-gradient(160deg, #1e3a5f, #0f2533 60%, #3b2f1e); position:relative; }
+  .photo .img::after { content:""; position:absolute; left:0; right:0; bottom:0; height:45%; background:linear-gradient(transparent, #0008); }
+  .photo .cap { position:absolute; left:16px; bottom:12px; z-index:1; color:#fff; font-size:13px; font-weight:700; }
+  .photo .cap small { display:block; font-weight:500; opacity:.8; }
+  .photo .bar { padding:10px 16px; display:flex; gap:8px; align-items:center; font-size:12.5px; color:var(--muted); }
+  .quote { font-family:Georgia, serif; font-size:17px; line-height:1.5; font-style:italic; }
+  .quote-by { margin-top:10px; font-size:12.5px; color:var(--muted); }
+  .otd .yr { font-family:"Space Grotesk", system-ui, sans-serif; font-weight:700; color:var(--brass); font-size:13px; }
+  .otd p { margin:4px 0 12px; font-size:13.5px; line-height:1.55; }
+  .linkish { color:var(--brass); font-weight:600; font-size:12.5px; cursor:pointer; }
+
+  /* other tabs */
+  .sys-page-h { display:flex; align-items:center; gap:12px; margin-bottom:16px; }
+  .sys-page-h h2 { margin:0; font-size:20px; } .sys-page-h p { margin:2px 0 0; color:var(--muted); font-size:13.5px; }
+  .mod-cards { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px,1fr)); gap:14px; }
+  .mod-card { background:var(--paper-raised); border:1px solid var(--line); border-radius:14px; padding:14px 16px; }
+  .mod-card h3 { margin:0 0 4px; font-size:15px; display:flex; align-items:center; gap:8px; }
+  .mod-card h3 i { width:10px; height:10px; border-radius:3px; background:var(--tint); }
+  .mod-card p { margin:0 0 10px; color:var(--muted); font-size:12.5px; }
+  .sect { display:flex; align-items:center; gap:8px; padding:7px 8px; border-radius:8px; font-size:13.5px; cursor:pointer; }
+  .sect:hover { background:var(--brass-soft); }
+  .sect::before { content:"›"; color:var(--muted); }
+  .arr-row { display:flex; align-items:center; gap:12px; padding:12px 14px; border:1px solid var(--line); border-radius:12px; background:var(--paper-raised); margin-bottom:8px; font-size:14px; }
+  .arr-row .grip { color:var(--muted); cursor:grab; letter-spacing:-2px; }
+  .arr-row .grow { flex:1; } .arr-row small { color:var(--muted); display:block; font-size:12px; }
+  .switch { width:38px; height:22px; border-radius:22px; background:var(--brass); position:relative; flex:none; cursor:pointer; }
+  .switch::after { content:""; position:absolute; top:3px; right:3px; width:16px; height:16px; border-radius:50%; background:var(--paper); transition:all .2s; }
+  .switch.off { background:var(--line); } .switch.off::after { right:19px; }
+
+  /* ---- Command palette (the ⌕ / Ctrl+K) ---- */
+  .palette { position:absolute; z-index:50; left:50%; top:70px; width:min(620px, calc(100% - 24px)); transform:translateX(-50%) translateY(-8px);
+    background:var(--paper-raised); border:1px solid var(--line); border-radius:16px; box-shadow:0 30px 80px rgba(0,0,0,.5); opacity:0; pointer-events:none; transition:all .2s; }
+  .palette-open .palette { opacity:1; pointer-events:auto; transform:translateX(-50%); }
+  .palette input { width:100%; height:54px; border:0; border-bottom:1px solid var(--line); background:transparent; color:var(--ink); font:inherit; font-size:16px; padding:0 18px; outline:none; }
+  .pal-list { max-height:360px; overflow:auto; padding:6px; }
+  .pal-group { font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); padding:10px 10px 4px; font-weight:700; }
+  .pal-item { display:flex; align-items:center; gap:10px; padding:9px 10px; border-radius:9px; font-size:14px; cursor:pointer; }
+  .pal-item i { width:9px; height:9px; border-radius:3px; background:var(--tint, var(--brass)); }
+  .pal-item small { margin-left:auto; color:var(--muted); font-size:12px; }
+  .pal-item.sel, .pal-item:hover { background:var(--brass-soft); }
+
+  /* ---- Annotations ---- */
+  .ann { display:none; position:absolute; z-index:35; width:22px; height:22px; border-radius:50%; background:#f59e0b; color:#111; font-size:12px; font-weight:800;
+    place-items:center; box-shadow:0 0 0 3px #f59e0b44; pointer-events:none; }
+  .annotate .ann { display:grid; }
+  .rel { position:relative; }
+  .notes { margin-top:44px; padding:18px 20px; border:1px dashed var(--line); border-radius:14px; color:var(--muted); font-size:13px; line-height:1.65; }
+  .notes h3 { margin:0 0 8px; color:var(--ink); font-size:15px; }
+  .notes ol { margin:0; padding-left:20px; } .notes b { color:var(--ink); }
+  .toast { position:absolute; z-index:60; left:50%; bottom:26px; transform:translate(-50%, 20px); opacity:0; background:var(--paper-raised); border:1px solid var(--line);
+    border-radius:12px; padding:10px 16px; font-size:13.5px; box-shadow:0 10px 30px rgba(0,0,0,.35); transition:all .3s; pointer-events:none; white-space:nowrap; }
+  .toast.show { opacity:1; transform:translate(-50%, 0); }
+  @media (prefers-reduced-motion: reduce) { .fan-item, .tab, .view.active, .sq { transition:opacity .15s; animation:none; } }
+</style>
+</head>
+<body data-theme="signal">
+
+<div class="mock-bar" role="toolbar" aria-label="Mockup controls">
+  <b>Mockup controls</b>
+  <span>Layout:</span>
+  <button id="vDesk" aria-pressed="true">Desktop</button>
+  <button id="vPhone" aria-pressed="false">Phone (390px)</button>
+  <span>Theme:</span>
+  <button id="tSignal" aria-pressed="true">Signal Deck</button>
+  <button id="tDay" aria-pressed="false">Daybreak</button>
+  <span>Notes:</span>
+  <button id="annBtn" aria-pressed="false">Show numbered callouts</button>
+</div>
+
+<div class="stage" id="stage">
+  <div class="scrim" id="scrim"></div>
+
+  <!-- Floating cluster: Home is lit because you are home -->
+  <div class="cluster" aria-label="Utilities">
+    <button class="cbtn here" title="You are on Home" aria-current="page">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>
+    </button>
+    <button class="cbtn" title="Messages (admin)" data-toast="Message queue opens, as in every module">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>
+      <span class="badge">2</span>
+    </button>
+    <button class="cbtn" title="You: My account, Administration, Log out" id="meBtn"><span class="avatar">M</span></button>
+  </div>
+  <span class="ann" style="top:8px; right:140px">1</span>
+
+  <div class="scroll" id="scroll">
+    <div class="page">
+
+      <!-- ===== Hero row ===== -->
+      <section class="hero" id="hero">
+        <span class="ann" style="left:-12px; top:-10px">2</span>
+        <div class="mod-icon" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>
+        </div>
+        <h1 class="display" id="greet">Good evening, Min</h1>
+        <span class="hint-dot" title="About Home: everything in MyHomeBase, by system, with what changed today."></span>
+        <div class="menu-anchor" id="anchor">
+          <button class="sq menu-btn" id="menuBtn" aria-expanded="false" aria-label="Open the systems menu" title="All systems and modules">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          </button>
+          <div class="fan" id="fan" role="menu"></div>
+        </div>
+        <button class="search-pill" id="searchBtn" aria-label="Go to anything">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <span>Go to any module, section or action</span><kbd>Ctrl K</kbd>
+        </button>
+        <span class="hero-spacer"></span>
+        <span class="summary" id="summary">Sun 28 Dec · <b>3 due today</b> · portfolio <span class="up">+0.84%</span></span>
+        <button class="primary" id="capBtn" aria-haspopup="menu">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          <span class="lbl">Capture</span>
+          <div class="cap-menu" id="capMenu" role="menu">
+            <div>✎ Journal entry <small>Journal</small></div>
+            <div>☐ To-do <small>Tools</small></div>
+            <div>⧉ Clip <small>Clips</small></div>
+            <div>$ Expense <small>Expense</small></div>
+            <div>⤓ File a document <small>Documents</small></div>
+          </div>
+        </button>
+      </section>
+
+      <!-- ===== Tabs ===== -->
+      <div class="rel">
+        <span class="ann" style="left:-12px; top:14px">3</span>
+        <nav class="tabs" id="tabs" role="tablist" aria-label="Open screens"></nav>
+      </div>
+
+      <!-- ===== Today (pinned) ===== -->
+      <div class="view active" id="view-today" role="tabpanel">
+
+        <div class="attention rel" id="attention">
+          <span class="ann" style="left:-12px; top:-10px">4</span>
+          <div class="att" style="--c:var(--bad)"><span class="dot"></span>2 failed sign-ins since yesterday <span class="act">Review</span><button class="x" aria-label="Dismiss">✕</button></div>
+          <div class="att" style="--c:var(--info)"><span class="dot"></span>Released: Card import Match table <span class="act">What changed</span><button class="x" aria-label="Dismiss">✕</button></div>
+          <div class="att" style="--c:#f59e0b"><span class="dot"></span>Monitor: NAS backup finished, 1 warning <span class="act">Open</span><button class="x" aria-label="Dismiss">✕</button></div>
+        </div>
+
+        <div class="top">
+          <div class="card rel">
+            <span class="ann" style="left:-12px; top:-10px">5</span>
+            <div class="card-h">Jump back in <span class="more" data-toast="Shortcuts: pin any recent with ★ (replaces the My Shortcuts card)">Manage pins</span></div>
+            <div class="recents" id="recents"></div>
+          </div>
+          <div class="card agenda rel">
+            <span class="ann" style="left:-12px; top:-10px">6</span>
+            <div class="card-h">Today <span class="more" data-open="tools">All to-dos</span></div>
+            <div class="row"><span class="chk"></span><span>Renew car insurance</span><span class="when due">due today</span></div>
+            <div class="row"><span class="chk"></span><span>Mark Year 5 maths test</span><span class="when due">due today</span></div>
+            <div class="row"><span class="chk"></span><span>Upload Christmas photos</span><span class="when due">due today</span></div>
+            <div class="row"><span class="time-ico">◷</span><span>Year 5 Maths · Room 2</span><span class="when">Mon 4:00 pm</span></div>
+            <div class="row"><span class="time-ico">$</span><span>Credit card statement closes</span><span class="when">Wed</span></div>
+          </div>
+        </div>
+
+        <div class="section-h rel">
+          <span class="ann" style="left:-12px; top:-4px">7</span>
+          <h2>Your home, by system</h2><p>What moved today. Tap a system for its modules; tap a module to go.</p>
+          <span class="more" data-open-arrange>Arrange</span>
+        </div>
+        <div class="systems" id="systems"></div>
+
+        <div class="section-h rel">
+          <span class="ann" style="left:-12px; top:-4px">8</span>
+          <h2>Moments</h2><p>The quiet cards, kept below the work.</p>
+        </div>
+        <div class="moments">
+          <div class="card photo">
+            <div class="img"><div class="cap">Lake trip, Day 2<small>Album · Summer 2024 · 14 of 212</small></div></div>
+            <div class="bar">◀ ▶ <span style="margin-left:auto" class="linkish">Open album</span></div>
+          </div>
+          <div class="card otd">
+            <div class="card-h">On this day</div>
+            <div class="yr">2019 · 7 years ago</div>
+            <p>Snow overnight; built the lopsided snowman by the fence and spent the afternoon on the new board game…</p>
+            <div class="yr">2022 · 4 years ago</div>
+            <p>First run on the NAS. Everything backed up for the first time.</p>
+            <span class="linkish">Read another random entry ↻</span>
+          </div>
+          <div class="card">
+            <div class="card-h">Daily quote <span class="more">↻</span></div>
+            <div class="quote">“We are what we repeatedly do. Excellence, then, is not an act, but a habit.”</div>
+            <div class="quote-by">— Will Durant, on Aristotle</div>
+          </div>
+        </div>
+
+        <div class="notes" id="notes">
+          <h3>What changed from today's Home, and why</h3>
+          <ol>
+            <li><b>Same floating cluster as every module</b>, with Home lit up because you are already home. The 260px tree column and the phone bottom bar are gone: Home was the last screen (with Admin) still drawing them.</li>
+            <li><b>A hero row like a module's.</b> A greeting instead of a module name. <b>≡</b> spins out the six systems (they replace the tree). <b>Go to</b> is a command palette over every module, section and quick action (Ctrl K works from any screen). <b>heroSummary</b> gives the day in one line. <b>Capture</b> is the primary action: write something down without going to a module first.</li>
+            <li><b>Tabs.</b> <i>Today</i> is pinned. A system from the menu, <i>Arrange</i> and <i>My account</i> open as closable tabs, so /account stops needing the two-tier shell too.</li>
+            <li><b>One attention strip</b> instead of stacked banners: startup message, failed sign-ins, suspicious visits and monitor popups become dismissable chips. Nothing at all shows on a quiet day.</li>
+            <li><b>Jump back in</b> merges <i>My Shortcuts</i> with recently opened sections. Pinned ones (★) stay first. <i>Needs new data: a small per-user recent-visits record.</i></li>
+            <li><b>Today</b> is the TODO card as an agenda: due to-dos plus the next dated things from other modules (class, statement date).</li>
+            <li><b>Systems grid</b> takes over from the Module carousel <i>and</i> the Control Center: same seven systems, same tints, same per-system activity the Control Center already computes. Each tile shows one live figure and its modules as chips. Four routes to a module become two: the tiles, and Go to.</li>
+            <li><b>Moments</b>: photo, On this day (Today in History plus Random Journal folded together) and the quote sit last. <i>Stock Daily Glance</i> becomes the Money tile; its full table stays in Investments.</li>
+          </ol>
+          <p style="margin:12px 0 0"><b>Phone:</b> the cluster gets its own row, the summary drops under the greeting, Go to and Capture shrink to icons, every grid goes to one column (recents to two), and there's no bottom bar. The ≡ menu and the tabs are the only navigation, as in every module.</p>
+        </div>
+      </div>
+
+      <!-- other tab bodies are built by script -->
+      <div id="dynViews"></div>
+    </div>
+  </div>
+
+  <!-- Command palette -->
+  <div class="palette" id="palette" role="dialog" aria-label="Go to">
+    <input id="palInput" placeholder="Go to… try “expense”, “new”, “intake”" autocomplete="off">
+    <div class="pal-list" id="palList"></div>
+  </div>
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+const T = { ocean:"#38BDF8", rose:"#FB7185", sage:"#84CC16", indigo:"#818CF8", amber:"#F59E0B", slate:"#94A3B8" };
+const SYSTEMS = [
+  { id:"money", name:"Money", tint:T.ocean, tag:"The portfolio and what the household spends.",
+    stat:'<span class="up">+$1,284</span><small>today · +0.84%</small>', spark:[3,4,3.5,5,4.6,6,6.4,7.2],
+    mods:[["Investments",["Positions","Daily glance","Ticker viewer","Refresh prices"]],["Expense",["Transactions","Credit Card Usage","Card import","Budgets"]]] },
+  { id:"journal", name:"Journal & Notes", tint:T.rose, tag:"What happened, and everything written down about it.",
+    stat:'8,361<small>entries · wrote today</small>',
+    mods:[["Journal",["Calendar","New entry","Search","Categories"]],["Clips",["All clips","Categories"]],["Documents",["Library","File a document","Tags"]]] },
+  { id:"household", name:"Household", tint:T.sage, tag:"The paperwork, the lists and the utilities.",
+    stat:'3<small>to-dos due · 11 open</small>',
+    mods:[["Household",["Recipes","Contacts","Configuration"]],["Tools",["TODO","Calculator","Converters"]]] },
+  { id:"media", name:"Media", tint:T.indigo, tag:"Music, pictures, videos and something to play.",
+    stat:'212<small>new photos this week</small>',
+    mods:[["Music Library",["Library","Top played","Playlists"]],["Picture Gallery",["Albums","Slideshow"]],["Video Library",["Library","Intake","Preparation"]],["Games",["Arcade"]]] },
+  { id:"classroom", name:"Classroom", tint:T.amber, tag:"Registers, exams and the marks that come out of them.",
+    stat:'Mon 4pm<small>Year 5 Maths · 18 students</small>',
+    mods:[["Classroom",["Classes","Attendance","Exams","Marks"]]] },
+  { id:"workbench", name:"Workbench", tint:T.slate, tag:"Data to pull apart and code worth keeping.",
+    stat:'318<small>snippets · 2 CSVs open</small>',
+    mods:[["CSV Analysis",["Upload","Analyses"]],["Code Library",["Snippets","Languages"]]] },
+];
+const RECENTS = [
+  ["journal","Journal","New entry","20 min ago",true],
+  ["media","Video Library","Intake","1 h ago",false],
+  ["money","Expense","Credit Card Usage","yesterday",true],
+  ["money","Investments","Positions","yesterday",false],
+  ["household","Tools","TODO","2 days ago",true],
+  ["journal","Documents","File a document","3 days ago",false],
+];
+const sys = id => SYSTEMS.find(s => s.id === id);
+const $ = id => document.getElementById(id);
+const stage = $("stage");
+
+/* ---- recents & systems ---- */
+$("recents").innerHTML = RECENTS.map(([sid,m,s,t,p]) =>
+  `<div class="rec" style="--tint:${sys(sid).tint}" data-toast="→ ${m} · ${s}">${p?'<span class="pin" title="Pinned">★</span>':""}
+     <span class="m"><i></i>${m}</span><span class="s">${s}</span><span class="t">${t}</span></div>`).join("");
+
+function spark(vals, tint) {
+  const w=200,h=28,mx=Math.max(...vals),mn=Math.min(...vals);
+  const pts = vals.map((v,i)=>`${(i/(vals.length-1))*w},${h-2-((v-mn)/(mx-mn||1))*(h-4)}`).join(" ");
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="${tint}" stroke-width="2" stroke-linejoin="round"/></svg>`;
+}
+$("systems").innerHTML = SYSTEMS.map(s =>
+  `<div class="sys" style="--tint:${s.tint}" data-sys="${s.id}">
+     <div class="sys-top"><div class="sys-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="4"/></svg></div>
+       <div><h3>${s.name}</h3><div class="tag">${s.tag}</div></div></div>
+     <div class="stat">${s.stat}</div>${s.spark ? spark(s.spark, s.tint) : ""}
+     <div class="mods">${s.mods.map(([m])=>`<span class="mod" data-mod="${m}">${m}</span>`).join("")}</div>
+   </div>`).join("");
+
+/* ---- tabs ---- */
+let tabs = [{ key:"today", label:"Today", pinned:true }];
+let active = "today";
+function renderTabs() {
+  $("tabs").innerHTML = tabs.map(t => `<div class="tab ${t.pinned?"pinned":""} ${t.key===active?"active":""}" data-tab="${t.key}" role="tab">
+     ${t.pinned ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>'
+                : `<span class="tint" style="--tint:${t.tint||"var(--brass)"}"></span>`}
+     ${t.label}${t.pinned ? "" : `<button class="tab-x" data-close="${t.key}" aria-label="Close ${t.label}">✕</button>`}</div>`).join("");
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === "view-" + active));
+}
+function openTab(key, label, tint, build) {
+  if (!tabs.find(t => t.key === key)) {
+    tabs.push({ key, label, tint });
+    const v = document.createElement("div"); v.className = "view"; v.id = "view-" + key; v.innerHTML = build(); $("dynViews").appendChild(v);
+  }
+  active = key; renderTabs(); $("scroll").scrollTop = 0;
+}
+function closeTab(key) {
+  const i = tabs.findIndex(t => t.key === key); if (i < 0) return;
+  tabs.splice(i, 1); $("view-" + key)?.remove();
+  if (active === key) active = (tabs[i] || tabs[i-1]).key;
+  renderTabs();
+}
+function openSystem(id) {
+  const s = sys(id);
+  openTab("sys-" + id, s.name, s.tint, () => `
+    <div class="sys-page-h"><div class="mod-icon" style="background:color-mix(in srgb, ${s.tint} 20%, var(--paper-raised)); color:${s.tint}">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="4"/></svg></div>
+      <div><h2>${s.name}</h2><p>${s.tag}</p></div></div>
+    <div class="mod-cards">${s.mods.map(([m, secs]) => `<div class="mod-card" style="--tint:${s.tint}"><h3><i></i>${m}</h3>
+      <p>Open the module, or go straight to a section.</p>${secs.map(x => `<div class="sect" data-toast="→ ${m} · ${x}">${x}</div>`).join("")}</div>`).join("")}</div>`);
+}
+function openArrange() {
+  const cards = [["Attention strip","Only shows when something needs you",true,false],["Jump back in","Recents and pinned shortcuts",true,true],["Today","Due to-dos and dated items",true,true],
+    ["Systems","One tile per system, live figure",true,true],["Photo","Album slideshow",true,true],["On this day","Today in History + Random Journal",true,true],["Daily quote","",true,true]];
+  openTab("arrange", "Arrange", null, () => `<div class="sys-page-h"><div><h2>Arrange Today</h2><p>Drag to reorder; switch a card off to hide it. Yours only: the household default stays in Admin.</p></div></div>
+    ${cards.map(([n,d,on,drag]) => `<div class="arr-row"><span class="grip">${drag?"⋮⋮":"&nbsp;&nbsp;"}</span><span class="grow">${n}${d?`<small>${d}</small>`:""}</span><span class="switch ${on?"":"off"}" data-switch></span></div>`).join("")}`);
+}
+function openAccount() {
+  openTab("account", "My account", null, () => `<div class="sys-page-h"><span class="avatar" style="width:44px;height:44px;font-size:18px">M</span><div><h2>My account</h2><p>Profile, password, startup screen, theme.</p></div></div>
+    <div class="card" style="color:var(--muted); min-height:180px">The /account page body, unchanged, now as a closable Home tab instead of its own two-tier screen.</div>`);
+}
+
+/* ---- spin-out menu ---- */
+function buildFan() {
+  const phone = stage.classList.contains("phone");
+  $("fan").innerHTML = SYSTEMS.map((s, i) => {
+    const x = phone ? 0 : 18 + i * 10, y = 52 + i * 50;
+    return `<button class="fan-item" role="menuitem" data-sys="${s.id}" style="--x:${x}px; --y:${y}px; --d:${i*35}ms">
+      <span class="fan-dot" style="--tint:${s.tint}"><i></i></span><span class="fan-label">${s.name}<small>${s.mods.map(m=>m[0]).join(", ")}</small></span></button>`;
+  }).join("") + `<button class="fan-item" role="menuitem" data-admin style="--x:${phone?0:18+SYSTEMS.length*10}px; --y:${52+SYSTEMS.length*50}px; --d:${SYSTEMS.length*35}ms">
+      <span class="fan-dot" style="--tint:var(--muted)"><i></i></span><span class="fan-label">Administration<small>admins only</small></span></button>`;
+}
+function setMenu(open) {
+  $("anchor").classList.toggle("open", open); stage.classList.toggle("menu-open", open);
+  $("menuBtn").setAttribute("aria-expanded", open);
+}
+
+/* ---- command palette ---- */
+const PAL = [];
+SYSTEMS.forEach(s => s.mods.forEach(([m, secs]) => { PAL.push({ g:"Modules", label:m, hint:s.name, tint:s.tint });
+  secs.forEach(x => PAL.push({ g:"Sections", label:`${m} · ${x}`, hint:"", tint:s.tint })); }));
+["New journal entry","New to-do","New clip","Add expense","File a document","Refresh prices","Play top tracks"].forEach(a => PAL.push({ g:"Actions", label:a, hint:"↵" }));
+let palSel = 0;
+function renderPal() {
+  const q = $("palInput").value.trim().toLowerCase();
+  const hits = PAL.filter(p => !q || p.label.toLowerCase().includes(q)).slice(0, 24);
+  palSel = Math.min(palSel, Math.max(hits.length - 1, 0));
+  let html = "", g = "";
+  hits.forEach((p, i) => { if (p.g !== g) { g = p.g; html += `<div class="pal-group">${g}</div>`; }
+    html += `<div class="pal-item ${i===palSel?"sel":""}" style="${p.tint?`--tint:${p.tint}`:""}" data-pal="${p.label}"><i></i>${p.label}<small>${p.hint}</small></div>`; });
+  $("palList").innerHTML = html || '<div class="pal-group">No match</div>';
+  return hits;
+}
+function setPalette(open) {
+  stage.classList.toggle("palette-open", open);
+  if (open) { $("palInput").value = ""; palSel = 0; renderPal(); setTimeout(() => $("palInput").focus(), 50); }
+}
+$("palInput").addEventListener("input", () => { palSel = 0; renderPal(); });
+$("palInput").addEventListener("keydown", e => {
+  const hits = renderPal();
+  if (e.key === "ArrowDown") { palSel = Math.min(palSel + 1, hits.length - 1); renderPal(); e.preventDefault(); }
+  if (e.key === "ArrowUp") { palSel = Math.max(palSel - 1, 0); renderPal(); e.preventDefault(); }
+  if (e.key === "Enter" && hits[palSel]) { setPalette(false); toast("→ " + hits[palSel].label); }
+});
+
+/* ---- misc ---- */
+let toastTimer;
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 1800); }
+const h = new Date().getHours();
+$("greet").textContent = (h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening") + ", Min";
+
+document.addEventListener("click", e => {
+  const el = e.target;
+  if (el.closest("#menuBtn")) { setMenu(!$("anchor").classList.contains("open")); return; }
+  if (el.closest("#searchBtn")) { setPalette(true); return; }
+  if (el.closest("#scrim")) { setMenu(false); setPalette(false); return; }
+  if (el.closest("#capBtn")) { $("capMenu").classList.toggle("show"); if (el.closest(".cap-menu div")) toast("Opens the form in a small sheet, right here"); return; }
+  $("capMenu").classList.remove("show");
+  const fanItem = el.closest(".fan-item");
+  if (fanItem) { setMenu(false); fanItem.dataset.admin !== undefined ? toast("→ Administration") : openSystem(fanItem.dataset.sys); return; }
+  if (el.closest("#meBtn")) { openAccount(); return; }
+  const close = el.closest("[data-close]"); if (close) { e.stopPropagation(); closeTab(close.dataset.close); return; }
+  const tab = el.closest("[data-tab]"); if (tab) { active = tab.dataset.tab; renderTabs(); return; }
+  const mod = el.closest("[data-mod]"); if (mod) { toast("→ " + mod.dataset.mod); return; }
+  const s = el.closest(".sys[data-sys]"); if (s) { openSystem(s.dataset.sys); return; }
+  if (el.closest("[data-open-arrange]")) { openArrange(); return; }
+  if (el.closest("[data-open]")) { openSystem("household"); return; }
+  const pal = el.closest("[data-pal]"); if (pal) { setPalette(false); toast("→ " + pal.dataset.pal); return; }
+  const sw = el.closest("[data-switch]"); if (sw) { sw.classList.toggle("off"); return; }
+  const x = el.closest(".att .x"); if (x) { x.closest(".att").remove(); return; }
+  const chk = el.closest(".chk"); if (chk) { chk.classList.toggle("done"); chk.closest(".row").classList.toggle("done"); return; }
+  const t = el.closest("[data-toast]"); if (t) toast(t.dataset.toast);
+});
+document.addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPalette(!stage.classList.contains("palette-open")); }
+  if (e.key === "Escape") { setMenu(false); setPalette(false); $("capMenu").classList.remove("show"); }
+});
+
+function press(on, off) { $(on).setAttribute("aria-pressed","true"); $(off).setAttribute("aria-pressed","false"); }
+$("vDesk").onclick = () => { stage.classList.remove("phone"); press("vDesk","vPhone"); buildFan(); };
+$("vPhone").onclick = () => { stage.classList.add("phone"); press("vPhone","vDesk"); buildFan(); };
+$("tSignal").onclick = () => { document.body.dataset.theme = "signal"; press("tSignal","tDay"); };
+$("tDay").onclick = () => { document.body.dataset.theme = "daybreak"; press("tDay","tSignal"); };
+$("annBtn").onclick = () => { const on = stage.classList.toggle("annotate"); $("annBtn").setAttribute("aria-pressed", on);
+  if (on) $("notes").scrollIntoView({ behavior:"smooth", block:"nearest" }); };
+
+buildFan(); renderTabs();
+</script>
+</body>
+</html>
