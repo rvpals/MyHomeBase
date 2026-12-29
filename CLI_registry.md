@@ -105,6 +105,7 @@ alongside its row here.
 | [`chess`](#chess) | read (writes with `--new`/`--move`/`--undo`/`--reply`/`--delete`) | no |
 | [`pictionary-words`](#pictionary-words) | read (writes with `add`/`clear`) | no |
 | [`deployments`](#deployments) | read (writes with `delete`/`prune`) | no |
+| [`change-checks`](#change-checks) | read (writes with `check`/`uncheck`) | no |
 | [`ticker-monitors`](#ticker-monitors) | read (writes with `add`/`enable`/`disable`/`delete`/`run`) | no |
 | [`system-log`](#system-log) | read (writes with `clear`) | no |
 | [`ip-lists`](#ip-lists) | read (writes with `allow`/`block`/`unallow`/`unblock`) | no |
@@ -3603,6 +3604,40 @@ Source: [src/cli/deployments.ts](src/cli/deployments.ts)
 
 ---
 
+## `change-checks`
+
+The Change history checklist: the same ticks as Admin → About → *Change history*
+(migration 0221), one shared list.
+
+```
+npm run cli -- change-checks
+npm run cli -- change-checks summary
+npm run cli -- change-checks check 1a2b3c4d5e6f70,0f1e2d3c4b5a69
+npm run cli -- change-checks check --release 1
+npm run cli -- change-checks uncheck --release 1
+```
+
+**Input**: a positional action. `check` and `uncheck` take comma-separated item keys
+(as `list` prints them) or `--release <n>`, where 1 is the newest release.
+
+**Calls**: `buildChangeChecklist`, `checklistProgress`, `uncheckedItems`,
+`getCheckedKeys` and `setChangeChecks`, over `deps.changeHistoryRepo` (the
+`CHANGE_HISTORY.md` in the working directory) and `deps.changeCheckRepo`.
+
+**Output**: `list` (the default) prints every unchecked item with its key, grouped
+under its release. `summary` prints checked / total per release that has items.
+`check` / `uncheck` report how many items changed.
+
+**Exit**: 0 normally, including ticking an item that is already ticked. 1 for a
+malformed key, an unknown release number or action, or no `CHANGE_HISTORY.md`.
+
+**Note**: the ticks live in the database, so point `MYHOMEBASE_DB` at a copy of the
+production database to see Min's. An item is keyed by its release heading and its
+own first line, so rewording a shipped item drops its tick.
+Source: [src/cli/change-checks.ts](src/cli/change-checks.ts)
+
+---
+
 ## `ticker-monitors`
 
 Per-ticker alert conditions — on unrealized gain or loss, on the share price, or on a
@@ -5160,35 +5195,35 @@ Source: [src/cli/video-prep.ts](src/cli/video-prep.ts)
 ## `intake-with-metadata`
 
 Video Library → *Intake with metadata* from a terminal: the same run the screen starts
-on the server, here in the foreground, with each log line printed as it happens. Both
-folders must be inside Video Library Preparation's root (`tools_video_prep_root`).
+on the server, here in the foreground, with each log line printed as it happens. The
+input folder must be inside Video Library Preparation's root (`tools_video_prep_root`).
 
 For each chosen video in `--in`, the run does the following:
 
 1. Looks the ID up (r18.dev, libredmm, JavBus, Jav321). A video is an `<ID> (note).mp4`
    file or an `<ID> (note)` sub-folder, whose every `.mp4` is a part.
-2. Builds `<out>/<ID>/` with the `.nfo`, `fanart.jpg` and two `_SS_` screenshots, and
-   moves the video in.
+2. Builds `<ID>/` in `<in>/.intake-work/run-…/` with the `.nfo`, `fanart.jpg` and two
+   `_SS_` screenshots, and moves the video in.
 3. Files it into the library with Intake's Autopilot steps.
+4. When the run ends, removes `.intake-work`, putting any video that was not filed back
+   in `--in` under its own name. After a Ctrl+C, the next run in that folder does this first.
 
 When no source knows the ID, nothing is done for that video.
 
 ```
 npm run cli -- intake-with-metadata --in /volume1/video/inbox
-npm run cli -- intake-with-metadata --in /volume1/video/inbox --out /volume1/video/ready --all
-npm run cli -- intake-with-metadata --in … --out … --names "ABP-073.mp4|DEVR-066 (vr)" --categories "JAV,VR"
+npm run cli -- intake-with-metadata --in /volume1/video/inbox --all
+npm run cli -- intake-with-metadata --in … --names "ABP-073.mp4|DEVR-066 (vr)" --categories "JAV,VR"
 ```
 
 | Flag | Type | Notes |
 |---|---|---|
 | `--in` | path | Required. Alone, it lists what the folder holds: kind, name, ID, note, and why one can't be queued |
-| `--out` | path | Where each `<ID>/` is built. With it, the run starts |
-| `--all` | bare | Every video that can be queued |
+| `--all` | bare | Every video that can be queued. With it (or `--names`), the run starts |
 | `--names` | `a\|b` | Only these input names, `\|`-separated |
 | `--categories` | `A,B` | What every video is filed under; the first is the library folder. Default JAV |
 | `--clean-up` | `true`/`false` | Default `true`: MOVE each video in. `false` copies, leaving the input as it was |
 | `--screenshots` | `true`/`false` | Default `true`. `false` downloads none, and frames are grabbed instead |
-| `--erase-folder` | `yes` | Erase each filed `<ID>/` working folder, when this process's "Erase working folder after intake" setting is on. Its "Automatic delete" setting erases without the flag |
 
 **Writes** — moves (or copies) videos, writes `.nfo` and pictures, and files videos into
 the library. Reaches the network (the metadata sources and their image hosts).

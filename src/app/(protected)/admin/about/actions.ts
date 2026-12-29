@@ -7,6 +7,7 @@ import {
   deleteDeployments,
   pruneDeployments,
 } from "@/lib/deployments";
+import { setChangeChecks } from "@/lib/change-history";
 import { deps } from "@/lib/wiring";
 import { requireAdmin } from "../../require-access";
 
@@ -88,4 +89,27 @@ export async function pruneDeploymentsAction(): Promise<DeleteCountResult> {
   }
   revalidatePath("/admin/about");
   return { ok: true, deletedCount };
+}
+
+/**
+ * Ticks or unticks Change history items: one checkbox, or a release's "Mark all checked".
+ *
+ * No `revalidatePath`: the tab updates its own ticks optimistically, and re-rendering
+ * the whole About screen (the log runs to thousands of lines) on every tick would be
+ * the slowest possible way to show one checkbox. The page reads fresh ticks on load.
+ */
+export async function setChangeChecksAction(input: {
+  keys: string[];
+  checked: boolean;
+}): Promise<ActionResult> {
+  try {
+    const user = await requireAdmin();
+    setChangeChecks(deps.changeCheckRepo, input, user.id);
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : "Failed to save the checklist.",
+    };
+  }
+  return { ok: true };
 }

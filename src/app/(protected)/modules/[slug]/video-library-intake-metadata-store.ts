@@ -2,7 +2,8 @@
 
 // Video Library → Intake with metadata: the screen's queue and choices (Min, 2026-12-28),
 // in this browser's local storage under its OWN key, so it never touches the Intake's
-// queue. Kept across visits so the two folders don't have to be browsed for each time.
+// queue. Kept across visits so the input folder doesn't have to be browsed for each time.
+// (An `outputPath` left from before 2026-12-29 is ignored: there is no output folder now.)
 // Never the database: it is a to-do list; the run itself lives on the server.
 //
 // Route-local. The rules for adding (`addToIntakeMetadataQueue`) are lib's.
@@ -16,7 +17,6 @@ const CHANGE_EVENT = "myhomebase:video-intake-metadata-change";
 
 export interface IntakeMetadataScreenState {
   inputPath: string;
-  outputPath: string;
   items: IntakeMetadataItem[];
   /** The queue-wide category pick; the first is the library folder. */
   categories: string[];
@@ -27,7 +27,6 @@ export interface IntakeMetadataScreenState {
 export function emptyIntakeMetadataState(): IntakeMetadataScreenState {
   return {
     inputPath: "",
-    outputPath: "",
     items: [],
     categories: [DEFAULT_NEW_VIDEO_CATEGORY],
     cleanUpInput: true,
@@ -44,7 +43,6 @@ function parse(raw: string | null): IntakeMetadataScreenState {
   try {
     const value = JSON.parse(raw) as Partial<IntakeMetadataScreenState>;
     if (typeof value.inputPath === "string") state.inputPath = value.inputPath;
-    if (typeof value.outputPath === "string") state.outputPath = value.outputPath;
     if (Array.isArray(value.items)) {
       state.items = value.items.filter(
         (item): item is IntakeMetadataItem =>

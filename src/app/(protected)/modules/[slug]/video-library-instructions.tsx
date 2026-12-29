@@ -120,10 +120,10 @@ export function VideoLibraryInstructions({ section }: { section: VideoLibrarySec
             </pre>
           </div>
           <div>
-            <p className="font-medium text-ink">What each video becomes, in the output folder, before it is filed</p>
+            <p className="font-medium text-ink">What each video becomes, in a hidden working folder, before it is filed</p>
             <pre className="mt-2 overflow-x-auto rounded-md border border-line bg-paper px-3 py-2 font-mono text-xs text-ink">
               {[
-                "<output folder>/NSIS-0449/",
+                "<input>/.intake-work/run-…/file-NSIS-0449 (note).mp4/NSIS-0449/",
                 "  NSIS-0449.mp4          the video, moved in and renamed (a folder's parts keep their names)",
                 "  NSIS-0449.nfo          what the sources know, with <personal_note>",
                 "  fanart.jpg             the cover: the video's thumbnail",
@@ -134,8 +134,8 @@ export function VideoLibraryInstructions({ section }: { section: VideoLibrarySec
           </div>
           <ul className={LIST_CLASS}>
             <li>
-              Choose the <strong>Input folder</strong> and the <strong>Output folder</strong> with Browse (both inside the
-              Video Library Preparation root folder), press <strong>Read input folder</strong>, tick the videos and{" "}
+              Choose the <strong>Input folder</strong> with Browse (inside the Video Library Preparation root folder),
+              press <strong>Read input folder</strong>, tick the videos and{" "}
               <strong>Add to queue</strong>.
             </li>
             <li>
@@ -144,21 +144,23 @@ export function VideoLibraryInstructions({ section }: { section: VideoLibrarySec
             </li>
             <li>
               For each video, in order: look the ID up (r18.dev, then libredmm, JavBus, Jav321), build{" "}
-              <code>&lt;output&gt;/&lt;ID&gt;/</code>, move the video in, clean up the input, then file the folder
-              exactly as Intake does — with its cover and screenshots, so no frames are grabbed.
+              its <code>&lt;ID&gt;/</code> folder in <code>.intake-work</code> inside the input, move the video in,
+              clean up the input, then file the folder exactly as Intake does — with its cover and screenshots, so no
+              frames are grabbed.
             </li>
             <li>
               <strong>No source knows the ID</strong>: nothing is done for that video. The input is left as it was, the
-              Log says why, and the run goes on. The same when <code>&lt;output&gt;/&lt;ID&gt;</code> already exists.
+              Log says why, and the run goes on.
             </li>
             <li>
               <strong>Clean up input</strong> on (the default) moves each video out of the input; off copies it and
               leaves the input untouched. An emptied input sub-folder is removed.
             </li>
             <li>
-              Once filed, the working folder in the output is erased when this process&apos;s own erase settings say so
-              (Configuration → Intake with metadata). A folder that was built but could not be filed stays in the output:
-              file it from Intake → Intake from a folder.
+              When the run ends — finished, stopped or failed — <code>.intake-work</code> is removed. A video that was
+              built but not filed (already in the library, Stop, an error) is put back in the input under its own name;
+              its downloaded .nfo, cover and screenshots go. If the server restarted mid-run, the next run in that input
+              folder puts the videos back first.
             </li>
             <li>The Intake screen and Video Library Preparation are separate and work as before.</li>
           </ul>

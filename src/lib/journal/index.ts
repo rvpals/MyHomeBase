@@ -426,12 +426,12 @@ export {
   readIcsFile,
 } from "./ics-import";
 
-// The calendar import's high-water mark, kept in sys_app_state (migration 0200).
+// The calendar import's last-run date, kept in sys_app_state (migration 0200).
 export {
   ICS_FROM_DATE_OVERLAP_DAYS,
   ICS_LAST_EVENT_DATE_KEY,
+  ICS_LAST_IMPORT_DATE_KEY,
   getIcsImportMark,
-  latestImportedEventDate,
   recordIcsImportMark,
   suggestIcsFromDate,
 } from "./ics-import-mark";

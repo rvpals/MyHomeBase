@@ -14,7 +14,26 @@ export type {
   TaggedLine,
 } from "./types";
 export { CHANGE_KINDS } from "./types";
-export type { ChangeHistoryRepository } from "./ports";
+export type {
+  ChangeChecklist,
+  CheckableItem,
+  CheckableRelease,
+  ReleaseCheckProgress,
+} from "./types";
+export type { ChangeCheckRepository, ChangeHistoryRepository } from "./ports";
+// The checklist is pure and node-free, so it is safe on this barrel. Its SQLite
+// repository (check-repository.ts) is not: wired in wiring.ts, like the file reader.
+export {
+  CHANGE_ITEM_KEY_PATTERN,
+  buildChangeChecklist,
+  changeCheckUpdateSchema,
+  changeItemKey,
+  checklistProgress,
+  getCheckedKeys,
+  setChangeChecks,
+  uncheckedItems,
+} from "./checklist";
+export type { ChangeCheckUpdate } from "./checklist";
 export {
   getChangeHistory,
   parseInlineMarkdown,

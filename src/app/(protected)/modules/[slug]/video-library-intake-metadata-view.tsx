@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { Button } from "@/components/button";
 import { FolderBrowser } from "@/components/folder-browser";
-import { Modal } from "@/components/modal";
 import { notifySuccess, notifyWarning } from "@/components/toast-notify";
 import { ToggleSwitch } from "@/components/toggle-switch";
 import { TokenPicker } from "@/components/token-picker";
@@ -24,10 +23,11 @@ import { updateIntakeMetadataState, useIntakeMetadataState } from "./video-libra
 
 // Video Library → Intake with metadata (Min, 2026-12-28): Video Library Preparation and
 // the Intake's "Autopilot on server" in one run. A clone of the Intake screen's pieces —
-// never the Intake's own — with Preparation's two folders:
+// never the Intake's own. One folder (Min, 2026-12-29): each video is built in a hidden
+// `.intake-work` folder inside the input and that is removed when the run ends.
 //
-//   1. Folders card: Input folder and Output folder (Browse, inside Preparation's root),
-//      the Clean up input and Download screenshots switches, and Read input folder.
+//   1. Folders card: Input folder (Browse, inside Preparation's root), the Clean up
+//      input and Download screenshots switches, and Read input folder.
 //   2. The input's .mp4 files and sub-folders, each with its ID; tick and Add to queue.
 //   3. Queue card: the queued videos, the queue-wide Autopilot categories, Start.
 //   4. The Autopilot on server card: this process's run and its log.
@@ -49,27 +49,22 @@ export function VideoLibraryIntakeMetadataView({
   root,
   isLibraryConfigured,
   categories,
-  eraseSourceFolder,
-  autoEraseSourceFolder,
   queueLimit,
 }: {
   /** Video Library Preparation's root; `""` = not set up, the screen says so. */
   root: string;
   isLibraryConfigured: boolean;
   categories: VideoTaxonomyItem[];
-  /** This process's own (cloned) erase switches and queue limit. */
-  eraseSourceFolder: boolean;
-  autoEraseSourceFolder: boolean;
+  /** This process's own (cloned) queue limit. */
   queueLimit: number;
 }) {
   const state = useIntakeMetadataState();
-  const [browsing, setBrowsing] = useState<"input" | "output">();
+  const [browsing, setBrowsing] = useState(false);
   const [candidates, setCandidates] = useState<IntakeMetadataCandidate[]>();
   const [otherFiles, setOtherFiles] = useState(0);
   const [ticked, setTicked] = useState<Set<string>>(new Set());
   const [isReading, setIsReading] = useState(false);
   const [isSending, setIsSending] = useState(false);
-  const [askingErase, setAskingErase] = useState(false);
   const [readError, setReadError] = useState<string>();
 
   if (root === "") {
@@ -112,15 +107,12 @@ export function VideoLibraryIntakeMetadataView({
     if (outcome.overLimit > 0) notifyWarning(`The queue holds ${queueLimit}: ${plural(outcome.overLimit, "video")} left out.`);
   }
 
-  async function start(eraseAfterFiling: boolean) {
-    setAskingErase(false);
+  async function start() {
     const items = state.items;
     setIsSending(true);
     const result = await startIntakeWithMetadataAction({
       inputPath: state.inputPath,
-      outputPath: state.outputPath,
       items,
-      eraseAfterFiling,
       categories: state.categories,
       cleanUpInput: state.cleanUpInput,
       downloadScreenshots: state.downloadScreenshots,
@@ -140,14 +132,7 @@ export function VideoLibraryIntakeMetadataView({
     notifySuccess("Autopilot is running on the server. You can close or minimise this page.");
   }
 
-  function onStart() {
-    if (autoEraseSourceFolder) void start(true);
-    else if (eraseSourceFolder) setAskingErase(true);
-    else void start(false);
-  }
-
-  const canStart =
-    isLibraryConfigured && !isSending && state.items.length > 0 && state.inputPath.trim() !== "" && state.outputPath.trim() !== "";
+  const canStart = isLibraryConfigured && !isSending && state.items.length > 0 && state.inputPath.trim() !== "";
 
   return (
     <div className={PAGE_CONTAINER}>
@@ -156,17 +141,10 @@ export function VideoLibraryIntakeMetadataView({
           <h3 className="text-sm font-medium text-ink">Folders</h3>
           <PathField
             label="Input folder"
-            hint="Holds the videos: .mp4 files named like NSIS-0449 (note).mp4, and/or one sub-folder per video named like DEVR-066 (note)."
+            hint="Holds the videos: .mp4 files named like NSIS-0449 (note).mp4, and/or one sub-folder per video named like DEVR-066 (note). Each video's .nfo, cover and screenshots are made in a hidden .intake-work folder inside it, removed when the run ends; a video that isn't filed is put back here."
             value={state.inputPath}
             onChange={(value) => updateIntakeMetadataState((current) => ({ ...current, inputPath: value }))}
-            onBrowse={() => setBrowsing("input")}
-          />
-          <PathField
-            label="Output folder"
-            hint="Where each video's folder (<ID>/ with its .nfo, cover and screenshots) is built before it is filed."
-            value={state.outputPath}
-            onChange={(value) => updateIntakeMetadataState((current) => ({ ...current, outputPath: value }))}
-            onBrowse={() => setBrowsing("output")}
+            onBrowse={() => setBrowsing(true)}
           />
           <div className="grid grid-cols-2 gap-4 max-lg:grid-cols-1">
             <ToggleSwitch
@@ -315,7 +293,7 @@ export function VideoLibraryIntakeMetadataView({
             options={categories.map((item) => item.name)}
           />
           <div className="flex flex-wrap items-center gap-2 max-lg:[&>*]:flex-1">
-            <Button variant="primary" disabled={!canStart} onClick={onStart}>
+            <Button variant="primary" disabled={!canStart} onClick={() => void start()}>
               {isSending ? "Starting…" : `Start Autopilot on server (${state.items.length})`}
             </Button>
           </div>
@@ -327,46 +305,18 @@ export function VideoLibraryIntakeMetadataView({
         <VideoLibraryIntakeMetadataServer queueLimit={queueLimit} />
       </div>
 
-      {browsing !== undefined && (
+      {browsing && (
         <FolderBrowser
-          startPath={(browsing === "input" ? state.inputPath : state.outputPath) || root}
+          startPath={state.inputPath || root}
           onBrowse={browseIntakeMetadataFoldersAction}
-          onCancel={() => setBrowsing(undefined)}
+          onCancel={() => setBrowsing(false)}
           onPick={(picked) => {
-            updateIntakeMetadataState((current) =>
-              browsing === "input" ? { ...current, inputPath: picked } : { ...current, outputPath: picked },
-            );
-            if (browsing === "input") setCandidates(undefined);
-            setBrowsing(undefined);
+            updateIntakeMetadataState((current) => ({ ...current, inputPath: picked }));
+            setCandidates(undefined);
+            setBrowsing(false);
           }}
           hint={`Only folders inside ${root} can be chosen.`}
         />
-      )}
-
-      {askingErase && (
-        <Modal
-          title="Erase the working folders?"
-          size="sm"
-          onClose={() => setAskingErase(false)}
-          footer={
-            <>
-              <Button variant="secondary" onClick={() => setAskingErase(false)}>
-                Cancel
-              </Button>
-              <Button variant="secondary" onClick={() => void start(false)}>
-                Keep the folders
-              </Button>
-              <Button variant="primary" onClick={() => void start(true)}>
-                Erase after filing
-              </Button>
-            </>
-          }
-        >
-          <p className="text-sm text-ink">
-            Erase each video&apos;s folder in the output folder (its .nfo, cover, screenshots and anything else left in it)
-            right after the video is filed? You won&apos;t be asked again for this run.
-          </p>
-        </Modal>
       )}
     </div>
   );

@@ -1,5 +1,5 @@
 import { getAppVersion } from "@/lib/app-version";
-import { getChangeHistory } from "@/lib/change-history";
+import { getChangeHistory, getCheckedKeys } from "@/lib/change-history";
 import { getComponentList } from "@/lib/component-list";
 import { listDeployments } from "@/lib/deployments";
 import { getFeatureList } from "@/lib/feature-list";
@@ -18,6 +18,7 @@ function formatUptime(seconds: number): string {
 export default function AboutPage() {
   const systemInfo = getSystemInfo(deps.systemInfoRepo);
   const changeHistory = getChangeHistory(deps.changeHistoryRepo);
+  const changeCheckedKeys = getCheckedKeys(deps.changeCheckRepo);
   const appVersion = getAppVersion(deps.buildIdRepo);
   const deployments = listDeployments(deps.deploymentRepo);
   const featureList = getFeatureList(deps.featureListRepo);
@@ -107,6 +108,7 @@ export default function AboutPage() {
       deployments={deploymentRows}
       changeHistoryMarkdown={changeHistory.markdown}
       changeHistorySummary={changeHistory.summary}
+      changeCheckedKeys={changeCheckedKeys}
       featureListMarkdown={featureList.markdown}
       components={componentList.entries}
       componentsAvailable={componentList.isAvailable}

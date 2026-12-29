@@ -4,14 +4,13 @@
 // authorise on the first line, call `@/lib/video-intake-metadata`. Kept apart from
 // video-library-actions.ts so the Intake's own actions are untouched.
 //
-// Both folders are confined to Video Library Preparation's root (Administration →
+// The input folder is confined to Video Library Preparation's root (Administration →
 // Configuration → Application) inside lib; the intake folder, library folder and ffmpeg
 // come from the Video Library's settings, shared with the Intake.
 
 import { revalidatePath } from "next/cache";
 import { listIntakeTagRules, type AutopilotJobSnapshot } from "@/lib/video-library";
 import {
-  getIntakeMetadataSettings,
   intakeWithMetadataJobs,
   listIntakeMetadataInput,
   setIntakeMetadataSettings,
@@ -97,10 +96,7 @@ export async function startIntakeWithMetadataAction(
         root: currentRoot(),
       },
       jobs(),
-      {
-        startedBy: reader.fullName || reader.username,
-        readEraseSettings: () => getIntakeMetadataSettings(deps.moduleRepo, deps.moduleSettingsRepo),
-      },
+      { startedBy: reader.fullName || reader.username },
     );
     return started.ok ? { ok: true, jobId: started.jobId } : { ok: false, error: started.error };
   } catch (error) {
@@ -134,7 +130,7 @@ export async function clearIntakeWithMetadataAction(): Promise<ActionResult> {
   }
 }
 
-/** Configuration → Intake with metadata: its cloned erase switches and queue limit. Admins only. */
+/** Configuration → Intake with metadata: its queue limit. Admins only. */
 export async function setIntakeMetadataSettingsAction(change: unknown): Promise<ActionResult> {
   try {
     await requireAdmin();

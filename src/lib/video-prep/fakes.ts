@@ -120,6 +120,8 @@ export class FakeVideoPrepFileStore implements VideoPrepFileStore {
   async removeFolder(folder: string) {
     const resolved = path.resolve(folder);
     this.folders.delete(resolved);
+    // Recursive, like the real `rm -r`: sub-folders go too.
+    for (const folder of [...this.folders]) if (folder.startsWith(resolved + path.sep)) this.folders.delete(folder);
     for (const file of [...this.files.keys()]) if (file.startsWith(resolved + path.sep)) this.files.delete(file);
   }
 }

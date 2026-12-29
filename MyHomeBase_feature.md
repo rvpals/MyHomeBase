@@ -334,7 +334,7 @@ for existing entries.
 
 - **CSV Import** — idempotent, with an overwrite mode that shows the plan before it writes.
 - **Calendar Import** — a Google or Outlook `.ics` becomes journal entries, with review
-  before import and duplicate handling. Remembers the latest event any import wrote and
+  before import and duplicate handling. Remembers the date the last import ran and
   starts the next import's From date a week before it (CLI: `--since-last`). Or skip the
   export: paste the calendar's Google *secret iCal address* and the server fetches it
   directly (pasted each time, never saved; CLI: `--url`).
@@ -957,27 +957,29 @@ filing one **moves** it into the **library folder**.
   `.nfo` or cover. The Intake screen and Tools → Video Library Preparation are separate and
   unchanged.
   - An **Instruction** card at the top shows what the input folder should look like and
-    what each video becomes in the output folder.
-  - Choose an **Input folder** and an **Output folder** with Browse (both inside the Video
-    Library Preparation root folder). In the input, each video is either an `.mp4` file
+    what each video becomes before it is filed.
+  - Choose an **Input folder** with Browse (inside the Video Library Preparation root
+    folder); there is no output folder. In the input, each video is either an `.mp4` file
     named `<ID> (note).mp4` or a sub-folder named `<ID> (note)` whose every `.mp4` is a
     part. **Read input folder** lists them with their IDs; ones with no ID, no `.mp4` or a
     repeated ID can't be queued. Tick them and **Add to queue**.
   - The queue has its own **Autopilot categories** pick for the whole queue (JAV unless
     changed; the first is the library folder), then **Start Autopilot on server**.
   - For each video, the run looks the ID up (r18.dev, then libredmm, JavBus, Jav321) and
-    builds `<output>/<ID>/` with `<ID>.nfo` (with `<personal_note>`), `fanart.jpg` and two
+    builds `<ID>/` in a hidden `.intake-work` folder inside the input, with `<ID>.nfo` (with `<personal_note>`), `fanart.jpg` and two
     `<ID>_SS_0n.jpg` screenshots. It moves the video in (a file renamed `<ID>.mp4`, a
     folder's parts keeping their names), or copies it with **Clean up input** off. Then it
     files that folder exactly as Intake's Autopilot does: the cover as the thumbnail, the
     screenshots as the screenshots, and no frames grabbed.
   - **When no source knows the ID, nothing is done for that video.** The input is left as
-    it was and the log says why. The same happens when `<output>/<ID>` already exists.
-  - Its own run card and log, its own queue (kept in this browser), and its own settings on
-    Configuration (**Erase working folder after intake**, **Automatic delete**, **Queue
-    limit**). It shares the intake folder, the library folder and ffmpeg with Intake. The
-    log also goes to the System Log as `video-library/intake-with-metadata`.
-  - CLI: `intake-with-metadata --in <folder>` lists; add `--out <folder> --all` (or
+    it was and the log says why.
+  - **When the run ends** (finished, stopped or failed), `.intake-work` is removed. A
+    video that was built but not filed is put back in the input under its own name. If the
+    server restarted mid-run, the next run in that input folder puts the videos back first.
+  - Its own run card and log, its own queue (kept in this browser), and its own **Queue
+    limit** on Configuration. It shares the intake folder, the library folder and ffmpeg
+    with Intake. The log also goes to the System Log as `video-library/intake-with-metadata`.
+  - CLI: `intake-with-metadata --in <folder>` lists; add `--all` (or
     `--names "a.mp4|folder"`) to run.
 - Each intake source has its own **Instruction** card (closed by default) with the
   steps, the naming it expects, what fills the form, what happens to the files, and
@@ -1303,6 +1305,12 @@ filing one **moves** it into the **library folder**.
   variables, deployment history with build logs, Change History, this feature list, and a
   **Code** tab listing the app's registered reusable components — each with what it is for,
   whether it runs in the browser, and where its source lives.
+  - **Change History checklist**: each logged change has a checkbox to tick once it has
+    been seen working after a deploy (one shared list). Each release shows "checked /
+    total" with **Mark all checked** / **Clear checks**, and **Unchecked only** (on by
+    default) hides releases already fully checked. By Date view only. CLI:
+    `change-checks` (list unchecked, `summary`, `check` / `uncheck` by key or
+    `--release <n>`).
 
 ## Operations
 

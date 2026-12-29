@@ -79,3 +79,35 @@ export interface ChangeHistory {
   markdown: string | null;
   summary: ChangeHistorySummary | null;
 }
+
+/** One line of the log that can be ticked off once it has been seen working. */
+export interface CheckableItem {
+  /** `changeItemKey(release, text)`: the id stored in `sys_change_checks`. */
+  key: string;
+  /** The release heading it sits under, without the leading `## `. */
+  release: string;
+  /** 0-based index into `markdown.split("\n")`. */
+  line: number;
+  /** The item's own first line, whitespace collapsed. */
+  text: string;
+}
+
+/** A `## ` release and the items under it. */
+export interface CheckableRelease {
+  title: string;
+  /** 0-based line of the `## ` heading. */
+  line: number;
+  itemKeys: string[];
+}
+
+export interface ChangeChecklist {
+  releases: CheckableRelease[];
+  items: CheckableItem[];
+}
+
+export interface ReleaseCheckProgress {
+  title: string;
+  line: number;
+  total: number;
+  checked: number;
+}

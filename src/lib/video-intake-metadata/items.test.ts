@@ -89,22 +89,23 @@ describe("listIntakeMetadataInput", () => {
 });
 
 describe("resolveIntakeMetadataSettings", () => {
-  it("defaults to both erase switches off and the default queue limit", () => {
-    expect(resolveIntakeMetadataSettings([])).toEqual({ eraseSourceFolder: false, autoEraseSourceFolder: false, queueLimit: 50 });
+  it("defaults to the default queue limit", () => {
+    expect(resolveIntakeMetadataSettings([])).toEqual({ queueLimit: 50 });
   });
 
-  it("reads its own rows and ignores the Intake's", () => {
+  it("reads its own row and ignores the Intake's and the retired erase rows", () => {
     expect(
       resolveIntakeMetadataSettings([
-        { key: "erase_source_folder", value: "on" },
-        { key: "intake_metadata_auto_erase_source_folder", value: " ON " },
+        { key: "intake_queue_limit", value: "7" },
+        { key: "intake_metadata_auto_erase_source_folder", value: "on" },
         { key: "intake_metadata_queue_limit", value: "12" },
       ]),
-    ).toEqual({ eraseSourceFolder: false, autoEraseSourceFolder: true, queueLimit: 12 });
+    ).toEqual({ queueLimit: 12 });
     expect(resolveIntakeMetadataSettings([{ key: "intake_metadata_queue_limit", value: "0" }]).queueLimit).toBe(50);
   });
 
-  it("refuses a change it does not know", () => {
+  it("refuses a change it does not know, the retired erase switches included", () => {
     expect(() => setIntakeMetadataSettings({} as never, {} as never, { bogus: true })).toThrow();
+    expect(() => setIntakeMetadataSettings({} as never, {} as never, { autoEraseSourceFolder: true })).toThrow();
   });
 });

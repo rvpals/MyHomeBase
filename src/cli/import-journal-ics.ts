@@ -53,14 +53,14 @@ export async function importJournalIcsCommand(args: string[]): Promise<void> {
       ? await fetchCalendarFeed(deps.calendarFeedClient, feedUrl)
       : readFileSync(filePath as string, "utf8");
 
-    // --since-last starts where the web screen does: a week before the latest
-    // event any import recorded (sys_app_state, 0200). An explicit --from wins.
-    const lastImportedEventDate = getIcsImportMark(deps.appStateRepo);
-    const sinceLastFrom = "since-last" in flags ? suggestIcsFromDate(lastImportedEventDate) : "";
+    // --since-last starts where the web screen does: a week before the last
+    // import ran (sys_app_state, 0200). An explicit --from wins.
+    const lastImportDate = getIcsImportMark(deps.appStateRepo);
+    const sinceLastFrom = "since-last" in flags ? suggestIcsFromDate(lastImportDate) : "";
     if ("since-last" in flags && flags.from === undefined) {
       console.log(
-        lastImportedEventDate
-          ? `Last imported event: ${lastImportedEventDate}; reading from ${sinceLastFrom}.`
+        lastImportDate
+          ? `Last import: ${lastImportDate}; reading from ${sinceLastFrom}.`
           : "No import recorded yet; reading the whole file.",
       );
     }
@@ -204,8 +204,8 @@ export async function importJournalIcsCommand(args: string[]): Promise<void> {
       if (result.status === "skipped") console.log(`  Event ${result.rowNumber}: ${result.reason}`);
     }
 
-    const mark = recordIcsImportMark(deps.appStateRepo, events, summary);
-    if (mark) console.log(`Last imported event is now ${mark}.`);
+    const mark = recordIcsImportMark(deps.appStateRepo);
+    console.log(`Last import date is now ${mark}.`);
   } catch (error) {
     console.error(error instanceof Error ? error.message : "Failed to import journal .ics.");
     process.exitCode = 1;

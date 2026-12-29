@@ -7,7 +7,7 @@
 // sort and export correctly.
 
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { clearCachesAndReload } from "@/components/app-version-watch";
 import { Button } from "@/components/button";
 import { CollapsibleCard } from "@/components/collapsible-card";
@@ -17,11 +17,15 @@ import { Modal } from "@/components/modal";
 import { Tabs, type TabItem } from "@/components/tabs";
 import { UsageMeter } from "@/components/usage-meter";
 import {
+  buildChangeChecklist,
+  checklistProgress,
   parseInlineMarkdown,
   readChangeTag,
   type ChangeCounts,
   type ChangeHistorySummary,
   type ChangeKind,
+  type CheckableItem,
+  type ReleaseCheckProgress,
 } from "@/lib/change-history";
 import type { ComponentEntry } from "@/lib/component-list";
 import { DEPLOYMENTS_KEEP_COUNT } from "@/lib/deployments";
@@ -34,6 +38,7 @@ import {
   deleteDeploymentAction,
   deleteDeploymentsAction,
   pruneDeploymentsAction,
+  setChangeChecksAction,
 } from "./actions";
 
 interface StatItem {
@@ -211,25 +216,105 @@ function InlineText({ text }: { text: string }) {
 // Still not a general markdown parser (no tables, no block quotes, no ordered
 // lists), but it covers what the `build_project` skill writes and degrades to
 // literal text rather than dropping anything it doesn't know.
-function renderChangeHistory(markdown: string): ReactNode[] {
+/**
+ * The Change history checklist, as the renderer needs it: which lines carry a checkbox,
+ * each release's progress, and the ticks. Built by `ChangeHistoryTab` from the lib's
+ * `buildChangeChecklist`; every map is keyed by 0-based line index.
+ */
+interface ChecklistRender {
+  itemsByLine: ReadonlyMap<number, CheckableItem>;
+  progressByLine: ReadonlyMap<number, ReleaseCheckProgress>;
+  releaseKeysByLine: ReadonlyMap<number, string[]>;
+  checked: ReadonlySet<string>;
+  /** `## ` lines of releases left out entirely ("Unchecked only"). */
+  hiddenReleaseLines: ReadonlySet<number>;
+  onToggle: (keys: string[], checked: boolean) => void;
+}
+
+// A larger box below 1024px: it is the whole tap target on a phone.
+function ItemCheckbox({ item, checklist }: { item: CheckableItem; checklist: ChecklistRender }) {
+  return (
+    <input
+      type="checkbox"
+      checked={checklist.checked.has(item.key)}
+      onChange={(event) => checklist.onToggle([item.key], event.target.checked)}
+      aria-label="Checked after deploy"
+      title="Tick once you've seen this working"
+      className="mt-1 h-4 w-4 shrink-0 cursor-pointer accent-brass max-lg:h-5 max-lg:w-5"
+    />
+  );
+}
+
+/** "3 / 5 checked" plus the release's Mark all / Clear button, beside its `## ` heading. */
+function ReleaseCheckControls({
+  progress,
+  keys,
+  onToggle,
+}: {
+  progress: ReleaseCheckProgress;
+  keys: string[];
+  onToggle: (keys: string[], checked: boolean) => void;
+}) {
+  const done = progress.checked === progress.total;
+  return (
+    <span className="flex items-center gap-2 font-sans">
+      <span
+        className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+          done ? "border border-emerald-400/40 text-emerald-400" : "border border-line text-muted"
+        }`}
+      >
+        <span className="font-mono">
+          {progress.checked} / {progress.total}
+        </span>{" "}
+        checked
+      </span>
+      <Button variant="secondary" size="sm" onClick={() => onToggle(keys, !done)}>
+        {done ? "Clear checks" : "Mark all checked"}
+      </Button>
+    </span>
+  );
+}
+
+function renderChangeHistory(markdown: string, checklist?: ChecklistRender): ReactNode[] {
   const blocks: ReactNode[] = [];
-  let listItems: { kind: ChangeKind | null; text: string; nested: boolean }[] = [];
+  let listItems: {
+    kind: ChangeKind | null;
+    text: string;
+    nested: boolean;
+    item?: CheckableItem;
+  }[] = [];
   let fence: string[] | null = null;
 
   function flushList() {
     if (listItems.length === 0) return;
     blocks.push(
       <ul key={`list-${blocks.length}`} className="list-disc space-y-1 pl-5 text-sm text-ink">
-        {listItems.map((item, index) => (
-          <li key={index} className={item.nested ? "ml-5 list-[circle]" : undefined}>
-            {item.kind ? (
-              <>
-                <KindBadge kind={item.kind} />{" "}
-              </>
-            ) : null}
-            <InlineText text={item.text} />
-          </li>
-        ))}
+        {listItems.map((entry, index) =>
+          entry.item && checklist ? (
+            // The checkbox stands in for the bullet, so the marker is dropped and
+            // the row pulled back into the bullet's place.
+            <li key={index} className="-ml-5 flex list-none items-start gap-2 max-lg:py-0.5">
+              <ItemCheckbox item={entry.item} checklist={checklist} />
+              <span className={checklist.checked.has(entry.item.key) ? "text-muted" : undefined}>
+                {entry.kind ? (
+                  <>
+                    <KindBadge kind={entry.kind} />{" "}
+                  </>
+                ) : null}
+                <InlineText text={entry.text} />
+              </span>
+            </li>
+          ) : (
+            <li key={index} className={entry.nested ? "ml-5 list-[circle]" : undefined}>
+              {entry.kind ? (
+                <>
+                  <KindBadge kind={entry.kind} />{" "}
+                </>
+              ) : null}
+              <InlineText text={entry.text} />
+            </li>
+          ),
+        )}
       </ul>,
     );
     listItems = [];
@@ -248,8 +333,23 @@ function renderChangeHistory(markdown: string): ReactNode[] {
     fence = null;
   }
 
-  for (const rawLine of markdown.split("\n")) {
+  const allLines = markdown.split("\n");
+  // True while inside a release the checklist has hidden ("Unchecked only").
+  let skipping = false;
+
+  for (let lineIndex = 0; lineIndex < allLines.length; lineIndex += 1) {
+    const rawLine = allLines[lineIndex];
     const line = rawLine.trimEnd();
+    const checkItem = checklist?.itemsByLine.get(lineIndex);
+
+    if (checklist && line.startsWith("## ")) {
+      skipping = checklist.hiddenReleaseLines.has(lineIndex);
+      if (skipping) {
+        flushList();
+        flushFence();
+      }
+    }
+    if (skipping) continue;
 
     // Inside a fence every line is literal until the closing marker, so this
     // has to come before any other block test.
@@ -286,18 +386,33 @@ function renderChangeHistory(markdown: string): ReactNode[] {
           key={blocks.length}
           className="mt-4 flex flex-wrap items-center gap-2 font-display text-base font-semibold text-ink"
         >
+          {checkItem && checklist ? <ItemCheckbox item={checkItem} checklist={checklist} /> : null}
           {kind ? <KindBadge kind={kind} /> : null}
-          <InlineText text={text} />
+          <span
+            className={checkItem && checklist?.checked.has(checkItem.key) ? "text-muted" : undefined}
+          >
+            <InlineText text={text} />
+          </span>
         </h3>,
       );
     } else if (line.startsWith("## ")) {
       flushList();
+      const progress = checklist?.progressByLine.get(lineIndex);
       blocks.push(
         <h2
           key={blocks.length}
-          className="mt-6 border-t border-line pt-4 font-display text-lg font-semibold text-ink first:mt-0 first:border-t-0 first:pt-0"
+          className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-4 font-display text-lg font-semibold text-ink first:mt-0 first:border-t-0 first:pt-0"
         >
-          <InlineText text={line.slice(3)} />
+          <span>
+            <InlineText text={line.slice(3)} />
+          </span>
+          {checklist && progress && progress.total > 0 ? (
+            <ReleaseCheckControls
+              progress={progress}
+              keys={checklist.releaseKeysByLine.get(lineIndex) ?? []}
+              onToggle={checklist.onToggle}
+            />
+          ) : null}
         </h2>,
       );
     } else if (line.startsWith("# ")) {
@@ -308,7 +423,7 @@ function renderChangeHistory(markdown: string): ReactNode[] {
         </h1>,
       );
     } else if (line.startsWith("- ") || line.startsWith("* ")) {
-      listItems.push({ ...readChangeTag(line.slice(2)), nested: false });
+      listItems.push({ ...readChangeTag(line.slice(2)), nested: false, item: checkItem });
     } else if (indented) {
       const trimmed = line.trimStart();
       listItems.push({ ...readChangeTag(trimmed.slice(2)), nested: true });
@@ -332,11 +447,51 @@ function renderChangeHistory(markdown: string): ReactNode[] {
 function ChangeHistoryTab({
   markdown,
   summary,
+  checkedKeys,
 }: {
   markdown: string | null;
   summary: ChangeHistorySummary | null;
+  /** Ticked items (sys_change_checks), read by the page on load. */
+  checkedKeys: string[];
 }) {
   const [groupByModule, setGroupByModule] = useState(false);
+  const [checked, setChecked] = useState<ReadonlySet<string>>(() => new Set(checkedKeys));
+  // On by default: once the old releases are marked, opening the tab after a deploy
+  // shows just what's new. Before anything is ticked it hides nothing.
+  const [uncheckedOnly, setUncheckedOnly] = useState(true);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const checklist = useMemo(() => (markdown ? buildChangeChecklist(markdown) : null), [markdown]);
+
+  /**
+   * Tick or untick at once, then save. On failure each key goes back to what it was
+   * before this click, so a failed "Mark all" doesn't also untick items that were
+   * already ticked.
+   */
+  function toggle(keys: string[], value: boolean) {
+    const before = new Set(keys.filter((key) => checked.has(key)));
+    const apply = (decide: (key: string) => boolean) =>
+      setChecked((current) => {
+        const next = new Set(current);
+        for (const key of keys) {
+          if (decide(key)) next.add(key);
+          else next.delete(key);
+        }
+        return next;
+      });
+
+    apply(() => value);
+    setSaveError(null);
+    setChangeChecksAction({ keys, checked: value })
+      .then((result) => {
+        if (result.ok) return;
+        apply((key) => before.has(key));
+        setSaveError(result.error ?? "Failed to save the checklist.");
+      })
+      .catch(() => {
+        apply((key) => before.has(key));
+        setSaveError("Failed to save the checklist.");
+      });
+  }
 
   if (!markdown) {
     return (
@@ -350,8 +505,31 @@ function ChangeHistoryTab({
     );
   }
 
-  // Group changes by module when requested
-  const groupedContent = groupByModule ? renderChangeHistoryByModule(markdown) : renderChangeHistory(markdown);
+  const progress = checklist ? checklistProgress(checklist, checked) : [];
+  // A release is hidden only once it has items and all are ticked; a release with
+  // nothing to tick (doc housekeeping only) stays, so nothing vanishes unexplained.
+  const completeReleaseLines = new Set(
+    progress.filter((release) => release.total > 0 && release.checked === release.total).map((release) => release.line),
+  );
+  const totalItems = checklist?.items.length ?? 0;
+  const checkedItems = checklist?.items.filter((item) => checked.has(item.key)).length ?? 0;
+
+  const render: ChecklistRender | undefined = checklist
+    ? {
+        itemsByLine: new Map(checklist.items.map((item) => [item.line, item])),
+        progressByLine: new Map(progress.map((release) => [release.line, release])),
+        releaseKeysByLine: new Map(checklist.releases.map((release) => [release.line, release.itemKeys])),
+        checked,
+        hiddenReleaseLines: uncheckedOnly ? completeReleaseLines : new Set<number>(),
+        onToggle: toggle,
+      }
+    : undefined;
+
+  // The checklist is drawn on the By Date view only: By Module regroups `###` sections
+  // and drops the release headings an item is keyed by.
+  const groupedContent = groupByModule
+    ? renderChangeHistoryByModule(markdown)
+    : renderChangeHistory(markdown, render);
 
   return (
     <div className="space-y-2">
@@ -360,7 +538,7 @@ function ChangeHistoryTab({
           <ChangeHistoryTotals summary={summary} />
         </div>
       ) : null}
-      <div className="mt-4">
+      <div className="mt-4 flex flex-wrap items-center gap-2">
         <Button
           variant="secondary"
           size="sm"
@@ -369,7 +547,33 @@ function ChangeHistoryTab({
         >
           {groupByModule ? "By Date" : "By Module"}
         </Button>
+        {groupByModule ? null : (
+          <>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setUncheckedOnly(!uncheckedOnly)}
+              title="Hide releases whose items are all checked"
+            >
+              {uncheckedOnly ? "Show all releases" : "Unchecked only"}
+            </Button>
+            <span className="text-sm text-muted">
+              <span className="font-mono">
+                {checkedItems} / {totalItems}
+              </span>{" "}
+              items checked
+              {uncheckedOnly && completeReleaseLines.size > 0
+                ? ` · ${completeReleaseLines.size} fully checked ${completeReleaseLines.size === 1 ? "release" : "releases"} hidden`
+                : ""}
+            </span>
+          </>
+        )}
       </div>
+      {saveError ? (
+        <p role="alert" className="text-sm text-rose-400">
+          {saveError}
+        </p>
+      ) : null}
       {groupedContent}
     </div>
   );
@@ -654,6 +858,7 @@ export function AboutView({
   deployments,
   changeHistoryMarkdown,
   changeHistorySummary,
+  changeCheckedKeys,
   featureListMarkdown,
   components,
   componentsAvailable,
@@ -672,6 +877,8 @@ export function AboutView({
   deployments: DeploymentRow[];
   changeHistoryMarkdown: string | null;
   changeHistorySummary: ChangeHistorySummary | null;
+  /** Ticked Change history items, from sys_change_checks. */
+  changeCheckedKeys: string[];
   /** `MyHomeBase_feature.md`, or null when the checkout has no such file. */
   featureListMarkdown: string | null;
   /** The registered reusable components, from `components.md`'s Index table. */
@@ -969,7 +1176,13 @@ export function AboutView({
     {
       key: "change-history",
       label: "Change History",
-      content: <ChangeHistoryTab markdown={changeHistoryMarkdown} summary={changeHistorySummary} />,
+      content: (
+        <ChangeHistoryTab
+          markdown={changeHistoryMarkdown}
+          summary={changeHistorySummary}
+          checkedKeys={changeCheckedKeys}
+        />
+      ),
     },
     {
       key: "features",

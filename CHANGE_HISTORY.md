@@ -1,5 +1,14 @@
 # Change History
 
+## 2026-12-29 (evening) — Change history checklist; Intake with metadata needs no output folder; calendar import remembers when it last ran
+
+**Migration 0221** (`sys_change_checks`). No `DEFAULT_MODULES` change, no new dependency, no new icon slot.
+
+- **Administration → About → Change history** has a checklist: tick each logged change once it has been seen working after a deploy. One shared list, a plain tick, and **Mark all checked** per release to clear the backlog. Ticks live in the database; an item is keyed by its release heading and its own first line, so rewording a shipped item drops its tick. CLI: `change-checks` (`list`, `summary`, `check`, `uncheck`).
+- **Video Library → Intake with metadata** no longer asks for an output folder. Each run builds its `<ID>/` folders in a hidden `.intake-work` folder inside the input folder and removes it when the run ends; a video that was not filed goes back to the input under its own name, and the next run in that folder recovers anything left by a crash or restart. The "Erase working folder" and "Automatic delete" settings are gone (the folders are always erased). CLI: `intake-with-metadata --in <folder> --all`, no `--out`.
+- **My Journal → Calendar Import** now records the **date the import ran** (`journal.ics.last_import_date` in `sys_app_state`), not the latest event it wrote. A calendar holds future entries, so the old mark could sit in the future and push the next From date past events added in between. The screen reads "Last import: …"; From date still starts 7 days before it. CLI `--since-last` follows. Until the first import under the new rule, the old `journal.ics.last_event_date` is used only if it isn't in the future; it is no longer written.
+- `MyHomeBase_feature.md` and `CLI_registry.md` updated.
+
 ## 2026-12-29 — Arrow Clearing fills every cell; phone lists get a preview line; Intake uploads several files
 
 No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.

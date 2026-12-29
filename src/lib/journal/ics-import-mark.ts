@@ -1,61 +1,64 @@
-// The calendar import's high-water mark: the latest event date any import has
-// written or refreshed, kept in `sys_app_state` (migration 0200) so the next
-// import can start from there instead of re-reading years of calendar.
+// The calendar import's mark: the date the last import ran, kept in
+// `sys_app_state` (migration 0200) so the next import can start from there
+// instead of re-reading years of calendar.
+//
+// It records the *run* date, not the latest event written: a calendar holds
+// future entries, and an event-date mark in the future would push the next
+// From date past anything added in between.
 //
 // The mark is a convenience, not a guard. Re-importing is already idempotent on
 // the VEVENT UID (ics-import.ts), which is why the suggested From date can safely
 // overlap the mark by a few days to catch events added or moved after the last run.
 
 import { advanceDateState, getState, type AppStateRepository } from "@/lib/app-state";
-import type { ImportSummary } from "@/lib/csv-import";
-import type { IcsEvent } from "./types";
+import { todayIsoLocal } from "@/lib/shared/date";
 
-/** The `sys_app_state` key. Permanent once a row exists — don't rename. */
+/** The `sys_app_state` key for the last import's run date. Permanent — don't rename. */
+export const ICS_LAST_IMPORT_DATE_KEY = "journal.ics.last_import_date";
+
+/**
+ * The earlier mark: the latest event date an import wrote. No longer written;
+ * read only as a fallback until the first import under the run-date rule.
+ * Permanent once a row exists — don't rename or reuse.
+ */
 export const ICS_LAST_EVENT_DATE_KEY = "journal.ics.last_event_date";
 
 /** How far before the mark the suggested From date starts. Fixed by decision (0200). */
 export const ICS_FROM_DATE_OVERLAP_DAYS = 7;
 
-/**
- * The latest date among the events this import actually wrote — `imported` or
- * `updated` — or `undefined` if it wrote none.
- *
- * `summary.results[].rowNumber` is the event's 1-based position in `events`, as
- * `importIcsEvents` numbers it, so `events` must be the same list it was given.
- */
-export function latestImportedEventDate(
-  events: readonly IcsEvent[],
-  summary: ImportSummary,
-): string | undefined {
-  let latest: string | undefined;
-  for (const result of summary.results) {
-    if (result.status === "skipped") continue;
-    const date = events[result.rowNumber - 1]?.date ?? "";
-    if (date !== "" && (latest === undefined || date > latest)) latest = date;
-  }
-  return latest;
-}
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
- * Advances the stored mark after an import and returns the value now stored
- * (`undefined` if nothing was ever recorded). Never moves the mark backward, so
- * re-importing an older range leaves it alone.
+ * Records today (local calendar) as the last import date and returns it.
+ * Called after every import that completed, even one that wrote nothing — the
+ * calendar was still checked up to today. Never moves the mark backward.
  *
  * The one call both the web action and the CLI make after `importIcsEvents`.
  */
 export function recordIcsImportMark(
   stateRepo: AppStateRepository,
-  events: readonly IcsEvent[],
-  summary: ImportSummary,
-): string | undefined {
-  const latest = latestImportedEventDate(events, summary);
-  if (latest === undefined) return getState(stateRepo, ICS_LAST_EVENT_DATE_KEY);
-  return advanceDateState(stateRepo, ICS_LAST_EVENT_DATE_KEY, latest);
+  now: Date = new Date(),
+): string {
+  return advanceDateState(stateRepo, ICS_LAST_IMPORT_DATE_KEY, todayIsoLocal(now));
 }
 
-/** The recorded mark, or `undefined` if no import has recorded one. */
-export function getIcsImportMark(stateRepo: AppStateRepository): string | undefined {
-  return getState(stateRepo, ICS_LAST_EVENT_DATE_KEY);
+/**
+ * The date the last import ran, or `undefined` if none is recorded.
+ *
+ * Falls back to the earlier event-date mark only when it isn't in the future:
+ * a future event date says nothing about when the import ran, and would make
+ * the suggested From date skip events added since.
+ */
+export function getIcsImportMark(
+  stateRepo: AppStateRepository,
+  now: Date = new Date(),
+): string | undefined {
+  const lastImportDate = getState(stateRepo, ICS_LAST_IMPORT_DATE_KEY);
+  if (lastImportDate !== undefined && ISO_DATE.test(lastImportDate)) return lastImportDate;
+
+  const legacy = getState(stateRepo, ICS_LAST_EVENT_DATE_KEY);
+  if (legacy !== undefined && ISO_DATE.test(legacy) && legacy <= todayIsoLocal(now)) return legacy;
+  return undefined;
 }
 
 /**
@@ -65,11 +68,11 @@ export function getIcsImportMark(stateRepo: AppStateRepository): string | undefi
  * Calendar arithmetic in UTC so a DST change can't shift the result by a day.
  */
 export function suggestIcsFromDate(
-  lastEventDate: string | undefined,
+  lastImportDate: string | undefined,
   overlapDays: number = ICS_FROM_DATE_OVERLAP_DAYS,
 ): string {
-  if (lastEventDate === undefined || !/^\d{4}-\d{2}-\d{2}$/.test(lastEventDate)) return "";
-  const [year, month, day] = lastEventDate.split("-").map(Number);
+  if (lastImportDate === undefined || !ISO_DATE.test(lastImportDate)) return "";
+  const [year, month, day] = lastImportDate.split("-").map(Number);
   const time = Date.UTC(year, month - 1, day - overlapDays);
   if (!Number.isFinite(time)) return "";
   return new Date(time).toISOString().slice(0, 10);

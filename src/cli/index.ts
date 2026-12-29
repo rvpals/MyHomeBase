@@ -2,6 +2,7 @@
 // Register commands here as they're added; each command is a thin adapter that
 // parses args, validates with the module's zod schema, calls a lib use-case, and prints.
 import { attendanceReportCommand } from "./attendance-report";
+import { changeChecksCommand } from "./change-checks";
 import { colorThemesCommand } from "./color-themes";
 import { computeAnalyticsCommand } from "./compute-analytics";
 import { createCsvAnalyticsEntryCommand } from "./create-csv-analytics-entry";
@@ -165,6 +166,7 @@ const commands: Record<string, Command> = {
   "pictionary-words": pictionaryWordsCommand,
   "set-startup-message": setStartupMessageCommand,
   deployments: deploymentsCommand,
+  "change-checks": changeChecksCommand,
   "user-preferences": userPreferencesCommand,
   calculator: calculatorCommand,
   scratchpad: scratchpadCommand,

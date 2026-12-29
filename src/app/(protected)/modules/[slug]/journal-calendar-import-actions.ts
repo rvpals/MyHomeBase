@@ -261,8 +261,8 @@ export interface IcsImportResult extends ActionResult {
   rows?: IcsPreviewRow[];
   /** How many ticked events the reader's review decision dropped. */
   excludedByReviewCount?: number;
-  /** The recorded latest imported event date after this run (sys_app_state, 0200). */
-  lastImportedEventDate?: string;
+  /** The recorded last import date after this run (sys_app_state, 0200). */
+  lastImportDate?: string;
   /** The From date the next import should start with — the mark minus the overlap. */
   suggestedFromDate?: string;
 }
@@ -322,12 +322,11 @@ export async function runIcsImportAction(formData: FormData): Promise<IcsImportR
       selection && effectiveSelection ? selection.length - effectiveSelection.length : 0;
 
     const summary = importIcsEvents(deps.journalRepo, events, parsedPresets, effectiveSelection);
-    // Same `events` list the importer numbered its results against. A failure
-    // here must not report the import itself as failed -- the entries are
-    // already written -- so it is logged and the mark is simply left unknown.
-    let lastImportedEventDate: string | undefined;
+    // A failure here must not report the import itself as failed -- the entries
+    // are already written -- so it is logged and the mark is simply left unknown.
+    let lastImportDate: string | undefined;
     try {
-      lastImportedEventDate = recordIcsImportMark(deps.appStateRepo, events, summary);
+      lastImportDate = recordIcsImportMark(deps.appStateRepo);
     } catch (markError) {
       console.error("[journal/calendar-import] could not record the import mark", markError);
     }
@@ -342,8 +341,8 @@ export async function runIcsImportAction(formData: FormData): Promise<IcsImportR
       summary,
       rows: toPreviewRows(plan),
       excludedByReviewCount,
-      lastImportedEventDate,
-      suggestedFromDate: suggestIcsFromDate(lastImportedEventDate),
+      lastImportDate,
+      suggestedFromDate: suggestIcsFromDate(lastImportDate),
     };
   } catch (error) {
     return toErrorResult(error, "Failed to import the calendar events.");

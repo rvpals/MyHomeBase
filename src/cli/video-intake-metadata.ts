@@ -1,6 +1,5 @@
 import { VideoAutopilotJobRegistry, getVideoLibrarySettings, listIntakeTagRules } from "@/lib/video-library";
 import {
-  getIntakeMetadataSettings,
   listIntakeMetadataInput,
   startIntakeWithMetadata,
   type IntakeMetadataItem,
@@ -12,23 +11,25 @@ import { parseFlags } from "./parse-flags";
 /**
  * Video Library → Intake with metadata, from the terminal (Min, 2026-12-28) — the same
  * run the screen starts on the server, here in the foreground, each log line printed as
- * it happens. Both folders must be inside Video Library Preparation's root.
+ * it happens. The input folder must be inside Video Library Preparation's root; each
+ * video is built in `<input>/.intake-work/`, removed when the run ends.
  *
  *   intake-with-metadata --in <folder>                         list what the input holds, with IDs
- *   intake-with-metadata --in <folder> --out <folder> --all    run every video that can be queued
- *   intake-with-metadata --in … --out … --names "A.mp4|DEVR-066 (vr)"   only these (`|`-separated)
- *     [--categories "JAV,VR"] [--clean-up false] [--screenshots false] [--erase-folder yes]
+ *   intake-with-metadata --in <folder> --all                   run every video that can be queued
+ *   intake-with-metadata --in … --names "A.mp4|DEVR-066 (vr)"  only these (`|`-separated)
+ *     [--categories "JAV,VR"] [--clean-up false] [--screenshots false]
  *
- * Ctrl+C stops it the hard way.
+ * Ctrl+C stops it the hard way: the next run in that input puts back what it left.
  */
 export async function intakeWithMetadataCommand(args: string[]): Promise<void> {
   const flags = parseFlags(args);
   const root = getVideoPrepRoot(deps.moduleRepo, deps.moduleSettingsRepo);
   try {
-    if (!flags.in) throw new Error('Use: intake-with-metadata --in <folder> [--out <folder> --all | --names "a.mp4|folder"]');
+    if (!flags.in) throw new Error('Use: intake-with-metadata --in <folder> [--all | --names "a.mp4|folder"]');
+    if (flags.out !== undefined) throw new Error("--out is gone: the run builds each video in <input>/.intake-work and removes it.");
     const listing = await listIntakeMetadataInput(root, flags.in, deps.videoPrepDeps.files);
 
-    if (!flags.out) {
+    if (flags.all === undefined && flags.names === undefined) {
       console.log(`In ${listing.inputPath}: ${listing.candidates.length} video(s), ${listing.otherFiles} other file(s) left alone.`);
       for (const candidate of listing.candidates) {
         const what = candidate.kind === "folder" ? `Folder (${candidate.partCount} part(s))` : "File";
@@ -62,9 +63,7 @@ export async function intakeWithMetadataCommand(args: string[]): Promise<void> {
     const started = await startIntakeWithMetadata(
       {
         inputPath: flags.in,
-        outputPath: flags.out,
         items,
-        eraseAfterFiling: ["yes", "true", "1", "y"].includes((flags["erase-folder"] ?? "").toLowerCase()),
         categories: (flags.categories ?? flags.category ?? "").split(","),
         cleanUpInput: (flags["clean-up"] ?? "true").toLowerCase() !== "false",
         downloadScreenshots: (flags.screenshots ?? "true").toLowerCase() !== "false",
@@ -82,7 +81,7 @@ export async function intakeWithMetadataCommand(args: string[]): Promise<void> {
         root,
       },
       registry,
-      { startedBy: "cli", readEraseSettings: () => getIntakeMetadataSettings(deps.moduleRepo, deps.moduleSettingsRepo) },
+      { startedBy: "cli" },
     );
     if (!started.ok) throw new Error(started.error);
 

@@ -1,86 +1,66 @@
 import { describe, expect, it } from "vitest";
 import { createFakeAppStateRepository, getState } from "@/lib/app-state";
-import type { ImportSummary } from "@/lib/csv-import";
 import {
   ICS_LAST_EVENT_DATE_KEY,
-  latestImportedEventDate,
+  ICS_LAST_IMPORT_DATE_KEY,
+  getIcsImportMark,
   recordIcsImportMark,
   suggestIcsFromDate,
 } from "./ics-import-mark";
-import type { IcsEvent } from "./types";
 
-function event(date: string, overrides: Partial<IcsEvent> = {}): IcsEvent {
-  return {
-    uid: `uid-${date}`,
-    summary: "Event",
-    description: "",
-    location: "",
-    date,
-    time: "09:00",
-    isAllDay: false,
-    endDate: date,
-    endTime: "10:00",
-    isRecurring: false,
-    calendarName: "Family",
-    ...overrides,
-  };
-}
+// Local-calendar constructors, so the expected YYYY-MM-DD matches todayIsoLocal.
+const DEC_29 = new Date(2026, 11, 29, 12, 0);
+const JAN_05 = new Date(2027, 0, 5, 12, 0);
 
-function summary(statuses: ImportSummary["results"][number]["status"][]): ImportSummary {
-  const results = statuses.map((status, index) => ({ rowNumber: index + 1, status }));
-  return {
-    importedCount: results.filter((r) => r.status === "imported").length,
-    updatedCount: results.filter((r) => r.status === "updated").length,
-    skippedCount: results.filter((r) => r.status === "skipped").length,
-    results,
-  };
-}
-
-describe("latestImportedEventDate", () => {
-  it("takes the latest date among imported and refreshed events", () => {
-    const events = [event("2026-11-01"), event("2026-11-20"), event("2026-11-10")];
-    expect(latestImportedEventDate(events, summary(["imported", "updated", "imported"]))).toBe(
-      "2026-11-20",
-    );
+describe("recordIcsImportMark", () => {
+  it("records the run date, not any event date", () => {
+    const repo = createFakeAppStateRepository();
+    expect(recordIcsImportMark(repo, DEC_29)).toBe("2026-12-29");
+    expect(getState(repo, ICS_LAST_IMPORT_DATE_KEY)).toBe("2026-12-29");
   });
 
-  it("ignores skipped events, even when they are the latest", () => {
-    const events = [event("2026-11-01"), event("2026-12-25")];
-    expect(latestImportedEventDate(events, summary(["imported", "skipped"]))).toBe("2026-11-01");
+  it("moves forward on a later run", () => {
+    const repo = createFakeAppStateRepository({ [ICS_LAST_IMPORT_DATE_KEY]: "2026-12-29" });
+    expect(recordIcsImportMark(repo, JAN_05)).toBe("2027-01-05");
   });
 
-  it("counts an all-day event", () => {
-    const events = [event("2026-12-24", { isAllDay: true, time: "" })];
-    expect(latestImportedEventDate(events, summary(["imported"]))).toBe("2026-12-24");
+  it("never moves backward, e.g. after a clock correction", () => {
+    const repo = createFakeAppStateRepository({ [ICS_LAST_IMPORT_DATE_KEY]: "2027-01-05" });
+    expect(recordIcsImportMark(repo, DEC_29)).toBe("2027-01-05");
   });
 
-  it("returns undefined when nothing was written", () => {
-    const events = [event("2026-11-01")];
-    expect(latestImportedEventDate(events, summary(["skipped"]))).toBeUndefined();
-    expect(latestImportedEventDate([], summary([]))).toBeUndefined();
+  it("leaves the old event-date key untouched", () => {
+    const repo = createFakeAppStateRepository({ [ICS_LAST_EVENT_DATE_KEY]: "2027-03-01" });
+    recordIcsImportMark(repo, DEC_29);
+    expect(getState(repo, ICS_LAST_EVENT_DATE_KEY)).toBe("2027-03-01");
   });
 });
 
-describe("recordIcsImportMark", () => {
-  it("records the mark on a first import", () => {
-    const repo = createFakeAppStateRepository();
-    const result = recordIcsImportMark(repo, [event("2026-11-30")], summary(["imported"]));
-    expect(result).toBe("2026-11-30");
-    expect(getState(repo, ICS_LAST_EVENT_DATE_KEY)).toBe("2026-11-30");
+describe("getIcsImportMark", () => {
+  it("returns the recorded run date", () => {
+    const repo = createFakeAppStateRepository({
+      [ICS_LAST_IMPORT_DATE_KEY]: "2026-12-20",
+      [ICS_LAST_EVENT_DATE_KEY]: "2026-11-30",
+    });
+    expect(getIcsImportMark(repo, DEC_29)).toBe("2026-12-20");
   });
 
-  it("does not move the mark back when an older range is re-imported", () => {
+  it("falls back to the old event-date mark when it is not in the future", () => {
     const repo = createFakeAppStateRepository({ [ICS_LAST_EVENT_DATE_KEY]: "2026-11-30" });
-    const result = recordIcsImportMark(repo, [event("2026-03-01")], summary(["updated"]));
-    expect(result).toBe("2026-11-30");
+    expect(getIcsImportMark(repo, DEC_29)).toBe("2026-11-30");
+    const sameDay = createFakeAppStateRepository({ [ICS_LAST_EVENT_DATE_KEY]: "2026-12-29" });
+    expect(getIcsImportMark(sameDay, DEC_29)).toBe("2026-12-29");
   });
 
-  it("leaves the mark unchanged when the run wrote nothing", () => {
-    const repo = createFakeAppStateRepository({ [ICS_LAST_EVENT_DATE_KEY]: "2026-11-30" });
-    expect(recordIcsImportMark(repo, [event("2027-01-01")], summary(["skipped"]))).toBe(
-      "2026-11-30",
-    );
-    expect(recordIcsImportMark(createFakeAppStateRepository(), [], summary([]))).toBeUndefined();
+  it("ignores an old event-date mark in the future", () => {
+    const repo = createFakeAppStateRepository({ [ICS_LAST_EVENT_DATE_KEY]: "2027-03-01" });
+    expect(getIcsImportMark(repo, DEC_29)).toBeUndefined();
+  });
+
+  it("returns undefined when nothing usable is recorded", () => {
+    expect(getIcsImportMark(createFakeAppStateRepository(), DEC_29)).toBeUndefined();
+    const garbled = createFakeAppStateRepository({ [ICS_LAST_EVENT_DATE_KEY]: "soon" });
+    expect(getIcsImportMark(garbled, DEC_29)).toBeUndefined();
   });
 });
 

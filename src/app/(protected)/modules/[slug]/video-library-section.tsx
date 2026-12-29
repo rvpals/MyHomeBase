@@ -505,8 +505,6 @@ export async function VideoLibrarySection({
               root={videoPrepRoot}
               isLibraryConfigured={isLibraryConfigured}
               categories={categories}
-              eraseSourceFolder={intakeMetadataSettings.eraseSourceFolder}
-              autoEraseSourceFolder={intakeMetadataSettings.autoEraseSourceFolder}
               queueLimit={intakeMetadataSettings.queueLimit}
             />
           )}
@@ -582,8 +580,6 @@ export async function VideoLibrarySection({
           {view === "configuration" && intakeMetadataSettings && (
             <div className="mt-4">
               <VideoLibraryIntakeMetadataConfigCard
-                eraseSourceFolder={intakeMetadataSettings.eraseSourceFolder}
-                autoEraseSourceFolder={intakeMetadataSettings.autoEraseSourceFolder}
                 queueLimit={intakeMetadataSettings.queueLimit}
                 canEdit={isAdmin}
               />

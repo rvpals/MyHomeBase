@@ -19,6 +19,7 @@ import { GoogleAuthClient } from "./auth/google-client";
 import type { GoogleOAuthClient } from "./auth/ports";
 import { FileBuildIdRepository } from "./app-version/repository";
 import { FileChangeHistoryRepository } from "./change-history/repository";
+import { SqliteChangeCheckRepository } from "./change-history/check-repository";
 import { SqliteColorThemeRepository } from "./color-themes/repository";
 import { SqliteCsvAnalyticsRepository } from "./csv-analytics/repository";
 import { SqliteCsvImportMappingRepository } from "./csv-import/repository";
@@ -648,6 +649,8 @@ export const deps = {
   fileCenterFavoriteRepo: new SqliteFileCenterFavoriteRepository(db),
   systemInfoRepo: new RealSystemInfoRepository(),
   changeHistoryRepo: new FileChangeHistoryRepository(),
+  // The Change history checklist's ticks (migration 0221), one shared list.
+  changeCheckRepo: new SqliteChangeCheckRepository(db),
   // The feature catalogue (MyHomeBase_feature.md) the About screen's Features tab
   // renders. A file in the repo root, read the same way as the change log.
   featureListRepo: new FileFeatureListRepository(),

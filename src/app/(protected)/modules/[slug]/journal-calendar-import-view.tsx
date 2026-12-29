@@ -107,10 +107,10 @@ export interface JournalCalendarImportViewProps {
    */
   reviewBeforeImport: boolean;
   /**
-   * The latest event date any import has written or refreshed (sys_app_state,
-   * 0200), or undefined if none has been recorded.
+   * The date the last import ran (sys_app_state, 0200), or undefined if none
+   * has been recorded.
    */
-  lastImportedEventDate?: string;
+  lastImportDate?: string;
   /** The From date to start with — the mark minus the overlap, or `""`. */
   suggestedFromDate?: string;
 }
@@ -175,7 +175,7 @@ export function JournalCalendarImportView({
   categories,
   tags,
   reviewBeforeImport,
-  lastImportedEventDate: initialLastImportedEventDate,
+  lastImportDate: initialLastImportDate,
   suggestedFromDate = "",
 }: JournalCalendarImportViewProps) {
   const router = useRouter();
@@ -210,10 +210,8 @@ export function JournalCalendarImportView({
    *  server re-derives the same list the ticked indexes refer to. */
   const [appliedFilter, setAppliedFilter] = useState<IcsImportFilter>({});
 
-  /** Where the last import stopped; updated from the action after each import. */
-  const [lastImportedEventDate, setLastImportedEventDate] = useState(
-    initialLastImportedEventDate,
-  );
+  /** When the last import ran; updated from the action after each import. */
+  const [lastImportDate, setLastImportDate] = useState(initialLastImportDate);
 
   const [filter, setFilter] = useState<IcsImportFilter>({
     // Starts a week before where the last import stopped, so a re-import skips
@@ -516,7 +514,7 @@ export function JournalCalendarImportView({
       // The action hands back refreshed rows, so the grid stops offering the
       // imported ones as new. Its own ticks are cleared by `clearSelection`.
       if (result.rows) setRows(result.rows);
-      if (result.lastImportedEventDate) setLastImportedEventDate(result.lastImportedEventDate);
+      if (result.lastImportDate) setLastImportDate(result.lastImportDate);
       router.refresh();
       return true;
     } catch (caught) {
@@ -1017,9 +1015,9 @@ export function JournalCalendarImportView({
             A calendar export often covers years. Narrow it to the events worth keeping, then
             re-apply.
           </p>
-          {lastImportedEventDate && (
+          {lastImportDate && (
             <p className="text-xs text-muted">
-              Last imported event: <span className="text-ink">{lastImportedEventDate}</span>.
+              Last import: <span className="text-ink">{lastImportDate}</span>.
               From date starts {ICS_FROM_DATE_OVERLAP_DAYS} days before it, so anything added or
               moved since is caught; already-imported events are refreshed, not duplicated.
             </p>

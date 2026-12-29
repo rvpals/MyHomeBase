@@ -3,17 +3,20 @@
 // The Intake's "Autopilot on server" with one step put in front. For each queued video:
 //
 //   a. Video Library Preparation's per-video step (`prepareOne`, unchanged) builds
-//      `<output>/<ID>/`: it looks the ID up (r18.dev, then libredmm, JavBus, Jav321),
+//      `<slot>/<ID>/` in the run's working folder inside the input (work-folder.ts — no
+//      output folder is chosen, Min 2026-12-29): it looks the ID up (r18.dev, then libredmm, JavBus, Jav321),
 //      writes `<ID>.nfo` (with `<personal_note>`), `fanart.jpg` and `<ID>_SS_01.jpg`,
 //      `<ID>_SS_02.jpg`, and moves the `.mp4` file(s) in — copies them with "Clean up
 //      input" off. A file is renamed `<ID>.mp4`; a folder's parts keep their names.
 //   b. With clean-up on, the input file is gone (moved) and an emptied input sub-folder
 //      is removed.
 //   c. The Intake's own Autopilot steps (`runIntakeAutopilot` + `autopilotStepsFor`,
-//      unchanged) then file `<output>/<ID>/` exactly as "Intake from a folder" would:
+//      unchanged) then file `<slot>/<ID>/` exactly as "Intake from a folder" would:
 //      parse the .nfo, take fanart.jpg as the thumbnail and the `_SS_` files as the
-//      screenshots (no frames grabbed), file under the Queue card's categories, and
-//      erase the working folder when the settings say so.
+//      screenshots (no frames grabbed), and file under the Queue card's categories.
+//   d. When the run ends (finished, stopped or crashed), the working folder is swept:
+//      a video that was not filed goes back to the input under its own name, and the
+//      folder is removed. A run in the same input after a server restart sweeps first.
 //
 // When no source knows the ID (or the folder is already there, or the name has no ID),
 // NOTHING is done for that video (Min, 2026-12-28): the input is left as it was, the Log
@@ -48,18 +51,15 @@ import {
   type IntakeQueueItem,
 } from "@/lib/video-library";
 import { intakeMetadataItemSchema, type IntakeMetadataItem } from "./items";
-import type { IntakeMetadataSettings } from "./settings";
+import { intakeWorkRoot, openIntakeWorkFolder, recoverIntakeWork, sweepIntakeWorkRun, workSlotName } from "./work-folder";
 
 /** What the screen sends to start a run. */
 export const intakeWithMetadataInputSchema = z.object({
   inputPath: z.string().trim().min(1, "Choose the input folder."),
-  outputPath: z.string().trim().min(1, "Choose the output folder."),
   items: z
     .array(intakeMetadataItemSchema)
     .min(1, "The queue is empty.")
     .max(MAX_INTAKE_QUEUE_LIMIT, `At most ${MAX_INTAKE_QUEUE_LIMIT} videos can be sent at once.`),
-  /** Start's answer to "erase each working folder once it is filed?". */
-  eraseAfterFiling: z.boolean(),
   /** The queue-wide category pick: blanks and repeats dropped, absent or empty = JAV. */
   categories: autopilotCategoriesSchema,
   /** Move (on) or copy (off) the video into its folder. On by default, as on Preparation. */
@@ -73,7 +73,7 @@ export type IntakeWithMetadataInput = z.input<typeof intakeWithMetadataInputSche
 export interface IntakeWithMetadataPorts {
   intake: IntakeAutopilotPorts;
   prep: VideoPrepDeps;
-  /** Video Library Preparation's root: both folders must be inside it. `""` = refused. */
+  /** Video Library Preparation's root: the input folder must be inside it. `""` = refused. */
   root: string;
 }
 
@@ -108,7 +108,8 @@ export async function planIntakeMetadataItem(
 
 export interface IntakeWithMetadataContext {
   inputPath: string;
-  outputPath: string;
+  /** This run's folder under `<input>/.intake-work`; each video is built in its slot there. */
+  workFolder: string;
   items: readonly IntakeMetadataItem[];
   cleanUpInput: boolean;
   downloadScreenshots: boolean;
@@ -118,7 +119,7 @@ export interface IntakeWithMetadataContext {
 
 /**
  * The Intake's steps with Preparation put in front of `prefill`. The queue item handed to
- * the Intake's run is `<output>/<ID>` labelled with the input name; its prefill first
+ * the Intake's run is `<slot>/<ID>` labelled with the input name; its prefill first
  * builds that folder, and only then reads it as the Intake does. A video Preparation
  * skips or fails is refused here (thrown), which the Intake's run logs as skipped.
  */
@@ -130,13 +131,14 @@ export function intakeWithMetadataSteps(base: AutopilotSteps, context: IntakeWit
       const item = byName.get(queued.label);
       if (!item) throw new Error("it is not in this run's queue");
       const plan = await planIntakeMetadataItem(item, context.inputPath, context.prep.files);
+      const slot = path.join(context.workFolder, workSlotName(item));
       const outcome = await prepareOne(
         plan,
         context.inputPath,
-        context.outputPath,
+        slot,
         {
           inputPath: context.inputPath,
-          outputPath: context.outputPath,
+          outputPath: slot,
           cleanUpInput: context.cleanUpInput,
           vrMode: item.kind === "folder",
           downloadScreenshots: context.downloadScreenshots,
@@ -151,28 +153,29 @@ export function intakeWithMetadataSteps(base: AutopilotSteps, context: IntakeWit
   };
 }
 
-/** The Intake run's queue items: one `<output>/<ID>` folder per queued name, labelled by the name. */
-export function queueItemsFor(items: readonly IntakeMetadataItem[], outputPath: string): IntakeQueueItem[] {
+/** The Intake run's queue items: one `<slot>/<ID>` folder per queued name, labelled by the name. */
+export function queueItemsFor(items: readonly IntakeMetadataItem[], workFolder: string): IntakeQueueItem[] {
   return items.map((item): IntakeQueueItem => {
     const plan = item.kind === "file" ? planPrepItems([item.name])[0] : planVrItems([{ name: item.name, fileNames: [] }])[0];
     const code = plan?.videoCode ?? "";
-    return { kind: "folder", folder: path.join(outputPath, code === "" ? item.name : code), label: item.name };
+    const folder = path.join(workFolder, workSlotName(item), code === "" ? item.name : code);
+    return { kind: "folder", folder, label: item.name };
   });
 }
 
 export interface StartIntakeWithMetadataOptions {
   /** The reader's name, for the card. */
   startedBy: string;
-  /** This process's erase switches as stored NOW — read again at every erase. */
-  readEraseSettings: () => Pick<IntakeMetadataSettings, "eraseSourceFolder" | "autoEraseSourceFolder">;
   random?: () => number;
+  /** Names the run's working folder (`run-<ms>`); tests pin it. */
+  now?: () => number;
 }
 
 /**
  * Starts a run in the background and returns once it is under way. Refused: a bad
- * request, a folder outside the root or missing, no library folder, or a run already
- * going. Not awaited: the catch is the last resort, so an unexpected throw can never
- * leave the job `running`.
+ * request, an input folder outside the root or missing, no library folder, or a run
+ * already going. Not awaited: the catch is the last resort, so an unexpected throw can
+ * never leave the job `running`. The working folder is swept however the run ends.
  */
 export async function startIntakeWithMetadata(
   rawInput: unknown,
@@ -185,44 +188,61 @@ export async function startIntakeWithMetadata(
   if (ports.intake.files.libraryRoot.trim() === "") return { ok: false, error: "No library folder is set — see Configuration." };
   const input = parsed.data;
 
-  let folders: { inputPath: string; outputPath: string };
+  let inputPath: string;
   try {
-    folders = await checkVideoPrepRun(
-      { inputPath: input.inputPath, outputPath: input.outputPath, cleanUpInput: input.cleanUpInput },
+    // Only the input is chosen: it stands in for the output, so only it is checked.
+    ({ inputPath } = await checkVideoPrepRun(
+      { inputPath: input.inputPath, outputPath: input.inputPath, cleanUpInput: input.cleanUpInput },
       ports.root,
       ports.prep.files,
-    );
+    ));
   } catch (error) {
     if (error instanceof VideoPrepError) return { ok: false, error: error.message };
     throw error;
   }
 
-  const queueItems = queueItemsFor(input.items, folders.outputPath);
-  const opened = registry.create(queueItems, options.startedBy, input.eraseAfterFiling);
+  const workFolder = path.join(intakeWorkRoot(inputPath), `run-${(options.now ?? Date.now)()}`);
+  const queueItems = queueItemsFor(input.items, workFolder);
+  // The folders are always erased (by the sweep), so the card never asks.
+  const opened = registry.create(queueItems, options.startedBy, false);
   if (!opened) return { ok: false, error: "Intake with metadata is already running. Wait for it to finish, or stop it." };
   const { id, reporter } = opened;
+  const log = reporter.log.bind(reporter);
   reporter.log("info", autopilotLog.filingUnder(input.categories));
   reporter.log(
     "info",
-    `Input folder: ${folders.inputPath}. Output folder: ${folders.outputPath}. ` +
+    `Input folder: ${inputPath}. Working folder: ${workFolder} (removed when the run ends). ` +
       `Clean up input: ${input.cleanUpInput ? "on" : "off"}. Download screenshots: ${input.downloadScreenshots ? "on" : "off"}.`,
   );
   reporter.log("info", `Sources, in order: ${ports.prep.source.name}.`);
   ports.prep.source.startRun();
 
-  const shouldErase = () => {
-    const settings = options.readEraseSettings();
-    return settings.autoEraseSourceFolder || (settings.eraseSourceFolder && input.eraseAfterFiling);
-  };
+  const files = ports.prep.files;
   const steps = intakeWithMetadataSteps(autopilotStepsFor(ports.intake), {
-    ...folders,
+    inputPath,
+    workFolder,
     items: input.items,
     cleanUpInput: input.cleanUpInput,
     downloadScreenshots: input.downloadScreenshots,
     prep: ports.prep,
     reporter,
   });
-  void runIntakeAutopilot(queueItems, steps, { shouldErase, random: options.random, categories: input.categories }, reporter)
+  const run = async () => {
+    try {
+      // Started only once the registry said no other run is going: nothing else is in `.intake-work`.
+      await recoverIntakeWork(files, inputPath, log);
+      await openIntakeWorkFolder(files, inputPath, workFolder, input.items);
+      return await runIntakeAutopilot(
+        queueItems,
+        steps,
+        { shouldErase: () => false, random: options.random, categories: input.categories },
+        reporter,
+      );
+    } finally {
+      await sweepIntakeWorkRun(files, inputPath, workFolder, log);
+    }
+  };
+  void run()
     .then((outcome) => registry.finish(id, outcome))
     .catch((error: unknown) => registry.fail(id, messageOf(error, "Intake with metadata stopped on an unexpected error.")));
   return { ok: true, jobId: id };

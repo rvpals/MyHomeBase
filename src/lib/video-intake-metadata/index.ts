@@ -34,3 +34,12 @@ export {
   type IntakeWithMetadataPorts,
   type StartIntakeWithMetadataOptions,
 } from "./run";
+export {
+  INTAKE_WORK_FOLDER_NAME,
+  intakeWorkRoot,
+  itemOfWorkSlot,
+  openIntakeWorkFolder,
+  recoverIntakeWork,
+  sweepIntakeWorkRun,
+  workSlotName,
+} from "./work-folder";
