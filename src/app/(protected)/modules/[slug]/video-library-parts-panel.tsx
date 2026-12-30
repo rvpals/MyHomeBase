@@ -229,6 +229,11 @@ export function VideoPartsPanel({
   const requestRef = useRef<XMLHttpRequest | undefined>(undefined);
   const busy = disabled || isPending || upload !== undefined;
   const files = video.files;
+  // The parts the video had when the editor opened (kept across refreshes). Any other part
+  // was added during this visit, so Remove puts it back in the intake folder instead of
+  // deleting it (Min, 2026-12-29: adding then removing must not destroy the file).
+  const [openedWith] = useState(() => new Set(video.files.map((file) => file.id)));
+  const isAddedThisVisit = (fileId: number) => !openedWith.has(fileId);
   const room = VIDEO_MAX_PARTS - files.length;
 
   /**
@@ -287,13 +292,17 @@ export function VideoPartsPanel({
     // The same warning shape as deleting a video with its files: what goes, and that it
     // cannot be undone. There is no bin for a single part.
     const isLast = files.length === 1;
+    const toIntake = isAddedThisVisit(file.id);
+    // Says plainly which of the two happens: only a delete is permanent.
     const ok = window.confirm(
       `Remove ${isLast ? "the file" : `part ${file.partNumber}`} from “${video.title}”?\n\n` +
-        `The file ${file.relativePath} (${formatBytes(file.fileSizeBytes)}) is DELETED from the library folder. ` +
-        "This cannot be undone." +
+        (toIntake
+          ? `It was added during this edit, so the file goes back to the intake folder as ${file.originalFileName}. Nothing is deleted.`
+          : `WARNING: the file ${file.relativePath} (${formatBytes(file.fileSizeBytes)}) is DELETED from the library folder — ` +
+            "whether or not you save the video. This cannot be undone.") +
         (isLast ? "\n\nThe video then has no file until you add one below." : ""),
     );
-    if (ok) run(() => removePartAction(file.id), isLast ? "File removed" : "Part removed", "remove the file");
+    if (ok) run(() => removePartAction(file.id, toIntake), isLast ? "File removed" : "Part removed", "remove the file");
   }
 
   return (
@@ -314,6 +323,7 @@ export function VideoPartsPanel({
                 </span>
                 <span className="text-xs text-muted">
                   {formatBytes(file.fileSizeBytes)} · {formatDuration(file.durationSeconds)} · was {file.originalFileName}
+                  {isAddedThisVisit(file.id) && " · added during this edit"}
                 </span>
               </span>
               {files.length > 1 && (
@@ -333,9 +343,13 @@ export function VideoPartsPanel({
               )}
               <Button
                 size="sm"
-                variant="danger"
+                variant={isAddedThisVisit(file.id) ? "secondary" : "danger"}
                 disabled={busy}
-                title={files.length > 1 ? "Remove this part and delete its file" : "Remove the file and delete it — add another below"}
+                title={
+                  isAddedThisVisit(file.id)
+                    ? "Remove — added during this edit, so the file goes back to the intake folder"
+                    : "Remove and DELETE the file from the library folder"
+                }
                 onClick={() => confirmRemove(index)}
               >
                 Remove

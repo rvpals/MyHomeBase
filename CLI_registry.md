@@ -1551,6 +1551,7 @@ same `index.ts` and the same `deps`.
 npm run cli -- video-library list
 npm run cli -- video-library list --search beach --kind vr --tag Sea
 npm run cli -- video-library show --id 17
+npm run cli -- video-library remove-part --file 42 [--to-intake]   # deletes the part file, or moves it back to intake
 npm run cli -- video-library intake
 npm run cli -- video-library file --name "drop.mp4" --title "Beach" --code 3DVR-344 --vr yes
 npm run cli -- video-library file --names "3DVR-344A.mp4,3DVR-344B.mp4" --code 3DVR-344 --vr yes

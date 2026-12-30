@@ -399,6 +399,30 @@ describe("parts", () => {
     await expect(removeVideoPart(repo, files, second.id)).rejects.toThrow("no longer exists");
   });
 
+  it("removes a part back to the intake folder under its original name, suffixed when taken", async () => {
+    const { repo, files, store } = setup();
+    store.put(INTAKE, "a.mp4");
+    store.put(INTAKE, "b.mp4");
+    const video = await fileVideoFromIntake(
+      repo,
+      files,
+      { intakeFileNames: ["a.mp4", "b.mp4"], videoCode: "ABC-1", title: "V" },
+      null,
+    );
+    const [first, second] = video.files;
+    const back = await removeVideoPart(repo, files, second.id, { toIntake: true });
+    expect(back).toEqual({ leftBehind: [], movedToIntake: "b.mp4" });
+    expect(store.has(INTAKE, "b.mp4")).toBe(true);
+    expect(store.has(LIBRARY, second.relativePath)).toBe(false);
+    expect(repo.getVideoById(video.id)!.files.map((file) => file.id)).toEqual([first.id]);
+
+    store.put(INTAKE, "a.mp4");
+    const clash = await removeVideoPart(repo, files, first.id, { toIntake: true });
+    expect(clash.movedToIntake).toBe("a-2.mp4");
+    expect(store.has(INTAKE, "a-2.mp4")).toBe(true);
+    expect(repo.getVideoById(video.id)!.files).toEqual([]);
+  });
+
   it("lists the parts whose files are gone from the library folder", async () => {
     const { repo, files, store } = setup();
     store.put(INTAKE, "a.mp4");

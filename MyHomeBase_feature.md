@@ -1150,8 +1150,11 @@ filing one **moves** it into the **library folder**.
 - **Several files per video.** A release split into parts is filed as one video — tick
   the files on Intake, or "File with its other parts" for files sharing a video ID — and
   the parts are named `CODE-part1.mp4`, `-part2`…. Edit's File card reorders parts,
-  removes any of them (deleting its file, after a warning), and adds a file uploaded from
-  this device or picked from intake. Removing the only file is allowed, so a file is
+  removes any of them, and adds a file uploaded from this device or picked from intake.
+  Changes apply at once, not on Save. Removing a file the video had when Edit opened
+  deletes it, after a warning that says it's deleted whether or not you save. A file
+  added during the same edit goes back to the intake folder instead, so adding then
+  removing never destroys it (CLI: `video-library remove-part --file ID [--to-intake]`). Removing the only file is allowed, so a file is
   replaced by removing it and adding the new one. Until a file is added, the card says the
   video has none and Save warns. Each part has its own Play button, and playback runs on
   into the next part by itself.

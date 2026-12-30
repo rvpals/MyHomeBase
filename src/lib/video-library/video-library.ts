@@ -1074,15 +1074,39 @@ export async function addVideoPartsFromIntake(
  * leaves an orphan file rather than an entry pointing at nothing. The ONLY part may go
  * too (Min, 2026-12-29: replacing a file is remove-then-add), leaving an entry with no
  * file until one is added; Save warns while it has none.
+ *
+ * `toIntake` (Min, 2026-12-29): the file goes BACK to the intake folder under its
+ * original name (suffixed `-2`… if taken) instead of being deleted — for a part added
+ * from intake by mistake. The file moves first, then the row goes; a failed row delete
+ * moves it back, so nothing is lost either way.
  */
 export async function removeVideoPart(
   repo: VideoLibraryRepository,
   files: VideoLibraryFiles,
   fileId: number,
-): Promise<{ leftBehind: string[] }> {
+  options: { toIntake?: boolean } = {},
+): Promise<{ leftBehind: string[]; movedToIntake?: string }> {
   const part = repo.getFileById(fileId);
   if (!part) throw new Error("That part no longer exists.");
   const libraryRoot = requireLibraryRoot(files);
+  if (options.toIntake) {
+    const intakeRoot = requireIntakeRoot(files);
+    let intakeName: string | undefined;
+    for (let n = 1; n <= MAX_COLLISION_ATTEMPTS && intakeName === undefined; n += 1) {
+      const candidate = withCollisionSuffix(part.originalFileName, n);
+      if (!(await files.store.exists(intakeRoot, candidate))) intakeName = candidate;
+    }
+    if (intakeName === undefined) throw new Error(`There is no free name for ${part.originalFileName} in the intake folder.`);
+    await files.store.moveFile(libraryRoot, part.relativePath, intakeRoot, intakeName);
+    try {
+      repo.deleteFile(fileId);
+      repo.deleteBookmarksOfFile(fileId);
+    } catch (error) {
+      await files.store.moveFile(intakeRoot, intakeName, libraryRoot, part.relativePath);
+      throw error;
+    }
+    return { leftBehind: [], movedToIntake: intakeName };
+  }
   repo.deleteFile(fileId);
   // Its bookmarks (migration 0203) mark moments in a file that is going away.
   repo.deleteBookmarksOfFile(fileId);

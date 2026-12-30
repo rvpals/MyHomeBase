@@ -4,6 +4,7 @@ import type { ImageUploadInput } from "@/lib/shared/image-upload";
 import {
   VIDEO_LANGUAGE_LABELS,
   findMissingVideoParts,
+  removeVideoPart,
   clearActorHeadshot,
   deleteActorProfile,
   getActorWithVideos,
@@ -304,6 +305,16 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
         if (video.personalNote !== "") console.log(`Personal note: ${video.personalNote}`);
         for (const shot of screenshots) console.log(`Screenshot ${shot.sortOrder}: ${shot.relativePath}`);
         if (video.files.length === 0) console.log("No file: add one in the editor's File card.");
+        return;
+      }
+      case "remove-part": {
+        // Deletes the part's file, or with --to-intake moves it back to the intake folder.
+        const result = await removeVideoPart(deps.videoLibraryRepo, files, Number(flags.file), {
+          toIntake: flags["to-intake"] !== undefined,
+        });
+        if (result.movedToIntake) console.log(`Removed; moved back to the intake folder as ${result.movedToIntake}.`);
+        else if (result.leftBehind.length > 0) console.log(`Removed, but the file could not be deleted: ${result.leftBehind.join(", ")}`);
+        else console.log("Removed, and its file deleted.");
         return;
       }
       case "missing-files": {
@@ -872,7 +883,7 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
       }
       default:
         console.error(
-          "Usage: video-library list [--actor NAME] | entries [--filter Q | --saved ID] | filters | filter-save --name N --filter Q [--category C] [--description D] [--id ID] | filter-delete --id ID | tag-rules | tag-rule-save --input TAG (--to A,B | --skip) [--id ID] | tag-rule-delete --id ID | actors | actor --name N | actor-save --name N [--description T] | actor-rename --name N --to M | actor-headshot --name N --file F|--clear | actor-delete --name N | actor-favorite --name N [--off] | show --id N | missing-files --id N | intake | file --name FILE [--title ...] | file-shorts --pick DIR --names A,B|--all [--tags T] [--categories C] | discard-uploads --names A,B | shorts [--tags T] [--search S] | random [--tags T] [--shorts] | keywords [--word W] | review | relocate-screenshots [--dry-run] | relocate-thumbnails [--dry-run] | templates | favorites | albums [--id N] | positions --user NAME [--clear ID] | resume [on|off] | personal --id N [--rating 0-5] [--note TEXT] | bookmarks [--id N] [--by category|tag [--group NAME]] | bookmark-add --id N --at T [--part P] [--note TEXT] | bookmark-edit --bookmark B [--at T] [--note TEXT] | bookmark-delete --bookmark B | bookmark-note [on|off] | erase-source-folder [on|off] | auto-erase-source-folder [on|off] | check-duplicate-id [on|off]",
+          "Usage: video-library list [--actor NAME] | entries [--filter Q | --saved ID] | filters | filter-save --name N --filter Q [--category C] [--description D] [--id ID] | filter-delete --id ID | tag-rules | tag-rule-save --input TAG (--to A,B | --skip) [--id ID] | tag-rule-delete --id ID | actors | actor --name N | actor-save --name N [--description T] | actor-rename --name N --to M | actor-headshot --name N --file F|--clear | actor-delete --name N | actor-favorite --name N [--off] | show --id N | missing-files --id N | remove-part --file ID [--to-intake] | intake | file --name FILE [--title ...] | file-shorts --pick DIR --names A,B|--all [--tags T] [--categories C] | discard-uploads --names A,B | shorts [--tags T] [--search S] | random [--tags T] [--shorts] | keywords [--word W] | review | relocate-screenshots [--dry-run] | relocate-thumbnails [--dry-run] | templates | favorites | albums [--id N] | positions --user NAME [--clear ID] | resume [on|off] | personal --id N [--rating 0-5] [--note TEXT] | bookmarks [--id N] [--by category|tag [--group NAME]] | bookmark-add --id N --at T [--part P] [--note TEXT] | bookmark-edit --bookmark B [--at T] [--note TEXT] | bookmark-delete --bookmark B | bookmark-note [on|off] | erase-source-folder [on|off] | auto-erase-source-folder [on|off] | check-duplicate-id [on|off]",
         );
         process.exitCode = 1;
     }

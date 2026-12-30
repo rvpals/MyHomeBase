@@ -1,5 +1,13 @@
 # Change History
 
+## 2026-12-29 (late night) — Removing a video file: only files that were there at open get deleted
+
+No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.
+
+- **Video edit → File card → Remove** now tells the two cases apart. A file the video had when Edit opened is deleted, and the warning says it goes whether or not you save. A file added during the same edit goes back to the intake folder under its original name (suffixed `-2`… if taken), so adding then removing never destroys it. Such a row is marked "added during this edit" and its Remove button is not red.
+- If the row delete fails after the move, the file is moved back, so nothing is lost either way. CLI: `video-library remove-part --file ID [--to-intake]`.
+- `MyHomeBase_feature.md` and `CLI_registry.md` updated.
+
 ## 2026-12-29 (night) — Arcade win celebration; Intake with metadata gets Autopilot tags and skips filed IDs; video files can be replaced
 
 No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.

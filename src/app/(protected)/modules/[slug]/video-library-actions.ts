@@ -518,18 +518,22 @@ export async function addPartsAction(videoId: number, intakeFileNames: string[])
   }
 }
 
-/** Removes one part and DELETES its file — the screen has already warned and asked. */
-export async function removePartAction(fileId: number): Promise<ActionResult & { message?: string }> {
+/**
+ * Removes one part — DELETING its file, or with `toIntake` moving it back to the intake
+ * folder (a part added from intake this visit). The screen has already warned and asked.
+ */
+export async function removePartAction(fileId: number, toIntake = false): Promise<ActionResult & { message?: string }> {
   try {
     await requireModuleAccess(ACCESS_MODULE_SLUG);
-    const result = await removeVideoPart(deps.videoLibraryRepo, videoLibraryFiles(), fileId);
+    const result = await removeVideoPart(deps.videoLibraryRepo, videoLibraryFiles(), fileId, { toIntake: toIntake === true });
     refreshModule();
     return {
       ok: true,
-      message:
-        result.leftBehind.length === 0
-          ? "Part removed and its file deleted."
-          : `Part removed, but its file could not be deleted: ${result.leftBehind.join(", ")}`,
+      message: result.movedToIntake
+        ? `Removed, and moved back to the intake folder as ${result.movedToIntake}.`
+        : result.leftBehind.length === 0
+          ? "Removed, and its file deleted."
+          : `Removed, but its file could not be deleted: ${result.leftBehind.join(", ")}`,
     };
   } catch (error) {
     return toErrorResult(error, "Could not remove that part.");
