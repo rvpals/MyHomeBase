@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/button";
+import { useWinCelebration, WinCelebration, type CheerPool } from "@/components/win-celebration";
 import { useStoredValue, writeStoredValue } from "@/components/use-stored-value";
 import { useIsCompact } from "@/components/viewport-context";
 import { ViewModeSwitch, type ViewModeOption } from "@/components/view-mode-switch";
@@ -155,16 +156,26 @@ export function Game24View({ bestScore }: { bestScore: number }) {
     return () => window.clearInterval(id);
   }, [clockActive]);
 
+  /*
+    The party at the end of a sprint — only one that solved something. A sprint that
+    beats the record shown when the game opened gets the record lines and the stars.
+  */
+  const { cheer, showing: partying, celebrate, dismiss: dismissParty } = useWinCelebration();
+
   // Post the sprint once, when the clock runs out. In an effect because "over" is only
   // known once the clock tick has landed.
   useEffect(() => {
     if (!sprintOver || savedRef.current) return;
     savedRef.current = true;
+    if (sprintSolved > 0) {
+      const record = sprintPoints > bestScore;
+      celebrate(record ? SPRINT_CHEERS.record : SPRINT_CHEERS.done, record);
+    }
     void saveScoreAction(GAME_KEY, sprintPoints, sprintSolved).then((result) => {
       if (!result.ok) setSaveNote(result.error);
       else setSaveNote(result.best ? "New record — saved to the board." : "Score saved.");
     });
-  }, [sprintOver, sprintPoints, sprintSolved]);
+  }, [bestScore, celebrate, sprintOver, sprintPoints, sprintSolved]);
 
   function clearTable() {
     setDraft("");
@@ -405,7 +416,18 @@ export function Game24View({ bestScore }: { bestScore: number }) {
       )}
 
       {sprintOver && (
-        <Panel>
+        <Panel
+          className={
+            sprintSolved > 0
+              ? "animate-celebration-glow relative min-h-[18rem] overflow-hidden border-brass"
+              : ""
+          }
+        >
+          {partying && cheer && <WinCelebration cheer={cheer} onDismiss={dismissParty} />}
+          {sprintSolved > 0 && cheer && (
+            <p className="font-display text-xl text-ink">{cheer.title}</p>
+          )}
+          {sprintSolved > 0 && cheer && <p className="text-sm text-ink">{cheer.line}</p>}
           <h3 className="font-display text-2xl text-ink">Time&rsquo;s up</h3>
           <p className="mt-1 text-sm text-muted">
             {pointsWord(sprintPoints)} from {sprintSolved} {sprintSolved === 1 ? "deal" : "deals"}.
@@ -611,9 +633,11 @@ export function Game24View({ bestScore }: { bestScore: number }) {
   );
 }
 
-function Panel({ children }: { children: React.ReactNode }) {
+function Panel({ children, className = "" }: { children: React.ReactNode; className?: string }) {
   return (
-    <div className="rounded-xl border border-line bg-paper-raised p-6 text-center">{children}</div>
+    <div className={`rounded-xl border border-line bg-paper-raised p-6 text-center ${className}`}>
+      {children}
+    </div>
   );
 }
 
@@ -627,3 +651,25 @@ function Stat({ label, value }: { label: string; value: number | string }) {
     </div>
   );
 }
+
+/** What the end of a sprint shouts: a new record, or a sprint well run. */
+const SPRINT_CHEERS = {
+  record: {
+    titles: ["NEW RECORD!", "LIGHTNING!", "UNSTOPPABLE!", "MATHS MACHINE!"],
+    lines: [
+      "Faster than ever. The household board has a new leader.",
+      "Twenty-four, twenty-four, twenty-four. Record smashed.",
+      "Those numbers never stood a chance.",
+      "A personal best, against the clock.",
+    ],
+  },
+  done: {
+    titles: ["SPRINT DONE!", "NICELY CRUNCHED!", "TIME! WELL RUN!", "NUMBER CRUNCHER!"],
+    lines: [
+      "Every deal you cracked counts.",
+      "Quick fingers, quicker arithmetic.",
+      "The clock ran out before you did.",
+      "Four numbers in, twenty-four out.",
+    ],
+  },
+} as const satisfies Record<string, CheerPool>;

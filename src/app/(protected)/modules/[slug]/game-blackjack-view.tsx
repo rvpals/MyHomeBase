@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/button";
-import { useGameSounds } from "@/components/use-game-sounds";
+import { useGameSounds, VICTORY_FANFARE } from "@/components/use-game-sounds";
+import { useWinCelebration, WinCelebration, type CheerPool } from "@/components/win-celebration";
 import { CardHand } from "@/components/card-hand";
 import { DEAL_MS, PlayingCard, type CardDeal } from "@/components/playing-card";
 import {
@@ -152,6 +153,8 @@ function useSounds(enabled: boolean) {
           })),
         ),
       /** Walking away with the chips. */
+      /** Cashing out ahead of where the run started: the arcade victory fanfare. */
+      cashOutAhead: () => sounds.playSequence(VICTORY_FANFARE),
       cashOut: () =>
         sounds.playSequence(
           [523, 659, 784, 1047].map((hz, index) => ({
@@ -196,6 +199,9 @@ export function GameBlackjackView({ bestScore }: { bestScore: number }) {
   const [soundOn, setSoundOn] = useState(true);
 
   const sounds = useSounds(soundOn);
+  // The party for walking away richer than you sat down. Breaking even or down is just a
+  // cash-out, without one.
+  const { cheer, showing: partying, celebrate, dismiss: dismissParty } = useWinCelebration();
 
   /**
    * The cues, read off the change in state.
@@ -267,13 +273,21 @@ export function GameBlackjackView({ bestScore }: { bestScore: number }) {
       });
     }
 
-    if (!previous.outcome && state.outcome === "cashed-out") sounds.cashOut();
+    if (!previous.outcome && state.outcome === "cashed-out") {
+      if (state.chips > BLACKJACK_STARTING_CHIPS) {
+        sounds.cashOutAhead();
+        const doubled = state.chips >= BLACKJACK_STARTING_CHIPS * 2;
+        celebrate(doubled ? BLACKJACK_CHEERS.doubled : BLACKJACK_CHEERS.ahead, doubled);
+      } else {
+        sounds.cashOut();
+      }
+    }
     // Going broke arrives bundled with the losing hand that caused it, so it queues
     // behind that hand's cue rather than playing over it.
     if (!previous.outcome && state.outcome === "broke") {
       sounds.broke(settleAt + state.hands.length * 260 + 220);
     }
-  }, [state, sounds]);
+  }, [celebrate, state, sounds]);
 
   const newRun = useCallback(() => {
     setState(startBlackjack(Math.random));
@@ -289,6 +303,8 @@ export function GameBlackjackView({ bestScore }: { bestScore: number }) {
   }, [newRun]);
 
   const finished = state?.outcome !== undefined;
+  /** Cashed out with more chips than the run started with: a win worth a party. */
+  const cashedOutAhead = state?.outcome === "cashed-out" && state.chips > BLACKJACK_STARTING_CHIPS;
 
   // Save once, when the run ends — on a cash-out or on going broke. A broke run scores
   // 0 and is still posted: it is a finished game, and the scoreboard's `played` count
@@ -414,6 +430,9 @@ export function GameBlackjackView({ bestScore }: { bestScore: number }) {
         it needs no aspect ratio to preserve. `max-lg:` handles the phone.
       */}
       <div className="relative mx-auto flex w-full max-w-xl flex-col gap-4 rounded-xl border border-line bg-paper-raised p-4 max-lg:p-3">
+        {cashedOutAhead && partying && cheer && (
+          <WinCelebration cheer={cheer} onDismiss={dismissParty} />
+        )}
         {/*
           The shoe. Absolutely positioned so it is a landmark on the table rather than a
           member of the card rows — it must not take part in the flex layout, or the
@@ -553,7 +572,12 @@ export function GameBlackjackView({ bestScore }: { bestScore: number }) {
         Escape would close the whole game instead of this panel. modules.md records this.
       */}
       {finished && state && (
-        <GameOverPanel title={state.outcome === "cashed-out" ? "Cashed out" : "Out of chips"} onPlayAgain={newRun}>
+        <GameOverPanel
+          title={state.outcome === "cashed-out" ? "Cashed out" : "Out of chips"}
+          won={cashedOutAhead}
+          cheer={cheer}
+          onPlayAgain={newRun}
+        >
           {state.outcome === "cashed-out" ? (
             <>
               Banked {state.chips.toLocaleString()} chips over{" "}
@@ -752,3 +776,25 @@ function Stat({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
+
+/** What cashing out ahead shouts: having doubled the stake, or simply up. */
+const BLACKJACK_CHEERS = {
+  doubled: {
+    titles: ["HIGH ROLLER!", "BREAK THE BANK!", "JACKPOT!", "HOUSE BEATEN!"],
+    lines: [
+      "Doubled your money and walked away. Legend.",
+      "The dealer is checking the shoe for leaks.",
+      "Knowing when to leave is the real skill.",
+      "Chips stacked sky high.",
+    ],
+  },
+  ahead: {
+    titles: ["CASHED OUT AHEAD!", "WINNER!", "IN THE BLACK!", "PROFIT!"],
+    lines: [
+      "Up on the house. That is how it is done.",
+      "You beat the dealer and kept the winnings.",
+      "Walk away richer — the smartest move at the table.",
+      "The house does not always win.",
+    ],
+  },
+} as const satisfies Record<string, CheerPool>;

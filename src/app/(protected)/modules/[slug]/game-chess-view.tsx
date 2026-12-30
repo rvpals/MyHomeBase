@@ -5,7 +5,13 @@ import { Button } from "@/components/button";
 import { ChessBoard, ChessPieceGlyph } from "@/components/chess-board";
 import { CollapsibleCard } from "@/components/collapsible-card";
 import { Modal } from "@/components/modal";
-import { useGameSounds } from "@/components/use-game-sounds";
+import { useGameSounds, VICTORY_FANFARE } from "@/components/use-game-sounds";
+import {
+  useWinCelebration,
+  WinCelebration,
+  type CheerPool,
+  type WinCheer,
+} from "@/components/win-celebration";
 import { useIsCompact } from "@/components/viewport-context";
 import {
   CHESS_LEVELS,
@@ -153,17 +159,8 @@ function useSounds(enabled: boolean) {
           { startHz: 660, endHz: 660, durationMs: 90, type: "triangle", peak: 0.05 },
           { startHz: 880, endHz: 880, durationMs: 140, type: "triangle", peak: 0.05, afterMs: 100 },
         ]),
-      won: () =>
-        sounds.playSequence(
-          [523, 659, 784, 1047].map((hz, index) => ({
-            startHz: hz,
-            endHz: hz,
-            durationMs: index === 3 ? 320 : 120,
-            type: "triangle" as OscillatorType,
-            peak: 0.05,
-            afterMs: index * 130,
-          })),
-        ),
+      /** The arcade victory fanfare. */
+      won: () => sounds.playSequence(VICTORY_FANFARE),
       lost: () =>
         sounds.playSequence(
           [392, 330, 262].map((hz, index) => ({
@@ -439,8 +436,11 @@ export function GameChessView({ bestScore }: { bestScore: number }) {
 
   const sounds = useSounds(soundOn);
   const { think, advise } = useChessEngine();
+  const { cheer, showing: partying, celebrate, dismiss: dismissParty } = useWinCelebration();
 
   const over = game ? isChessGameOver(game) : false;
+  /** The human has just beaten the computer: the celebration and the panel's headline. */
+  const humanWon = !!game && over && game.winner === game.humanColor;
   const humanTurn = game ? isHumanTurn(game) : false;
 
   /*
@@ -677,8 +677,10 @@ export function GameChessView({ bestScore }: { bestScore: number }) {
 
     void discardChessAutosaveAction();
 
-    if (game.winner === game.humanColor) sounds.won();
-    else if (game.winner) sounds.lost();
+    if (game.winner === game.humanColor) {
+      sounds.won();
+      celebrate(game.status === "checkmate" ? CHESS_CHEERS.mate : CHESS_CHEERS.won);
+    } else if (game.winner) sounds.lost();
 
     // A draw and a loss both score 0, and `saveScoreAction` happily records a 0 — the
     // same rule Blackjack's broke run follows, so the Played count stays honest about
@@ -700,7 +702,7 @@ export function GameChessView({ bestScore }: { bestScore: number }) {
         }),
       );
     }
-  }, [game, over, sounds]);
+  }, [celebrate, game, over, sounds]);
 
   /**
    * The clock has run out for whoever is to move.
@@ -1094,6 +1096,9 @@ export function GameChessView({ bestScore }: { bestScore: number }) {
               onFlag={flag}
             />
           )}
+          {/* Positions the win celebration over exactly the board. */}
+          <div className="relative">
+          {humanWon && partying && cheer && <WinCelebration cheer={cheer} onDismiss={dismissParty} />}
           <ChessBoard
             squares={shown.board}
             orientation={orientation}
@@ -1110,6 +1115,7 @@ export function GameChessView({ bestScore }: { bestScore: number }) {
             onDragMove={dragMove}
             disabled={reviewing || over || !humanTurn || thinking || busy}
           />
+          </div>
           {game.clock && (
             <ChessClockRow
               key={turnStartedAt}
@@ -1146,6 +1152,7 @@ export function GameChessView({ bestScore }: { bestScore: number }) {
           notice={notice}
           scored={scored}
           bestScore={bestScore}
+          cheer={humanWon ? cheer : undefined}
           showMoves={showMoves}
           showInfluence={showInfluence}
           onBoardHelp={changeBoardHelp}
@@ -1631,6 +1638,7 @@ function ChessPanel({
   notice,
   scored,
   bestScore,
+  cheer,
   showMoves,
   showInfluence,
   onBoardHelp,
@@ -1644,6 +1652,8 @@ function ChessPanel({
   notice?: string;
   scored?: number;
   bestScore: number;
+  /** The win's headline, given only when the human has just won. */
+  cheer?: WinCheer;
   showMoves: boolean;
   showInfluence: boolean;
   onBoardHelp: (next: { moves?: boolean; influence?: boolean }) => void;
@@ -1661,7 +1671,17 @@ function ChessPanel({
 
   return (
     <aside className="flex w-72 shrink-0 flex-col gap-3 max-lg:w-full">
-      <div className="rounded-xl border border-line bg-paper-raised p-3">
+      <div
+        className={`rounded-xl border bg-paper-raised p-3 ${
+          cheer ? "animate-celebration-glow border-brass" : "border-line"
+        }`}
+      >
+        {cheer && (
+          <>
+            <p className="font-display text-xl text-ink">{cheer.title}</p>
+            <p className="mb-1 text-sm text-ink">{cheer.line}</p>
+          </>
+        )}
         <p className="font-display text-sm text-ink">
           {over
             ? describeChessResult(game)
@@ -2234,3 +2254,25 @@ function ChessSaveList({
     </ul>
   );
 }
+
+/** What beating the computer shouts: by checkmate, or any other win (flag, resignation). */
+const CHESS_CHEERS = {
+  mate: {
+    titles: ["CHECKMATE!", "GAME, SET, MATE!", "THE KING FALLS!", "MATE!"],
+    lines: [
+      "Nowhere left to run. The king is yours.",
+      "A mating net, pulled tight.",
+      "The silicon is sulking. Well played.",
+      "Every piece did its job. Brilliant.",
+    ],
+  },
+  won: {
+    titles: ["VICTORY!", "YOU WIN!", "WELL PLAYED!", "TRIUMPH!"],
+    lines: [
+      "The computer had no answer for you.",
+      "Outplayed, outthought, outlasted.",
+      "A win is a win, and that was a good one.",
+      "The board is yours.",
+    ],
+  },
+} as const satisfies Record<string, CheerPool>;

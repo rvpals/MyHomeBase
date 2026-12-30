@@ -4,7 +4,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/button";
 import { MahjongWall } from "@/components/mahjong-wall";
 import { MahjongTile } from "@/components/mahjong-tile";
-import { useGameSounds } from "@/components/use-game-sounds";
+import { useGameSounds, VICTORY_FANFARE } from "@/components/use-game-sounds";
+import {
+  useWinCelebration,
+  WinCelebration,
+  type CheerPool,
+  type WinCheer,
+} from "@/components/win-celebration";
 import {
   HUMAN_SEAT,
   SEATS,
@@ -93,6 +99,7 @@ export function GameMahjongView({ bestScore }: { bestScore: number }) {
   const [soundOn, setSoundOn] = useState(true);
   const [saved, setSaved] = useState<{ best: boolean } | undefined>(undefined);
   const sounds = useGameSounds(soundOn);
+  const { cheer, showing: partying, celebrate, dismiss: dismissParty } = useWinCelebration();
 
   const deal = useCallback(() => {
     setState(startMahjong(Math.random));
@@ -140,19 +147,16 @@ export function GameMahjongView({ bestScore }: { bestScore: number }) {
     lastPhase.current = phase;
 
     if (state.outcome === "won") {
-      // A once-per-game fanfare, so it may sit at the top of the documented peak range.
-      sounds.playSequence([
-        { startHz: 523, endHz: 523, durationMs: 120, type: "sine", peak: 0.07 },
-        { startHz: 659, endHz: 659, durationMs: 120, type: "sine", peak: 0.07, afterMs: 120 },
-        { startHz: 784, endHz: 880, durationMs: 240, type: "sine", peak: 0.09, afterMs: 240 },
-      ]);
+      // The arcade's once-per-game victory fanfare, with the party over the table.
+      sounds.playSequence(VICTORY_FANFARE);
+      celebrate(state.selfDrawn ? MAHJONG_CHEERS.selfDrawn : MAHJONG_CHEERS.won, state.selfDrawn);
     } else if (state.outcome === "lost" || state.outcome === "draw") {
       sounds.play({ startHz: 220, endHz: 170, durationMs: 300, type: "sawtooth", peak: 0.04 });
     } else if (state.liveDiscard) {
       // Fires on every discard, so it stays quiet — the per-keypress budget.
       sounds.play({ startHz: 330, endHz: 300, durationMs: 55, type: "square", peak: 0.03 });
     }
-  }, [state, sounds]);
+  }, [celebrate, state, sounds]);
 
   /* --- Saving the score, once, when a hand the human won ends. --- */
   const savedRef = useRef(false);
@@ -208,7 +212,10 @@ export function GameMahjongView({ bestScore }: { bestScore: number }) {
     <div className="flex flex-col gap-4">
       {/* The table. A three-row grid on a desktop — opponents around a centre pond —
           and a single stacked column below 1024px, where the cross does not fit. */}
-      <div className="rounded-xl border border-line bg-paper-raised p-4 max-lg:p-3">
+      <div className="relative rounded-xl border border-line bg-paper-raised p-4 max-lg:p-3">
+        {state.outcome === "won" && partying && cheer && (
+          <WinCelebration cheer={cheer} onDismiss={dismissParty} />
+        )}
         {/* Top seat. */}
         <OpponentRack state={state} seat={seatAt("top")} />
 
@@ -320,7 +327,14 @@ export function GameMahjongView({ bestScore }: { bestScore: number }) {
         </div>
       )}
 
-      {over && <Result state={state} saved={saved} bestScore={bestScore} />}
+      {over && (
+        <Result
+          state={state}
+          saved={saved}
+          bestScore={bestScore}
+          cheer={state.outcome === "won" ? cheer : undefined}
+        />
+      )}
 
       <div className="flex items-center justify-between gap-2">
         <Button size="sm" variant="secondary" onClick={restart}>
@@ -430,10 +444,13 @@ function Result({
   state,
   saved,
   bestScore,
+  cheer,
 }: {
   state: MahjongState;
   saved: { best: boolean } | undefined;
   bestScore: number;
+  /** The win's headline, given only when the human went out. */
+  cheer?: WinCheer;
 }) {
   const points = scoreMahjong(state);
   const won = state.outcome === "won";
@@ -446,14 +463,19 @@ function Result({
       : undefined;
 
   return (
-    <div className="rounded-xl border border-line bg-paper-raised p-4">
-      <h3 className="font-display text-base text-ink">
+    <div
+      className={`rounded-xl border bg-paper-raised p-4 ${
+        won ? "animate-celebration-glow border-brass" : "border-line"
+      }`}
+    >
+      <h3 className={`font-display text-ink ${won && cheer ? "text-xl" : "text-base"}`}>
         {state.outcome === "draw"
           ? "A washout — the wall ran out."
           : won
-            ? "You went out!"
+            ? (cheer?.title ?? "You went out!")
             : `${windLabel(state.winner ?? 0)} went out.`}
       </h3>
+      {won && cheer && <p className="mt-0.5 text-sm text-ink">{cheer.line}</p>}
 
       {score && score.fans.length > 0 && (
         <ul className="mt-2 flex flex-wrap gap-2">
@@ -488,3 +510,25 @@ function Result({
     </div>
   );
 }
+
+/** What going out shouts: off your own draw, or on a discard. */
+const MAHJONG_CHEERS = {
+  selfDrawn: {
+    titles: ["SELF-DRAWN!", "MAHJONG!", "STRAIGHT FROM THE WALL!", "PERFECT DRAW!"],
+    lines: [
+      "You drew the last tile yourself. Pure fortune, pure skill.",
+      "The wall gave you exactly what you needed.",
+      "Nobody fed you that one. All yours.",
+      "A self-drawn hand. The table is speechless.",
+    ],
+  },
+  won: {
+    titles: ["MAHJONG!", "YOU WENT OUT!", "HAND COMPLETE!", "WINNER!"],
+    lines: [
+      "Four sets and a pair, beautifully built.",
+      "Thanks for the discard, East.",
+      "The tiles fell into place.",
+      "The table is yours this round.",
+    ],
+  },
+} as const satisfies Record<string, CheerPool>;

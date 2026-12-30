@@ -3,6 +3,7 @@ import path from "node:path";
 import type { ImageUploadInput } from "@/lib/shared/image-upload";
 import {
   VIDEO_LANGUAGE_LABELS,
+  findMissingVideoParts,
   clearActorHeadshot,
   deleteActorProfile,
   getActorWithVideos,
@@ -302,6 +303,14 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
         if (video.personalRating > 0) console.log(`Personal rating: ${"★".repeat(video.personalRating)}${"☆".repeat(5 - video.personalRating)}`);
         if (video.personalNote !== "") console.log(`Personal note: ${video.personalNote}`);
         for (const shot of screenshots) console.log(`Screenshot ${shot.sortOrder}: ${shot.relativePath}`);
+        if (video.files.length === 0) console.log("No file: add one in the editor's File card.");
+        return;
+      }
+      case "missing-files": {
+        // What the editor's Art tab checks before offering a frame: parts whose file is gone.
+        const missing = await findMissingVideoParts(deps.videoLibraryRepo, files, Number(flags.id));
+        if (missing.length === 0) console.log("Every part's file is there.");
+        for (const part of missing) console.log(`Part ${part.partNumber}: ${part.relativePath} file no longer there.`);
         return;
       }
       case "bookmarks": {
@@ -863,7 +872,7 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
       }
       default:
         console.error(
-          "Usage: video-library list [--actor NAME] | entries [--filter Q | --saved ID] | filters | filter-save --name N --filter Q [--category C] [--description D] [--id ID] | filter-delete --id ID | tag-rules | tag-rule-save --input TAG (--to A,B | --skip) [--id ID] | tag-rule-delete --id ID | actors | actor --name N | actor-save --name N [--description T] | actor-rename --name N --to M | actor-headshot --name N --file F|--clear | actor-delete --name N | actor-favorite --name N [--off] | show --id N | intake | file --name FILE [--title ...] | file-shorts --pick DIR --names A,B|--all [--tags T] [--categories C] | discard-uploads --names A,B | shorts [--tags T] [--search S] | random [--tags T] [--shorts] | keywords [--word W] | review | relocate-screenshots [--dry-run] | relocate-thumbnails [--dry-run] | templates | favorites | albums [--id N] | positions --user NAME [--clear ID] | resume [on|off] | personal --id N [--rating 0-5] [--note TEXT] | bookmarks [--id N] [--by category|tag [--group NAME]] | bookmark-add --id N --at T [--part P] [--note TEXT] | bookmark-edit --bookmark B [--at T] [--note TEXT] | bookmark-delete --bookmark B | bookmark-note [on|off] | erase-source-folder [on|off] | auto-erase-source-folder [on|off] | check-duplicate-id [on|off]",
+          "Usage: video-library list [--actor NAME] | entries [--filter Q | --saved ID] | filters | filter-save --name N --filter Q [--category C] [--description D] [--id ID] | filter-delete --id ID | tag-rules | tag-rule-save --input TAG (--to A,B | --skip) [--id ID] | tag-rule-delete --id ID | actors | actor --name N | actor-save --name N [--description T] | actor-rename --name N --to M | actor-headshot --name N --file F|--clear | actor-delete --name N | actor-favorite --name N [--off] | show --id N | missing-files --id N | intake | file --name FILE [--title ...] | file-shorts --pick DIR --names A,B|--all [--tags T] [--categories C] | discard-uploads --names A,B | shorts [--tags T] [--search S] | random [--tags T] [--shorts] | keywords [--word W] | review | relocate-screenshots [--dry-run] | relocate-thumbnails [--dry-run] | templates | favorites | albums [--id N] | positions --user NAME [--clear ID] | resume [on|off] | personal --id N [--rating 0-5] [--note TEXT] | bookmarks [--id N] [--by category|tag [--group NAME]] | bookmark-add --id N --at T [--part P] [--note TEXT] | bookmark-edit --bookmark B [--at T] [--note TEXT] | bookmark-delete --bookmark B | bookmark-note [on|off] | erase-source-folder [on|off] | auto-erase-source-folder [on|off] | check-duplicate-id [on|off]",
         );
         process.exitCode = 1;
     }

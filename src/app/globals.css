@@ -2723,6 +2723,156 @@ html[data-music-player="minimized"] {
   }
 }
 
+/* The arcade's win celebration over a board (`WinCelebration`,
+   src/components/win-celebration.tsx). The overlay as a whole pops in, holds, and fades
+   out over its inline `animation-duration`; the burst, shockwave and confetti ride
+   inside it. `.animate-celebration-glow` is the won `GameOverPanel`'s pulse. Under
+   reduced motion only the headline remains, without the bounce. */
+.celebration {
+  container-type: size;
+  animation-name: celebration-fade;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+
+@keyframes celebration-fade {
+  0% {
+    opacity: 0;
+  }
+  4%,
+  86% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.celebration-burst {
+  animation: celebration-burst 1100ms cubic-bezier(0.15, 0.7, 0.3, 1) both;
+}
+
+@keyframes celebration-burst {
+  0% {
+    transform: translateX(0) scale(0.4);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(75cqmin) scale(1);
+    opacity: 0;
+  }
+}
+
+.celebration-shockwave {
+  animation: celebration-shockwave 900ms ease-out both;
+}
+
+@keyframes celebration-shockwave {
+  0% {
+    transform: translate(-50%, -50%) scale(0.1);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(9);
+    opacity: 0;
+  }
+}
+
+.celebration-confetti {
+  animation-name: celebration-confetti-fall;
+  animation-timing-function: cubic-bezier(0.3, 0.4, 0.6, 1);
+  animation-fill-mode: both;
+}
+
+@keyframes celebration-confetti-fall {
+  0% {
+    transform: translate(0, 0) rotate(0deg);
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--drift, 0px), 105cqh) rotate(var(--spin, 540deg));
+    opacity: 0;
+  }
+}
+
+.celebration-banner-pop {
+  animation: celebration-banner-pop 700ms cubic-bezier(0.34, 1.56, 0.64, 1) 250ms both;
+}
+
+@keyframes celebration-banner-pop {
+  0% {
+    transform: scale(0.2) rotate(-8deg);
+    opacity: 0;
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+}
+
+/* The headline: brass text with a bright sheen sweeping across it. */
+.celebration-banner-shine {
+  background: linear-gradient(
+    100deg,
+    var(--brass) 0%,
+    var(--brass) 40%,
+    var(--ink) 50%,
+    var(--brass) 60%,
+    var(--brass) 100%
+  );
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 4px 14px var(--brass-soft));
+  animation: celebration-banner-shine 1800ms ease-in-out 700ms infinite;
+}
+
+@keyframes celebration-banner-shine {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: 0% 0;
+  }
+}
+
+/* The won result panel glows gently so the end state still reads as a win once the
+   overlay has gone. */
+.animate-celebration-glow {
+  animation: celebration-glow 2400ms ease-in-out infinite;
+}
+
+@keyframes celebration-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 var(--brass-soft);
+  }
+  50% {
+    box-shadow: 0 0 28px 4px var(--brass-soft);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .celebration-motion {
+    display: none;
+  }
+  .celebration-banner-pop,
+  .celebration-banner-shine,
+  .animate-celebration-glow {
+    animation: none;
+  }
+}
+
 /* NOTE: the slide-off animation used to live here as an `arrow-slide-off` keyframe
    driven by --slide-x / --slide-y. It has been replaced by a requestAnimationFrame loop
    in game-arrows-view.tsx (`useClearingPoints`), because the piece now *straightens* as

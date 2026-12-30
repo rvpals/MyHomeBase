@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/button";
 import { CardHand } from "@/components/card-hand";
 import { PlayingCard } from "@/components/playing-card";
-import { useGameSounds } from "@/components/use-game-sounds";
+import { useGameSounds, VICTORY_FANFARE } from "@/components/use-game-sounds";
+import { useWinCelebration, WinCelebration, type CheerPool } from "@/components/win-celebration";
 import {
   BRIDGE_DENOMINATIONS,
   BRIDGE_MAX_LEVEL,
@@ -132,6 +133,7 @@ export function GameBridgeView({ bestScore }: { bestScore: number }) {
   // The last completed trick, held on screen briefly so it can be read before the sweep.
   const [lastTrick, setLastTrick] = useState<BridgeState["tricks"][number] | undefined>(undefined);
   const sounds = useGameSounds(soundOn);
+  const { cheer, showing: partying, celebrate, dismiss: dismissParty } = useWinCelebration();
 
   const deal = useCallback(() => {
     setState(startBridge(Math.random));
@@ -183,16 +185,14 @@ export function GameBridgeView({ bestScore }: { bestScore: number }) {
     lastCue.current = cue;
 
     if (state.outcome === "won") {
-      sounds.playSequence([
-        { startHz: 520, endHz: 660, durationMs: 120, type: "sine", peak: 0.045 },
-        { startHz: 660, endHz: 880, durationMs: 160, type: "sine", peak: 0.045 },
-      ]);
+      sounds.playSequence(VICTORY_FANFARE);
+      celebrate(BRIDGE_CHEERS);
     } else if (state.outcome === "lost") {
       sounds.play({ startHz: 240, endHz: 170, durationMs: 300, type: "sawtooth", peak: 0.04 });
     } else if (state.currentTrick.length > 0) {
       sounds.play({ startHz: 400, endHz: 360, durationMs: 45, type: "square", peak: 0.025 });
     }
-  }, [state, sounds]);
+  }, [celebrate, state, sounds]);
 
   // Save the finished hand exactly once. `over` alone re-fires on every later render and
   // would post the same score repeatedly, so the ref is the guard.
@@ -256,7 +256,10 @@ export function GameBridgeView({ bestScore }: { bestScore: number }) {
   return (
     <div className="flex flex-col gap-4">
       {/* The table: three opponents' card counts, the trick in the middle, your hand. */}
-      <div className="flex flex-col gap-3 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4 max-lg:p-3">
+      <div className="relative flex flex-col gap-3 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4 max-lg:p-3">
+        {state.outcome === "won" && partying && cheer && (
+          <WinCelebration cheer={cheer} onDismiss={dismissParty} className="rounded-lg" />
+        )}
         <div className="flex items-start justify-between gap-3">
           <SeatSummary
             state={state}
@@ -427,14 +430,21 @@ export function GameBridgeView({ bestScore }: { bestScore: number }) {
 
       {/* The result, as a plain panel — never a nested Modal. */}
       {over && (
-        <div className="flex flex-col gap-3 rounded-lg border border-[var(--color-accent)] bg-[var(--color-surface)] p-4">
+        <div
+          className={`flex flex-col gap-3 rounded-lg border border-[var(--color-accent)] bg-[var(--color-surface)] p-4 ${
+            state.outcome === "won" ? "animate-celebration-glow" : ""
+          }`}
+        >
           <h3 className="text-lg font-medium text-[var(--color-text)]">
             {state.outcome === "passed-out"
               ? "Passed out"
               : state.outcome === "won"
-                ? "You won it"
+                ? (cheer?.title ?? "You won it")
                 : "You lost it"}
           </h3>
+          {state.outcome === "won" && cheer && (
+            <p className="-mt-2 text-sm text-[var(--color-text)]">{cheer.line}</p>
+          )}
 
           {state.outcome === "passed-out" ? (
             <p className="text-sm text-[var(--color-text-muted)]">
@@ -646,3 +656,14 @@ function AuctionGrid({ state }: { state: BridgeState }) {
     </div>
   );
 }
+
+/** What winning a hand of bridge shouts. */
+const BRIDGE_CHEERS: CheerPool = {
+  titles: ["YOU WON IT!", "GRAND!", "WELL BID, WELL PLAYED!", "TRICKS IN THE BAG!"],
+  lines: [
+    "Bid it, played it, took it home.",
+    "Every trick you needed, right where you wanted it.",
+    "The table bows to the declarer.",
+    "A hand to remember.",
+  ],
+};

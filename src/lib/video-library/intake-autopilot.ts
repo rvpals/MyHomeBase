@@ -68,6 +68,8 @@ export interface IntakeAutopilotOptions {
   random?: () => number;
   /** The Queue card's category pick (2026-12-27); absent = JAV. The first is the folder. */
   categories?: readonly string[];
+  /** Intake with metadata's Autopilot tags (2026-12-29): added to the parsed tags. Absent = none. */
+  tags?: readonly string[];
 }
 
 export interface IntakeAutopilotOutcome {
@@ -118,7 +120,7 @@ async function fileOneItem(
     log("warning", autopilotLog.skipped(label, messageOf(error, "it could not be read")));
     return "skipped";
   }
-  const fields = filingFieldsFromPrefill(prefill, options.categories);
+  const fields = filingFieldsFromPrefill(prefill, options.categories, options.tags);
   log("info", autopilotLog.filled(label));
   const reason = autopilotSkipReason(fields, prefill.parts.length);
   if (reason) {

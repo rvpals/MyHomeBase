@@ -138,6 +138,24 @@ export interface GameSounds {
 }
 
 /**
+ * The arcade's victory fanfare, timed to `WinCelebration`: a quick rising arpeggio, a
+ * held top note over a swooping sweep, then a sparkle of high notes as the confetti
+ * falls. Play it with `playSequence(VICTORY_FANFARE)` from a game's win cue.
+ */
+export const VICTORY_FANFARE: readonly (ToneSpec & { afterMs?: number })[] = [
+  { startHz: 523, endHz: 523, durationMs: 120, type: "triangle" },
+  { startHz: 659, endHz: 659, durationMs: 120, type: "triangle", afterMs: 110 },
+  { startHz: 784, endHz: 784, durationMs: 120, type: "triangle", afterMs: 220 },
+  { startHz: 1047, endHz: 1047, durationMs: 520, type: "triangle", afterMs: 330 },
+  { startHz: 400, endHz: 1600, durationMs: 480, type: "sine", afterMs: 340 },
+  { startHz: 784, endHz: 784, durationMs: 140, type: "triangle", afterMs: 900 },
+  { startHz: 1047, endHz: 1047, durationMs: 600, type: "triangle", afterMs: 1030 },
+  { startHz: 2093, endHz: 2093, durationMs: 90, type: "sine", afterMs: 1250 },
+  { startHz: 2637, endHz: 2637, durationMs: 90, type: "sine", afterMs: 1360 },
+  { startHz: 3136, endHz: 3136, durationMs: 160, type: "sine", afterMs: 1470 },
+];
+
+/**
  * A muted, inert set of cues.
  *
  * Returned when sound is off, so callers never branch on `enabled` themselves.

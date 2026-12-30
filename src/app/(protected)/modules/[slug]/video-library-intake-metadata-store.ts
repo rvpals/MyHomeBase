@@ -20,6 +20,8 @@ export interface IntakeMetadataScreenState {
   items: IntakeMetadataItem[];
   /** The queue-wide category pick; the first is the library folder. */
   categories: string[];
+  /** The queue-wide Autopilot tags (2026-12-29), added to each video's parsed tags. */
+  tags: string[];
   cleanUpInput: boolean;
   downloadScreenshots: boolean;
 }
@@ -29,6 +31,7 @@ export function emptyIntakeMetadataState(): IntakeMetadataScreenState {
     inputPath: "",
     items: [],
     categories: [DEFAULT_NEW_VIDEO_CATEGORY],
+    tags: [],
     cleanUpInput: true,
     downloadScreenshots: true,
   };
@@ -50,6 +53,7 @@ function parse(raw: string | null): IntakeMetadataScreenState {
       );
     }
     if (Array.isArray(value.categories)) state.categories = value.categories.filter((name) => typeof name === "string");
+    if (Array.isArray(value.tags)) state.tags = value.tags.filter((name) => typeof name === "string");
     if (typeof value.cleanUpInput === "boolean") state.cleanUpInput = value.cleanUpInput;
     if (typeof value.downloadScreenshots === "boolean") state.downloadScreenshots = value.downloadScreenshots;
   } catch {

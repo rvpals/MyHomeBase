@@ -29,7 +29,8 @@ import { updateIntakeMetadataState, useIntakeMetadataState } from "./video-libra
 //   1. Folders card: Input folder (Browse, inside Preparation's root), the Clean up
 //      input and Download screenshots switches, and Read input folder.
 //   2. The input's .mp4 files and sub-folders, each with its ID; tick and Add to queue.
-//   3. Queue card: the queued videos, the queue-wide Autopilot categories, Start.
+//   3. Queue card: the queued videos, the queue-wide Autopilot categories and Autopilot
+//      tags (added to the parsed tags, 2026-12-29), Start.
 //   4. The Autopilot on server card: this process's run and its log.
 //
 // Background only (Min): there is no browser Autopilot here.
@@ -49,12 +50,15 @@ export function VideoLibraryIntakeMetadataView({
   root,
   isLibraryConfigured,
   categories,
+  tags,
   queueLimit,
 }: {
   /** Video Library Preparation's root; `""` = not set up, the screen says so. */
   root: string;
   isLibraryConfigured: boolean;
   categories: VideoTaxonomyItem[];
+  /** The library's tags: the Autopilot tags picker's suggestions. */
+  tags: VideoTaxonomyItem[];
   /** This process's own (cloned) queue limit. */
   queueLimit: number;
 }) {
@@ -114,6 +118,7 @@ export function VideoLibraryIntakeMetadataView({
       inputPath: state.inputPath,
       items,
       categories: state.categories,
+      tags: state.tags,
       cleanUpInput: state.cleanUpInput,
       downloadScreenshots: state.downloadScreenshots,
     });
@@ -291,6 +296,14 @@ export function VideoLibraryIntakeMetadataView({
             value={state.categories}
             onChange={(next) => updateIntakeMetadataState((current) => ({ ...current, categories: next }))}
             options={categories.map((item) => item.name)}
+          />
+          <TokenPicker
+            label="Autopilot tags"
+            kind="tag"
+            hint="Added to every video in the queue, on top of the tags read from its metadata. A tag it already has is not added twice. Left empty, only the metadata's tags are used."
+            value={state.tags}
+            onChange={(next) => updateIntakeMetadataState((current) => ({ ...current, tags: next }))}
+            options={tags.map((item) => item.name)}
           />
           <div className="flex flex-wrap items-center gap-2 max-lg:[&>*]:flex-1">
             <Button variant="primary" disabled={!canStart} onClick={() => void start()}>

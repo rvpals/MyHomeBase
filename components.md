@@ -3342,12 +3342,54 @@ Pac-Man, Pictionary, Sudoku and Tetris. Mahjong keeps its own icon-only 🔊/�
 | `title` | `ReactNode` | "Game over", "Solved", "Victory". |
 | `children` | `ReactNode` | The summary line, inline content. |
 | `note?` | `ReactNode` | A smaller line under it (Battleship: whether the score saved). |
+| `won?` | `boolean` | The game was won: the panel glows brass (`.animate-celebration-glow`). |
+| `cheer?` | `WinCheer` | From `useWinCelebration`; shown only when `won`, replacing `title` with the win's headline and adding its line. |
 | `onPlayAgain` | `() => void` | |
 
 **A plain bordered box, not a `Modal`.** The games already sit inside the arcade's Modal, and
 two nested Modals fight over Escape and focus.
 
 **Used by:** Minesweeper, Sudoku, Tetris, Battleship and Blackjack.
+
+---
+
+## WinCelebration
+
+**The arcade's win party, laid over a game's board:** a burst of glyphs flying out from the
+centre, a shockwave ring, falling confetti, and a big headline with a line of praise. It
+fades itself out after `WIN_CELEBRATION_MS` (4.2s), or straight away when tapped.
+
+- **Source:** [src/components/win-celebration.tsx](src/components/win-celebration.tsx)
+- **Import:** `import { useWinCelebration, WinCelebration, type CheerPool } from "@/components/win-celebration";`
+- **Client component:** yes
+
+**The hook holds the state:** `const { cheer, showing, celebrate, dismiss } = useWinCelebration();`
+Call `celebrate(pool, stars?)` where the game already knows it has *just* been won (beside its
+win sound, on the transition — never on every render). `cheer` is kept after the overlay
+fades so the end panel can repeat it; gate both the overlay and the panel on the game's own
+"won" flag, so a new game never shows a stale cheer.
+
+| Prop | Type | Notes |
+|------|------|-------|
+| `cheer` | `WinCheer` | From the hook. |
+| `onDismiss` | `() => void` | Pass the hook's `dismiss`. |
+| `burst?` | `"star" \| "arrow"` | The glyph the burst throws. Arrow Clearing uses `"arrow"`. |
+| `durationMs?` | `number` | Only if the hook was given a different duration. |
+| `className?` | `string` | E.g. a rounding that matches the board (`rounded-lg`). |
+
+**Placement:** render it inside the board's wrapper and give that wrapper `relative`. The
+overlay is `absolute inset-0`, so it covers exactly the board on a phone or a desktop. It is
+**not** a floating surface and adds nothing to `FLOATING_COMPONENTS`. The headline sizes in
+container units, so it fits a small board.
+
+**Cheers:** each game owns its `CheerPool`s (`{ titles, lines }`), graded where it makes sense
+(flawless/clean, checkmate/other win). Pair it with `VICTORY_FANFARE` from
+`use-game-sounds.ts`. Reduced motion keeps only the headline (`.celebration-motion` in
+globals.css).
+
+**Used by:** Arrow Clearing, Sudoku, Minesweeper, Battleship, Chess, Bridge, Mahjong, Mahjong
+Match, Word Wizard, 2048 (on reaching 2048), Make 24 (end of a Sprint that solved something)
+and Blackjack (cashing out ahead).
 
 ---
 

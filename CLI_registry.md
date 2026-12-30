@@ -5208,7 +5208,7 @@ For each chosen video in `--in`, the run does the following:
 4. When the run ends, removes `.intake-work`, putting any video that was not filed back
    in `--in` under its own name. After a Ctrl+C, the next run in that folder does this first.
 
-When no source knows the ID, nothing is done for that video.
+When no source knows the ID, or the ID is already in the library, nothing is done for that video (an ID already filed is checked first: no lookup, no download, nothing moved).
 
 ```
 npm run cli -- intake-with-metadata --in /volume1/video/inbox
@@ -5222,6 +5222,7 @@ npm run cli -- intake-with-metadata --in … --names "ABP-073.mp4|DEVR-066 (vr)"
 | `--all` | bare | Every video that can be queued. With it (or `--names`), the run starts |
 | `--names` | `a\|b` | Only these input names, `\|`-separated |
 | `--categories` | `A,B` | What every video is filed under; the first is the library folder. Default JAV |
+| `--tags` | `A,B` | Added to every video's tags from its metadata; one already there is kept once. Default none |
 | `--clean-up` | `true`/`false` | Default `true`: MOVE each video in. `false` copies, leaving the input as it was |
 | `--screenshots` | `true`/`false` | Default `true`. `false` downloads none, and frames are grabbed instead |
 

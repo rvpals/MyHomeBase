@@ -117,6 +117,7 @@ import type {
   IntakeFolderSummary,
   IntakePartPrefill,
   IntakePrefill,
+  MissingVideoPart,
   RecycledVideo,
   Video,
   VideoScreenshot,
@@ -813,6 +814,15 @@ async function chooseLibraryPaths(
 }
 
 /**
+ * The folder a filed video's files, thumbnail and screenshots live in: its first part's
+ * folder. A video whose every part was removed falls back to the layout rule's folder
+ * for its first category and code — where a re-added file and new pictures then go.
+ */
+function homeFolderOf(video: Pick<Video, "files" | "categories" | "videoCode">): string {
+  return folderOfPath(video.files[0]?.relativePath ?? "") || videoFolderFor(video.categories, video.videoCode);
+}
+
+/**
  * Moves intake files into the library, in order. If one move fails, the ones already
  * moved go back to intake before the error is raised, so a half-filed set never lingers.
  */
@@ -1032,10 +1042,11 @@ export async function addVideoPartsFromIntake(
     libraryRoot,
     // Next to the video's first part, wherever that is — not recomputed from the code
     // or categories, which may have changed since filing.
-    folderOfPath(video.files[0]?.relativePath ?? "") || videoFolderFor(video.categories, video.videoCode),
+    homeFolderOf(video),
     video.videoCode,
     parts.map((part, index) => ({ intakeFileName: part.fileName, partNumber: firstPart + index })),
-    true,
+    // One file added to a video with none is named `CODE.mp4`, not `CODE-part1.mp4`.
+    video.files.length + parts.length > 1,
   );
   const moves = parts.map((part, index) => ({ intakeFileName: part.fileName, relativePath: paths[index] }));
   await moveIntoLibrary(files, intakeRoot, libraryRoot, moves);
@@ -1060,8 +1071,9 @@ export async function addVideoPartsFromIntake(
 /**
  * Removes one part of a video and DELETES its file (Min's call, 2026-12-05 — the screen
  * asks first, with the file named), and the bookmarks in it. The row goes first, then the file, so a failed delete
- * leaves an orphan file rather than an entry pointing at nothing. Refused for a video's
- * only part: delete the video instead.
+ * leaves an orphan file rather than an entry pointing at nothing. The ONLY part may go
+ * too (Min, 2026-12-29: replacing a file is remove-then-add), leaving an entry with no
+ * file until one is added; Save warns while it has none.
  */
 export async function removeVideoPart(
   repo: VideoLibraryRepository,
@@ -1070,10 +1082,6 @@ export async function removeVideoPart(
 ): Promise<{ leftBehind: string[] }> {
   const part = repo.getFileById(fileId);
   if (!part) throw new Error("That part no longer exists.");
-  const video = repo.getVideoById(part.videoId);
-  if (video && video.files.length <= 1) {
-    throw new Error("A video needs at least one part. Delete the video instead.");
-  }
   const libraryRoot = requireLibraryRoot(files);
   repo.deleteFile(fileId);
   // Its bookmarks (migration 0203) mark moments in a file that is going away.
@@ -1084,6 +1092,32 @@ export async function removeVideoPart(
   } catch {
     return { leftBehind: [part.relativePath] };
   }
+}
+
+/**
+ * The parts of a video whose files are gone from the library folder (deleted or moved
+ * outside the app). Checked before the editor's Art tab offers a frame from one. A file
+ * whose stat fails counts as gone: it cannot be played either way.
+ */
+export async function findMissingVideoParts(
+  repo: VideoLibraryRepository,
+  files: VideoLibraryFiles,
+  videoId: number,
+): Promise<MissingVideoPart[]> {
+  const video = repo.getVideoById(videoId);
+  if (!video) throw new Error("That video no longer exists.");
+  const libraryRoot = requireLibraryRoot(files);
+  const missing: MissingVideoPart[] = [];
+  for (const part of video.files) {
+    let isThere = false;
+    try {
+      isThere = (await files.store.statFile(libraryRoot, part.relativePath)) !== undefined;
+    } catch {
+      isThere = false;
+    }
+    if (!isThere) missing.push({ fileId: part.id, partNumber: part.partNumber, relativePath: part.relativePath });
+  }
+  return missing;
 }
 
 /** Puts a video's parts in a new play order. `fileIds` must be every part, once each. */
@@ -1463,7 +1497,7 @@ const THUMBNAIL_NAME_ATTEMPTS = 99;
  * not happen; this only guarantees nothing is ever overwritten if it does.
  */
 async function freeThumbnailPath(files: VideoLibraryFiles, libraryRoot: string, video: Video): Promise<string> {
-  const folder = folderOfPath(video.files[0]?.relativePath ?? "");
+  const folder = homeFolderOf(video);
   const stem = screenshotStemFor(video.id, video.videoCode);
   for (let n = 1; n <= THUMBNAIL_NAME_ATTEMPTS; n += 1) {
     const candidate = thumbnailRelativePath(folder, stem, n);
@@ -1652,7 +1686,7 @@ async function freeScreenshotPath(
   startAt: number,
   taken: Iterable<string>,
 ): Promise<string> {
-  const folder = folderOfPath(video.files[0]?.relativePath ?? "");
+  const folder = homeFolderOf(video);
   const stem = screenshotStemFor(video.id, video.videoCode);
   const held = new Set([...taken].map((path) => path.toLowerCase()));
   for (let n = Math.max(1, startAt); n <= SCREENSHOT_NAME_MAX_NUMBER; n += 1) {

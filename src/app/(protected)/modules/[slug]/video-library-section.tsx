@@ -505,6 +505,7 @@ export async function VideoLibrarySection({
               root={videoPrepRoot}
               isLibraryConfigured={isLibraryConfigured}
               categories={categories}
+              tags={tags}
               queueLimit={intakeMetadataSettings.queueLimit}
             />
           )}

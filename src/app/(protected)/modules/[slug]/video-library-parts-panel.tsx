@@ -1,16 +1,19 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/button";
 import { CollapsibleCard } from "@/components/collapsible-card";
+import { FileDropzone } from "@/components/file-dropzone";
 import { notifyResult } from "@/components/toast-notify";
 import { formatBytes } from "@/lib/system-info/format-bytes";
+import { VIDEO_FILE_ACCEPT } from "@/lib/video/formats";
 // Pure leaves, not the barrel.
 import { libraryPartPathFor, videoFolderFor } from "@/lib/video-library/library-layout";
 import { VIDEO_MAX_PARTS, formatDuration } from "@/lib/video-library/schema";
 import type { IntakeFile, IntakePartPrefill, Video } from "@/lib/video-library/types";
 import { addPartsAction, removePartAction, reorderPartsAction } from "./video-library-actions";
+import { INTAKE_UPLOAD_MAX_MB, intakeUploadRefusal, uploadIntakeFile } from "./video-library-intake-upload";
 
 // The Video Library's parts panels (migration 0195): a video may be several video files,
 // played in order. Two panels, one per editor mode:
@@ -18,7 +21,8 @@ import { addPartsAction, removePartAction, reorderPartsAction } from "./video-li
 // - `NewPartsPanel` — before filing: the picked intake files, reorderable, with where
 //   each will land. Order is local until File video sends it.
 // - `VideoPartsPanel` — a filed video: reorder (saved at once), remove (deletes the
-//   file, after a warning that names it), and add more from the intake folder.
+//   file, after a warning that names it — the only one too, 2026-12-29), and add:
+//   uploaded from this device or picked from the intake folder.
 //
 // Route-local: both know this module's actions and layout rule.
 //
@@ -202,7 +206,11 @@ export function NewPartsPanel({
   );
 }
 
-/** A filed video's parts: reorder, remove (deleting the file), and add from intake. */
+/**
+ * A filed video's parts: reorder, remove (deleting the file — the last one too, which
+ * leaves the video with none until one is added), and add — uploaded from this device
+ * or picked from the intake folder.
+ */
 export function VideoPartsPanel({
   video,
   intakeFiles,
@@ -215,11 +223,50 @@ export function VideoPartsPanel({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string>();
-  const [isAdding, setIsAdding] = useState(false);
+  const [source, setSource] = useState<"upload" | "intake">("upload");
   const [picked, setPicked] = useState<string[]>([]);
-  const busy = disabled || isPending;
+  const [upload, setUpload] = useState<{ fileName: string; sent: number; total: number }>();
+  const requestRef = useRef<XMLHttpRequest | undefined>(undefined);
+  const busy = disabled || isPending || upload !== undefined;
   const files = video.files;
   const room = VIDEO_MAX_PARTS - files.length;
+
+  /**
+   * Upload, then add: the file lands in the intake folder (the same route as Intake →
+   * Upload) and is filed straight into this video. If the add fails the file stays in
+   * intake, and the message says so.
+   */
+  async function uploadAndAdd(file: File) {
+    setError(undefined);
+    const refusal = intakeUploadRefusal(file);
+    if (refusal) {
+      setError(refusal);
+      return;
+    }
+    const outcome = await uploadIntakeFile(
+      file,
+      (sent, total) => setUpload({ fileName: file.name, sent, total }),
+      (request) => (requestRef.current = request),
+    );
+    requestRef.current = undefined;
+    setUpload(undefined);
+    if (!outcome.ok) {
+      if (!outcome.cancelled) notifyResult({ ok: false, error: outcome.error }, "", "upload the file");
+      setError(outcome.error);
+      return;
+    }
+    run(
+      async () => {
+        const result = await addPartsAction(video.id, [file.name]);
+        return result.ok
+          ? result
+          : { ...result, error: `${result.error ?? "Could not add it."} The upload is in the intake folder as ${file.name}.` };
+      },
+      files.length === 0 ? "File added" : "Part added",
+      "add the uploaded file",
+    );
+  }
+  const percent = upload && upload.total > 0 ? Math.min(100, Math.round((upload.sent / upload.total) * 100)) : 0;
 
   function run(work: () => Promise<{ ok: boolean; error?: string; message?: string }>, success: string, failure: string, after?: () => void) {
     setError(undefined);
@@ -239,17 +286,24 @@ export function VideoPartsPanel({
     const file = files[index];
     // The same warning shape as deleting a video with its files: what goes, and that it
     // cannot be undone. There is no bin for a single part.
+    const isLast = files.length === 1;
     const ok = window.confirm(
-      `Remove part ${file.partNumber} from “${video.title}”?\n\n` +
+      `Remove ${isLast ? "the file" : `part ${file.partNumber}`} from “${video.title}”?\n\n` +
         `The file ${file.relativePath} (${formatBytes(file.fileSizeBytes)}) is DELETED from the library folder. ` +
-        "This cannot be undone.",
+        "This cannot be undone." +
+        (isLast ? "\n\nThe video then has no file until you add one below." : ""),
     );
-    if (ok) run(() => removePartAction(file.id), "Part removed", "remove the part");
+    if (ok) run(() => removePartAction(file.id), isLast ? "File removed" : "Part removed", "remove the file");
   }
 
   return (
     <CollapsibleCard title={files.length > 1 ? `Parts (${files.length})` : "File"} defaultOpen>
       <div className="flex flex-col gap-2 text-sm">
+        {files.length === 0 && (
+          <p role="alert" className="rounded-md border border-line bg-paper px-3 py-2 text-ink">
+            This video has no file. Add one below — upload it from this device, or pick it from the intake folder.
+          </p>
+        )}
         <ol className="flex flex-col gap-1.5">
           {files.map((file, index) => (
             <li key={file.id} className="flex flex-wrap items-center gap-2 rounded-md border border-line bg-paper px-3 py-1.5">
@@ -263,25 +317,29 @@ export function VideoPartsPanel({
                 </span>
               </span>
               {files.length > 1 && (
-                <>
-                  <MoveButtons
-                    index={index}
-                    count={files.length}
-                    disabled={busy}
-                    label={`part ${file.partNumber}`}
-                    onMove={(delta) =>
-                      run(
-                        () => reorderPartsAction(video.id, moved(files, index, delta).map((entry) => entry.id)),
-                        "Parts reordered",
-                        "reorder the parts",
-                      )
-                    }
-                  />
-                  <Button size="sm" variant="danger" disabled={busy} title="Remove this part and delete its file" onClick={() => confirmRemove(index)}>
-                    Remove
-                  </Button>
-                </>
+                <MoveButtons
+                  index={index}
+                  count={files.length}
+                  disabled={busy}
+                  label={`part ${file.partNumber}`}
+                  onMove={(delta) =>
+                    run(
+                      () => reorderPartsAction(video.id, moved(files, index, delta).map((entry) => entry.id)),
+                      "Parts reordered",
+                      "reorder the parts",
+                    )
+                  }
+                />
               )}
+              <Button
+                size="sm"
+                variant="danger"
+                disabled={busy}
+                title={files.length > 1 ? "Remove this part and delete its file" : "Remove the file and delete it — add another below"}
+                onClick={() => confirmRemove(index)}
+              >
+                Remove
+              </Button>
             </li>
           ))}
         </ol>
@@ -290,10 +348,61 @@ export function VideoPartsPanel({
           {files.length > 1 && " · parts play in this order, the next one starting by itself"}
         </p>
 
-        {isAdding ? (
+        {room <= 0 ? (
+          <p className="text-xs text-muted">A video can have at most {VIDEO_MAX_PARTS} parts. Remove one to add another.</p>
+        ) : (
           <div className="flex flex-col gap-2 rounded-md border border-line px-3 py-2">
-            <span className="text-xs font-medium uppercase tracking-wide text-muted">Add parts from the intake folder</span>
-            {intakeFiles.length === 0 ? (
+            <span className="text-xs font-medium uppercase tracking-wide text-muted">
+              {files.length === 0 ? "Add a file" : "Add a part"}
+            </span>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Where the file comes from">
+              <Button size="sm" variant={source === "upload" ? "primary" : "secondary"} disabled={busy} onClick={() => setSource("upload")}>
+                Upload from this device
+              </Button>
+              <Button size="sm" variant={source === "intake" ? "primary" : "secondary"} disabled={busy} onClick={() => setSource("intake")}>
+                From the intake folder{intakeFiles.length > 0 ? ` (${intakeFiles.length})` : ""}
+              </Button>
+            </div>
+
+            {source === "upload" ? (
+              upload ? (
+                <div className="flex flex-col gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="break-all text-ink">{upload.fileName}</span>
+                    <span className="tabular-nums text-xs text-muted">
+                      {formatBytes(upload.sent)} / {formatBytes(upload.total)} · {percent}%
+                    </span>
+                  </div>
+                  <div
+                    role="progressbar"
+                    aria-label={`Uploading ${upload.fileName}`}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={percent}
+                    className="h-2 overflow-hidden rounded-full bg-line"
+                  >
+                    <div className="h-full rounded-full bg-brass transition-[width]" style={{ width: `${percent}%` }} />
+                  </div>
+                  <Button size="sm" variant="secondary" className="self-start" onClick={() => requestRef.current?.abort()}>
+                    Cancel
+                  </Button>
+                </div>
+              ) : (
+                <>
+                  <FileDropzone
+                    accept={VIDEO_FILE_ACCEPT}
+                    disabled={busy}
+                    label="Drag a video here, or click to browse"
+                    onFile={(file) => void uploadAndAdd(file)}
+                  />
+                  <p className="text-xs text-muted">
+                    Up to {INTAKE_UPLOAD_MAX_MB} MB. It is filed straight into this video
+                    {files.length > 0 ? ", after the last part" : ""}. A larger file: copy it into the intake folder, then
+                    pick it from there.
+                  </p>
+                </>
+              )
+            ) : intakeFiles.length === 0 ? (
               <p className="text-xs text-muted">The intake folder has no video files at its top level.</p>
             ) : (
               <ul className="flex max-h-48 flex-col gap-1 overflow-y-auto">
@@ -318,40 +427,25 @@ export function VideoPartsPanel({
                 ))}
               </ul>
             )}
-            <p className="text-xs text-muted">Ticked files are added after the last part, in the order ticked.</p>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                size="sm"
-                variant="primary"
-                disabled={busy || picked.length === 0}
-                onClick={() =>
-                  run(() => addPartsAction(video.id, picked), "Parts added", "add the parts", () => {
-                    setPicked([]);
-                    setIsAdding(false);
-                  })
-                }
-              >
-                {picked.length > 1 ? `Add ${picked.length} parts` : "Add part"}
-              </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={busy}
-                onClick={() => {
-                  setIsAdding(false);
-                  setPicked([]);
-                }}
-              >
-                Cancel
-              </Button>
-            </div>
+            {source === "intake" && intakeFiles.length > 0 && (
+              <>
+                <p className="text-xs text-muted">Ticked files are added after the last part, in the order ticked.</p>
+                <Button
+                  size="sm"
+                  variant="primary"
+                  className="self-start"
+                  disabled={busy || picked.length === 0}
+                  onClick={() =>
+                    run(() => addPartsAction(video.id, picked), picked.length > 1 ? "Parts added" : "File added", "add the files", () =>
+                      setPicked([]),
+                    )
+                  }
+                >
+                  {picked.length > 1 ? `Add ${picked.length} files` : "Add file"}
+                </Button>
+              </>
+            )}
           </div>
-        ) : (
-          room > 0 && (
-            <Button size="sm" variant="secondary" disabled={busy} className="self-start" onClick={() => setIsAdding(true)}>
-              Add parts from intake
-            </Button>
-          )
         )}
 
         {error && (

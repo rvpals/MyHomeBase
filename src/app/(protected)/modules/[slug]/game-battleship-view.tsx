@@ -11,7 +11,8 @@ import {
 } from "react";
 import { Button } from "@/components/button";
 import { ShipPicture } from "@/components/ship-picture";
-import { useGameSounds } from "@/components/use-game-sounds";
+import { useGameSounds, VICTORY_FANFARE } from "@/components/use-game-sounds";
+import { useWinCelebration, WinCelebration, type CheerPool } from "@/components/win-celebration";
 import {
   BATTLESHIP_DIFFICULTIES,
   BATTLESHIP_FLEET,
@@ -143,17 +144,8 @@ function useSounds(enabled: boolean) {
         ]);
         if (!own) sounds.playBell({ hz: 660, durationMs: 800, peak: 0.05, brightness: 0.5, afterMs: 1000 });
       },
-      won: () =>
-        sounds.playSequence(
-          [523, 659, 784, 1047].map((hz, index) => ({
-            startHz: hz,
-            endHz: hz,
-            durationMs: index === 3 ? 300 : 120,
-            type: "triangle" as OscillatorType,
-            peak: 0.08,
-            afterMs: index * 95,
-          })),
-        ),
+      /** The arcade victory fanfare. */
+      won: () => sounds.playSequence(VICTORY_FANFARE),
       lost: () =>
         sounds.playSequence(
           [392, 330, 262].map((hz, index) => ({
@@ -196,6 +188,7 @@ export function GameBattleshipView({ bestScore }: { bestScore: number }) {
   // game can cancel them rather than set state on a board that has gone.
   const sinkTimers = useRef(new Set<ReturnType<typeof setTimeout>>());
   const sounds = useSounds(soundOn);
+  const { cheer, showing: partying, celebrate, dismiss: dismissParty } = useWinCelebration();
 
   useEffect(() => {
     const timers = sinkTimers.current;
@@ -391,6 +384,7 @@ export function GameBattleshipView({ bestScore }: { bestScore: number }) {
       return;
     }
     sounds.won();
+    celebrate(BATTLESHIP_CHEERS);
     void saveScoreAction(GAME_KEY, scoreBattleship(state), view.shotsFired).then((result) => {
       if (!result.ok) {
         setSaveNote(result.error);
@@ -398,7 +392,7 @@ export function GameBattleshipView({ bestScore }: { bestScore: number }) {
       }
       setSaveNote(result.best ? "New record — saved to the board." : "Score saved.");
     });
-  }, [sounds, state, view.shotsFired]);
+  }, [celebrate, sounds, state, view.shotsFired]);
 
   /* ------------------------------------------------------------------- render */
 
@@ -466,6 +460,11 @@ export function GameBattleshipView({ bestScore }: { bestScore: number }) {
       title="Enemy waters"
       shake={radarSinking !== undefined}
       banner={radarSinking && { key: radarSinking.key, text: radarSinking.text, good: true }}
+      overlay={
+        state.winner === "player" && partying && cheer ? (
+          <WinCelebration cheer={cheer} onDismiss={dismissParty} />
+        ) : undefined
+      }
       ariaLabel={(index) => {
         const where = battleshipCoordLabel(index);
         const cell = view.opponent[index];
@@ -625,7 +624,7 @@ export function GameBattleshipView({ bestScore }: { bestScore: number }) {
 
       {/* A plain bordered div, not a Modal — see the Minesweeper view for why. */}
       {over && (
-        <GameOverPanel title={state.winner === "player" ? "Victory" : "Fleet lost"} note={saveNote} onPlayAgain={() => newGame(state.difficulty)}>
+        <GameOverPanel title={state.winner === "player" ? "Victory" : "Fleet lost"} won={state.winner === "player"} cheer={cheer} note={saveNote} onPlayAgain={() => newGame(state.difficulty)}>
           {state.winner === "player" ? (
             <>
               {setup.label}: the enemy fleet sunk in {view.shotsFired} shots —{" "}
@@ -678,6 +677,7 @@ function BoardGrid({
   ariaLabel,
   shake = false,
   banner,
+  overlay,
 }: {
   title: string;
   compact?: boolean;
@@ -685,6 +685,8 @@ function BoardGrid({
   shake?: boolean;
   /** A short "Destroyer sunk!" caption over the board; `key` restarts it. */
   banner?: { key: number; text: string; good: boolean };
+  /** Laid over the board — the win celebration on the enemy waters. */
+  overlay?: ReactNode;
   interactive: boolean;
   isDisabled?: (index: number) => boolean;
   onCell: (index: number) => void;
@@ -718,6 +720,7 @@ function BoardGrid({
             </span>
           </div>
         )}
+        {overlay}
         <div
           className="grid gap-px"
           style={{ gridTemplateColumns: `1.1rem repeat(${BATTLESHIP_SIZE}, minmax(0, 1fr))` }}
@@ -835,3 +838,14 @@ function Stat({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
+
+/** What sinking the whole enemy fleet shouts. */
+const BATTLESHIP_CHEERS: CheerPool = {
+  titles: ["VICTORY!", "FLEET DESTROYED!", "ADMIRAL!", "SUNK THEM ALL!"],
+  lines: [
+    "The enemy fleet is resting on the seabed.",
+    "Five ships down. The seas are yours.",
+    "Every last hull found and sunk.",
+    "Anchors aweigh, Admiral. Total victory.",
+  ],
+};

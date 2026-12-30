@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/button";
 import { MahjongTile, TILE_FLY_MS, type TileFly } from "@/components/mahjong-tile";
-import { useGameSounds } from "@/components/use-game-sounds";
+import { useGameSounds, VICTORY_FANFARE } from "@/components/use-game-sounds";
+import { useWinCelebration, WinCelebration, type CheerPool } from "@/components/win-celebration";
 import {
   MAHJONG_FIGURES,
   MAHJONG_MATCH_DIFFICULTIES,
@@ -128,16 +129,8 @@ function useSounds(enabled: boolean) {
       /** Taking a pair back. The match cue, reversed. */
       undo: () =>
         sounds.play({ startHz: 620, endHz: 420, durationMs: 100, type: "sine", peak: 0.03 }),
-      /**
-       * The board cleared. A two-note rise, through `playSequence` rather than two
-       * `play` calls — `afterMs` schedules the second note on the audio clock, where a
-       * `setTimeout` would land it a few frames late and turn a flick into a stumble.
-       */
-      win: () =>
-        sounds.playSequence([
-          { startHz: 520, endHz: 780, durationMs: 160, type: "sine", peak: 0.05 },
-          { startHz: 780, endHz: 1180, durationMs: 260, type: "sine", peak: 0.045, afterMs: 150 },
-        ]),
+      /** The board cleared: the arcade victory fanfare. */
+      win: () => sounds.playSequence(VICTORY_FANFARE),
     }),
     [sounds],
   );
@@ -223,9 +216,21 @@ export function GameMahjongMatchView({ bestScore }: { bestScore: number }) {
     previousCleared.current = state.pairsCleared;
   }, [state?.pairsCleared, state, sounds]);
 
+  /*
+    The win: fanfare and party, once per clear. Keyed on the transition into "cleared"
+    rather than on the outcome alone, so toggling sound after a clear (a new `sounds`)
+    does not throw a second party.
+  */
+  const { cheer, showing: partying, celebrate, dismiss: dismissParty } = useWinCelebration();
+  const previousOutcome = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (state?.outcome === "cleared") sounds.win();
-  }, [state?.outcome, sounds]);
+    const outcome = state?.outcome;
+    const was = previousOutcome.current;
+    previousOutcome.current = outcome;
+    if (outcome !== "cleared" || was === "cleared") return;
+    sounds.win();
+    celebrate(state && state.hints === 0 && state.shuffles === 0 ? MATCH_CHEERS.unaided : MATCH_CHEERS.cleared, state?.hints === 0 && state?.shuffles === 0);
+  }, [celebrate, state, sounds]);
 
   // Saves once, when the board is cleared. `moves` carries the pair count, which is what
   // the scoreboard shows in its moves column for this game.
@@ -373,13 +378,17 @@ export function GameMahjongMatchView({ bestScore }: { bestScore: number }) {
         )}
       </div>
 
-      <Board
-        state={state}
-        free={free}
-        hinted={hinted}
-        flyingPair={flyingPair}
-        onTile={onTile}
-      />
+      {/* Positions the win celebration over the board. */}
+      <div className="relative max-w-full">
+        {cleared && partying && cheer && <WinCelebration cheer={cheer} onDismiss={dismissParty} />}
+        <Board
+          state={state}
+          free={free}
+          hinted={hinted}
+          flyingPair={flyingPair}
+          onTile={onTile}
+        />
+      </div>
 
       {/* The aids. Undo is free; a hint and a shuffle both cost points, which is why the
           counts are shown on the buttons rather than hidden in the score. */}
@@ -413,9 +422,13 @@ export function GameMahjongMatchView({ bestScore }: { bestScore: number }) {
         </p>
       )}
       {cleared && (
-        <p className="font-display text-lg text-brass-dark">
-          Board cleared in {formatClock(state?.elapsedSeconds ?? 0)}.
-        </p>
+        <div className="animate-celebration-glow rounded-xl border border-brass bg-paper-raised px-4 py-3 text-center">
+          {cheer && <p className="font-display text-xl text-ink">{cheer.title}</p>}
+          {cheer && <p className="text-sm text-ink">{cheer.line}</p>}
+          <p className="font-display text-lg text-brass-dark">
+            Board cleared in {formatClock(state?.elapsedSeconds ?? 0)}.
+          </p>
+        </div>
       )}
       {saveNote && <p className="text-sm text-muted">{saveNote}</p>}
     </div>
@@ -572,3 +585,25 @@ function Stat({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
+
+/** What a cleared Mahjong Match board shouts: unaided (no hints, no shuffles) or cleared. */
+const MATCH_CHEERS = {
+  unaided: {
+    titles: ["UNAIDED!", "PURE SIGHT!", "EAGLE EYE!", "SPOTLESS!"],
+    lines: [
+      "No hints, no shuffles. Every pair found by eye.",
+      "The whole stack, taken apart by hand.",
+      "Not a tile was left behind.",
+      "You saw every match before it saw you.",
+    ],
+  },
+  cleared: {
+    titles: ["BOARD CLEARED!", "ALL MATCHED!", "TILES GONE!", "SWEPT CLEAN!"],
+    lines: [
+      "Every last pair, matched and gone.",
+      "The tower is down to the table.",
+      "Pair by pair, the whole board fell.",
+      "Nothing left but an empty table.",
+    ],
+  },
+} as const satisfies Record<string, CheerPool>;

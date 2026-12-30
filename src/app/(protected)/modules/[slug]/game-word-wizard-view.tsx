@@ -3,6 +3,12 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/button";
 import {
+  useWinCelebration,
+  WinCelebration,
+  type CheerPool,
+  type WinCheer,
+} from "@/components/win-celebration";
+import {
   WORD_WIZARD_BLANK,
   WORD_WIZARD_BOT_LEVELS,
   WORD_WIZARD_CENTRE,
@@ -183,6 +189,25 @@ export function GameWordWizardView({ bestScore }: { bestScore: number }) {
     });
   }, [game]);
 
+  /*
+    The win party, once per finished game — only for a win worth one: beating the
+    Wizard, or one outright winner in pass-and-play. A tie, or the Wizard winning,
+    throws nothing. Reset when the game is put away, so the next one can celebrate.
+  */
+  const { cheer, showing: partying, celebrate, dismiss: dismissParty } = useWinCelebration();
+  const celebratedRef = useRef(false);
+  useEffect(() => {
+    if (!game) {
+      celebratedRef.current = false;
+      return;
+    }
+    if (game.phase !== "over" || celebratedRef.current) return;
+    celebratedRef.current = true;
+    const pool = wordWizardCheers(game);
+    if (pool) celebrate(pool);
+  }, [celebrate, game]);
+  const winCheer = game && game.phase === "over" && wordWizardCheers(game) ? cheer : undefined;
+
   const evaluation = useMemo(
     () => (game && pending.length > 0 ? evaluateWordWizardPlay(game, pending, isWord) : undefined),
     [game, pending, isWord],
@@ -337,16 +362,20 @@ export function GameWordWizardView({ bestScore }: { bestScore: number }) {
   return (
     <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
       <div className="flex w-full flex-col gap-3 lg:max-w-[34rem]">
-        <Board
-          state={game}
-          pendingAt={pendingAt}
-          tileById={tileById}
-          lastPlayed={lastPlayed}
-          canDrop={myTurn && !swapping}
-          onSquare={onSquare}
-          onDropTile={placeAt}
-          hidePending={handingOver}
-        />
+        {/* Positions the win celebration over exactly the board. */}
+        <div className="relative">
+          {partying && winCheer && <WinCelebration cheer={winCheer} onDismiss={dismissParty} />}
+          <Board
+            state={game}
+            pendingAt={pendingAt}
+            tileById={tileById}
+            lastPlayed={lastPlayed}
+            canDrop={myTurn && !swapping}
+            onSquare={onSquare}
+            onDropTile={placeAt}
+            hidePending={handingOver}
+          />
+        </div>
 
         {blankAt && (
           <div className="rounded-lg border border-line bg-paper-raised p-3">
@@ -376,6 +405,7 @@ export function GameWordWizardView({ bestScore }: { bestScore: number }) {
           <ResultPanel
             state={game}
             saved={saved}
+            cheer={winCheer}
             onNewGame={() => {
               setGame(undefined);
               clearTurnState();
@@ -924,10 +954,13 @@ function SidePanel({
 function ResultPanel({
   state,
   saved,
+  cheer,
   onNewGame,
 }: {
   state: WordWizardState;
   saved?: { best: boolean };
+  /** The win's headline, given only for a win that earned a celebration. */
+  cheer?: WinCheer;
   onNewGame: () => void;
 }) {
   const ranked = wordWizardStandings(state);
@@ -942,8 +975,15 @@ function ResultPanel({
         : `${winners[0]} wins!`;
   const points = scoreWordWizard(state);
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-line bg-paper-raised p-4">
-      <p className="font-display text-xl text-ink">{headline}</p>
+    <div
+      className={`flex flex-col gap-3 rounded-lg border bg-paper-raised p-4 ${
+        cheer ? "animate-celebration-glow border-brass" : "border-line"
+      }`}
+    >
+      <div>
+        <p className="font-display text-xl text-ink">{cheer?.title ?? headline}</p>
+        {cheer && <p className="text-sm text-ink">{cheer.line}</p>}
+      </div>
       <ol className="flex flex-col gap-1 text-sm">
         {ranked.map((entry) => {
           const adjustment = state.finalAdjustments[entry.seat];
@@ -978,4 +1018,27 @@ function ResultPanel({
       <Button onClick={onNewGame}>New game</Button>
     </div>
   );
+}
+
+/** Praise for a winning game; the headline is built per game so it can name the winner. */
+const WORD_WIZARD_LINES = [
+  "Out-spelled, out-scored, out-wizarded.",
+  "Every tile pulling its weight. Brilliant board.",
+  "A dictionary's worth of skill.",
+  "The letters bent to your will.",
+] as const;
+
+/**
+ * The cheer pool for a finished game, or undefined when it earns no party: a tie, or a
+ * win by the Wizard. In pass-and-play the one outright winner is named.
+ */
+function wordWizardCheers(state: WordWizardState): CheerPool | undefined {
+  if (state.winners.length !== 1) return undefined;
+  const winner = state.winners[0];
+  if (state.mode === "bot") {
+    if (winner !== 0) return undefined;
+    return { titles: ["YOU WIN!", "WORDSMITH!", "SPELLBINDING!", "THE WIZARD BOWS!"], lines: WORD_WIZARD_LINES };
+  }
+  const name = state.players[winner].name.toUpperCase();
+  return { titles: [`${name} WINS!`], lines: WORD_WIZARD_LINES };
 }

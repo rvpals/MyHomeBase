@@ -4,6 +4,7 @@ import {
   autopilotCategoriesSchema,
   autopilotLog,
   autopilotSkipReason,
+  autopilotTagsSchema,
   filingFieldsFromPrefill,
   savedVideoName,
 } from "./autopilot-filing";
@@ -77,6 +78,32 @@ describe("autopilotCategories (2026-12-27)", () => {
   it("words the server's filing line", () => {
     expect(autopilotLog.filingUnder(["Drama", "JAV"])).toBe("Filing under Drama, JAV.");
     expect(autopilotLog.filingUnder([])).toBe("Filing under JAV.");
+  });
+});
+
+describe("Autopilot tags (Intake with metadata, 2026-12-29)", () => {
+  it("adds the picked tags after the parsed ones; one already parsed (any case) is kept once", () => {
+    const fields = filingFieldsFromPrefill(prefill({ tags: ["Drama", "Solo"] }), ["JAV"], [" solo ", "Favourite", "", "favourite"]);
+    expect(fields.tags).toEqual(["Drama", "Solo", "Favourite"]);
+  });
+
+  it("leaves the parsed tags as they are when none are picked", () => {
+    expect(filingFieldsFromPrefill(prefill(), ["JAV"], []).tags).toEqual(["Drama"]);
+    expect(filingFieldsFromPrefill(prefill(), ["JAV"]).tags).toEqual(["Drama"]);
+  });
+
+  it("the schema trims and drops blanks and repeats; empty stays empty; refuses a name too long or too many", () => {
+    expect(autopilotTagsSchema.parse([" Favourite ", "", "favourite", "Solo"])).toEqual(["Favourite", "Solo"]);
+    expect(autopilotTagsSchema.parse([])).toEqual([]);
+    expect(autopilotTagsSchema.safeParse(["x".repeat(61)]).success).toBe(false);
+    expect(autopilotTagsSchema.safeParse(Array.from({ length: 51 }, (_, i) => `T${i}`)).success).toBe(false);
+  });
+
+  it("words the tags line and the already-in-the-library reason", () => {
+    expect(autopilotLog.addingTags(["Favourite", "Solo"])).toBe("Adding tags to every video: Favourite, Solo.");
+    expect(autopilotLog.alreadyInLibrary("ABP-073", "Beach")).toBe(
+      "ABP-073 is already in the library as “Beach” — nothing was looked up or moved",
+    );
   });
 });
 

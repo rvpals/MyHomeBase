@@ -17,7 +17,10 @@ import { parseFlags } from "./parse-flags";
  *   intake-with-metadata --in <folder>                         list what the input holds, with IDs
  *   intake-with-metadata --in <folder> --all                   run every video that can be queued
  *   intake-with-metadata --in … --names "A.mp4|DEVR-066 (vr)"  only these (`|`-separated)
- *     [--categories "JAV,VR"] [--clean-up false] [--screenshots false]
+ *     [--categories "JAV,VR"] [--tags "a,b"] [--clean-up false] [--screenshots false]
+ *
+ * `--tags` are added to every video's parsed tags. A video whose ID is already in the
+ * library is skipped before anything is looked up.
  *
  * Ctrl+C stops it the hard way: the next run in that input puts back what it left.
  */
@@ -65,6 +68,7 @@ export async function intakeWithMetadataCommand(args: string[]): Promise<void> {
         inputPath: flags.in,
         items,
         categories: (flags.categories ?? flags.category ?? "").split(","),
+        tags: (flags.tags ?? flags.tag ?? "").split(","),
         cleanUpInput: (flags["clean-up"] ?? "true").toLowerCase() !== "false",
         downloadScreenshots: (flags.screenshots ?? "true").toLowerCase() !== "false",
       },

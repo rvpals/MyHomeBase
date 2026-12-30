@@ -34,6 +34,30 @@ export function autopilotCategories(chosen: readonly string[] | undefined): stri
 /** The Queue card's pick as stored and as sent to the server: checked like a video's own list. */
 export const autopilotCategoriesSchema = taxonomyListSchema.transform((names) => autopilotCategories(names));
 
+/**
+ * `first` then whichever of `more` is not already there: trimmed, blanks dropped, a repeat
+ * (case ignored) kept once, as first written.
+ */
+function mergeNames(first: readonly string[], more: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const names: string[] = [];
+  for (const raw of [...first, ...more]) {
+    const name = raw.trim();
+    const key = name.toLowerCase();
+    if (name === "" || seen.has(key)) continue;
+    seen.add(key);
+    names.push(name);
+  }
+  return names;
+}
+
+/**
+ * Intake with metadata's "Autopilot tags" (Min, 2026-12-29): tags added to every video of
+ * the run, on top of the ones parsed from its `.nfo`. Unlike the categories, an empty pick
+ * stays empty — nothing extra is added.
+ */
+export const autopilotTagsSchema = taxonomyListSchema.transform((names) => mergeNames(names, []));
+
 /** The fields an untouched New Video form saves, from what the intake parse worked out. */
 export interface AutopilotFilingFields {
   videoCode: string;
@@ -54,11 +78,13 @@ export interface AutopilotFilingFields {
  * The form's fields for a parse, as Save would send them untouched: the ID trimmed and
  * upper-cased, JAV as the category (Min, 2026-12-14) unless the Queue card picked others
  * (2026-12-27), Japanese, no captions, the parsed tags and actors, the length rounded to
- * whole seconds.
+ * whole seconds. `extraTags` (Intake with metadata's Autopilot tags, 2026-12-29) follow
+ * the parsed tags; one already parsed (case ignored) is not added twice.
  */
 export function filingFieldsFromPrefill(
   prefill: IntakePrefill,
   categories: readonly string[] = [DEFAULT_NEW_VIDEO_CATEGORY],
+  extraTags: readonly string[] = [],
 ): AutopilotFilingFields {
   return {
     videoCode: prefill.videoCode.trim().toUpperCase(),
@@ -69,7 +95,7 @@ export function filingFieldsFromPrefill(
     language: NEW_VIDEO_LANGUAGE,
     hasCaptions: NEW_VIDEO_HAS_CAPTIONS,
     categories: autopilotCategories(categories),
-    tags: [...prefill.tags],
+    tags: extraTags.length === 0 ? [...prefill.tags] : mergeNames(prefill.tags, extraTags),
     actors: [...prefill.actors],
     personalNote: prefill.personalNote ?? "",
   };
@@ -98,6 +124,11 @@ export function savedVideoName(fields: { videoCode: string; title: string }): st
 export const autopilotLog = {
   /** The server run's second line (2026-12-27): the Queue card's category pick. */
   filingUnder: (categories: readonly string[]) => `Filing under ${autopilotCategories(categories).join(", ")}.`,
+  /** Intake with metadata's Autopilot tags (2026-12-29); logged only when some were picked. */
+  addingTags: (tags: readonly string[]) => `Adding tags to every video: ${tags.join(", ")}.`,
+  /** Intake with metadata (2026-12-29): the ID is filed already, so nothing is looked up. */
+  alreadyInLibrary: (videoCode: string, title: string) =>
+    `${videoCode} is already in the library as “${title}” — nothing was looked up or moved`,
   filled: (label: string) => `${label}: form filled from the parsed data.`,
   skipped: (label: string, reason?: string) => (reason ? `Skipped ${label}: ${reason}.` : `Skipped ${label}.`),
   failed: (label: string, error: string) => `${label}: ${error}.`,

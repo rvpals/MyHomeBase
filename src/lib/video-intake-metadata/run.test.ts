@@ -49,7 +49,7 @@ function fakeBase(files: FakeVideoPrepFileStore, failFiling: boolean) {
         description: "",
         isVr: false,
         actors: [],
-        tags: [],
+        tags: ["Parsed", "Solo"],
         sourceFolder: folder,
         thumbnail: IMAGE,
         screenshots: [IMAGE, IMAGE],
@@ -59,6 +59,7 @@ function fakeBase(files: FakeVideoPrepFileStore, failFiling: boolean) {
     file: async (prefill, fields) => {
       if (failFiling) throw new Error(`${fields.videoCode} is already in the library`);
       done.push(`file ${fields.videoCode} [${fields.categories.join(",")}] ${prefill.parts.map((part) => part.fileName).join("+")}`);
+      if (fields.tags.length > 0) done.push(`tags ${fields.tags.join(",")}`);
       for (const part of prefill.parts) await files.deleteFile(path.join(prefill.sourceFolder ?? "", part.fileName));
       return { videoId: 1, warnings: [] };
     },
@@ -81,7 +82,15 @@ function fakeBase(files: FakeVideoPrepFileStore, failFiling: boolean) {
   return { steps, done };
 }
 
-async function run(items: IntakeMetadataItem[], { cleanUpInput = true, failFiling = false } = {}) {
+async function run(
+  items: IntakeMetadataItem[],
+  {
+    cleanUpInput = true,
+    failFiling = false,
+    tags = [] as string[],
+    inLibrary = {} as Record<string, string>,
+  } = {},
+) {
   const { files, prep } = setup();
   const { steps: base, done } = fakeBase(files, failFiling);
   const queue = queueItemsFor(items, WORK);
@@ -96,8 +105,15 @@ async function run(items: IntakeMetadataItem[], { cleanUpInput = true, failFilin
     downloadScreenshots: true,
     prep,
     reporter,
+    findExisting: (videoCode) =>
+      inLibrary[videoCode] === undefined ? undefined : { id: 7, videoCode, title: inLibrary[videoCode] },
   });
-  const outcome = await runIntakeAutopilot(queue, steps, { shouldErase: () => false, categories: ["JAV", "VR"] }, reporter);
+  const outcome = await runIntakeAutopilot(
+    queue,
+    steps,
+    { shouldErase: () => false, categories: ["JAV", "VR"], tags },
+    reporter,
+  );
   const log = () => registry.snapshot()!.log.map((line) => line.text);
   const sweep = () => sweepIntakeWorkRun(files, INPUT, WORK, (tone, text) => reporter.log(tone, text));
   return { files, done, outcome, log, sweep };
@@ -133,7 +149,14 @@ describe("intakeWithMetadataSteps", () => {
     // Moved, not copied: the input is cleaned up.
     expect(files.read(path.join(INPUT, "ABC-123 (my note).mp4"))).toBeUndefined();
     // The Intake's steps, in order, on the prepared folder; its own screenshots, no frames grabbed, no per-video erase.
-    expect(done).toEqual(["prefill ABC-123", "file ABC-123 [JAV,VR] ABC-123.mp4", "thumbnail", "screenshot", "screenshot"]);
+    expect(done).toEqual([
+      "prefill ABC-123",
+      "file ABC-123 [JAV,VR] ABC-123.mp4",
+      "tags Parsed,Solo",
+      "thumbnail",
+      "screenshot",
+      "screenshot",
+    ]);
     expect(log().some((line) => line.startsWith("ABC-123 (my note).mp4: Found on r18dev"))).toBe(true);
   });
 
@@ -191,6 +214,26 @@ describe("intakeWithMetadataSteps", () => {
     const { done, outcome } = await run([{ kind: "folder", name: "DEVR-066" }]);
     expect(outcome.filed).toBe(1);
     expect(done[1]).toBe("file DEVR-066 [JAV,VR] part1.mp4+part2.mp4");
+  });
+
+  it("adds the Autopilot tags after the parsed ones, a tag it already has kept once (2026-12-29)", async () => {
+    const { done } = await run([abc], { tags: ["Favourite", "solo"] });
+    expect(done).toContain("tags Parsed,Solo,Favourite");
+  });
+
+  it("does nothing for an ID already in the library: no lookup, input left, the holder named (2026-12-29)", async () => {
+    const zzzInLibrary: IntakeMetadataItem = { kind: "file", name: "ZZZ-999.mp4" };
+    const { files, done, outcome, log } = await run([abc, zzzInLibrary], { inLibrary: { "ABC-123": "Old title" } });
+
+    // ABC-123 is filed already; ZZZ-999 is not (and no source knows it) — both skipped, nothing filed.
+    expect(outcome).toEqual({ filed: 0, skipped: 2, stopped: false });
+    expect(done).toEqual([]);
+    expect(files.read(path.join(INPUT, "ABC-123 (my note).mp4"))).toBeDefined();
+    expect(await files.exists(path.join(slotOf(abc), "ABC-123"))).toBe(false);
+    expect(log()).toContain(
+      "Skipped ABC-123 (my note).mp4: ABC-123 is already in the library as “Old title” — nothing was looked up or moved.",
+    );
+    expect(log().some((line) => line.startsWith("ABC-123 (my note).mp4: Found on"))).toBe(false);
   });
 
   it("skips a queued file that has left the input folder, and goes on to the next", async () => {

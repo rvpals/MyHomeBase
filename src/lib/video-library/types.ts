@@ -6,6 +6,13 @@
 
 import type { VideoLanguage } from "./schema";
 
+/** A filed part whose file is not in the library folder any more (`findMissingVideoParts`). */
+export interface MissingVideoPart {
+  fileId: number;
+  partNumber: number;
+  relativePath: string;
+}
+
 /**
  * One file of a video (migration 0195). Most VR releases are split into 3–4 files;
  * a flat video is usually one. Parts play in `partNumber` order.
@@ -53,7 +60,10 @@ export interface Video {
    */
   durationSeconds: number;
   isVr: boolean;
-  /** The parts, in play order. Always at least one for a filed video. */
+  /**
+   * The parts, in play order. Empty after the last part is removed (Min, 2026-12-29:
+   * replacing a file is remove-then-add) until one is added again.
+   */
   files: VideoFile[];
   /** The parts' total size — summed in the query, not stored. */
   fileSizeBytes: number;

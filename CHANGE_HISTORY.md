@@ -1,5 +1,16 @@
 # Change History
 
+## 2026-12-29 (night) — Arcade win celebration; Intake with metadata gets Autopilot tags and skips filed IDs; video files can be replaced
+
+No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.
+
+- **Arcade win celebration**: winning a game now lays a party over the board — a burst of glyphs, a shockwave ring, falling confetti and a big headline with a line of praise, fading after about 4 seconds or on tap — with the victory fanfare. The end panel glows brass and repeats the cheer. Covers Arrow Clearing, Sudoku, Minesweeper, Battleship, Chess, Bridge, Mahjong, Mahjong Match, Word Wizard, 2048 (reaching 2048), Make 24 (a Sprint that solved something) and Blackjack (cashing out ahead). Reduced motion keeps only the headline. New `WinCelebration` component and `useWinCelebration` hook; `GameOverPanel` gains `won` / `cheer`.
+- **Video Library → Intake with metadata → Autopilot tags**: tags added to every video's own tags from its metadata (a repeat, any case, is kept once; empty adds none). CLI: `--tags "a,b"`.
+- **An ID already in the library is skipped first**: no lookup, no download, nothing moved, and the log names the video that holds it.
+- **Video edit → File card**: remove any part (even the only one), and add a file uploaded from this device or picked from intake — so a file is replaced by removing it and adding the new one. A video with no file says so, and Save warns.
+- **Missing files**: the Art tab checks each part's file is still in the library folder and shows "file no longer there" instead of trying to grab a frame. CLI: `video-library missing-files --id N`.
+- `MyHomeBase_feature.md`, `components.md` and `CLI_registry.md` updated.
+
 ## 2026-12-29 (evening) — Change history checklist; Intake with metadata needs no output folder; calendar import remembers when it last ran
 
 **Migration 0221** (`sys_change_checks`). No `DEFAULT_MODULES` change, no new dependency, no new icon slot.

@@ -62,6 +62,8 @@ import {
   videoFolderSchema,
   removeVideoPart,
   reorderVideoParts,
+  findMissingVideoParts,
+  type MissingVideoPart,
   clearActorHeadshot,
   clearCategoryIcon,
   deleteActorProfile,
@@ -531,6 +533,16 @@ export async function removePartAction(fileId: number): Promise<ActionResult & {
     };
   } catch (error) {
     return toErrorResult(error, "Could not remove that part.");
+  }
+}
+
+/** The parts whose files are gone from the library folder — the Art tab asks first. Read-only. */
+export async function findMissingPartsAction(videoId: number): Promise<ActionResult & { missing?: MissingVideoPart[] }> {
+  try {
+    await requireModuleAccess(ACCESS_MODULE_SLUG);
+    return { ok: true, missing: await findMissingVideoParts(deps.videoLibraryRepo, videoLibraryFiles(), videoId) };
+  } catch (error) {
+    return toErrorResult(error, "Could not check the video's files.");
   }
 }
 

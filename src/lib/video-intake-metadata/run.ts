@@ -2,6 +2,8 @@
 //
 // The Intake's "Autopilot on server" with one step put in front. For each queued video:
 //
+//   0. If a library video already holds its ID (Min, 2026-12-29), nothing is done: no
+//      lookup, no download, nothing moved. The Log says which video holds it.
 //   a. Video Library Preparation's per-video step (`prepareOne`, unchanged) builds
 //      `<slot>/<ID>/` in the run's working folder inside the input (work-folder.ts — no
 //      output folder is chosen, Min 2026-12-29): it looks the ID up (r18.dev, then libredmm, JavBus, Jav321),
@@ -13,7 +15,8 @@
 //   c. The Intake's own Autopilot steps (`runIntakeAutopilot` + `autopilotStepsFor`,
 //      unchanged) then file `<slot>/<ID>/` exactly as "Intake from a folder" would:
 //      parse the .nfo, take fanart.jpg as the thumbnail and the `_SS_` files as the
-//      screenshots (no frames grabbed), and file under the Queue card's categories.
+//      screenshots (no frames grabbed), and file under the Queue card's categories,
+//      with its Autopilot tags added to the parsed ones (2026-12-29).
 //   d. When the run ends (finished, stopped or crashed), the working folder is swept:
 //      a video that was not filed goes back to the input under its own name, and the
 //      folder is removed. A run in the same input after a server restart sweeps first.
@@ -43,7 +46,10 @@ import {
   autopilotCategoriesSchema,
   autopilotLog,
   autopilotStepsFor,
+  autopilotTagsSchema,
+  findExistingVideoForIntake,
   runIntakeAutopilot,
+  type ExistingVideoForIntake,
   type AutopilotJobHooks,
   type AutopilotJobReporter,
   type AutopilotSteps,
@@ -62,6 +68,8 @@ export const intakeWithMetadataInputSchema = z.object({
     .max(MAX_INTAKE_QUEUE_LIMIT, `At most ${MAX_INTAKE_QUEUE_LIMIT} videos can be sent at once.`),
   /** The queue-wide category pick: blanks and repeats dropped, absent or empty = JAV. */
   categories: autopilotCategoriesSchema,
+  /** The queue-wide Autopilot tags (2026-12-29): added to each video's parsed tags; absent or empty = none. */
+  tags: autopilotTagsSchema,
   /** Move (on) or copy (off) the video into its folder. On by default, as on Preparation. */
   cleanUpInput: z.boolean().default(true),
   /** Download `<ID>_SS_01.jpg` and `_02`. On by default. */
@@ -115,6 +123,11 @@ export interface IntakeWithMetadataContext {
   downloadScreenshots: boolean;
   prep: VideoPrepDeps;
   reporter: AutopilotJobReporter;
+  /**
+   * The library video already holding an ID, or `undefined` (Min, 2026-12-29). Asked
+   * before Preparation, so a video already filed is never looked up, downloaded or moved.
+   */
+  findExisting: (videoCode: string) => ExistingVideoForIntake | undefined;
 }
 
 /**
@@ -131,6 +144,9 @@ export function intakeWithMetadataSteps(base: AutopilotSteps, context: IntakeWit
       const item = byName.get(queued.label);
       if (!item) throw new Error("it is not in this run's queue");
       const plan = await planIntakeMetadataItem(item, context.inputPath, context.prep.files);
+      // Same rule as Save's duplicate refusal: checked first, so nothing is fetched for a filed ID.
+      const existing = plan.videoCode === "" ? undefined : context.findExisting(plan.videoCode);
+      if (existing) throw new Error(autopilotLog.alreadyInLibrary(existing.videoCode, existing.title));
       const slot = path.join(context.workFolder, workSlotName(item));
       const outcome = await prepareOne(
         plan,
@@ -209,6 +225,7 @@ export async function startIntakeWithMetadata(
   const { id, reporter } = opened;
   const log = reporter.log.bind(reporter);
   reporter.log("info", autopilotLog.filingUnder(input.categories));
+  if (input.tags.length > 0) reporter.log("info", autopilotLog.addingTags(input.tags));
   reporter.log(
     "info",
     `Input folder: ${inputPath}. Working folder: ${workFolder} (removed when the run ends). ` +
@@ -226,6 +243,7 @@ export async function startIntakeWithMetadata(
     downloadScreenshots: input.downloadScreenshots,
     prep: ports.prep,
     reporter,
+    findExisting: (videoCode) => findExistingVideoForIntake(ports.intake.repo, videoCode),
   });
   const run = async () => {
     try {
@@ -235,7 +253,7 @@ export async function startIntakeWithMetadata(
       return await runIntakeAutopilot(
         queueItems,
         steps,
-        { shouldErase: () => false, random: options.random, categories: input.categories },
+        { shouldErase: () => false, random: options.random, categories: input.categories, tags: input.tags },
         reporter,
       );
     } finally {

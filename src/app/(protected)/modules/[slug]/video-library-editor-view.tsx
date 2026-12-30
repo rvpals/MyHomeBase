@@ -35,6 +35,7 @@ import type {
   IntakeFile,
   IntakePartPrefill,
   IntakePrefill,
+  MissingVideoPart,
   Video,
   VideoAlbumSummary,
   VideoBookmarkEntry,
@@ -50,6 +51,7 @@ import {
   fileVideoAction,
   filePickedVideoAction,
   findExistingVideoForIntakeAction,
+  findMissingPartsAction,
   inspectIntakePartsAction,
   setFavoriteAction,
   removeScreenshotAction,
@@ -547,6 +549,10 @@ export function VideoLibraryEditorView({
         if (!result.ok) {
           setError(result.error ?? "Could not save that video.");
           return;
+        }
+        // Allowed — a file is replaced by removing it first — but never silently (Min, 2026-12-29).
+        if (video.files.length === 0) {
+          notifyWarning(`“${fields.title}” has no video file. Open it again and add one in the File card.`);
         }
         // Saved: the editor's tab closes back to the tab that opened it (Min, 2026-12-24;
         // was always the home screen, 2026-12-15).
@@ -1673,6 +1679,27 @@ function VideoImages({
   const [error, setError] = useState<string>();
   const busy = disabled || isPending;
   const screenshotsFull = screenshots.length >= VIDEO_MAX_SCREENSHOTS;
+  // The Art tab mounts on click, so this asks the library folder each time it is opened:
+  // a file deleted or moved outside the app is named here, and never handed to the frame
+  // grabber's player. `undefined` while the check is out.
+  const [missing, setMissing] = useState<MissingVideoPart[]>();
+  useEffect(() => {
+    let isCurrent = true;
+    void findMissingPartsAction(video.id).then((result) => {
+      if (!isCurrent) return;
+      if (result.ok) setMissing(result.missing ?? []);
+      else {
+        setMissing([]);
+        setError(result.error ?? "Could not check the video's files.");
+      }
+    });
+    return () => {
+      isCurrent = false;
+    };
+  }, [video.id, video.updatedAt]);
+  const missingIds = new Set((missing ?? []).map((part) => part.fileId));
+  // `frameSources` are the parts in play order, one per `video.files` entry.
+  const presentSources = frameSources.filter((_, index) => !missingIds.has(video.files[index]?.id ?? -1));
 
   function run(work: () => Promise<ActionResult>, success: string, failure: string) {
     setError(undefined);
@@ -1824,8 +1851,28 @@ function VideoImages({
         />
       </CollapsibleCard>
 
+      {missing === undefined ? (
+        video.files.length > 0 && <p className="text-xs text-muted">Checking the video file…</p>
+      ) : (
+        <>
+          {missing.length > 0 && (
+            <ul role="alert" className="flex flex-col gap-1 rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink">
+              {missing.map((part) => (
+                <li key={part.fileId} className="break-all">
+                  <code>{part.relativePath}</code> file no longer there.
+                </li>
+              ))}
+            </ul>
+          )}
+          {video.files.length === 0 && (
+            <p className="text-sm text-muted">This video has no file, so no frame can be taken. Add one in the File card.</p>
+          )}
+        </>
+      )}
+
+      {missing !== undefined && (
       <FrameGrabber
-        sources={frameSources}
+        sources={presentSources}
         isVr={video.isVr}
         disabled={busy}
         screenshotsRemaining={VIDEO_MAX_SCREENSHOTS - screenshots.length}
@@ -1834,6 +1881,7 @@ function VideoImages({
         onAddAsScreenshot={(image) => run(() => addScreenshotAction(video.id, image), "Screenshot added", "add the screenshot")}
         onAddScreenshots={addScreenshots}
       />
+      )}
 
       {error && (
         <p role="alert" className="rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink">

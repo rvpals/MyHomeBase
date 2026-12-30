@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/button";
 import { CollapsibleCard } from "@/components/collapsible-card";
-import { useGameSounds } from "@/components/use-game-sounds";
+import { useGameSounds, VICTORY_FANFARE } from "@/components/use-game-sounds";
+import { useWinCelebration, WinCelebration, type CheerPool } from "@/components/win-celebration";
 import {
   SUDOKU_DIFFICULTIES,
   SUDOKU_HINT_PENALTY,
@@ -88,18 +89,8 @@ function useSounds(enabled: boolean) {
           { startHz: 880, endHz: 880, durationMs: 70, type: "sine", peak: 0.045 },
           { startHz: 660, endHz: 660, durationMs: 150, type: "sine", peak: 0.045, afterMs: 70 },
         ]),
-      /** A solved grid. */
-      solved: () =>
-        sounds.playSequence(
-          [523, 659, 784, 1047, 1319].map((hz, index) => ({
-            startHz: hz,
-            endHz: hz,
-            durationMs: index === 4 ? 360 : 120,
-            type: "triangle" as OscillatorType,
-            peak: 0.075,
-            afterMs: index * 100,
-          })),
-        ),
+      /** A solved grid: the arcade victory fanfare. */
+      solved: () => sounds.playSequence(VICTORY_FANFARE),
     }),
     [sounds],
   );
@@ -130,6 +121,7 @@ export function GameSudokuView({ bestScore }: { bestScore: number }) {
   const [soundOn, setSoundOn] = useState(true);
 
   const sounds = useSounds(soundOn);
+  const { cheer, showing: partying, celebrate, dismiss: dismissParty } = useWinCelebration();
 
   /**
    * The cues, read off the change in state rather than fired from the handlers.
@@ -152,6 +144,7 @@ export function GameSudokuView({ bestScore }: { bestScore: number }) {
 
     if (!previous.outcome && state.outcome === "solved") {
       sounds.solved();
+      celebrate(state.mistakes === 0 && state.hints === 0 ? SUDOKU_CHEERS.flawless : SUDOKU_CHEERS.solved, state.mistakes === 0 && state.hints === 0);
       return;
     }
     if (state.mistakes > previous.mistakes) {
@@ -179,7 +172,7 @@ export function GameSudokuView({ bestScore }: { bestScore: number }) {
     const noteDelta = countNotes(state) - countNotes(previous);
     if (noteDelta > 0) sounds.note();
     else if (noteDelta < 0) sounds.unnote();
-  }, [state, sounds]);
+  }, [state, sounds, celebrate]);
 
   const newGame = useCallback((level: SudokuDifficulty) => {
     // Generation runs a bounded backtracking solver per removed clue. It is fast
@@ -403,7 +396,8 @@ export function GameSudokuView({ bestScore }: { bestScore: number }) {
         `game-2048-view.tsx`, the closest analogue — also a square grid with its
         controls stacked beneath it — so the two read as the same size of board.
       */}
-      <div className="mx-auto w-full" style={{ maxWidth: "min(34rem, 92vw, 58vh)" }}>
+      <div className="relative mx-auto w-full" style={{ maxWidth: "min(34rem, 92vw, 58vh)" }}>
+        {solved && partying && cheer && <WinCelebration cheer={cheer} onDismiss={dismissParty} />}
         <div
           className="sudoku-board sudoku-box-seams relative grid gap-0 rounded-xl border border-line bg-paper-raised p-2"
           style={{
@@ -622,7 +616,7 @@ export function GameSudokuView({ bestScore }: { bestScore: number }) {
         would fight over one tree. modules.md records this.
       */}
       {solved && state && (
-        <GameOverPanel title="Solved" onPlayAgain={() => newGame(state.difficulty)}>
+        <GameOverPanel title="Solved" won cheer={cheer} onPlayAgain={() => newGame(state.difficulty)}>
           {SUDOKU_SETUP[state.difficulty].label} board in {formatClock(state.elapsedSeconds)} with{" "}
           {state.mistakes.toLocaleString()}{" "}
           {state.mistakes === 1 ? "mistake" : "mistakes"}
@@ -662,3 +656,25 @@ function Stat({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
+
+/** What a solved grid shouts: flawless (no mistakes, no hints) or merely solved. */
+const SUDOKU_CHEERS = {
+  flawless: {
+    titles: ["FLAWLESS!", "PURE LOGIC!", "MASTERMIND!", "NOT A SCRATCH!"],
+    lines: [
+      "No mistakes, no hints. Every digit earned.",
+      "Eighty-one cells and not a single wrong guess.",
+      "That grid never stood a chance.",
+      "Clean, cool, and completely solved.",
+    ],
+  },
+  solved: {
+    titles: ["SOLVED!", "GRID COMPLETE!", "NICELY DONE!", "CRACKED IT!"],
+    lines: [
+      "Every row, every column, every box. Done.",
+      "Nine by nine and all of it right.",
+      "The last digit clicks into place.",
+      "Another puzzle bites the dust.",
+    ],
+  },
+} as const satisfies Record<string, CheerPool>;

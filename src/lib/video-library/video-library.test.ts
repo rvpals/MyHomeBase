@@ -10,6 +10,7 @@ import {
   discardIntakeUploads,
   eraseIntakeSourceFolder,
   removeVideoPart,
+  findMissingVideoParts,
   reorderVideoParts,
   fileVideoFromIntake,
   findExistingVideoForIntake,
@@ -378,7 +379,7 @@ describe("parts", () => {
     expect(() => reorderVideoParts(repo, { videoId: video.id, fileIds: [first.id] })).toThrow("changed");
   });
 
-  it("removes a part, deleting its file and renumbering the rest — but never the last part", async () => {
+  it("removes a part, deleting its file and renumbering the rest — the last part too", async () => {
     const { repo, files, store } = setup();
     store.put(INTAKE, "a.mp4");
     store.put(INTAKE, "b.mp4");
@@ -392,7 +393,42 @@ describe("parts", () => {
     await removeVideoPart(repo, files, first.id);
     expect(store.has(LIBRARY, first.relativePath)).toBe(false);
     expect(repo.getVideoById(video.id)!.files.map((file) => [file.id, file.partNumber])).toEqual([[second.id, 1]]);
-    await expect(removeVideoPart(repo, files, second.id)).rejects.toThrow("at least one part");
+    await removeVideoPart(repo, files, second.id);
+    expect(store.has(LIBRARY, second.relativePath)).toBe(false);
+    expect(repo.getVideoById(video.id)!.files).toEqual([]);
+    await expect(removeVideoPart(repo, files, second.id)).rejects.toThrow("no longer exists");
+  });
+
+  it("lists the parts whose files are gone from the library folder", async () => {
+    const { repo, files, store } = setup();
+    store.put(INTAKE, "a.mp4");
+    store.put(INTAKE, "b.mp4");
+    const video = await fileVideoFromIntake(
+      repo,
+      files,
+      { intakeFileNames: ["a.mp4", "b.mp4"], videoCode: "ABC-1", title: "V" },
+      null,
+    );
+    expect(await findMissingVideoParts(repo, files, video.id)).toEqual([]);
+    const [, second] = video.files;
+    await files.store.deleteFile(LIBRARY, second.relativePath);
+    expect(await findMissingVideoParts(repo, files, video.id)).toEqual([
+      { fileId: second.id, partNumber: 2, relativePath: second.relativePath },
+    ]);
+    await expect(findMissingVideoParts(repo, files, 9999)).rejects.toThrow("no longer exists");
+  });
+
+  it("files one part added to a video with none under the single-file name, in the video's folder", async () => {
+    const { repo, files, store } = setup();
+    store.put(INTAKE, "a.mp4");
+    const video = await fileVideoFromIntake(repo, files, { intakeFileNames: ["a.mp4"], videoCode: "ABC-1", title: "V" }, null);
+    const oldPath = video.files[0].relativePath;
+    await removeVideoPart(repo, files, video.files[0].id);
+    store.put(INTAKE, "new.mp4");
+    const added = await addVideoPartsFromIntake(repo, files, { videoId: video.id, intakeFileNames: ["new.mp4"] });
+    expect(added.files).toHaveLength(1);
+    expect(added.files[0].relativePath).toBe(oldPath);
+    expect(store.has(LIBRARY, oldPath)).toBe(true);
   });
 });
 

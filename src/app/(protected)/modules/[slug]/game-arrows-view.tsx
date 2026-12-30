@@ -2,7 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/button";
-import { useGameSounds } from "@/components/use-game-sounds";
+import { useGameSounds, VICTORY_FANFARE } from "@/components/use-game-sounds";
+import {
+  useWinCelebration,
+  WinCelebration,
+  type CheerPool,
+  type WinCheer,
+} from "@/components/win-celebration";
 import {
   ARROW_DIFFICULTIES,
   ARROW_DIFFICULTY_SETUP,
@@ -158,13 +164,8 @@ function useSounds(enabled: boolean) {
       /** A heavier descending tone when that thud also cost the last life. */
       gameOver: () =>
         sounds.play({ startHz: 300, endHz: 70, durationMs: 620, type: "sawtooth" }),
-      /** Three rising notes on a cleared board. */
-      win: () =>
-        sounds.playSequence([
-          { startHz: 523, endHz: 523, durationMs: 140, type: "triangle" },
-          { startHz: 659, endHz: 659, durationMs: 140, type: "triangle", afterMs: 130 },
-          { startHz: 784, endHz: 784, durationMs: 260, type: "triangle", afterMs: 260 },
-        ]),
+      /** The arcade's victory fanfare on a cleared board. */
+      win: () => sounds.playSequence(VICTORY_FANFARE),
     }),
     [sounds],
   );
@@ -423,6 +424,14 @@ export function GameArrowsView({
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [saveNote, setSaveNote] = useState<string | undefined>(undefined);
   const [outcome, setOutcome] = useState<"won" | "lost" | undefined>(undefined);
+  /*
+    The win celebration over the board, and the line it shouts. Rolled once when the
+    board is solved, so the banner and the result panel agree. Dismissed by
+    `resetPresentation`; the panel only reads `party.cheer` while `outcome` is "won", so
+    a new deal never inherits the last one.
+  */
+  const party = useWinCelebration();
+  const { dismiss: dismissParty, celebrate } = party;
 
   // Pieces mid-animation. A clearing arrow has already left `board`, so it is drawn
   // from here until its transition ends.
@@ -517,8 +526,9 @@ export function GameArrowsView({
     setHinted(undefined);
     setSaveNote(undefined);
     setOutcome(undefined);
+    dismissParty();
     savedRef.current = false;
-  }, [clearTimers]);
+  }, [clearTimers, dismissParty]);
 
   /*
     Deals a fresh board for a tier, switching to it in the same step, and deletes that
@@ -780,11 +790,16 @@ export function GameArrowsView({
 
       if (isSolved(result.board)) {
         sounds.win();
-        // Let the last arrow finish leaving before the panel appears.
-        later(() => setOutcome("won"), ROUTE_FLASH_MS + CLEAR_MS + 120);
+        // Let the last arrow finish leaving before the party and the panel appear.
+        // The headline is graded by how cleanly the board went.
+        const grade = misses === 0 ? CHEERS.perfect : misses <= 2 ? CHEERS.clean : CHEERS.gritty;
+        later(() => {
+          setOutcome("won");
+          celebrate(grade, misses === 0);
+        }, ROUTE_FLASH_MS + CLEAR_MS + 120);
       }
     },
-    [board, checking, clearing, later, lives, offer, outcome, sounds, unlimitedLives],
+    [board, celebrate, checking, clearing, later, lives, misses, offer, outcome, sounds, unlimitedLives],
   );
 
   /*
@@ -1177,9 +1192,12 @@ export function GameArrowsView({
       )}
 
       <div
-        className={`mx-auto w-full transition-opacity ${paused ? "opacity-50" : ""}`}
+        className={`relative mx-auto w-full transition-opacity ${paused ? "opacity-50" : ""}`}
         style={{ maxWidth: "min(56rem, 94vw, 74vh)" }}
       >
+        {party.showing && party.cheer && outcome === "won" && (
+          <WinCelebration cheer={party.cheer} onDismiss={party.dismiss} burst="arrow" />
+        )}
         <svg
           ref={svgRef}
           viewBox={`${pan.x} ${pan.y} ${viewSize} ${viewSize}`}
@@ -1298,6 +1316,7 @@ export function GameArrowsView({
           saveNote={saveNote}
           practice={practiceRun}
           tierLabel={setup.label}
+          cheer={outcome === "won" ? party.cheer : undefined}
           onNewGame={() => newGame(difficulty)}
           onDismiss={() => setOutcome(undefined)}
         />
@@ -1496,6 +1515,42 @@ function Hearts({ lives, unlimited }: { lives: number; unlimited: boolean }) {
   );
 }
 
+/* ---------------------------------------------------------------------------------
+   The win celebration: `WinCelebration` (src/components/win-celebration.tsx) draws the
+   party; only Arrow Clearing's own lines live here.
+--------------------------------------------------------------------------------- */
+
+/** Banner lines, graded by how cleanly the board went. */
+const CHEERS = {
+  perfect: {
+    titles: ["FLAWLESS!", "PERFECTION!", "UNTOUCHABLE!", "BULLSEYE!"],
+    lines: [
+      "Not one wasted tap. Robin Hood is taking notes.",
+      "Every arrow, first time. That was surgical.",
+      "A clean sweep. The board never stood a chance.",
+      "Zero misses. You read that maze like a map.",
+    ],
+  },
+  clean: {
+    titles: ["BOARD CLEARED!", "NAILED IT!", "STRAIGHT SHOT!", "SHARPSHOOTER!"],
+    lines: [
+      "Every last arrow sent packing.",
+      "The tangle is gone. Not a single arrow left standing.",
+      "Untangled, unblocked, unstoppable.",
+      "Clear skies from edge to edge.",
+    ],
+  },
+  gritty: {
+    titles: ["YOU DID IT!", "VICTORY!", "BOARD CLEARED!", "AGAINST THE ODDS!"],
+    lines: [
+      "A few bumps on the way, and still every arrow is gone.",
+      "Scrappy, stubborn, and completely solved.",
+      "The board fought back. You won anyway.",
+      "Battle-scarred and victorious.",
+    ],
+  },
+} as const satisfies Record<string, CheerPool>;
+
 /** The end-of-run panel: a solved board, or one that ran out of lives. */
 function ResultPanel({
   outcome,
@@ -1506,10 +1561,13 @@ function ResultPanel({
   saveNote,
   practice,
   tierLabel,
+  cheer,
   onNewGame,
   onDismiss,
 }: {
   outcome: "won" | "lost";
+  /** The headline picked when the board was solved; absent on a loss. */
+  cheer: WinCheer | undefined;
   score: number;
   cleared: number;
   misses: number;
@@ -1523,6 +1581,7 @@ function ResultPanel({
   onDismiss: () => void;
 }) {
   const won = outcome === "won";
+  const record = won && !practice && saveNote?.startsWith("New record") === true;
 
   /*
     Inline rather than a `Modal`.
@@ -1536,18 +1595,35 @@ function ResultPanel({
   return (
     <div
       className={`rounded-xl border bg-paper-raised p-5 text-center ${
-        won ? "border-brass" : "border-red-400"
+        won ? "animate-celebration-glow border-brass" : "border-red-400"
       }`}
     >
-      <h3 className="font-display text-lg text-ink">
-        {won ? "Board clear" : "Out of lives"}
+      {won && (
+        <div className="mb-2 flex flex-wrap justify-center gap-2">
+          {misses === 0 && (
+            <span className="rounded-full bg-brass px-3 py-0.5 text-xs font-semibold uppercase tracking-widest text-paper">
+              ★ Flawless
+            </span>
+          )}
+          {record && (
+            <span className="rounded-full border border-brass px-3 py-0.5 text-xs font-semibold uppercase tracking-widest text-brass">
+              New record
+            </span>
+          )}
+        </div>
+      )}
+      <h3 className={`font-display text-ink ${won ? "text-2xl" : "text-lg"}`}>
+        {won ? (cheer?.title ?? "Board cleared!") : "Out of lives"}
         {/* The tier, because each has its own scoreboard — "1,400 points" means
             something different on Nightmare than on Hard. */}
         <span className="ml-2 text-sm font-normal text-muted">{tierLabel}</span>
       </h3>
+      {won && cheer && <p className="mt-1 text-base text-ink">{cheer.line}</p>}
       <p className="mt-0.5 text-sm text-muted">
         {won
-          ? `Solved with ${misses} wasted ${misses === 1 ? "tap" : "taps"}.`
+          ? misses === 0
+            ? "Not a single wasted tap."
+            : `Solved with ${misses} wasted ${misses === 1 ? "tap" : "taps"}.`
           : `${remaining} ${remaining === 1 ? "arrow" : "arrows"} still on the board.`}
       </p>
       {/*

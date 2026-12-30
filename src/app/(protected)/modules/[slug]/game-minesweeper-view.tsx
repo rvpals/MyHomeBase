@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/button";
-import { useGameSounds } from "@/components/use-game-sounds";
+import { useGameSounds, VICTORY_FANFARE } from "@/components/use-game-sounds";
+import { useWinCelebration, WinCelebration, type CheerPool } from "@/components/win-celebration";
 import {
   MINESWEEPER_DIFFICULTIES,
   MINESWEEPER_SETUP,
@@ -109,18 +110,8 @@ function useSounds(enabled: boolean) {
           { startHz: 180, endHz: 40, durationMs: 500, type: "sawtooth", peak: 0.1 },
           { startHz: 90, endHz: 30, durationMs: 620, type: "square", peak: 0.06 },
         ]),
-      /** A cleared board. */
-      cleared: () =>
-        sounds.playSequence(
-          [523, 659, 784, 1047].map((hz, index) => ({
-            startHz: hz,
-            endHz: hz,
-            durationMs: index === 3 ? 300 : 120,
-            type: "triangle" as OscillatorType,
-            peak: 0.08,
-            afterMs: index * 95,
-          })),
-        ),
+      /** A cleared board: the arcade victory fanfare. */
+      cleared: () => sounds.playSequence(VICTORY_FANFARE),
     }),
     [sounds],
   );
@@ -142,6 +133,7 @@ export function GameMinesweeperView({ bestScore }: { bestScore: number }) {
   const [soundOn, setSoundOn] = useState(true);
 
   const sounds = useSounds(soundOn);
+  const { cheer, showing: partying, celebrate, dismiss: dismissParty } = useWinCelebration();
 
   /**
    * The cues, read off the change in state rather than fired from a handler.
@@ -174,6 +166,7 @@ export function GameMinesweeperView({ bestScore }: { bestScore: number }) {
     }
     if (!previous.outcome && state.outcome === "cleared") {
       sounds.cleared();
+      celebrate(MINESWEEPER_CHEERS);
       return;
     }
 
@@ -188,7 +181,7 @@ export function GameMinesweeperView({ bestScore }: { bestScore: number }) {
     // Flags move one at a time, so the sign is the whole story.
     if (state.flags > previous.flags) sounds.flag();
     else if (state.flags < previous.flags) sounds.unflag();
-  }, [state, sounds]);
+  }, [state, sounds, celebrate]);
 
   // A long press on a touchscreen flags. The timer id lives in a ref rather than
   // state because changing it must not re-render — a re-render mid-press would be a
@@ -340,6 +333,8 @@ export function GameMinesweeperView({ bestScore }: { bestScore: number }) {
         intermediate are not pinned to the left edge on a desktop.
       */}
       <div className="-mx-2 overflow-x-auto px-2">
+        {/* Positions the win celebration over exactly the board. */}
+        <div className="relative mx-auto w-fit">
         <div
           className="mx-auto grid w-fit gap-px rounded-xl border border-line bg-paper-raised p-2"
           style={{
@@ -404,6 +399,8 @@ export function GameMinesweeperView({ bestScore }: { bestScore: number }) {
             }),
           )}
         </div>
+        {cleared && partying && cheer && <WinCelebration cheer={cheer} onDismiss={dismissParty} />}
+        </div>
       </div>
 
       {/*
@@ -445,7 +442,7 @@ export function GameMinesweeperView({ bestScore }: { bestScore: number }) {
         records this.
       */}
       {finished && (
-        <GameOverPanel title={cleared ? "Cleared" : "Hit a mine"} onPlayAgain={() => newGame(state.difficulty)}>
+        <GameOverPanel title={cleared ? "Cleared" : "Hit a mine"} won={cleared} cheer={cheer} onPlayAgain={() => newGame(state.difficulty)}>
           {cleared ? (
             <>
               {setup.label} board in {formatClock(state.elapsedSeconds)} —{" "}
@@ -508,3 +505,14 @@ function Stat({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
+
+/** What a cleared minefield shouts. */
+const MINESWEEPER_CHEERS: CheerPool = {
+  titles: ["CLEARED!", "MINEFIELD MASTERED!", "STILL STANDING!", "DEFUSED!"],
+  lines: [
+    "Every safe square found, and all ten fingers intact.",
+    "Not a single boom. Nerves of steel.",
+    "The mines never knew you were there.",
+    "Sweep complete. The field is yours.",
+  ],
+};

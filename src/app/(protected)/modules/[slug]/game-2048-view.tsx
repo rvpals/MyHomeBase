@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/button";
-import { useGameSounds } from "@/components/use-game-sounds";
+import { useGameSounds, VICTORY_FANFARE } from "@/components/use-game-sounds";
+import { useWinCelebration, WinCelebration, type CheerPool } from "@/components/win-celebration";
 import {
   BOARD_SIZE,
   applyMove,
@@ -114,18 +115,8 @@ function useSounds(enabled: boolean) {
           { startHz: 587, endHz: 587, durationMs: 100, type: "sine", peak: 0.06 },
           { startHz: 880, endHz: 880, durationMs: 200, type: "sine", peak: 0.06, afterMs: 95 },
         ]),
-      /** Reaching 2048. */
-      win: () =>
-        sounds.playSequence(
-          [523, 659, 784, 1047].map((hz, index) => ({
-            startHz: hz,
-            endHz: hz,
-            durationMs: index === 3 ? 300 : 120,
-            type: "triangle" as OscillatorType,
-            peak: 0.08,
-            afterMs: index * 95,
-          })),
-        ),
+      /** Reaching 2048: the arcade victory fanfare. */
+      win: () => sounds.playSequence(VICTORY_FANFARE),
       /** No moves left. */
       over: () =>
         sounds.play({ startHz: 320, endHz: 60, durationMs: 640, type: "sawtooth", peak: 0.08 }),
@@ -151,6 +142,9 @@ export function Game2048View({ bestScore }: { bestScore: number }) {
   const [soundOn, setSoundOn] = useState(true);
 
   const sounds = useSounds(soundOn);
+  // The party on reaching 2048. Play carries on underneath it — swipes and keys still
+  // move the board — and it fades on its own.
+  const { cheer, showing: partying, celebrate, dismiss: dismissParty } = useWinCelebration();
 
   // Guards the one-shot save: `over` alone would re-fire on every re-render after the
   // game ends, posting the same score repeatedly.
@@ -171,6 +165,7 @@ export function Game2048View({ bestScore }: { bestScore: number }) {
     const queued = pendingRef.current;
     pendingRef.current = [];
     for (const cue of queued) sounds[cue]();
+    if (queued.includes("win")) celebrate(CHEERS_2048);
     // `flushId` only: `sounds` changes identity when the toggle flips, and replaying the
     // last move's cues on a mute press would be a bug rather than a feature.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -326,11 +321,12 @@ export function Game2048View({ bestScore }: { bestScore: number }) {
         row and the New game button off-screen.
       */}
       <div
-        className="mx-auto w-full"
+        className="relative mx-auto w-full"
         style={{ maxWidth: "min(34rem, 88vw, 58vh)" }}
         onTouchStart={onTouchStart}
         onTouchEnd={onTouchEnd}
       >
+        {won && partying && cheer && <WinCelebration cheer={cheer} onDismiss={dismissParty} />}
         <div
           className="grid aspect-square gap-2 rounded-xl border border-line bg-paper-raised p-2"
           style={{ gridTemplateColumns: `repeat(${BOARD_SIZE}, minmax(0, 1fr))` }}
@@ -356,7 +352,11 @@ export function Game2048View({ bestScore }: { bestScore: number }) {
 
       <div aria-live="polite" className="min-h-6 text-center text-sm">
         {over && <span className="text-ink">No moves left — game over.</span>}
-        {!over && won && <span className="text-brass">You reached 2048. Keep going.</span>}
+        {!over && won && (
+          <span className="text-brass">
+            {cheer ? `${cheer.title} ` : ""}You reached 2048. Keep going.
+          </span>
+        )}
         {saveNote && <span className="ml-2 text-muted">{saveNote}</span>}
       </div>
 
@@ -375,3 +375,14 @@ function Stat({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
+
+/** What reaching the 2048 tile shouts. */
+const CHEERS_2048: CheerPool = {
+  titles: ["2048!", "YOU DID IT!", "THE BIG ONE!", "LEGENDARY!"],
+  lines: [
+    "Eleven doublings from a humble 2. Keep going!",
+    "The tile everyone chases is yours.",
+    "Merged to the top. How high can you go?",
+    "That is a lot of sliding. Magnificent.",
+  ],
+};

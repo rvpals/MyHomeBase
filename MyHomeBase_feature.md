@@ -964,7 +964,11 @@ filing one **moves** it into the **library folder**.
     part. **Read input folder** lists them with their IDs; ones with no ID, no `.mp4` or a
     repeated ID can't be queued. Tick them and **Add to queue**.
   - The queue has its own **Autopilot categories** pick for the whole queue (JAV unless
-    changed; the first is the library folder), then **Start Autopilot on server**.
+    changed; the first is the library folder) and **Autopilot tags**, added to every
+    video's tags from its metadata (a tag it already has is kept once; empty adds none),
+    then **Start Autopilot on server**. The CLI takes them as `--tags "a,b"`.
+  - **When the video's ID is already in the library, nothing is done for it**: no lookup,
+    no download, nothing moved. The log names the video that holds the ID.
   - For each video, the run looks the ID up (r18.dev, then libredmm, JavBus, Jav321) and
     builds `<ID>/` in a hidden `.intake-work` folder inside the input, with `<ID>.nfo` (with `<personal_note>`), `fanart.jpg` and two
     `<ID>_SS_0n.jpg` screenshots. It moves the video in (a file renamed `<ID>.mp4`, a
@@ -1145,9 +1149,16 @@ filing one **moves** it into the **library folder**.
   the keyword ranking, the review and the templates.
 - **Several files per video.** A release split into parts is filed as one video — tick
   the files on Intake, or "File with its other parts" for files sharing a video ID — and
-  the parts are named `CODE-part1.mp4`, `-part2`…. Edit reorders parts, adds more from
-  intake, and removes one (deleting its file, after a warning). Each part has its own Play
-  button, and playback runs on into the next part by itself.
+  the parts are named `CODE-part1.mp4`, `-part2`…. Edit's File card reorders parts,
+  removes any of them (deleting its file, after a warning), and adds a file uploaded from
+  this device or picked from intake. Removing the only file is allowed, so a file is
+  replaced by removing it and adding the new one. Until a file is added, the card says the
+  video has none and Save warns. Each part has its own Play button, and playback runs on
+  into the next part by itself.
+- **Missing files.** Opening Edit's Art tab first checks that each part's file is still in
+  the library folder. One that was deleted or moved outside the app shows as "*path* file
+  no longer there.", and the frame grabber never tries to play it. `video-library
+  missing-files --id N` runs the same check.
 - **Video formats.** Intake, filing, upload and playback take **.mp4, .m4v, .mov, .mkv
   and .webm**. **.avi** is taken too, but **catalogue only**, because no browser plays AVI.
   An AVI files, gets its length from its header and shows in every list. Wherever Play,
