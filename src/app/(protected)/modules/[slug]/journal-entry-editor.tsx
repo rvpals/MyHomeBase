@@ -4,7 +4,7 @@
 // one. Replaces `JournalEntryForm` (new) and `JournalEntryEditForm` (edit), which
 // had drifted into two different layouts for the same fields.
 //
-// Layout (mock: docs/mocks/journal-entry-mock.html):
+// Layout (mock: docs/mockups/journal-entry-mock.html):
 //
 //   header      Edit: "Edit entry", date · #id, Pin.
 //               New:  Lock, Pin, Encrypt (+ explainer) — toggles over the save.

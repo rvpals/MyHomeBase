@@ -336,7 +336,7 @@ nearest keys were both taken — `quote` (a book and quill) is Report's, and `pl
 "add" without saying what.
 
 The form itself is `JournalEntryEditor`, **one component for New and Edit** (`mode`),
-with **three tabs over one state** (mock: `docs/mocks/journal-entry-mock.html`):
+with **three tabs over one state** (mock: `docs/mockups/journal-entry-mock.html`):
 
 - **Main** carries Date, Time, Title, Categories, Tags and Content (plus the prefill
   template picker in New). **Location & Weather** carries the weather buttons and
