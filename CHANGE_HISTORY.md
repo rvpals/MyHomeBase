@@ -1,5 +1,16 @@
 # Change History
 
+## 2026-12-31 — Library View room settings, a typed texture library, and dressed Exhibitions rooms
+
+**Migrations 0224** (Exhibitions room settings) **and 0225** (`sys_dashboard_textures.kind`, `vid_library_rooms`). No `DEFAULT_MODULES` change, no new dependency.
+
+- **Video Library → Library View** gets a **Library settings** card that dresses each room: size, wood or carpet floor, wall colour and texture, and switches for furniture and plants. CLI: `video-library library-rooms`.
+- **Admin → App Texture** is now the app's one texture library. Each picture is a **Background**, **Wall** or **Carpet** (20 of each); background pickers list backgrounds only.
+- **Picture Gallery → Exhibitions** rooms get their own settings, frames, furniture and plants; the walk-through draws them. CLI: `exhibitions` extended.
+- Journal entries (bulk overwrite, grid, calendar parts) and the Video Library main view carry small edits from the same working tree.
+- Room-settings logic is in `src/lib/video-library/library-room-settings.ts` and `src/lib/exhibitions/` (with tests); texture kinds in `src/lib/dashboard-texture/`.
+- `MyHomeBase_feature.md`, `CLI_registry.md`, `coding-guide.md` and `components.md` updated.
+
 ## 2026-12-30 (very late night) — Library View is arranged like a library, gets reading corners, and goes to VR
 
 No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.
