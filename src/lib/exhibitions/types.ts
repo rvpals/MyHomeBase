@@ -69,6 +69,13 @@ export interface RoomSettings {
   wallTexture: WallTexture;
   furniture: boolean;
   plants: boolean;
+  /**
+   * A `carpet` picture from the app's texture library (migrations/0226), which replaces
+   * the drawn carpet pattern; `null` keeps the pattern. Used only on a carpet floor.
+   */
+  carpetTextureId: number | null;
+  /** A `wall` picture from the texture library, replacing the drawn finish; `null` keeps it. */
+  wallTextureId: number | null;
 }
 
 /** What a room looks like before anyone changes it: today's look. */
@@ -82,7 +89,19 @@ export const DEFAULT_ROOM_SETTINGS: RoomSettings = {
   wallTexture: "plaster",
   furniture: false,
   plants: false,
+  carpetTextureId: null,
+  wallTextureId: null,
 };
+
+/** What a library picture must be to dress a room: the texture library's own kinds. */
+export type LibraryPictureKind = "carpet" | "wall";
+
+/**
+ * Looks up a texture library picture: its kind, and the URL that draws it, or
+ * `undefined` when it is gone or isn't of that kind. Built by the use-case from the
+ * library, handed to the pure layout as a function so `layout.ts` stays import-free.
+ */
+export type LibraryPictureResolver = (id: number, kind: LibraryPictureKind) => string | undefined;
 
 export interface Exhibition {
   id: number;
@@ -193,6 +212,13 @@ export interface RoomLayout {
   settings: RoomSettings;
   /** True when the room is bigger than its size preset, to fit its pictures. */
   outgrewPreset: boolean;
+  /**
+   * The library picture to carpet the floor with, when the floor is carpet and the
+   * room's carpet picture is still in the library; otherwise the drawn pattern is used.
+   */
+  carpetPictureUrl?: string;
+  /** The library picture to paper the walls with, when the walls are textured. */
+  wallPictureUrl?: string;
   /** Furniture and plants, which a visitor walks around. */
   furnishings: Furnishing[];
   /** A doorway in the south wall, from the previous room. */

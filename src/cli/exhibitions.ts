@@ -22,7 +22,8 @@
 //
 // Settings: floor (wood|carpet), carpet-pattern, carpet-color, size (auto|small|medium|
 // large|huge), wall-mode (color|texture), wall-color (#rrggbb, or "theme"), wall-texture,
-// furniture (on|off), plants (on|off). Only the settings named change.
+// furniture (on|off), plants (on|off), carpet-picture and wall-picture (a texture
+// library picture's id, or "none"). Only the settings named change.
 //
 // Walls: n = far wall, w = left, e = right, s = entrance wall, as seen walking in.
 // Nothing here touches a photo file; exhibitions store paths only.
@@ -86,9 +87,14 @@ function parseSettings(pairs: string[]): Record<string, unknown> {
   for (const pair of pairs) {
     const split = pair.indexOf("=");
     if (split < 1) throw new Error(`Expected key=value, got "${pair}".`);
-    const key = pair.slice(0, split).replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
+    // `carpet-picture` / `wall-picture` are the friendly names for the texture ids.
+    const aliases: Record<string, string> = { carpetPicture: "carpetTextureId", wallPicture: "wallTextureId" };
+    const camel = pair.slice(0, split).replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
+    const key = aliases[camel] ?? camel;
     const raw = pair.slice(split + 1);
-    if (key === "furniture" || key === "plants") {
+    if (key === "carpetTextureId" || key === "wallTextureId") {
+      settings[key] = raw.toLowerCase() === "none" ? null : raw;
+    } else if (key === "furniture" || key === "plants") {
       const on = ["on", "true", "yes", "1"].includes(raw.toLowerCase());
       const off = ["off", "false", "no", "0"].includes(raw.toLowerCase());
       if (!on && !off) throw new Error(`${key} is on or off, got "${raw}".`);
@@ -104,7 +110,8 @@ function parseSettings(pairs: string[]): Record<string, unknown> {
 
 function printSettings(settings: RoomSettings): void {
   for (const [key, value] of Object.entries(settings)) {
-    console.log(`  ${key.padEnd(14)} ${value === "" ? "(theme)" : String(value)}`);
+    const shown = value === "" ? "(theme)" : value === null ? "(none: drawn pattern)" : String(value);
+    console.log(`  ${key.padEnd(16)} ${shown}`);
   }
 }
 
@@ -255,12 +262,18 @@ export async function exhibitionsCommand(args: string[]): Promise<void> {
         return;
       }
       case "room-settings": {
-        const result = updateRoomSettings(repo, { roomId: first, settings: parseSettings(rest) });
+        const result = updateRoomSettings(repo, deps.dashboardTextureRepo, {
+          roomId: first,
+          settings: parseSettings(rest),
+        });
         if (check(result)) printSettings(result.value);
         return;
       }
       case "defaults": {
-        const result = updateExhibitionDefaults(repo, { exhibitionId: first, settings: parseSettings(rest) });
+        const result = updateExhibitionDefaults(repo, deps.dashboardTextureRepo, {
+          exhibitionId: first,
+          settings: parseSettings(rest),
+        });
         if (check(result)) {
           console.log("New rooms will start with:");
           printSettings(result.value);

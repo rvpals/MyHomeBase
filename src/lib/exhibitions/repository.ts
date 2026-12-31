@@ -27,6 +27,8 @@ interface SettingsColumns {
   wall_texture: string;
   furniture: number;
   plants: number;
+  carpet_texture_id: number | null;
+  wall_texture_id: number | null;
 }
 
 // The values were validated by `roomSettingsPatchSchema` before they were written.
@@ -41,13 +43,15 @@ function toSettings(row: SettingsColumns): RoomSettings {
     wallTexture: row.wall_texture as WallTexture,
     furniture: row.furniture === 1,
     plants: row.plants === 1,
+    carpetTextureId: row.carpet_texture_id,
+    wallTextureId: row.wall_texture_id,
   };
 }
 
 const SETTINGS_ASSIGNMENTS =
-  "floor = ?, carpet_pattern = ?, carpet_color = ?, size = ?, wall_mode = ?, wall_color = ?, wall_texture = ?, furniture = ?, plants = ?";
+  "floor = ?, carpet_pattern = ?, carpet_color = ?, size = ?, wall_mode = ?, wall_color = ?, wall_texture = ?, furniture = ?, plants = ?, carpet_texture_id = ?, wall_texture_id = ?";
 
-function settingsParams(settings: RoomSettings): (string | number)[] {
+function settingsParams(settings: RoomSettings): (string | number | null)[] {
   return [
     settings.floor,
     settings.carpetPattern,
@@ -58,6 +62,8 @@ function settingsParams(settings: RoomSettings): (string | number)[] {
     settings.wallTexture,
     settings.furniture ? 1 : 0,
     settings.plants ? 1 : 0,
+    settings.carpetTextureId,
+    settings.wallTextureId,
   ];
 }
 
@@ -257,10 +263,12 @@ export class SqliteExhibitionRepository implements ExhibitionRepository {
         `INSERT INTO pho_exhibition_rooms
            (exhibition_id, name, sort_order,
             floor, carpet_pattern, carpet_color, size, wall_mode, wall_color, wall_texture, furniture, plants,
+            carpet_texture_id, wall_texture_id,
             created_at, updated_at)
          VALUES (?, ?,
                  (SELECT COALESCE(MAX(sort_order) + 1, 0) FROM pho_exhibition_rooms WHERE exhibition_id = ?),
                  ?, ?, ?, ?, ?, ?, ?, ?, ?,
+                 ?, ?,
                  datetime('now'), datetime('now'))
          RETURNING *`,
       )

@@ -602,6 +602,10 @@ against three bots), **Pac-Man**, **Bridge**, **Pictionary**, **Word Wizard**,
     by any colour or the theme's; **furniture** (benches, and in rooms 14 m and up a
     sideboard and armchairs with a side table, which a visitor walks around); and
     **potted plants** in the corners.
+  - **Carpets and wall papers from the texture library**: a carpet floor or textured
+    walls can use a Carpet or Wall picture an admin uploaded under Configuration → App
+    Texture (the same pictures Library View uses), repeating every 1.5 m and shown
+    exactly as uploaded. "None" keeps the drawn pattern.
   - **Exhibition settings**: the settings new rooms start with, and **Apply to every
     room**.
   - Paths only, like albums: deleting never touches a file. An `exhibitions` CLI runs

@@ -129,6 +129,10 @@ export const roomSettingsPatchSchema = z
     wallTexture: z.enum(WALL_TEXTURES),
     furniture: z.boolean(),
     plants: z.boolean(),
+    // A texture library picture's id, or null for none. Whether it exists and is the
+    // right kind is a question about stored state, checked by the use-case.
+    carpetTextureId: z.coerce.number().int().positive().nullable(),
+    wallTextureId: z.coerce.number().int().positive().nullable(),
   })
   .partial()
   .strict();

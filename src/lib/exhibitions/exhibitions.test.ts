@@ -30,14 +30,16 @@ import {
   updateExhibition,
   updateExhibitionDefaults,
   updateRoomSettings,
+  type TextureLookup,
 } from "./exhibitions";
+import type { DashboardTextureItem } from "@/lib/dashboard-texture";
 import { DEFAULT_ROOM_SETTINGS } from "./types";
 import { SqliteExhibitionRepository } from "./repository";
 import { MAX_EXHIBITION_ROOMS, MAX_ROOM_PICTURES } from "./schema";
 
 function newRepo(): { repo: SqliteExhibitionRepository; db: Database.Database } {
   const db = new Database(":memory:");
-  for (const migration of ["0223_create_exhibitions.sql", "0224_add_exhibition_room_settings.sql"]) {
+  for (const migration of ["0223_create_exhibitions.sql", "0224_add_exhibition_room_settings.sql", "0226_add_exhibition_library_textures.sql"]) {
     db.exec(readFileSync(path.join(process.cwd(), "migrations", migration), "utf8"));
   }
   return { repo: new SqliteExhibitionRepository(db), db };
@@ -45,6 +47,14 @@ function newRepo(): { repo: SqliteExhibitionRepository; db: Database.Database } 
 
 const paths = (count: number, prefix = "2019") =>
   Array.from({ length: count }, (_, index) => `${prefix}/IMG_${index + 1}.jpg`);
+
+/** A small texture library: one carpet, one wall paper, one background. */
+const LIBRARY: DashboardTextureItem[] = [
+  { id: 1, name: "Kilim", kind: "carpet", hasImage: true, opacity: 1, mode: "tile", blur: 0, updatedAt: "2026-12-31 10:00:00" },
+  { id: 2, name: "Toile", kind: "wall", hasImage: true, opacity: 1, mode: "tile", blur: 0, updatedAt: "2026-12-31 11:00:00" },
+  { id: 3, name: "Linen", kind: "background", hasImage: true, opacity: 0.2, mode: "tile", blur: 0, updatedAt: "2026-12-31 12:00:00" },
+];
+const textures: TextureLookup = { getTextureById: (id) => LIBRARY.find((picture) => picture.id === id) };
 
 function must<T>(result: { ok: true; value: T } | { ok: false; error: string }): T {
   if (!result.ok) throw new Error(result.error);
@@ -290,7 +300,7 @@ describe("pins", () => {
   });
 
   it("counts positions on a room's preset size, not just its pictures", () => {
-    must(updateRoomSettings(repo, { roomId: firstRoomId, settings: { size: "medium" } }));
+    must(updateRoomSettings(repo, textures, { roomId: firstRoomId, settings: { size: "medium" } }));
     // Four pictures alone would make 3 positions a wall; Medium has 6.
     expect(pinPicture(repo, { pictureId: ids[0], wall: "w", slot: 5 }).ok).toBe(true);
   });
@@ -302,21 +312,21 @@ describe("room settings", () => {
   });
 
   it("changes only the settings named, and stores colours lower-case", () => {
-    must(updateRoomSettings(repo, { roomId: firstRoomId, settings: { floor: "carpet", carpetPattern: "medallion" } }));
-    const value = must(updateRoomSettings(repo, { roomId: firstRoomId, settings: { wallColor: "#A0B1C2" } }));
+    must(updateRoomSettings(repo, textures, { roomId: firstRoomId, settings: { floor: "carpet", carpetPattern: "medallion" } }));
+    const value = must(updateRoomSettings(repo, textures, { roomId: firstRoomId, settings: { wallColor: "#A0B1C2" } }));
     expect(value).toMatchObject({ floor: "carpet", carpetPattern: "medallion", wallColor: "#a0b1c2", size: "auto" });
     expect(repo.getRoom(firstRoomId)?.settings).toEqual(value);
   });
 
   it("refuses an unknown option or a malformed colour", () => {
-    expect(() => updateRoomSettings(repo, { roomId: firstRoomId, settings: { floor: "lava" } })).toThrow();
-    expect(() => updateRoomSettings(repo, { roomId: firstRoomId, settings: { wallColor: "red" } })).toThrow();
-    expect(() => updateRoomSettings(repo, { roomId: firstRoomId, settings: { sofa: true } })).toThrow();
-    expect(updateRoomSettings(repo, { roomId: 999, settings: {} }).ok).toBe(false);
+    expect(() => updateRoomSettings(repo, textures, { roomId: firstRoomId, settings: { floor: "lava" } })).toThrow();
+    expect(() => updateRoomSettings(repo, textures, { roomId: firstRoomId, settings: { wallColor: "red" } })).toThrow();
+    expect(() => updateRoomSettings(repo, textures, { roomId: firstRoomId, settings: { sofa: true } })).toThrow();
+    expect(updateRoomSettings(repo, textures, { roomId: 999, settings: {} }).ok).toBe(false);
   });
 
   it("dresses new rooms with the exhibition's defaults, leaving existing rooms alone", () => {
-    must(updateExhibitionDefaults(repo, { exhibitionId, settings: { furniture: true, wallTexture: "brick", wallMode: "texture" } }));
+    must(updateExhibitionDefaults(repo, textures, { exhibitionId, settings: { furniture: true, wallTexture: "brick", wallMode: "texture" } }));
     expect(repo.getRoom(firstRoomId)?.settings.furniture).toBe(false);
     const added = must(addRoom(repo, { exhibitionId, name: "Split" }));
     expect(added.settings).toMatchObject({ furniture: true, wallMode: "texture", wallTexture: "brick" });
@@ -324,7 +334,7 @@ describe("room settings", () => {
 
   it("applies the defaults to every room on request", () => {
     must(addRoom(repo, { exhibitionId, name: "Split" }));
-    must(updateExhibitionDefaults(repo, { exhibitionId, settings: { plants: true, size: "large" } }));
+    must(updateExhibitionDefaults(repo, textures, { exhibitionId, settings: { plants: true, size: "large" } }));
     expect(must(applyDefaultsToAllRooms(repo, exhibitionId))).toEqual({ rooms: 2 });
     for (const room of repo.listRooms(exhibitionId)) {
       expect(room.settings).toMatchObject({ plants: true, size: "large" });
@@ -333,7 +343,7 @@ describe("room settings", () => {
   });
 
   it("carries the settings into the plan", () => {
-    must(updateRoomSettings(repo, { roomId: firstRoomId, settings: { size: "huge", plants: true } }));
+    must(updateRoomSettings(repo, textures, { roomId: firstRoomId, settings: { size: "huge", plants: true } }));
     const room = getExhibitionPlan(repo, exhibitionId)!.layout.rooms[0].layout;
     expect(room.size).toBe(28);
     expect(room.furnishings.filter((item) => item.kind === "plant")).toHaveLength(4);
@@ -354,5 +364,61 @@ describe("picture frames", () => {
   it("refuses an unknown frame", () => {
     expect(() => setPictureFrame(repo, { pictureId: 1, frameStyle: "plastic" })).toThrow();
     expect(setPictureFrame(repo, { pictureId: 999, frameStyle: "oak" }).ok).toBe(false);
+  });
+});
+
+describe("texture library pictures", () => {
+  const roomLayout = () => getExhibitionPlan(repo, exhibitionId, LIBRARY)!.layout.rooms[0].layout;
+
+  it("starts with none, and keeps the drawn patterns", () => {
+    expect(repo.getRoom(firstRoomId)?.settings).toMatchObject({ carpetTextureId: null, wallTextureId: null });
+    expect(roomLayout().carpetPictureUrl).toBeUndefined();
+  });
+
+  it("dresses a carpet floor and textured walls with library pictures, cache-busted", () => {
+    must(
+      updateRoomSettings(repo, textures, {
+        roomId: firstRoomId,
+        settings: { floor: "carpet", carpetTextureId: 1, wallMode: "texture", wallTextureId: 2 },
+      }),
+    );
+    expect(roomLayout().carpetPictureUrl).toBe(`/api/dashboard/texture?id=1&v=${encodeURIComponent("2026-12-31 10:00:00")}`);
+    expect(roomLayout().wallPictureUrl).toContain("id=2&v=");
+  });
+
+  it("uses a picture only where its surface is in use", () => {
+    must(updateRoomSettings(repo, textures, { roomId: firstRoomId, settings: { carpetTextureId: 1, wallTextureId: 2 } }));
+    // Still a wooden floor and plain colour walls: the pictures are kept, not drawn.
+    expect(roomLayout().carpetPictureUrl).toBeUndefined();
+    expect(roomLayout().wallPictureUrl).toBeUndefined();
+    expect(repo.getRoom(firstRoomId)?.settings.carpetTextureId).toBe(1);
+  });
+
+  it("refuses a picture of the wrong kind, or one not in the library", () => {
+    expect(updateRoomSettings(repo, textures, { roomId: firstRoomId, settings: { carpetTextureId: 2 } })).toEqual({
+      ok: false,
+      error: "“Toile” isn't a carpet picture in the texture library.",
+    });
+    expect(updateRoomSettings(repo, textures, { roomId: firstRoomId, settings: { wallTextureId: 3 } }).ok).toBe(false);
+    expect(updateRoomSettings(repo, textures, { roomId: firstRoomId, settings: { wallTextureId: 99 } }).ok).toBe(false);
+    expect(updateExhibitionDefaults(repo, textures, { exhibitionId, settings: { carpetTextureId: 3 } }).ok).toBe(false);
+  });
+
+  it("clears a picture with null, back to the drawn pattern", () => {
+    must(updateRoomSettings(repo, textures, { roomId: firstRoomId, settings: { floor: "carpet", carpetTextureId: 1 } }));
+    must(updateRoomSettings(repo, textures, { roomId: firstRoomId, settings: { carpetTextureId: null } }));
+    expect(roomLayout().carpetPictureUrl).toBeUndefined();
+  });
+
+  it("reads a picture deleted from the library as none", () => {
+    must(updateRoomSettings(repo, textures, { roomId: firstRoomId, settings: { floor: "carpet", carpetTextureId: 1 } }));
+    const withoutKilim = LIBRARY.filter((picture) => picture.id !== 1);
+    expect(getExhibitionPlan(repo, exhibitionId, withoutKilim)!.layout.rooms[0].layout.carpetPictureUrl).toBeUndefined();
+  });
+
+  it("copies library pictures into new rooms from the defaults", () => {
+    must(updateExhibitionDefaults(repo, textures, { exhibitionId, settings: { wallMode: "texture", wallTextureId: 2 } }));
+    const added = must(addRoom(repo, { exhibitionId, name: "Split" }));
+    expect(added.settings.wallTextureId).toBe(2);
   });
 });

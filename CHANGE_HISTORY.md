@@ -1,5 +1,14 @@
 # Change History
 
+## 2026-12-31 (afternoon) — Exhibitions rooms can use carpet and wall pictures from the texture library
+
+**Migration 0226** (`carpet_texture_id`, `wall_texture_id` on `pho_exhibition_rooms` and `pho_exhibitions`). No `DEFAULT_MODULES` change, no new dependency, no new icon slot.
+
+- **Picture Gallery → Exhibitions → Room settings** (and the exhibition's **Settings**) can pick a Carpet or Wall picture from the same grid Library View uses; admins upload them under Administration → Configuration → App Texture.
+- A library picture replaces the drawn pattern and is shown exactly as uploaded (never tinted), repeating every 1.5 m. **None** keeps the drawn pattern and colours.
+- A picture is checked when saved (right kind, still in the library); one deleted later reads as None, so no room points at a missing image. CLI: `exhibitions` extended.
+- `MyHomeBase_feature.md`, `components.md` and the Exhibitions instructions updated.
+
 ## 2026-12-31 — Library View room settings, a typed texture library, and dressed Exhibitions rooms
 
 **Migrations 0224** (Exhibitions room settings) **and 0225** (`sys_dashboard_textures.kind`, `vid_library_rooms`). No `DEFAULT_MODULES` change, no new dependency.

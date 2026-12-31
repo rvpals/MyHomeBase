@@ -21,6 +21,7 @@ export type {
   FrameStyleName,
   Furnishing,
   FurnishingKind,
+  LibraryPictureKind,
   PicturePlacement,
   PlacedRoom,
   RoomLayout,
@@ -95,4 +96,5 @@ export {
   updateRoomSettings,
   type AddPicturesOutcome,
   type ExhibitionResult,
+  type TextureLookup,
 } from "./exhibitions";

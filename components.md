@@ -3294,8 +3294,10 @@ each picker: their wording, labels and when the slider shows genuinely differ pe
 Admin → Display settings → Toolbars
 [toolbars/view.tsx](src/app/(protected)/admin/display-settings/toolbars/view.tsx), and
 Journal → Preferences' content texture
-[journal-preferences-view.tsx](src/app/(protected)/modules/[slug]/journal-preferences-view.tsx), and Video Library → Library View's Library settings (carpet and wall pictures)
-[video-library-library-settings.tsx](src/app/(protected)/modules/[slug]/video-library-library-settings.tsx).
+[journal-preferences-view.tsx](src/app/(protected)/modules/[slug]/journal-preferences-view.tsx), Video Library → Library View's Library settings (carpet and wall pictures)
+[video-library-library-settings.tsx](src/app/(protected)/modules/[slug]/video-library-library-settings.tsx), and
+Picture Gallery → Exhibitions' Room settings and exhibition Settings (carpet and wall pictures, "None" keeping the drawn pattern)
+[gallery-exhibitions-view.tsx](src/app/(protected)/modules/[slug]/gallery-exhibitions-view.tsx).
 The module and music texture controls are laid out differently and keep their own.
 
 ---

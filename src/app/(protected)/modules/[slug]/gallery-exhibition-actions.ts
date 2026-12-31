@@ -1,6 +1,7 @@
 "use server";
 
 import { listAlbums, type AlbumSummary } from "@/lib/albums";
+import { listDashboardTextures, type DashboardTextureItem } from "@/lib/dashboard-texture";
 import {
   addAlbumToRoom,
   addFolderToRoom,
@@ -46,7 +47,16 @@ import { photoStore } from "./journal-photo-root";
 /** The module these actions belong to, matched exactly by `requireModuleAccess`. */
 const ACCESS_MODULE_SLUG = "picture-gallery";
 
-export type ExhibitionPlan = { exhibition: ExhibitionWithRooms; layout: ExhibitionLayout };
+/**
+ * An exhibition, its floor plan, and the texture library's carpet and wall pictures:
+ * the plan's room picture URLs come from them, and Room settings offers them.
+ */
+export type ExhibitionPlan = {
+  exhibition: ExhibitionWithRooms;
+  layout: ExhibitionLayout;
+  carpetPictures: DashboardTextureItem[];
+  wallPictures: DashboardTextureItem[];
+};
 
 /**
  * Runs a use-case, turning a boundary rejection (a zod error from a stale or crafted
@@ -72,7 +82,10 @@ export async function listExhibitionsAction(): Promise<ExhibitionSummary[]> {
 /** One exhibition with its rooms, pictures and computed floor plan. */
 export async function getExhibitionPlanAction(exhibitionId: number): Promise<ExhibitionPlan | undefined> {
   await requireModuleAccess(ACCESS_MODULE_SLUG);
-  return getExhibitionPlan(deps.exhibitionRepo, exhibitionId);
+  const carpetPictures = listDashboardTextures(deps.dashboardTextureRepo, "carpet");
+  const wallPictures = listDashboardTextures(deps.dashboardTextureRepo, "wall");
+  const plan = getExhibitionPlan(deps.exhibitionRepo, exhibitionId, [...carpetPictures, ...wallPictures]);
+  return plan === undefined ? undefined : { ...plan, carpetPictures, wallPictures };
 }
 
 /** The albums a room can be filled from. */
@@ -187,7 +200,7 @@ export async function updateRoomSettingsAction(
   settings: Partial<RoomSettings>,
 ): Promise<ExhibitionResult<RoomSettings>> {
   await requireModuleAccess(ACCESS_MODULE_SLUG);
-  return guard(() => updateRoomSettings(deps.exhibitionRepo, { roomId, settings }));
+  return guard(() => updateRoomSettings(deps.exhibitionRepo, deps.dashboardTextureRepo, { roomId, settings }));
 }
 
 /** Changes the settings new rooms copy. */
@@ -196,7 +209,9 @@ export async function updateExhibitionDefaultsAction(
   settings: Partial<RoomSettings>,
 ): Promise<ExhibitionResult<RoomSettings>> {
   await requireModuleAccess(ACCESS_MODULE_SLUG);
-  return guard(() => updateExhibitionDefaults(deps.exhibitionRepo, { exhibitionId, settings }));
+  return guard(() =>
+    updateExhibitionDefaults(deps.exhibitionRepo, deps.dashboardTextureRepo, { exhibitionId, settings }),
+  );
 }
 
 export async function applyDefaultsToAllRoomsAction(

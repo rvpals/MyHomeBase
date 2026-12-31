@@ -7,6 +7,7 @@
 // print; a malformed id or path throws, because that is a caller bug.
 
 import type { AlbumRepository } from "@/lib/albums";
+import type { DashboardTextureItem, DashboardTextureRepository } from "@/lib/dashboard-texture";
 import {
   joinArchivePath,
   listArchiveFolder,
@@ -41,6 +42,8 @@ import type {
   ExhibitionRoom,
   ExhibitionSummary,
   ExhibitionWithRooms,
+  LibraryPictureKind,
+  LibraryPictureResolver,
   RoomPicture,
   RoomSettings,
 } from "./types";
@@ -91,14 +94,57 @@ export function getExhibition(
 /**
  * One exhibition and its computed floor plan: what both the editor (free positions,
  * ignored pins) and the walk-through (where everything is) read.
+ *
+ * `libraryPictures` is the texture library's carpet and wall pictures, so the plan can
+ * carry each room's picture URL. Omitted (the CLI's `show`), rooms use drawn patterns.
  */
 export function getExhibitionPlan(
   repo: ExhibitionRepository,
   rawId: unknown,
+  libraryPictures: readonly DashboardTextureItem[] = [],
 ): { exhibition: ExhibitionWithRooms; layout: ExhibitionLayout } | undefined {
   const exhibition = getExhibition(repo, rawId);
   if (exhibition === undefined) return undefined;
-  return { exhibition, layout: layoutExhibition(exhibition.rooms) };
+  return { exhibition, layout: layoutExhibition(exhibition.rooms, pictureResolver(libraryPictures)) };
+}
+
+/** Just enough of the texture library to check a chosen picture. */
+export type TextureLookup = Pick<DashboardTextureRepository, "getTextureById">;
+
+/**
+ * Why a chosen library picture can't be used, or `undefined` when every one named is
+ * fine. A result, not a throw: the picture may have been deleted, or re-kinded, by an
+ * admin since the dialog opened, which the reader can fix by choosing again.
+ */
+function checkLibraryPictures(
+  textures: TextureLookup,
+  settings: { carpetTextureId?: number | null; wallTextureId?: number | null },
+): string | undefined {
+  const wanted: [number | null | undefined, LibraryPictureKind][] = [
+    [settings.carpetTextureId, "carpet"],
+    [settings.wallTextureId, "wall"],
+  ];
+  for (const [id, kind] of wanted) {
+    if (id === undefined || id === null) continue;
+    const picture = textures.getTextureById(id);
+    if (picture === undefined) return `That ${kind} picture is no longer in the texture library.`;
+    if (picture.kind !== kind) return `“${picture.name}” isn't a ${kind} picture in the texture library.`;
+  }
+  return undefined;
+}
+
+/**
+ * Resolves a library picture to the URL that draws it. Built here, in the library,
+ * with the `?v=` cache-buster (the serving route caches for 5 minutes, so a replaced
+ * picture would otherwise keep its old look). Gone or wrong-kind → undefined.
+ */
+function pictureResolver(pictures: readonly DashboardTextureItem[]): LibraryPictureResolver {
+  const byId = new Map(pictures.map((picture) => [picture.id, picture]));
+  return (id, kind) => {
+    const picture = byId.get(id);
+    if (picture === undefined || picture.kind !== kind) return undefined;
+    return `/api/dashboard/texture?id=${picture.id}&v=${encodeURIComponent(picture.updatedAt)}`;
+  };
 }
 
 /** Creates an exhibition with one empty room, so there is somewhere to hang pictures. */
@@ -155,11 +201,14 @@ export function addRoom(repo: ExhibitionRepository, input: unknown): ExhibitionR
  */
 export function updateRoomSettings(
   repo: ExhibitionRepository,
+  textures: TextureLookup,
   input: unknown,
 ): ExhibitionResult<RoomSettings> {
   const { roomId, settings } = roomSettingsUpdateSchema.parse(input);
   const room = repo.getRoom(roomId);
   if (room === undefined) return { ok: false, error: GONE_ROOM };
+  const pictureError = checkLibraryPictures(textures, settings);
+  if (pictureError !== undefined) return { ok: false, error: pictureError };
   const merged: RoomSettings = { ...room.settings, ...settings };
   repo.setRoomSettings(roomId, merged);
   return { ok: true, value: merged };
@@ -168,11 +217,14 @@ export function updateRoomSettings(
 /** Changes the settings new rooms in this exhibition start with. Existing rooms keep theirs. */
 export function updateExhibitionDefaults(
   repo: ExhibitionRepository,
+  textures: TextureLookup,
   input: unknown,
 ): ExhibitionResult<RoomSettings> {
   const { exhibitionId, settings } = exhibitionDefaultsUpdateSchema.parse(input);
   const exhibition = repo.get(exhibitionId);
   if (exhibition === undefined) return { ok: false, error: GONE_EXHIBITION };
+  const pictureError = checkLibraryPictures(textures, settings);
+  if (pictureError !== undefined) return { ok: false, error: pictureError };
   const merged: RoomSettings = { ...exhibition.defaults, ...settings };
   repo.setDefaults(exhibitionId, merged);
   return { ok: true, value: merged };

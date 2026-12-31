@@ -348,6 +348,12 @@ function ExhibitionsInstructions() {
             tinted by a colour), and whether it has furniture and potted plants.
           </li>
           <li>
+            A carpet or textured walls can instead use a <strong className="text-ink">picture from the
+            texture library</strong>, chosen from the grid under the pattern. An admin uploads these
+            under Administration → Configuration → App Texture, as Carpet or Wall pictures. They show
+            exactly as uploaded; <strong className="text-ink">None</strong> keeps the drawn pattern.
+          </li>
+          <li>
             A size is a minimum: a room with more pictures than fit grows, and the room says
             so. Furniture is benches, plus armchairs and a sideboard in rooms 14 m and up;
             you walk around it.

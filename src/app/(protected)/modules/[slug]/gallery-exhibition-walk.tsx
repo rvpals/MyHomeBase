@@ -53,6 +53,8 @@ import { Button } from "@/components/button";
 import {
   FLOOR_TILE,
   letteringTexture,
+  PICTURE_TILE,
+  pictureTexture,
   themeColor,
   WALL_FACING,
   woodTexture,
@@ -408,6 +410,8 @@ export function ExhibitionWalk({ layout, thumbUrl, onOpenPicture, onExit, isPaus
     const container = containerRef.current;
     if (container === null) return;
 
+    // Set on unmount; anything that arrives asynchronously after that is dropped.
+    let isDisposed = false;
     const disposables: { dispose: () => void }[] = [];
     const track = <T extends { dispose: () => void }>(item: T): T => {
       disposables.push(item);
@@ -568,13 +572,51 @@ export function ExhibitionWalk({ layout, thumbUrl, onOpenPicture, onExit, isPaus
      * `bottomY` up the wall: the finish repeats every WALL_TILE across and is cropped
      * vertically, so a lintel shows the top of the wallpaper, not all of it squashed.
      */
-    const wallMaterial = (finish: Texture, width: number, height: number, bottomY: number): Material => {
+    const wallMaterial = (finish: Texture, width: number, height: number, bottomY: number): MeshStandardMaterial => {
       const map = track(finish.clone());
       map.repeat.set(width / WALL_TILE, height / layout.wallHeight);
       map.offset.set(0, bottomY / layout.wallHeight);
       map.needsUpdate = true;
       return track(new MeshStandardMaterial({ map, roughness: 0.95, side: FrontSide }));
     };
+
+    // Texture library pictures (Room settings → a carpet or wall picture). Each URL is
+    // fetched once and shared; a surface wears its drawn pattern until the picture has
+    // arrived, and keeps it if the picture can't be loaded.
+    const libraryPictures = new Map<string, Promise<Texture | undefined>>();
+    const libraryPicture = (url: string) => {
+      let loading = libraryPictures.get(url);
+      if (loading === undefined) {
+        loading = pictureTexture(url).then((texture) => (texture === undefined ? undefined : track(texture)));
+        libraryPictures.set(url, loading);
+      }
+      return loading;
+    };
+    /**
+     * Puts a library picture on a surface, repeating every PICTURE_TILE metres. The
+     * offset keeps a wall paper's pattern continuous from a wall piece to the lintel
+     * above it. Shown exactly as uploaded: the material's colour stays white.
+     */
+    const dressWithPicture = (
+      material: MeshStandardMaterial,
+      url: string,
+      width: number,
+      height: number,
+      bottomY = 0,
+    ) => {
+      void libraryPicture(url).then((picture) => {
+        if (picture === undefined || isDisposed) return;
+        const map = track(picture.clone());
+        map.repeat.set(width / PICTURE_TILE, height / PICTURE_TILE);
+        map.offset.set(0, bottomY / PICTURE_TILE);
+        map.needsUpdate = true;
+        material.map = map;
+        material.color.set(1, 1, 1);
+        material.needsUpdate = true;
+      });
+    };
+    /** The wall pieces of the room being built, so a wall picture can dress them all. */
+    let roomWallPieces: { material: MeshStandardMaterial; width: number; height: number; bottomY: number }[] = [];
 
     const addPlane = (
       parent: Object3D,
@@ -621,7 +663,9 @@ export function ExhibitionWalk({ layout, thumbUrl, onOpenPicture, onExit, isPaus
       y: number,
     ) => {
       const bottomY = y - height / 2;
-      addPlane(parent, width, height, wallMaterial(finish, width, height, bottomY), x, y, { kind: "wall" });
+      const material = wallMaterial(finish, width, height, bottomY);
+      roomWallPieces.push({ material, width, height, bottomY });
+      addPlane(parent, width, height, material, x, y, { kind: "wall" });
       if (bottomY < 0.01) {
         addBox(parent, width, SKIRTING_HEIGHT, 0.02, trimMaterial, x, SKIRTING_HEIGHT / 2, 0.01);
       }
@@ -685,10 +729,12 @@ export function ExhibitionWalk({ layout, thumbUrl, onOpenPicture, onExit, isPaus
       const tile = !isCarpet ? FLOOR_TILE : isWholeRoomCarpet(settings.carpetPattern) ? size : CARPET_TILE;
       floorMap.repeat.set(size / tile, size / tile);
       floorMap.needsUpdate = true;
-      const floor = new Mesh(
-        track(new PlaneGeometry(size, size)),
-        track(new MeshStandardMaterial({ map: floorMap, roughness: isCarpet ? 1 : 0.55 })),
-      );
+      const floorMaterial = track(new MeshStandardMaterial({ map: floorMap, roughness: isCarpet ? 1 : 0.55 }));
+      // A carpet picture from the texture library replaces the drawn pattern once loaded.
+      if (room.layout.carpetPictureUrl !== undefined) {
+        dressWithPicture(floorMaterial, room.layout.carpetPictureUrl, size, size);
+      }
+      const floor = new Mesh(track(new PlaneGeometry(size, size)), floorMaterial);
       floor.rotation.x = -Math.PI / 2;
       floor.position.set(0, 0, room.centerZ);
       floor.userData.pick = { kind: "floor" } satisfies Pick;
@@ -706,11 +752,19 @@ export function ExhibitionWalk({ layout, thumbUrl, onOpenPicture, onExit, isPaus
       scene.add(panel);
 
       const finish = wallFinish(settings);
+      roomWallPieces = [];
       buildWall("w", size, room.centerZ, false, finish);
       buildWall("e", size, room.centerZ, false, finish);
       const south = buildWall("s", size, room.centerZ, hasEntrance, finish);
       const north = buildWall("n", size, room.centerZ, hasExit, finish);
       if (hasExit) buildDoorFrame(north);
+      // A wall picture from the texture library papers every piece of this room's walls.
+      const wallPictureUrl = room.layout.wallPictureUrl;
+      if (wallPictureUrl !== undefined) {
+        for (const piece of roomWallPieces) {
+          dressWithPicture(piece.material, wallPictureUrl, piece.width, piece.height, piece.bottomY);
+        }
+      }
 
       // Furniture and plants, where the layout put them (it also keeps the visitor out
       // of them). Not pickable: a tap passes through to the floor or picture behind.
@@ -809,7 +863,6 @@ export function ExhibitionWalk({ layout, thumbUrl, onOpenPicture, onExit, isPaus
 
     // ---- Textures: a few at a time, nearest room first ------------------------------
     const loader = new TextureLoader();
-    let isDisposed = false;
     let inFlight = 0;
     let currentRoom = 0;
     const MAX_IN_FLIGHT = 4;

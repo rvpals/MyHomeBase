@@ -21,6 +21,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/button";
 import { Modal } from "@/components/modal";
 import { PhotoViewer, type ViewerPhoto } from "@/components/photo-viewer";
+import { TextureTileGrid } from "@/components/texture-tile-grid";
+import type { DashboardTextureItem } from "@/lib/dashboard-texture";
 import { notifyError, notifySuccess } from "@/components/toast-notify";
 import type { AlbumSummary } from "@/lib/albums";
 import type {
@@ -495,6 +497,8 @@ function ExhibitionEditor({ exhibitionId, onBack }: { exhibitionId: number; onBa
               key={selectedRoom.id}
               room={selectedRoom}
               roomLayout={layout.rooms[selectedIndex].layout}
+              carpetPictures={plan.carpetPictures}
+              wallPictures={plan.wallPictures}
               isBusy={isBusy}
               run={run}
               onDeleted={() => setSelectedRoomId(undefined)}
@@ -532,6 +536,8 @@ function ExhibitionEditor({ exhibitionId, onBack }: { exhibitionId: number; onBa
         >
           <RoomSettingsForm
             initial={exhibition.defaults}
+            carpetPictures={plan.carpetPictures}
+            wallPictures={plan.wallPictures}
             submitLabel="Save defaults"
             isBusy={isBusy}
             onCancel={() => setIsEditingDefaults(false)}
@@ -673,12 +679,16 @@ function RoomList({
 function RoomPanel({
   room,
   roomLayout,
+  carpetPictures,
+  wallPictures,
   isBusy,
   run,
   onDeleted,
 }: {
   room: RoomWithPictures;
   roomLayout: RoomLayout;
+  carpetPictures: readonly DashboardTextureItem[];
+  wallPictures: readonly DashboardTextureItem[];
   isBusy: boolean;
   run: RunWrite;
   onDeleted: () => void;
@@ -798,6 +808,8 @@ function RoomPanel({
         <Modal title="Room settings" description={room.name} onClose={() => setIsDressing(false)} isBusy={isBusy}>
           <RoomSettingsForm
             initial={room.settings}
+            carpetPictures={carpetPictures}
+            wallPictures={wallPictures}
             submitLabel="Save"
             isBusy={isBusy}
             onCancel={() => setIsDressing(false)}
@@ -1165,6 +1177,8 @@ function FolderPicker({
  */
 function RoomSettingsForm({
   initial,
+  carpetPictures,
+  wallPictures,
   submitLabel,
   isBusy,
   onSubmit,
@@ -1172,6 +1186,9 @@ function RoomSettingsForm({
   extraAction,
 }: {
   initial: RoomSettings;
+  /** The texture library's `carpet` and `wall` pictures (Admin → App Texture). */
+  carpetPictures: readonly DashboardTextureItem[];
+  wallPictures: readonly DashboardTextureItem[];
   submitLabel: string;
   isBusy: boolean;
   onSubmit: (settings: RoomSettings) => void;
@@ -1184,7 +1201,24 @@ function RoomSettingsForm({
   const [pickedColor, setPickedColor] = useState(initial.wallColor === "" ? "#e9e4d8" : initial.wallColor);
   const set = <K extends keyof RoomSettings>(key: K, value: RoomSettings[K]) =>
     setSettings((current) => ({ ...current, [key]: value }));
-  const result = (): RoomSettings => ({ ...settings, wallColor: useThemeColor ? "" : pickedColor });
+  // A picture deleted from the library since it was chosen shows as None, and is
+  // cleared on save rather than refused, as Library View's settings do.
+  const inLibrary = (pictures: readonly DashboardTextureItem[], id: number | null) =>
+    id !== null && pictures.some((picture) => picture.id === id) ? id : null;
+  const carpetPictureId = inLibrary(carpetPictures, settings.carpetTextureId);
+  const wallPictureId = inLibrary(wallPictures, settings.wallTextureId);
+  const result = (): RoomSettings => ({
+    ...settings,
+    wallColor: useThemeColor ? "" : pickedColor,
+    carpetTextureId: carpetPictureId,
+    wallTextureId: wallPictureId,
+  });
+  const noPictures = (what: string) => (
+    <p className="text-xs text-muted">
+      No {what} pictures yet. An admin adds them under Administration → Configuration → App Texture, as {what}{" "}
+      pictures.
+    </p>
+  );
 
   const field = "flex flex-col gap-1";
   const label = "text-sm font-medium text-ink";
@@ -1242,6 +1276,25 @@ function RoomSettingsForm({
             </label>
           </div>
         )}
+        {settings.floor === "carpet" && (
+          <div>
+            <p className="text-xs text-muted">
+              Or a carpet picture from the texture library, which replaces the pattern. None keeps the pattern.
+            </p>
+            {carpetPictures.length === 0 ? (
+              noPictures("carpet")
+            ) : (
+              <TextureTileGrid
+                textures={carpetPictures}
+                selectedId={carpetPictureId ?? undefined}
+                onSelect={(id) => set("carpetTextureId", id ?? null)}
+                noneTitle="Use the pattern"
+                disabled={isBusy}
+                className="mt-2"
+              />
+            )}
+          </div>
+        )}
       </fieldset>
 
       <label className={field}>
@@ -1287,6 +1340,26 @@ function RoomSettingsForm({
               ))}
             </select>
           </label>
+        )}
+        {settings.wallMode === "texture" && (
+          <div>
+            <p className="text-xs text-muted">
+              Or a wall picture from the texture library, which replaces the texture and shows exactly as
+              uploaded (the colour doesn&apos;t tint it). None keeps the texture.
+            </p>
+            {wallPictures.length === 0 ? (
+              noPictures("wall")
+            ) : (
+              <TextureTileGrid
+                textures={wallPictures}
+                selectedId={wallPictureId ?? undefined}
+                onSelect={(id) => set("wallTextureId", id ?? null)}
+                noneTitle="Use the texture"
+                disabled={isBusy}
+                className="mt-2"
+              />
+            )}
+          </div>
         )}
         <div className="flex flex-wrap items-center gap-3">
           <label className={choice}>

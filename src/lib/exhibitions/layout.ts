@@ -18,6 +18,7 @@ import {
   type FloorPoint,
   type FrameStyleName,
   type Furnishing,
+  type LibraryPictureResolver,
   type PicturePlacement,
   type PlacedRoom,
   type RoomLayout,
@@ -243,6 +244,7 @@ export function layoutRoom(
   hasEntrance: boolean,
   hasExit: boolean,
   settings: RoomSettings = DEFAULT_ROOM_SETTINGS,
+  resolvePicture?: LibraryPictureResolver,
 ): RoomLayout {
   const ordered = [...pictures].sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
   const minSlots = minSlotsFor(settings.size);
@@ -289,11 +291,24 @@ export function layoutRoom(
   }
 
   const size = roomSize(slotsPerWall);
+  // A library picture applies only where its surface is in use: a carpet picture on a
+  // carpet floor, a wall picture on textured walls. Gone or wrong-kind resolves to
+  // undefined, which draws the room's own pattern.
+  const carpetPictureUrl =
+    settings.floor === "carpet" && settings.carpetTextureId !== null
+      ? resolvePicture?.(settings.carpetTextureId, "carpet")
+      : undefined;
+  const wallPictureUrl =
+    settings.wallMode === "texture" && settings.wallTextureId !== null
+      ? resolvePicture?.(settings.wallTextureId, "wall")
+      : undefined;
   return {
     slotsPerWall,
     size,
     settings,
     outgrewPreset: settings.size !== "auto" && slotsPerWall > minSlots,
+    ...(carpetPictureUrl === undefined ? {} : { carpetPictureUrl }),
+    ...(wallPictureUrl === undefined ? {} : { wallPictureUrl }),
     furnishings: furnishRoom(size, settings),
     hasEntrance,
     hasExit,
@@ -305,13 +320,16 @@ export function layoutRoom(
 }
 
 /** Lays out every room and strings them together, first room at the origin. */
-export function layoutExhibition(rooms: readonly RoomWithPictures[]): ExhibitionLayout {
+export function layoutExhibition(
+  rooms: readonly RoomWithPictures[],
+  resolvePicture?: LibraryPictureResolver,
+): ExhibitionLayout {
   const ordered = [...rooms].sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
   let centerZ = 0;
   let previousHalf = 0;
 
   const placedRooms = ordered.map((room, index) => {
-    const layout = layoutRoom(room.pictures, index > 0, index < ordered.length - 1, room.settings);
+    const layout = layoutRoom(room.pictures, index > 0, index < ordered.length - 1, room.settings, resolvePicture);
     const half = layout.size / 2;
     if (index > 0) centerZ -= previousHalf + half;
     previousHalf = half;
