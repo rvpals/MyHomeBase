@@ -246,7 +246,121 @@ function MagicListInstructions() {
   );
 }
 
+function PictureBrowserInstructions() {
+  return (
+    <>
+      <Section title="Finding your way">
+        <ul className="flex list-disc flex-col gap-1 pl-5">
+          <li>
+            The photo archive, one folder at a time. Double-click a folder to open it (tap on
+            a phone); the path above the list and <strong className="text-ink">↑ Up</strong>{" "}
+            take you back.
+          </li>
+          <li>
+            <strong className="text-ink">Rest the pointer on a picture</strong> for a moment
+            and a thumbnail pops up beside it. On a phone,{" "}
+            <strong className="text-ink">press and hold</strong> a picture; let go and it
+            closes without opening the photo.
+          </li>
+          <li>
+            Opening a picture shows it full size in a new tab.
+          </li>
+        </ul>
+      </Section>
+      <Section title="Filtering">
+        <ul className="flex list-disc flex-col gap-1 pl-5">
+          <li>
+            Type in the filter box to narrow the folder as you type: a name,{" "}
+            <code>*.jpg</code>, <code>size:&gt;5mb</code>, <code>mod:&lt;30d</code>.
+          </li>
+          <li>
+            The chips show only one kind of file. <strong className="text-ink">Include
+            subfolders</strong> searches every folder below this one.
+          </li>
+        </ul>
+      </Section>
+      <Section title="Downloading and favorites">
+        <ul className="flex list-disc flex-col gap-1 pl-5">
+          <li>
+            Select items (Ctrl/Shift-click, or <strong className="text-ink">Select</strong>{" "}
+            for tick boxes) and press <strong className="text-ink">Download</strong>. Several
+            items, or a folder, arrive as one zip.
+          </li>
+          <li>
+            Select folders and press <strong className="text-ink">☆ Favorite</strong> to keep
+            them in the Favorite folders card, shared with everyone who uses Picture
+            Gallery. These are separate from File Center&apos;s favorites.
+          </li>
+          <li>
+            Nothing here changes your photo folders — there is no upload, move or delete.
+          </li>
+        </ul>
+      </Section>
+    </>
+  );
+}
+
+function ExhibitionsInstructions() {
+  return (
+    <>
+      <p className="text-sm text-muted">
+        An exhibition is a set of rooms you name, joined by doorways. Hang photographs from
+        anywhere in the archive in each room, then walk through it in 3D.
+      </p>
+      <Section title="Building one">
+        <ul className="flex list-disc flex-col gap-1 pl-5">
+          <li>
+            <strong className="text-ink">New exhibition</strong> starts with one empty room.
+            Add rooms, rename them, and move them up or down: the order is the order you walk
+            through them.
+          </li>
+          <li>
+            Fill a room <strong className="text-ink">from an album</strong> or{" "}
+            <strong className="text-ink">from a folder</strong>. A room holds up to 60
+            pictures and grows to fit them.
+          </li>
+          <li>
+            Pictures hang around the walls automatically, in the room&apos;s order, starting
+            on the left as you walk in. Use the arrows to change the order.
+          </li>
+          <li>
+            <strong className="text-ink">Pin</strong> a picture to a wall and position to
+            keep it there; the rest fill in around it. Pinning onto a pinned position swaps
+            the two.
+          </li>
+          <li>
+            Write a <strong className="text-ink">note</strong> for any picture. It shows
+            when you open the picture while walking.
+          </li>
+        </ul>
+      </Section>
+      <Section title="Walking through">
+        <ul className="flex list-disc flex-col gap-1 pl-5">
+          <li>
+            Press <strong className="text-ink">Walk through</strong>. Drag to look around.
+            Click or tap the floor to walk there, through doorways too. On a keyboard, W A S
+            D or the arrow keys move you.
+          </li>
+          <li>
+            Click or tap a picture to open it in the photo viewer, with its{" "}
+            <strong className="text-ink">Note</strong> and <strong className="text-ink">EXIF</strong>{" "}
+            buttons.
+          </li>
+        </ul>
+      </Section>
+      <Section title="Your files">
+        <p>
+          Exhibitions keep only the paths of your photographs. Deleting an exhibition, a
+          room or a picture never touches a file.
+        </p>
+      </Section>
+    </>
+  );
+}
+
 export function GalleryInstructions({ section }: { section: GallerySection }) {
+  if (section === "exhibitions") return <ExhibitionsInstructions />;
+  if (section === "picture-browser") return <PictureBrowserInstructions />;
   if (section === "favorites") return <FavoritesInstructions />;
   if (section === "albums") return <AlbumsInstructions />;
   if (section === "magic-list") return <MagicListInstructions />;

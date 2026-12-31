@@ -10,7 +10,14 @@
 // every other module uses for its first section -- so the Random Photo card lives at
 // /modules/picture-gallery, not at a /home-screen path below it. Favorites is a child
 // route.
-export const GALLERY_SECTIONS = ["main", "favorites", "albums", "magic-list"] as const;
+export const GALLERY_SECTIONS = [
+  "main",
+  "favorites",
+  "albums",
+  "magic-list",
+  "picture-browser",
+  "exhibitions",
+] as const;
 
 export type GallerySection = (typeof GALLERY_SECTIONS)[number];
 
@@ -41,6 +48,16 @@ export const GALLERY_SECTION_INFO: Record<
     description:
       "Conjure a set of photographs from the archive by date, size and resolution — then play it, export it, or keep it as an album.",
   },
+  "picture-browser": {
+    label: "Picture Browser",
+    description:
+      "Walk the photo archive folder by folder. Rest on a picture to see a thumbnail of it.",
+  },
+  exhibitions: {
+    label: "Exhibitions",
+    description:
+      "Hang your photographs in rooms you name, then walk through them in 3D. Tap a picture to see it up close, with its note and EXIF.",
+  },
 };
 
 /** Section -> nav icon key, resolved by TreeIcon. */
@@ -60,6 +77,13 @@ export const GALLERY_SECTION_ICONS: Record<GallerySection, string> = {
   // Magic Playlists section uses, deliberately: both are "conjure me a set from some
   // criteria", and one glyph for one idea is what makes the two read as siblings.
   "magic-list": "magic",
+  // `photo-folder` -- the archive's folder structure, which is exactly what this
+  // section walks (the opposite of `album`, pictures gathered by hand).
+  "picture-browser": "photo-folder",
+  // `window` -- a framed opening, the nearest existing glyph to "a room you walk into".
+  // There is no gallery or frame glyph yet; a drawn one can replace this through the
+  // `gallery_section_exhibitions` slot without a code change.
+  exhibitions: "window",
 };
 
 const BASE_PATH = "/modules/picture-gallery";

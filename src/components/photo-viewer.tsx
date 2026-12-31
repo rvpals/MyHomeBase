@@ -45,6 +45,7 @@ import { useRouter } from "next/navigation";
 import { CollapsibleCard } from "@/components/collapsible-card";
 import { TreeIcon } from "@/components/tree-icons";
 import { PhotoExifDialog } from "@/components/photo-exif-dialog";
+import { Modal } from "@/components/modal";
 // From the leaf files, not the `@/lib/journal-photos` barrel: that barrel also
 // re-exports `NodePhotoFileStore`, which imports `node:fs/promises` and
 // `node:path`. A client component pulling those in fails the webpack build with
@@ -97,6 +98,14 @@ export interface ViewerPhoto {
   caption?: string;
   /** A second caption line, e.g. which folder the photo came from. */
   subcaption?: string;
+  /**
+   * A longer story about the picture, shown in a panel by the `Note` button.
+   *
+   * Exists for Exhibitions, whose curation note can run to paragraphs, which the
+   * one-line caption would truncate. Omit it, or pass `""`, and no button is drawn, so
+   * every other caller is unchanged.
+   */
+  note?: string;
 }
 
 /**
@@ -527,6 +536,9 @@ export function PhotoViewer({
   // the panel always describes the photo on the stage, so arrowing to the next picture
   // should refresh it rather than close it.
   const [isExifOpen, setIsExifOpen] = useState(false);
+  // Whether the Note panel is open. A boolean for the same reason as EXIF: it follows
+  // the photo on the stage.
+  const [isNoteOpen, setIsNoteOpen] = useState(false);
   const [albumOverrides, setAlbumOverrides] = useState<Record<string, boolean>>({});
   const [albumBusyId, setAlbumBusyId] = useState<number | undefined>(undefined);
   const [albumError, setAlbumError] = useState<string | undefined>(undefined);
@@ -1289,6 +1301,11 @@ export function PhotoViewer({
   // no EXIF. The effect version painted it, then closed it.
   if (isExifOpen && hasNoExif) setIsExifOpen(false);
 
+  // The note for the photo on the stage, and the same self-closing rule as EXIF: arrow
+  // onto a picture with no note and the panel closes rather than showing nothing.
+  const note = photo?.note ?? "";
+  if (isNoteOpen && note === "") setIsNoteOpen(false);
+
   // Mounted into document.body via a portal, NOT inline where it is used: `fixed
   // inset-0 z-50` is only as good as its stacking context, and rendered inside a card
   // this would come out behind the app's own `z-40` header. The `document` guard covers
@@ -1594,6 +1611,19 @@ export function PhotoViewer({
                 className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
                 EXIF
+              </button>
+            )}
+
+            {/* Beside EXIF and drawn the same way: a panel inside this viewer, not a
+                place, so a plain button and no icon slot. Only when there is a note. */}
+            {note !== "" && (
+              <button
+                type="button"
+                onClick={() => setIsNoteOpen(true)}
+                title="Show the note about this photograph"
+                className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              >
+                Note
               </button>
             )}
 
@@ -2033,6 +2063,14 @@ export function PhotoViewer({
           photoLabel={caption}
           onClose={() => setIsExifOpen(false)}
         />
+      )}
+
+      {/* The Note panel: a sibling of the stage inside the portal, for the same
+          stacking reason as the EXIF panel above. */}
+      {isNoteOpen && note !== "" && (
+        <Modal title="Note" description={caption} onClose={() => setIsNoteOpen(false)}>
+          <p className="whitespace-pre-wrap text-sm text-ink">{note}</p>
+        </Modal>
       )}
 
       {/* Inside the portal, as a sibling of the stage. `BusyOverlay` is z-[60] where the

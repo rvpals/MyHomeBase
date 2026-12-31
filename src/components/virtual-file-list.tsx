@@ -13,8 +13,15 @@
 // Narrow (below 1024px): rows grow to 48px for touch, the Modified and Type columns
 // drop out, and a tap opens the row — there is no double-click on a phone. With
 // `showCheckboxes` on, a tap ticks the row instead and only a tap on the name opens it.
+//
+// Preview (optional, `onItemPreview`, 2026-12-30 for Picture Browser): the list says
+// WHEN a row wants a preview and the caller draws it (e.g. `HoverThumbnail`). A mouse
+// resting on a row for PREVIEW_REST_MS asks for one; a finger held still on a row for
+// PREVIEW_HOLD_MS asks for one and the tap that lifting would make is swallowed, so the
+// row doesn't also open. Leaving, lifting, scrolling or a new list ends it. Without the
+// prop none of this runs and the list behaves exactly as before.
 
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { useIsCompact } from "@/components/viewport-context";
 
 export interface VirtualFileListItem {
@@ -34,6 +41,16 @@ export interface VirtualFileListItem {
 }
 
 export type VirtualFileListSortKey = "name" | "size" | "modified" | "type";
+
+/** Where a previewed row is, in viewport coordinates, and what summoned the preview. */
+export interface VirtualFileListPreviewAnchor {
+  /** The pointer's horizontal position. */
+  x: number;
+  /** The row's top and bottom edges. */
+  top: number;
+  bottom: number;
+  pointer: "mouse" | "touch";
+}
 
 export interface VirtualFileListProps {
   items: readonly VirtualFileListItem[];
@@ -57,10 +74,22 @@ export interface VirtualFileListProps {
    * phone a tap opens. On: tick boxes appear and a phone tap ticks the row.
    */
   showCheckboxes?: boolean;
+  /**
+   * Asks the caller to show (`item`, `anchor`) or hide (`undefined`) a preview of a row:
+   * after a mouse rests on it, or a finger holds it. Every row is offered — the caller
+   * ignores the ones it has nothing to show for. Default: no previews.
+   */
+  onItemPreview?: (item: VirtualFileListItem | undefined, anchor?: VirtualFileListPreviewAnchor) => void;
   className?: string;
 }
 
 const ROW_HEIGHT = 36;
+/** How long a mouse rests on a row before it asks for a preview. */
+const PREVIEW_REST_MS = 250;
+/** How long a finger holds a row before it asks for a preview. */
+const PREVIEW_HOLD_MS = 500;
+/** A finger that moves further than this is scrolling, not holding. */
+const PREVIEW_HOLD_SLOP_PX = 10;
 const COMPACT_ROW_HEIGHT = 48;
 /** Rows rendered above and below the visible window, so a fast scroll doesn't flash blank. */
 const OVERSCAN = 12;
@@ -106,6 +135,7 @@ export function VirtualFileList({
   emptyText = "Nothing here.",
   ariaLabel,
   showCheckboxes = false,
+  onItemPreview,
   className = "",
 }: VirtualFileListProps) {
   const isCompact = useIsCompact();
@@ -137,9 +167,99 @@ export function VirtualFileList({
     setAnchor(-1);
     setScrollTop(0);
   }
+  // --- Preview: a mouse resting on a row, or a finger holding one. ---------------------
+  const previewTimer = useRef<number | undefined>(undefined);
+  const previewing = useRef(false);
+  // Set once a hold has shown a preview, so the click that lifting makes is swallowed.
+  const holdFired = useRef(false);
+  const pointerStart = useRef({ x: 0, y: 0 });
+  const mouseX = useRef(0);
+  // The latest callback, so `endPreview` stays stable whatever the caller passes — the
+  // effect below keys on `items`, and must not re-run (scrolling to the top) because a
+  // caller handed over a fresh function.
+  const onItemPreviewRef = useRef(onItemPreview);
+  useEffect(() => {
+    onItemPreviewRef.current = onItemPreview;
+  }, [onItemPreview]);
+
+  const endPreview = useCallback(() => {
+    window.clearTimeout(previewTimer.current);
+    previewTimer.current = undefined;
+    if (previewing.current) {
+      previewing.current = false;
+      onItemPreviewRef.current?.(undefined);
+    }
+  }, []);
+
+  function schedulePreview(item: VirtualFileListItem, row: HTMLElement, pointer: "mouse" | "touch", delay: number) {
+    window.clearTimeout(previewTimer.current);
+    previewTimer.current = window.setTimeout(() => {
+      previewTimer.current = undefined;
+      const rect = row.getBoundingClientRect();
+      if (pointer === "touch") holdFired.current = true;
+      previewing.current = true;
+      onItemPreviewRef.current?.(item, { x: pointer === "mouse" ? mouseX.current : pointerStart.current.x, top: rect.top, bottom: rect.bottom, pointer });
+    }, delay);
+  }
+
+  /** True (once) when the click being handled is the lift at the end of a hold. */
+  function consumeHold(): boolean {
+    if (!holdFired.current) return false;
+    holdFired.current = false;
+    return true;
+  }
+
+  function previewHandlers(item: VirtualFileListItem) {
+    if (!onItemPreview) return {};
+    return {
+      onPointerEnter: (event: PointerEvent<HTMLDivElement>) => {
+        if (event.pointerType !== "mouse") return;
+        mouseX.current = event.clientX;
+        endPreview();
+        schedulePreview(item, event.currentTarget, "mouse", PREVIEW_REST_MS);
+      },
+      onPointerMove: (event: PointerEvent<HTMLDivElement>) => {
+        if (event.pointerType === "mouse") {
+          mouseX.current = event.clientX;
+          return;
+        }
+        const moved = Math.hypot(event.clientX - pointerStart.current.x, event.clientY - pointerStart.current.y);
+        if (moved > PREVIEW_HOLD_SLOP_PX && !previewing.current) endPreview();
+      },
+      onPointerLeave: (event: PointerEvent<HTMLDivElement>) => {
+        if (event.pointerType === "mouse") endPreview();
+      },
+      onPointerDown: (event: PointerEvent<HTMLDivElement>) => {
+        if (event.pointerType === "mouse") return;
+        holdFired.current = false;
+        pointerStart.current = { x: event.clientX, y: event.clientY };
+        endPreview();
+        schedulePreview(item, event.currentTarget, "touch", PREVIEW_HOLD_MS);
+      },
+      onPointerUp: (event: PointerEvent<HTMLDivElement>) => {
+        if (event.pointerType !== "mouse") endPreview();
+      },
+      onPointerCancel: (event: PointerEvent<HTMLDivElement>) => {
+        // The browser took the gesture over (a scroll): no click follows, so nothing to swallow.
+        if (event.pointerType !== "mouse") {
+          holdFired.current = false;
+          endPreview();
+        }
+      },
+      // A held finger would otherwise raise the phone's own long-press menu.
+      onContextMenu: (event: MouseEvent<HTMLDivElement>) => {
+        if (holdFired.current || previewTimer.current !== undefined) event.preventDefault();
+      },
+    };
+  }
+
+  // A new list (a folder opened from under the pointer) unmounts the row without a
+  // `pointerleave`, so the preview is ended here instead; and on unmount.
   useEffect(() => {
     if (viewportRef.current) viewportRef.current.scrollTop = 0;
-  }, [items]);
+    endPreview();
+  }, [items, endPreview]);
+  useEffect(() => () => window.clearTimeout(previewTimer.current), []);
 
   const first = Math.max(0, Math.floor(scrollTop / rowHeight) - OVERSCAN);
   const last = Math.min(items.length, Math.ceil((scrollTop + viewportHeight) / rowHeight) + OVERSCAN);
@@ -168,6 +288,7 @@ export function VirtualFileList({
   }
 
   function handleRowClick(event: MouseEvent, index: number) {
+    if (consumeHold()) return;
     const item = items[index];
     if (isCompact && !showCheckboxes) {
       // A phone without tick boxes: a tap opens, like the folder picker.
@@ -257,7 +378,11 @@ export function VirtualFileList({
         aria-multiselectable="true"
         tabIndex={0}
         onKeyDown={handleKeyDown}
-        onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
+        onScroll={(event) => {
+          setScrollTop(event.currentTarget.scrollTop);
+          // The row moved out from under the preview; a no-op when none is showing.
+          endPreview();
+        }}
         className="relative h-[65vh] overflow-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass max-lg:h-[60vh]"
       >
         {items.length === 0 ? (
@@ -274,8 +399,9 @@ export function VirtualFileList({
                   aria-selected={selected}
                   onClick={(event) => handleRowClick(event, index)}
                   onDoubleClick={() => onOpen(item)}
+                  {...previewHandlers(item)}
                   style={{ top: index * rowHeight, height: rowHeight }}
-                  className={`absolute inset-x-0 grid ${COLUMNS} cursor-default select-none items-center gap-2 border-b border-line/50 px-3 text-sm ${
+                  className={`absolute inset-x-0 grid ${COLUMNS} cursor-default select-none items-center ${onItemPreview ? "[-webkit-touch-callout:none]" : ""} gap-2 border-b border-line/50 px-3 text-sm ${
                     selected ? "bg-brass-soft" : "hover:bg-paper"
                   } ${index === cursor ? "ring-1 ring-inset ring-brass/60" : ""} ${item.muted ? "opacity-60" : ""}`}
                 >
@@ -305,6 +431,7 @@ export function VirtualFileList({
                         isCompact && showCheckboxes
                           ? (event) => {
                               event.stopPropagation();
+                              if (consumeHold()) return;
                               onOpen(item);
                             }
                           : undefined

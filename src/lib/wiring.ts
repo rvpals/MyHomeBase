@@ -140,6 +140,7 @@ import { SearchingVendorLogoClient } from "./vendor-logos/searching-vendor-logo-
 import { DuckDuckGoVendorDomainClient } from "./vendor-logos/duckduckgo-domain-client";
 import { GoogleFaviconIconClient } from "./vendor-logos/google-favicon-icon-client";
 import { SqliteAlbumRepository } from "./albums/repository";
+import { SqliteExhibitionRepository } from "./exhibitions/repository";
 import {
   SqliteMagicScanRunRepository,
   SqlitePhotoIndexRepository,
@@ -647,6 +648,10 @@ export const deps = {
   videoPrepDeps,
   // File Center's favorite folders (migration 0210): shared, like the Camera Roll's.
   fileCenterFavoriteRepo: new SqliteFileCenterFavoriteRepository(db),
+  // Picture Gallery → Picture Browser's favorite folders (migration 0222): the same
+  // class over its own table, because its paths are relative to the photo archive,
+  // not to File Center's root. Browsing itself reuses `fileCenterFiles` read-only.
+  pictureBrowserFavoriteRepo: new SqliteFileCenterFavoriteRepository(db, "pho_picture_browser_favorites"),
   systemInfoRepo: new RealSystemInfoRepository(),
   changeHistoryRepo: new FileChangeHistoryRepository(),
   // The Change history checklist's ticks (migration 0221), one shared list.
@@ -713,6 +718,9 @@ export const deps = {
   // first it has ever had; everything else it shows belongs to journal-photos or
   // fav-photos. Membership is stored as archive paths, same as a favourite.
   albumRepo: new SqliteAlbumRepository(db),
+  // Exhibitions (migrations/0223): walk-through 3D galleries, Picture Gallery's own.
+  // Paths only, like an album; the layout is computed, never stored.
+  exhibitionRepo: new SqliteExhibitionRepository(db),
   // Magic Lists (migrations/0093): a saved SEARCH over the archive, as against an
   // album's hand-assembled collection. Three repositories because they have three
   // different lifetimes — the saved criteria are the reader's, the photo index is a

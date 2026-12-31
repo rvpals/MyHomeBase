@@ -1,5 +1,15 @@
 # Change History
 
+## 2026-12-30 (night) — Picture Gallery gets a Picture Browser and 3D Exhibitions; Arrow Clearing zooms by pinch
+
+**Migrations 0222** (`pho_picture_browser_favorites`) **and 0223** (`pho_exhibitions`, `pho_exhibition_rooms`, `pho_exhibition_pictures`). No `DEFAULT_MODULES` change, no new dependency. Two new icon slots: `gallery_section_picture_browser`, `gallery_section_exhibitions`.
+
+- **Picture Gallery → Picture Browser**: the photo archive as a file list, one folder at a time, with File Center's filter, subfolder search, sorting, open in a tab, and download (several items as one zip). A thumbnail pops up when the pointer rests on a row, or when a finger holds it on a phone. It has its own household-shared favorite folders. Read-only.
+- **Picture Gallery → Exhibitions**: walk-through 3D galleries. An exhibition is a line of named rooms joined by doorways; each room hangs up to 60 photos from anywhere in the archive, filled from an album or a folder. Pictures hang automatically in order; **pin** one to a wall and position to keep it there (pinning onto a pinned spot swaps the two). Each picture can carry a note, shown in the photo viewer's new **Note** panel beside EXIF. Walk with drag-to-look, click/tap the floor, W A S D or arrows. Paths only: deleting never touches a file. CLI: `exhibitions`.
+- **Arrow Clearing**: pinch to zoom on a phone, anchored under the fingers so one gesture zooms and pans. The +/− buttons snap to the nearest level from wherever a pinch left it.
+- New components `HoverThumbnail`; `VirtualFileList` gains `onItemPreview`; `PhotoViewer` gains `note`.
+- `MyHomeBase_feature.md`, `components.md`, `coding-guide.md` and `menu_items.md` updated.
+
 ## 2026-12-29 (late night) — Removing a video file: only files that were there at open get deleted
 
 No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.

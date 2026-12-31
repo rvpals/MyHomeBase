@@ -65,5 +65,5 @@ export {
   type FileCenterJobSchemaInput,
 } from "./schema";
 export { listFavorites, removeFavorite, saveFavorites, type FavoriteRequest, type SaveFavoritesOutcome } from "./favorites";
-export { SqliteFileCenterFavoriteRepository } from "./favorites-repository";
+export { FAVORITE_TABLES, SqliteFileCenterFavoriteRepository, type FavoriteTable } from "./favorites-repository";
 export { NodeFileCenterFileStore } from "./file-store";

@@ -101,7 +101,8 @@ belongs in `src/components/` as usual.
 | [`FolderBrowser`](#folderbrowser) | **Picks a folder on the server** — modal, one level at a time; `multiple` ticks several | [src/components/folder-browser.tsx](src/components/folder-browser.tsx) | yes |
 | [`LogWindow`](#logwindow) | **A running job's log** — timestamped lines with a tone, own scroll, optional Clear | [src/components/log-window.tsx](src/components/log-window.tsx) | yes |
 | [`ServerFileBrowser`](#serverfilebrowser) | **Ticks files on the server** — inline, inside one root, with a filter; ticks kept in order | [src/components/server-file-browser.tsx](src/components/server-file-browser.tsx) | yes |
-| [`VirtualFileList`](#virtualfilelist) | **A file-manager list for huge folders** — only visible rows are drawn; sortable columns, click/Ctrl/Shift/keyboard selection | [src/components/virtual-file-list.tsx](src/components/virtual-file-list.tsx) | yes |
+| [`VirtualFileList`](#virtualfilelist) | **A file-manager list for huge folders** — only visible rows are drawn; sortable columns, click/Ctrl/Shift/keyboard selection; optional row preview on hover / hold | [src/components/virtual-file-list.tsx](src/components/virtual-file-list.tsx) | yes |
+| [`HoverThumbnail`](#hoverthumbnail) | **A small picture popped up beside a list row** — placed below a mouse, above a finger, kept on screen | [src/components/hover-thumbnail.tsx](src/components/hover-thumbnail.tsx) | yes |
 | [`VideoPlayer`](#videoplayer) | **THE video player** — plays a server `.mp4`, flat or 180°/360° VR: WebXR headset session, or full-window | [src/components/video-player.tsx](src/components/video-player.tsx) | yes |
 | [`VideoIntakePreviewSummary`](#videointakepreviewsummary) | **"Intake Preview Summary"** — what an intake pick found, with a collapsed inline "Video Preview" player | [src/components/video-intake-preview-summary.tsx](src/components/video-intake-preview-summary.tsx) | yes |
 | [`CustomizableCard`](#customizablecard) | **Redesign sandbox** — a clone of `CollapsibleCard`, free to restyle | [src/components/customizable-card.tsx](src/components/customizable-card.tsx) | yes |
@@ -2302,6 +2303,7 @@ boxes toggle, and the keyboard does ↑/↓ (Shift extends), Space, Enter (open)
 | `highlight?` | `string[]` | Words marked in names (the filter's words). |
 | `emptyText?` | `ReactNode` | Shown when `items` is empty. |
 | `ariaLabel` | `string` | The listbox's name. |
+| `onItemPreview?` | `(item \| undefined, anchor?) => void` | Asks the caller to show a preview of a row (`item` and `{ x, top, bottom, pointer }`, viewport px) or hide it (`undefined`). A **mouse** resting on a row for 250ms asks; a **finger** held still on a row for 500ms asks, and the tap its lift would make is swallowed so the row doesn't open. Leaving, lifting, scrolling or a new `items` hides it. Every row is offered; the caller ignores the ones it can't preview. Draw it with [`HoverThumbnail`](#hoverthumbnail). Default: off, and none of the pointer handlers are attached. |
 | `className?` | `string` | Merged last. |
 
 **Narrow:** rows grow from 36px to 48px and the Modified and Type columns drop out. Without
@@ -2315,7 +2317,40 @@ the rows down so the second click opens the row above. File Center keeps its act
 always shown, disabled when empty.
 
 **Call sites:** Tools → File Center
-([tools-file-center-view.tsx](src/app/(protected)/modules/[slug]/tools-file-center-view.tsx)).
+([tools-file-center-view.tsx](src/app/(protected)/modules/[slug]/tools-file-center-view.tsx));
+Picture Gallery → Picture Browser, with `onItemPreview`
+([gallery-picture-browser-view.tsx](src/app/(protected)/modules/[slug]/gallery-picture-browser-view.tsx)).
+
+## HoverThumbnail
+
+**A small picture popped up beside a list row** — "what is this file?" at a glance,
+without opening it. Pair it with `VirtualFileList`'s `onItemPreview`, which decides when
+it shows; this only places the card and covers the moment before the image arrives
+("Loading…", then the picture, or "No preview" when the URL fails).
+
+Portalled to `<body>` with `position: fixed`, like [`PopUpHint`](#popuphint), so the
+list's `overflow-auto` can't clip it. It ignores the pointer. It is **not** a shell
+floating surface (design.md → *The floating layer*): it belongs to one row and lives only
+while that row is pointed at. A mouse gets it below the row, just right of the pointer; a
+finger gets it **above** the row, centred on the touch, where the hand isn't. Either flips
+when there's no room and is clamped inside the viewport's sides.
+
+- **Source:** [src/components/hover-thumbnail.tsx](src/components/hover-thumbnail.tsx)
+- **Import:** `import { HoverThumbnail } from "@/components/hover-thumbnail";`
+- **Client component:** yes
+
+| Prop | Type | Notes |
+|------|------|-------|
+| `src` | `string` | The picture — a **thumbnail** URL, never the multi-MB original. |
+| `alt` | `string` | Accessible name, also the caption under the picture (usually the file name). |
+| `anchor` | `{ x, top, bottom, pointer: "mouse" \| "touch" }` | Viewport px: the pointer's x and the row's edges. `VirtualFileList`'s preview anchor has the same shape. |
+| `size?` | `number` | Edge of the square picture area. Default `200`. |
+| `className?` | `string` | Merged last. |
+
+**Narrow:** the same card; only how it is summoned changes (a hold rather than a rest).
+
+**Call sites:** Picture Gallery → Picture Browser
+([gallery-picture-browser-view.tsx](src/app/(protected)/modules/[slug]/gallery-picture-browser-view.tsx)).
 
 ## ServerFileBrowser
 
@@ -6970,9 +7005,15 @@ shape or the other, and the branch inside is a single `useEffect`.
   the `<img>`: the slideshow's entry animations run on the image with `fill-mode: both`
   and would override it.
 
-`ViewerPhoto` is `{ name, relativePath, caption?, subcaption? }`. `caption` exists because
+`ViewerPhoto` is `{ name, relativePath, caption?, subcaption?, note? }`. `caption` exists because
 the favourites screen captions with the **note** the reader wrote — that is what they said
 about the picture, and `IMG_20190609_143501.jpg` is not; it falls back to `name`.
+
+`note` is for text too long for the one-line caption: a non-empty note adds a **Note**
+pill beside `EXIF` (no icon slot, same reason) that opens it in a dialog, whitespace
+kept. It follows the photo on the stage and closes itself on a photo with no note.
+Omit it (or pass `""`) and nothing is drawn. Call site: Picture Gallery → Exhibitions'
+walk-through ([gallery-exhibitions-view.tsx](src/app/(protected)/modules/[slug]/gallery-exhibitions-view.tsx)).
 
 ```tsx
 // Folder form — browsing, with details, the heart and the Journal link.

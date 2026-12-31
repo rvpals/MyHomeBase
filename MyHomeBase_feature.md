@@ -567,6 +567,24 @@ against three bots), **Pac-Man**, **Bridge**, **Pictionary**, **Word Wizard**,
     to toggle — and drag to move around a zoomed photo. The next photo opens at fit.
 - **Albums**, **Favorite photos** with their own screen, a slideshow and a zip download.
 - **Magic List** — photographs conjured from a description.
+- **Picture Browser** — the photo archive as a file list, one folder at a time: File
+  Center's filter (name, `*.jpg`, size, age, kind), subfolder search, sorting, open in a
+  tab and download (several items as one zip). **A thumbnail pops up** over a picture
+  when the pointer rests on its row, or when a finger holds it on a phone. Its own
+  **favorite folders**, shared by the household and separate from File Center's.
+  Read-only: no upload, move or delete.
+- **Exhibitions** — walk-through 3D galleries. An exhibition is a set of rooms you name,
+  joined in a line by doorways; each room hangs up to 60 photos from anywhere in the
+  archive, filled from an album or a folder.
+  - Pictures hang around the walls automatically in the room's order, and the room
+    grows to fit them. **Pin** a picture to a wall and position to keep it there;
+    pinning onto a pinned position swaps the two.
+  - A **note** per picture, shown in the photo viewer's **Note** panel beside **EXIF**.
+  - **Walk through** in the browser: drag to look, click or tap the floor to walk
+    (through doorways too), W A S D or arrow keys on a keyboard, click a picture to open
+    it. The next room's name hangs above each doorway.
+  - Paths only, like albums: deleting never touches a file. An `exhibitions` CLI runs
+    the same use-cases.
 - **Culling** — rank a folder's photographs by sharpness, exposure and contrast, collapse
   near-duplicates to one keeper, and dim what was set aside. Available on Magic List,
   Albums, Favorite photos, the photo viewer and a journal entry's photo dialog, and from

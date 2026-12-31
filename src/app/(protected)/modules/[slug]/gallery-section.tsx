@@ -1,13 +1,18 @@
 import { Suspense } from "react";
 import { CollapsibleCard } from "@/components/collapsible-card";
 import { listAlbums } from "@/lib/albums";
+import { listExhibitions } from "@/lib/exhibitions";
 import { listFavPhotos } from "@/lib/fav-photos";
+import { listFavorites as listPictureBrowserFavorites } from "@/lib/file-center";
 import { countIndexedPhotos, listPhotoMagicLists } from "@/lib/photo-magic";
 import { deps } from "@/lib/wiring";
 import { AlbumsView } from "./gallery-albums-view";
+import { ExhibitionsView } from "./gallery-exhibitions-view";
 import { MagicListView } from "./gallery-magic-view";
 import { FavPhotosList } from "./gallery-fav-photos-list";
 import { GalleryInstructions } from "./gallery-instructions";
+import { PictureBrowserView } from "./gallery-picture-browser-view";
+import { configuredPhotoRoot } from "./journal-photo-root";
 import { RandomPhotoCard } from "./gallery-random-photo-card";
 import { GalleryShell } from "./gallery-shell";
 import {
@@ -91,6 +96,20 @@ export async function GallerySection({ section }: { section: GallerySectionName 
               initialLists={listPhotoMagicLists(magicDeps())}
               initialIndexedCount={countIndexedPhotos(magicDeps())}
             />
+          )}
+          {section === "picture-browser" && (
+            // The archive path is read per render, so a change on the Journal's
+            // configuration shows on the next load. The folder itself loads in the
+            // browser (see the view); the favorites are one small SQL read.
+            <PictureBrowserView
+              root={configuredPhotoRoot()}
+              initialFavorites={listPictureBrowserFavorites(deps.pictureBrowserFavoriteRepo)}
+            />
+          )}
+          {section === "exhibitions" && (
+            // Only the summaries, pure SQL: nothing touches the archive until an
+            // exhibition is opened, and the 3D scene loads only on "Walk through".
+            <ExhibitionsView initialExhibitions={listExhibitions(deps.exhibitionRepo)} />
           )}
         </div>
       </div>

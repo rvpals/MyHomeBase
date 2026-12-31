@@ -20,7 +20,7 @@ module is obvious from the name alone. New tables must follow this.
 | `ico_` | Icon customisation — platform-wide, not a feature module | `ico_slot_overrides` |
 | `mus_` | Music Library | `mus_tracks`, `mus_albums`, `mus_scan_runs`, `mus_track_lyrics`, `mus_playlists`, `mus_playlist_tracks`, `mus_play_events`, `mus_magic_list`, `mus_magic_list_tracks`, `mus_play_queue`, `mus_play_queue_state` |
 | `gam_` | Games | `gam_scores`, `gam_pictionary_words`, `gam_saved_runs`, `gam_chess_saves`, `gam_chess_results`, `gam_pictionary_seen` |
-| `pho_` | Picture Gallery | `pho_albums`, `pho_album_photos`, `pho_magic_list`, `pho_magic_list_photos`, `pho_photo_index`, `pho_magic_scan_run` |
+| `pho_` | Picture Gallery | `pho_albums`, `pho_album_photos`, `pho_magic_list`, `pho_magic_list_photos`, `pho_photo_index`, `pho_magic_scan_run`, `pho_picture_browser_favorites`, `pho_exhibitions`, `pho_exhibition_rooms`, `pho_exhibition_pictures` |
 | `tol_` | Tools | `tol_uploaded_databases`, `tol_uploaded_csv_files`, `tol_todo_categories`, `tol_todo_items`, `tol_camera_roll_favorites`, `tol_file_center_favorites` |
 | `hsh_` | Household | `hsh_recipes`, `hsh_recipe_tags`, `hsh_hsa_expenses`, `hsh_hsa_cards`, `hsh_products`, `hsh_product_types`, `hsh_product_brands`, `hsh_product_vendors`, `hsh_product_tags`, `hsh_product_tag_links`, `hsh_product_documents` |
 | `clp_` | Clips | `clp_clips`, `clp_categories`, `clp_tags`, `clp_clip_categories`, `clp_clip_tags`, `clp_clip_images`, `clp_clip_links` |

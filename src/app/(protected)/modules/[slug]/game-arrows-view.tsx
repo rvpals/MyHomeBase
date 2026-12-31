@@ -101,6 +101,13 @@ const GRID_STROKE = 0.5;
 const ZOOM_LEVELS = [1, 1.5, 2, 3, 4, 6] as const;
 
 /**
+ * The zoom range. A pinch can land anywhere between these; the +/− buttons snap to the
+ * nearest step in ZOOM_LEVELS from wherever the pinch left it.
+ */
+const MIN_ZOOM = ZOOM_LEVELS[0];
+const MAX_ZOOM = ZOOM_LEVELS[ZOOM_LEVELS.length - 1];
+
+/**
  * How far a pointer may travel, in screen pixels, and still count as a tap.
  *
  * Above this the gesture is a pan and the arrow under the finger is left alone. No real
@@ -417,10 +424,10 @@ export function GameArrowsView({
     arrows, the hit areas or the animation has to know it is happening. A CSS transform on
     a wrapper would have scaled the stroke widths and the tap targets along with it.
 
-    `zoom` is an index into ZOOM_LEVELS rather than a free number, so the buttons step
-    through predictable sizes and there is no half-pixel state to land on.
+    `zoom` is a free number between MIN_ZOOM and MAX_ZOOM, because a pinch on a phone
+    lands anywhere in that range. The buttons still step through ZOOM_LEVELS.
   */
-  const [zoomIndex, setZoomIndex] = useState(0);
+  const [zoom, setZoom] = useState<number>(MIN_ZOOM);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [saveNote, setSaveNote] = useState<string | undefined>(undefined);
   const [outcome, setOutcome] = useState<"won" | "lost" | undefined>(undefined);
@@ -876,7 +883,8 @@ export function GameArrowsView({
   );
   const extent = setup.size * CELL;
 
-  const zoom = ZOOM_LEVELS[zoomIndex];
+  /** The zoom as shown: one decimal, since a pinch lands between the steps. */
+  const zoomLabel = Math.round(zoom * 10) / 10;
   /** Side length of the visible window, in board units. */
   const viewSize = extent / zoom;
 
@@ -894,35 +902,51 @@ export function GameArrowsView({
   );
 
   /**
-   * Steps the zoom, keeping the centre of the current view fixed.
-   *
-   * Zooming around the top-left (the naive version) throws away whatever you were
-   * looking at every time you press +, which makes the control useless for its actual
-   * purpose: getting a closer look at one part of a crowded board.
+   * Sets the zoom so that `anchor` (a point in board units) sits at `fraction` of the
+   * visible window (0..1 on each axis). The buttons anchor on the centre of the view; a
+   * pinch anchors on the board point that was between the fingers when it started, kept
+   * under the fingers as they move, so one gesture both zooms and pans.
    */
-  const stepZoom = useCallback(
-    (direction: 1 | -1) => {
-      setZoomIndex((current) => {
-        const next = Math.min(ZOOM_LEVELS.length - 1, Math.max(0, current + direction));
-        if (next === current) return current;
-
-        const before = extent / ZOOM_LEVELS[current];
-        const after = extent / ZOOM_LEVELS[next];
-        const shift = (before - after) / 2;
-        const limit = Math.max(0, extent - after);
-
-        setPan((value) => ({
-          x: Math.min(limit, Math.max(0, value.x + shift)),
-          y: Math.min(limit, Math.max(0, value.y + shift)),
-        }));
-        return next;
+  const zoomAround = useCallback(
+    (nextZoom: number, anchor: { x: number; y: number }, fraction: { x: number; y: number }) => {
+      const clamped = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, nextZoom));
+      const size = extent / clamped;
+      const limit = Math.max(0, extent - size);
+      setZoom(clamped);
+      setPan({
+        x: Math.min(limit, Math.max(0, anchor.x - fraction.x * size)),
+        y: Math.min(limit, Math.max(0, anchor.y - fraction.y * size)),
       });
     },
     [extent],
   );
 
+  /**
+   * Steps the zoom to the next level in ZOOM_LEVELS, keeping the centre of the current
+   * view fixed.
+   *
+   * Zooming around the top-left (the naive version) throws away whatever you were
+   * looking at every time you press +, which makes the control useless for its actual
+   * purpose: getting a closer look at one part of a crowded board. After a pinch the
+   * zoom may sit between levels, so the step goes to the nearest level beyond it.
+   */
+  const stepZoom = useCallback(
+    (direction: 1 | -1) => {
+      const next =
+        direction > 0
+          ? (ZOOM_LEVELS.find((level) => level > zoom + 0.01) ?? MAX_ZOOM)
+          : ([...ZOOM_LEVELS].reverse().find((level) => level < zoom - 0.01) ?? MIN_ZOOM);
+      zoomAround(
+        next,
+        { x: pan.x + viewSize / 2, y: pan.y + viewSize / 2 },
+        { x: 0.5, y: 0.5 },
+      );
+    },
+    [pan, viewSize, zoom, zoomAround],
+  );
+
   const resetView = useCallback(() => {
-    setZoomIndex(0);
+    setZoom(MIN_ZOOM);
     setPan({ x: 0, y: 0 });
   }, []);
 
@@ -977,8 +1001,67 @@ export function GameArrowsView({
     bugs start) but does not fit a raw pointer handler. Nothing downstream depends on
     their identity: they are passed straight to DOM props on the <svg>.
   */
+  /*
+    Pinch to zoom, on a phone.
+
+    `pointersRef` holds every finger currently on the board, by pointer id. When a second
+    one lands, `pinchRef` records the finger spread, the zoom at that moment and the board
+    point between the two fingers. From then on, moving the fingers rescales the zoom by
+    how far apart they are, and keeps that board point under their midpoint. So spreading
+    zooms in, pinching zooms out, and moving both fingers together pans.
+
+    Both refs are replaced wholesale rather than mutated, the same rule `dragRef` follows.
+    The SVG is already `touch-none`, so the browser never zooms the page instead.
+  */
+  const pointersRef = useRef<Record<number, { x: number; y: number }>>({});
+  const pinchRef = useRef<{
+    distance: number;
+    zoom: number;
+    anchorX: number;
+    anchorY: number;
+  } | null>(null);
+
+  /** The first two fingers on the board, or undefined with fewer than two. */
+  function fingerPair() {
+    const points = Object.values(pointersRef.current);
+    return points.length >= 2 ? ([points[0], points[1]] as const) : undefined;
+  }
+
+  function startPinch() {
+    const pair = fingerPair();
+    const rect = svgRef.current?.getBoundingClientRect();
+    if (!pair || !rect || rect.width === 0 || rect.height === 0) return;
+    const [a, b] = pair;
+    const midX = (a.x + b.x) / 2;
+    const midY = (a.y + b.y) / 2;
+    pinchRef.current = {
+      distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
+      zoom,
+      anchorX: pan.x + ((midX - rect.left) / rect.width) * viewSize,
+      anchorY: pan.y + ((midY - rect.top) / rect.height) * viewSize,
+    };
+    dragRef.current = null;
+    // A pinch is never a tap: lifting the fingers must not clear the arrow under them.
+    travelRef.current = { distance: Number.POSITIVE_INFINITY };
+  }
+
   function onPointerDown(event: React.PointerEvent<SVGSVGElement>) {
+    // A primary pointer starts a fresh gesture (the mouse, or the first finger), so any
+    // finger record a missed pointerup left behind is dropped here.
+    const fresh = event.isPrimary;
+    pointersRef.current = {
+      ...(fresh ? {} : pointersRef.current),
+      [event.pointerId]: { x: event.clientX, y: event.clientY },
+    };
+
+    // A second finger turns the gesture into a pinch.
+    if (!fresh) {
+      if (Object.keys(pointersRef.current).length === 2) startPinch();
+      return;
+    }
+
     // Both cleared here rather than on pointerup — see `endDrag`.
+    pinchRef.current = null;
     dragRef.current = null;
     travelRef.current = null;
 
@@ -990,6 +1073,32 @@ export function GameArrowsView({
   }
 
   function onPointerMove(event: React.PointerEvent<SVGSVGElement>) {
+    // Only a pointer that is down is tracked; a hovering mouse is not.
+    if (event.pointerId in pointersRef.current) {
+      pointersRef.current = {
+        ...pointersRef.current,
+        [event.pointerId]: { x: event.clientX, y: event.clientY },
+      };
+    }
+
+    const pinch = pinchRef.current;
+    if (pinch) {
+      const pair = fingerPair();
+      const rect = svgRef.current?.getBoundingClientRect();
+      if (!pair || !rect || rect.width === 0 || rect.height === 0) return;
+      const [a, b] = pair;
+      const spread = Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
+      zoomAround(
+        pinch.zoom * (spread / pinch.distance),
+        { x: pinch.anchorX, y: pinch.anchorY },
+        {
+          x: ((a.x + b.x) / 2 - rect.left) / rect.width,
+          y: ((a.y + b.y) / 2 - rect.top) / rect.height,
+        },
+      );
+      return;
+    }
+
     const start = dragRef.current;
     if (!start) return;
 
@@ -1002,8 +1111,13 @@ export function GameArrowsView({
     const dx = (event.clientX - start.x) * unitsPerPixel;
     const dy = (event.clientY - start.y) * unitsPerPixel;
 
+    // The furthest the gesture has gone, never less: a drag that follows a pinch, or
+    // that wanders back to its start, is still not a tap.
     travelRef.current = {
-      distance: Math.abs(event.clientX - start.x) + Math.abs(event.clientY - start.y),
+      distance: Math.max(
+        travelRef.current?.distance ?? 0,
+        Math.abs(event.clientX - start.x) + Math.abs(event.clientY - start.y),
+      ),
     };
 
     // Dragging right moves the *window* left, so the board follows the finger.
@@ -1017,8 +1131,25 @@ export function GameArrowsView({
     of a millisecond before the arrow's click handler reads it — and every pan would end
     by clearing whatever arrow the finger happened to lift over. Both records are reset on
     the next pointerdown instead.
+
+    When one finger of a pinch lifts, the one left on the board carries on as a plain
+    drag from where it is, so the board does not jump.
   */
-  function endDrag() {
+  function endDrag(event: React.PointerEvent<SVGSVGElement>) {
+    const rest = { ...pointersRef.current };
+    delete rest[event.pointerId];
+    pointersRef.current = rest;
+
+    if (pinchRef.current) {
+      if (Object.keys(rest).length >= 2) return;
+      pinchRef.current = null;
+      const remaining = Object.values(rest)[0];
+      dragRef.current = remaining
+        ? { x: remaining.x, y: remaining.y, panX: pan.x, panY: pan.y }
+        : null;
+      return;
+    }
+
     dragRef.current = null;
   }
 
@@ -1129,7 +1260,7 @@ export function GameArrowsView({
               onClick={() => stepZoom(-1)}
               variant="secondary"
               size="sm"
-              disabled={zoomIndex === 0}
+              disabled={zoom <= MIN_ZOOM}
               ariaLabel="Zoom out"
               title="Zoom out"
               className="border-0 shadow-none"
@@ -1138,13 +1269,13 @@ export function GameArrowsView({
             </Button>
             {/* Tabular figures so the row does not jitter as the number changes width. */}
             <span className="min-w-10 text-center text-xs tabular-nums text-muted">
-              {zoom}×
+              {zoomLabel}×
             </span>
             <Button
               onClick={() => stepZoom(1)}
               variant="secondary"
               size="sm"
-              disabled={zoomIndex === ZOOM_LEVELS.length - 1}
+              disabled={zoom >= MAX_ZOOM}
               ariaLabel="Zoom in"
               title="Zoom in"
               className="border-0 shadow-none"
@@ -1155,7 +1286,7 @@ export function GameArrowsView({
               onClick={resetView}
               variant="secondary"
               size="sm"
-              disabled={zoomIndex === 0 && pan.x === 0 && pan.y === 0}
+              disabled={zoom <= MIN_ZOOM && pan.x === 0 && pan.y === 0}
               title="Fit the whole board"
               className="border-0 shadow-none"
             >
@@ -1211,7 +1342,7 @@ export function GameArrowsView({
           onPointerCancel={endDrag}
           role="group"
           aria-label={`Arrow Clearing board, ${setup.size} by ${setup.size}${
-            zoom > 1 ? `, zoomed to ${zoom}x` : ""
+            zoom > MIN_ZOOM ? `, zoomed to ${zoomLabel}x` : ""
           }`}
         >
           {/*
@@ -1303,6 +1434,7 @@ export function GameArrowsView({
       <p className="text-center text-xs text-muted">
         Tap an arrow to send it off the board. It only moves if the straight line from its
         head to the edge is clear — a wrong tap costs a life.
+        {" On a phone, pinch the board to zoom."}
         {maxPan > 0 && " Drag the board to look around."}
       </p>
 

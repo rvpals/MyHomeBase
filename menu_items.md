@@ -210,6 +210,7 @@ Section files are named `gallery-*`.
 | Favorite photos | `favorites` | `heart-filled` | `/modules/picture-gallery/favorites` | The photographs you've kept. Watch them as a slideshow, or download a few. |
 | Albums | `albums` | `album` | `/modules/picture-gallery/albums` | Collections you've put together. Play one as a slideshow, or export every picture in it. |
 | Magic List | `magic-list` | `magic` | `/modules/picture-gallery/magic-list` | Conjure a set of photographs from the archive by date, size and resolution — then play it, export it, or keep it as an album. |
+| Picture Browser | `picture-browser` | `photo-folder` | `/modules/picture-gallery/picture-browser` | Walk the photo archive folder by folder. Rest on a picture to see a thumbnail of it. |
 
 ## Tools — `/modules/tools`
 

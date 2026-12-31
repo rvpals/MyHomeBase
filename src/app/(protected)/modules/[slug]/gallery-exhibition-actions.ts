@@ -1,0 +1,177 @@
+"use server";
+
+import { listAlbums, type AlbumSummary } from "@/lib/albums";
+import {
+  addAlbumToRoom,
+  addFolderToRoom,
+  addRoom,
+  createExhibition,
+  deleteExhibition,
+  deleteRoom,
+  getExhibitionPlan,
+  listExhibitions,
+  pinPicture,
+  removePicturesFromRoom,
+  renameRoom,
+  reorderRoomPictures,
+  reorderRooms,
+  setPictureNote,
+  unpinPicture,
+  updateExhibition,
+  type AddPicturesOutcome,
+  type Exhibition,
+  type ExhibitionLayout,
+  type ExhibitionResult,
+  type ExhibitionRoom,
+  type ExhibitionSummary,
+  type ExhibitionWithRooms,
+} from "@/lib/exhibitions";
+import { deps } from "@/lib/wiring";
+import { requireModuleAccess } from "../../require-access";
+import { photoStore } from "./journal-photo-root";
+
+// Thin adapters over the exhibition use-cases: authorise on the first line, hand the
+// raw input to the use-case (which parses it with the module's zod schemas), return
+// the result. No logic here, per ARCHITECTURE.md; the CLI calls the same use-cases.
+//
+// Unlike filing into an album, nothing here is reachable from the Journal's viewer:
+// exhibitions are built and walked only inside Picture Gallery, so every action uses
+// the module's own grant.
+
+/** The module these actions belong to, matched exactly by `requireModuleAccess`. */
+const ACCESS_MODULE_SLUG = "picture-gallery";
+
+export type ExhibitionPlan = { exhibition: ExhibitionWithRooms; layout: ExhibitionLayout };
+
+/**
+ * Runs a use-case, turning a boundary rejection (a zod error from a stale or crafted
+ * request) into the `{ ok: false }` the screens already print, rather than an
+ * unhandled server error.
+ */
+async function guard<T>(run: () => ExhibitionResult<T> | Promise<ExhibitionResult<T>>): Promise<ExhibitionResult<T>> {
+  try {
+    return await run();
+  } catch (error) {
+    // A ZodError's `message` is the whole issue list as JSON; the first issue reads better.
+    const issue = (error as { issues?: { message?: string }[] }).issues?.[0]?.message;
+    const message = issue ?? (error instanceof Error ? error.message : "That request couldn't be read.");
+    return { ok: false, error: message };
+  }
+}
+
+export async function listExhibitionsAction(): Promise<ExhibitionSummary[]> {
+  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  return listExhibitions(deps.exhibitionRepo);
+}
+
+/** One exhibition with its rooms, pictures and computed floor plan. */
+export async function getExhibitionPlanAction(exhibitionId: number): Promise<ExhibitionPlan | undefined> {
+  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  return getExhibitionPlan(deps.exhibitionRepo, exhibitionId);
+}
+
+/** The albums a room can be filled from. */
+export async function listAlbumsForExhibitionAction(): Promise<AlbumSummary[]> {
+  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  return listAlbums(deps.albumRepo);
+}
+
+export async function createExhibitionAction(
+  name: string,
+  description: string,
+): Promise<ExhibitionResult<Exhibition>> {
+  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  return guard(() => createExhibition(deps.exhibitionRepo, { name, description }));
+}
+
+export async function updateExhibitionAction(
+  id: number,
+  name: string,
+  description: string,
+): Promise<ExhibitionResult<Exhibition>> {
+  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  return guard(() => updateExhibition(deps.exhibitionRepo, { id, name, description }));
+}
+
+export async function deleteExhibitionAction(id: number): Promise<ExhibitionResult<null>> {
+  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  return guard(() => deleteExhibition(deps.exhibitionRepo, id));
+}
+
+export async function addRoomAction(
+  exhibitionId: number,
+  name: string,
+): Promise<ExhibitionResult<ExhibitionRoom>> {
+  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  return guard(() => addRoom(deps.exhibitionRepo, { exhibitionId, name }));
+}
+
+export async function renameRoomAction(roomId: number, name: string): Promise<ExhibitionResult<null>> {
+  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  return guard(() => renameRoom(deps.exhibitionRepo, { roomId, name }));
+}
+
+export async function deleteRoomAction(roomId: number): Promise<ExhibitionResult<null>> {
+  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  return guard(() => deleteRoom(deps.exhibitionRepo, roomId));
+}
+
+export async function reorderRoomsAction(
+  exhibitionId: number,
+  roomIds: number[],
+): Promise<ExhibitionResult<null>> {
+  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  return guard(() => reorderRooms(deps.exhibitionRepo, { exhibitionId, roomIds }));
+}
+
+export async function addAlbumToRoomAction(
+  roomId: number,
+  albumId: number,
+): Promise<ExhibitionResult<AddPicturesOutcome>> {
+  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  return guard(() => addAlbumToRoom(deps.exhibitionRepo, deps.albumRepo, { roomId, albumId }));
+}
+
+/** Hangs one archive folder's photos. The store is built per call, like the viewer's. */
+export async function addFolderToRoomAction(
+  roomId: number,
+  relativePath: string,
+): Promise<ExhibitionResult<AddPicturesOutcome>> {
+  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  return guard(() => addFolderToRoom(deps.exhibitionRepo, photoStore(), { roomId, relativePath }));
+}
+
+export async function removePicturesFromRoomAction(
+  roomId: number,
+  pictureIds: number[],
+): Promise<ExhibitionResult<{ removed: number }>> {
+  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  return guard(() => removePicturesFromRoom(deps.exhibitionRepo, { roomId, pictureIds }));
+}
+
+export async function reorderRoomPicturesAction(
+  roomId: number,
+  pictureIds: number[],
+): Promise<ExhibitionResult<null>> {
+  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  return guard(() => reorderRoomPictures(deps.exhibitionRepo, { roomId, pictureIds }));
+}
+
+export async function setPictureNoteAction(pictureId: number, note: string): Promise<ExhibitionResult<null>> {
+  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  return guard(() => setPictureNote(deps.exhibitionRepo, { pictureId, note }));
+}
+
+export async function pinPictureAction(
+  pictureId: number,
+  wall: string,
+  slot: number,
+): Promise<ExhibitionResult<{ swappedWithId?: number }>> {
+  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  return guard(() => pinPicture(deps.exhibitionRepo, { pictureId, wall, slot }));
+}
+
+export async function unpinPictureAction(pictureId: number): Promise<ExhibitionResult<null>> {
+  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  return guard(() => unpinPicture(deps.exhibitionRepo, pictureId));
+}

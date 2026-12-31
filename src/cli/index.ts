@@ -26,6 +26,7 @@ import { gameScoresCommand } from "./game-scores";
 import { pictionaryWordsCommand } from "./pictionary-words";
 import { favPhotosCommand } from "./fav-photos";
 import { browsePhotosCommand } from "./browse-photos";
+import { exhibitionsCommand } from "./exhibitions";
 import { checkDependenciesCommand } from "./check-dependencies";
 import { checkR18Command } from "./check-r18";
 import { favoriteQuotesCommand } from "./favorite-quotes";
@@ -158,6 +159,7 @@ const commands: Record<string, Command> = {
   "color-themes": colorThemesCommand,
   "fav-photos": favPhotosCommand,
   "browse-photos": browsePhotosCommand,
+  exhibitions: exhibitionsCommand,
   "check-dependencies": checkDependenciesCommand,
   "check-r18": checkR18Command,
   chess: chessCommand,

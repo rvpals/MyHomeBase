@@ -1296,6 +1296,31 @@ export const ICON_SLOTS: IconSlot[] = [
     wired: true,
     namespace: "tree",
   },
+  {
+    // Derived by `sectionSlotId` from the section slug `picture-browser`. Locked to the
+    // slug like magic_list above.
+    id: "gallery_section_picture_browser",
+    label: "Picture Browser",
+    group: "Picture Gallery sections",
+    where: "My Picture Gallery → the menu beside the module name → Picture Browser. Its tab once open; also its row in the navigation tree on other modules.",
+    // `photo-folder` -- the archive's folder structure, which is what this section
+    // walks. The opposite of Albums' `album` (pictures gathered by hand).
+    defaultConcept: "photo-folder",
+    wired: true,
+    namespace: "tree",
+  },
+  {
+    // Derived by `sectionSlotId` from the section slug `exhibitions`. Locked to the slug.
+    id: "gallery_section_exhibitions",
+    label: "Exhibitions",
+    group: "Picture Gallery sections",
+    where: "My Picture Gallery → the menu beside the module name → Exhibitions. Its tab once open; also its row in the navigation tree on other modules.",
+    // `window`, a framed opening: the nearest glyph to a room you walk into, until a
+    // gallery glyph is drawn.
+    defaultConcept: "window",
+    wired: true,
+    namespace: "tree",
+  },
 
   /* ---------------------------------------------------------------------------------
      Tools — nav sections.
