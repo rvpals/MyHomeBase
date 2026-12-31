@@ -329,8 +329,9 @@ function ExhibitionsInstructions() {
             the two.
           </li>
           <li>
-            Write a <strong className="text-ink">note</strong> for any picture. It shows
-            when you open the picture while walking.
+            Write a <strong className="text-ink">note</strong> for any picture. It hangs as a
+            label under the picture (a long note is cut short there), and in full when you
+            open the picture.
           </li>
         </ul>
       </Section>
@@ -339,7 +340,8 @@ function ExhibitionsInstructions() {
           <li>
             Press <strong className="text-ink">Walk through</strong>. Drag to look around.
             Click or tap the floor to walk there, through doorways too. On a keyboard, W A S
-            D or the arrow keys move you.
+            D or the arrow keys move you. Each room&apos;s name is lettered above the doorway
+            into it.
           </li>
           <li>
             Click or tap a picture to open it in the photo viewer, with its{" "}

@@ -1,5 +1,15 @@
 # Change History
 
+## 2026-12-30 (late night) — Video Library gets a 3D Library View; Exhibitions rooms get dressed
+
+No migration, no `DEFAULT_MODULES` change, no new dependency. One new icon slot: `video_library_section_library_view`.
+
+- **Video Library → Library View** (in the Watch group): the library as a 3D building to walk through. Three rooms in a row — **Performers** (favourites on the first bookcase, then A–Z), **Category** and **Video ID** (one card per code prefix, `MISC` last). Bookcases of four shelves hold portrait cards (headshot, category icon or cover, name, video count). Drag to look, click/tap the floor, W A S D or arrows; room buttons jump between rooms.
+- Clicking a card opens a **book**: a contents spread of its videos with covers; clicking one turns to a spread with cover, details and **Play** (resume prompt included) beside the screenshots. Previous/Next and Escape turn pages. On a phone the book is one page.
+- **Picture Gallery → Exhibitions** rooms look finished: plank floors, plaster walls, lit ceiling, skirting and door frames; each room's name is lettered in the script font above its doorway; pictures hang matted in moulded frames with shadow and a pool of light; a picture's note hangs as a wall label under it (up to five lines).
+- The room surfaces are shared (`walkthrough-surfaces`), so both buildings match. Floor plan reuses the Exhibitions layout; list logic is in `src/lib/video-library/library-view.ts` with tests.
+- `MyHomeBase_feature.md` updated.
+
 ## 2026-12-30 (night) — Picture Gallery gets a Picture Browser and 3D Exhibitions; Arrow Clearing zooms by pinch
 
 **Migrations 0222** (`pho_picture_browser_favorites`) **and 0223** (`pho_exhibitions`, `pho_exhibition_rooms`, `pho_exhibition_pictures`). No `DEFAULT_MODULES` change, no new dependency. Two new icon slots: `gallery_section_picture_browser`, `gallery_section_exhibitions`.

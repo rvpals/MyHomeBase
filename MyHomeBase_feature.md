@@ -579,10 +579,15 @@ against three bots), **Pac-Man**, **Bridge**, **Pictionary**, **Word Wizard**,
   - Pictures hang around the walls automatically in the room's order, and the room
     grows to fit them. **Pin** a picture to a wall and position to keep it there;
     pinning onto a pinned position swaps the two.
-  - A **note** per picture, shown in the photo viewer's **Note** panel beside **EXIF**.
+  - A **note** per picture, hung as a wall label under it (up to five lines) and shown
+    in full in the photo viewer's **Note** panel beside **EXIF**.
   - **Walk through** in the browser: drag to look, click or tap the floor to walk
     (through doorways too), W A S D or arrow keys on a keyboard, click a picture to open
-    it. The next room's name hangs above each doorway.
+    it. Each room's name is lettered in the app's script font above the doorway into it
+    (the first room's above its entrance wall). The rooms have plank floors, plaster
+    walls, a lit ceiling, skirting and door frames. Each picture hangs matted in a
+    moulded frame (gilt with a raised bead, walnut with a gold fillet, slim black, or
+    oak, kept per picture) with a soft shadow and a pool of light.
   - Paths only, like albums: deleting never touches a file. An `exhibitions` CLI runs
     the same use-cases.
 - **Culling** — rank a folder's photographs by sharpness, exposure and contrast, collapse
@@ -1106,7 +1111,20 @@ filing one **moves** it into the **library folder**.
   view has Edit (photo + description), **Rename** and the heart per performer. Rename
   changes the name on every video (a typo fix); onto an existing performer the two merge.
   Renaming the open performer follows them to the new name.
-- The nav is grouped: **Watch** (Home, Favorites, Albums, Performers, Bookmarks, Tree, Keywords), and
+- **Library View** — the library as a 3D building to walk through, in the same rooms
+  as Picture Gallery's Exhibitions (plank floors, plaster walls, script lettering over
+  each doorway). Three rooms in a row: **Performers** (favourites on the first
+  bookcase, then A–Z; only performers a video names), **Category**, and **Video ID** (one
+  card per code prefix, e.g. `NISS`, with `MISC` last for videos without a code).
+  Bookcases of four shelves line the walls, each shelf holding portrait cards: the
+  headshot, the category icon, or a cover, with the name and video count. Drag to look,
+  click or tap the floor to walk, W A S D or the arrow keys; room buttons jump between
+  rooms. Clicking a card opens a **book**: the contents spread lists its videos with
+  their covers; clicking one turns the page to a spread with the cover, details and
+  **Play** (resume prompt included) on the left and the screenshots on the right.
+  Previous / Next turn through the book, Escape steps back. On a phone the book is one
+  page and the walk-through keeps tap-to-walk and the room buttons.
+- The nav is grouped: **Watch** (Home, Favorites, Albums, Performers, Library View, Bookmarks, Tree, Keywords), and
   **Manage** (Intake, Meta Data, Custom View, Review, Recycled, Configuration).
 - **Video Tree** browses by category, narrows by tag, and shows the picked video below the
   list with its pictures and a Play button.

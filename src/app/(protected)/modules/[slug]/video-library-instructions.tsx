@@ -196,6 +196,24 @@ export function VideoLibraryInstructions({ section }: { section: VideoLibrarySec
           <li>Click the centre cover to play it; click a side cover to bring it to the centre.</li>
         </ul>
       );
+    case "library-view":
+      return (
+        <ul className={LIST_CLASS}>
+          <li>
+            Three rooms in a row: <strong>Performers</strong>, <strong>Category</strong> and <strong>Video ID</strong>{" "}
+            (the code&apos;s prefix, e.g. NISS; videos with no code are under MISC). Favourite performers stand on the
+            first bookcase.
+          </li>
+          <li>
+            Drag to look around and click or tap the floor to walk there; W A S D or the arrow keys also move you. The
+            room buttons at the top right jump straight to a room.
+          </li>
+          <li>
+            Click a card on a shelf to open its book: the contents list its videos. Click one to turn the page to its
+            screenshots and Play; Previous and Next turn through the book. Escape goes back a page, then closes it.
+          </li>
+        </ul>
+      );
     case "bookmarks":
       return (
         <ul className={LIST_CLASS}>

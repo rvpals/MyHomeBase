@@ -18,12 +18,15 @@ import { videoFilterQueryForName } from "@/lib/video-library/entry-filter-query"
 export const VIDEO_LIBRARY_ICON_NAMESPACE = slotNamespaceFor("video-library");
 
 /**
- * Sixteen sections in two groups (Min, 2026-12-05 — past the ~6 rows where
+ * Seventeen sections in two groups (Min, 2026-12-05 — past the ~6 rows where
  * `modules.md` says nesting earns its keep, once Favorites and Albums arrived; Library
  * Entries joined Watch on 2026-12-10, Short Videos on 2026-12-11, Performers on 2026-12-14):
  *
- *   Watch  — main, shorts, entries, favorites, albums, performers, bookmarks, tree, keywords   (the ways of finding a video)
+ *   Watch  — main, shorts, entries, favorites, albums, performers, library-view, bookmarks, tree, keywords   (the ways of finding a video)
  *   Manage — intake, intake-with-metadata, metadata, templates, review, recycled, configuration  (getting videos in, looking after the library)
+ *
+ * `library-view` (Min, 2026-12-30): the library as a 3D building — Performers, Category and
+ * Video ID rooms of bookcases, each card opening a book of its videos.
  *
  * `intake-with-metadata` (Min, 2026-12-28): Intake plus Video Library Preparation in one
  * background run — look each video up, build its folder, file it.
@@ -45,6 +48,7 @@ export const VIDEO_LIBRARY_SECTIONS = [
   "favorites",
   "albums",
   "performers",
+  "library-view",
   "bookmarks",
   "tree",
   "keywords",
@@ -74,7 +78,7 @@ export const VIDEO_LIBRARY_GROUPS = [
     label: "Watch",
     hint: "Find a video and play it.",
     icon: "player",
-    sections: ["main", "shorts", "entries", "favorites", "albums", "performers", "bookmarks", "tree", "keywords"],
+    sections: ["main", "shorts", "entries", "favorites", "albums", "performers", "library-view", "bookmarks", "tree", "keywords"],
   },
   {
     id: "manage-group",
@@ -141,6 +145,10 @@ export const VIDEO_LIBRARY_SECTION_INFO: Record<VideoLibrarySection, { label: st
     label: "Performers",
     description: "Every performer by headshot — pick one to flip through their videos, hover for screenshots, click to play.",
   },
+  "library-view": {
+    label: "Library View",
+    description: "Walk through the library in 3D — Performers, Category and Video ID rooms. Pick a card off a shelf to open its book of videos.",
+  },
   bookmarks: {
     label: "Bookmarks",
     description: "Every bookmarked moment — all of them, or grouped by category or tag. Open one to play from there.",
@@ -199,6 +207,8 @@ export const VIDEO_LIBRARY_SECTION_ICONS: Record<VideoLibrarySection, TreeIconCo
   albums: "album",
   // A star: the people the videos are about.
   performers: "star",
+  // A window, as Picture Gallery's Exhibitions row: a building to look into and walk through.
+  "library-view": "window",
   // No bookmark glyph exists; a pin marks a place, which is what a bookmark is.
   bookmarks: "pin",
   // `upload` — files arriving to be taken in, which is what the intake folder holds.

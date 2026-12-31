@@ -1737,6 +1737,16 @@ export const ICON_SLOTS: IconSlot[] = [
     namespace: "tree",
   },
   {
+    id: "video_library_section_library_view",
+    label: "Library View",
+    group: "Video Library sections",
+    where: "Video Library → the menu beside the module name → Library View (a 3D walk through Performers, Category and Video ID rooms). Its tab once open; also its row in the navigation tree on other modules.",
+    // A window, as Picture Gallery's Exhibitions row: a building to look into and walk through.
+    defaultConcept: "window",
+    wired: true,
+    namespace: "tree",
+  },
+  {
     id: "video_library_section_main",
     label: "Home screen",
     group: "Video Library sections",

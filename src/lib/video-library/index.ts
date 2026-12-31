@@ -199,6 +199,7 @@ export {
 } from "./actors";
 export { getPerformerGallery, type PerformerGallery } from "./performer-gallery";
 export { screenshotsByVideo } from "./screenshots-by-video";
+export { buildLibraryView, type LibraryView } from "./library-view";
 
 export {
   BOOKMARK_NOTE_SECONDS,

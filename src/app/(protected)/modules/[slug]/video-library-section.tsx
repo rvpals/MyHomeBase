@@ -21,6 +21,7 @@ import {
   listActors,
   getPerformerGallery,
   type PerformerGallery,
+  buildLibraryView,
   screenshotsByVideo,
   listTags,
   listVideoActors,
@@ -64,6 +65,7 @@ import { VideoLibraryIntakeView } from "./video-library-intake-view";
 import { VideoLibraryIntakeMetadataConfigCard } from "./video-library-intake-metadata-config-card";
 import { VideoLibraryIntakeMetadataView } from "./video-library-intake-metadata-view";
 import { VideoLibraryKeywordsView } from "./video-library-keywords-view";
+import { VideoLibraryLibraryView } from "./video-library-library-view";
 import { VideoLibraryPerformersView } from "./video-library-performers-view";
 import { VideoLibraryReviewView } from "./video-library-review-view";
 import { VideoLibraryTemplatesView } from "./video-library-templates-view";
@@ -315,6 +317,16 @@ export async function VideoLibrarySection({
     (performerGallery?.videos ?? []).map((video) => [video.id, partPathsOf(video)]),
   );
 
+  // Library View (2026-12-30): the whole library on its shelves, every video and its
+  // screenshot index rows read up front so a book opens with no round trip.
+  const libraryVideos = view === "library-view" ? listVideos(deps.videoLibraryRepo) : [];
+  const libraryView =
+    view === "library-view"
+      ? buildLibraryView(libraryVideos, listActors(deps.videoLibraryRepo), listCategories(deps.videoLibraryRepo))
+      : undefined;
+  const libraryScreenshots = view === "library-view" ? screenshotsByVideo(deps.videoLibraryRepo, libraryVideos) : {};
+  const libraryPlayPaths = Object.fromEntries(libraryVideos.map((video) => [video.id, partPathsOf(video)]));
+
   // This reader's saved spots (migration 0201), for the screens with Play. Loaded with
   // the page because the Play click can't wait for a fetch — see the play buttons. None
   // while "Resume video when playing again" is off: no prompt and no marks follow.
@@ -325,6 +337,7 @@ export async function VideoLibrarySection({
     ...favorites.map((entry) => entry.video),
     ...(openAlbum?.videos ?? []),
     ...(performerGallery?.videos ?? []),
+    ...libraryVideos,
   ];
   const resume =
     playableVideos.length > 0 ? getResumePoints(deps.videoLibraryRepo, (await requireUser()).id, playableVideos) : {};
@@ -469,6 +482,16 @@ export async function VideoLibrarySection({
               gallery={performerGallery}
               error={performerError}
               playPaths={performerPlayPaths}
+              resume={resume}
+              isLibraryConfigured={isLibraryConfigured}
+            />
+          )}
+          {view === "library-view" && libraryView && (
+            <VideoLibraryLibraryView
+              view={libraryView}
+              videos={libraryVideos}
+              screenshots={libraryScreenshots}
+              playPaths={libraryPlayPaths}
               resume={resume}
               isLibraryConfigured={isLibraryConfigured}
             />
