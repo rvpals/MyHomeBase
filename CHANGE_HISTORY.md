@@ -1,5 +1,16 @@
 # Change History
 
+## 2026-12-30 (very late night) — Library View is arranged like a library, gets reading corners, and goes to VR
+
+No migration, no `DEFAULT_MODULES` change, no new dependency, no new icon slot.
+
+- **Video Library → Library View** rooms are laid out in aisles: double-sided stacks run off a central walkway and the walls stay clear. Every bookcase carries a range label of its first and last names in full, and each stack's end on the walkway shows the range of the whole stack.
+- Each room has a **reading corner** by its entrance — couch, armchair and coffee table on a rug, floor lamps, a reading table with chairs, plants — arranged a little differently per room, the same on every visit.
+- You can't walk through shelves or furniture; tap-to-walk finds the way round along the aisles. A "Loading the library in 3D…" cover shows until the building has drawn.
+- **Go to VR** (shown when the browser offers a headset): left thumbstick walks, right turns, each controller casts a ray, and the trigger on a card opens its book as a two-page board in front of you. Play hands over to the VR video player, resuming from the saved spot; a flat video plays in the browser window.
+- Floor plan and furniture footprints live in `src/lib/video-library/library-floor-plan.ts` (with tests); furniture models in `src/components/walkthrough-furniture.ts`.
+- `MyHomeBase_feature.md` and the Library View instructions updated.
+
 ## 2026-12-30 (late night) — Video Library gets a 3D Library View; Exhibitions rooms get dressed
 
 No migration, no `DEFAULT_MODULES` change, no new dependency. One new icon slot: `video_library_section_library_view`.

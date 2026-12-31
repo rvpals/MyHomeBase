@@ -6,16 +6,14 @@
 //                  videos with no code or no clear prefix (the folder rule's word)
 //
 // Each card opens a "book" of its videos. This file decides what is on the shelves, in
-// what order, which videos each book holds, and where every bookcase stands. The floor
-// plan is the Exhibitions one (`../exhibitions/layout`): a bookcase stands where a
-// picture would hang, so room sizes, doorways, walking and tap-to-walk are all reused,
-// not re-implemented.
+// what order, which videos each book holds, and what each bookcase's range label says.
+// Where the stacks and furniture stand, and how a visitor walks among them, is
+// `./library-floor-plan` (stacks in aisles, Min 2026-12-30).
 //
 // Pure functions over plain data, and only pure leaves imported, so the client walk-
 // through may import this file directly (not through the barrel — see `index.ts`).
 
-import { layoutExhibition, VISITOR_RADIUS } from "../exhibitions/layout";
-import type { ExhibitionLayout, RoomWithPictures } from "../exhibitions/types";
+import { planLibraryRooms, type LibraryFloorPlan } from "./library-floor-plan";
 import { MISC_FOLDER, videoCodePrefix } from "./library-layout";
 import type { Video, VideoActor, VideoTaxonomyItem } from "./types";
 
@@ -33,15 +31,14 @@ export const BOOKCASE_SHELVES = 4;
 export const BOOKCASE_COLUMNS = 4;
 export const CARDS_PER_BOOKCASE = BOOKCASE_SHELVES * BOOKCASE_COLUMNS;
 
-/** How far a bookcase stands out from its wall, metres. */
-export const BOOKCASE_DEPTH = 0.35;
-
 /**
- * How close to a wall the visitor may stand: the Exhibitions radius plus a bookcase, so
- * nobody walks into the shelves. Must stay under the doorway's approach distance (0.8m
- * in `planWalk`), or tap-to-walk would aim at a point it may not stand on.
+ * The names on a range label, as a library labels its shelves: the first and last card
+ * it holds, in full (Min, 2026-12-30). `first === last` when it holds one card.
  */
-export const LIBRARY_VISITOR_RADIUS = VISITOR_RADIUS + BOOKCASE_DEPTH;
+export interface ShelfRange {
+  first: string;
+  last: string;
+}
 
 /** What a card shows, besides its name. The view turns each into a URL. */
 export type LibraryCardPicture =
@@ -66,12 +63,27 @@ export interface LibraryRoom {
   kind: LibraryRoomKind;
   name: string;
   items: LibraryShelfItem[];
+  /** Each bookcase face's label, by `faceIndex`; `undefined` for a face standing empty. */
+  faceRanges: (ShelfRange | undefined)[];
+  /** Each stack's end-panel label (its first face to its last), by stack; `undefined` when empty. */
+  stackRanges: (ShelfRange | undefined)[];
 }
 
 export interface LibraryView {
   rooms: LibraryRoom[];
-  /** The floor plan: one placement per bookcase, rooms in `LIBRARY_ROOMS` order. */
-  layout: ExhibitionLayout;
+  /** Where every stack and piece of furniture stands, rooms in `LIBRARY_ROOMS` order. */
+  plan: LibraryFloorPlan;
+}
+
+/** The range label over a run of cards; `undefined` for none. */
+export function shelfRange(items: readonly LibraryShelfItem[]): ShelfRange | undefined {
+  if (items.length === 0) return undefined;
+  return { first: items[0].label, last: items[items.length - 1].label };
+}
+
+/** A range label as one line: "Wakaba Onoue – Wakui Yuki", or the one name. */
+export function shelfRangeText(range: ShelfRange): string {
+  return range.first === range.last ? range.first : `${range.first} – ${range.last}`;
 }
 
 const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "base", numeric: true });
@@ -161,9 +173,9 @@ export function bookcaseCount(itemCount: number): number {
   return Math.ceil(itemCount / CARDS_PER_BOOKCASE);
 }
 
-/** The cards on one bookcase (`placementIndex` in the room's layout), shelf by shelf from the top. */
-export function bookcaseItems(room: LibraryRoom, placementIndex: number): LibraryShelfItem[] {
-  const start = placementIndex * CARDS_PER_BOOKCASE;
+/** The cards on one bookcase face (`faceIndex` in reading order), shelf by shelf from the top. */
+export function bookcaseItems(room: Pick<LibraryRoom, "items">, faceIndex: number): LibraryShelfItem[] {
+  const start = faceIndex * CARDS_PER_BOOKCASE;
   return room.items.slice(start, start + CARDS_PER_BOOKCASE);
 }
 
@@ -185,27 +197,19 @@ export function buildLibraryView(
     categories: categoryItems(videos, categories),
     codes: codeItems(videos),
   };
-  const rooms = LIBRARY_ROOMS.map(({ kind, name }) => ({ kind, name, items: itemsFor[kind] }));
+  const plan = planLibraryRooms(
+    LIBRARY_ROOMS.map(({ kind, name }) => ({ name, faceCount: bookcaseCount(itemsFor[kind].length) })),
+  );
 
-  // Each bookcase is one "picture" to the Exhibitions layout, in shelf order.
-  const floorPlan: RoomWithPictures[] = rooms.map((room, roomIndex) => ({
-    id: roomIndex + 1,
-    exhibitionId: 0,
-    name: room.name,
-    sortOrder: roomIndex,
-    createdAt: "",
-    updatedAt: "",
-    pictures: Array.from({ length: bookcaseCount(room.items.length) }, (_, index) => ({
-      id: (roomIndex + 1) * 100000 + index,
-      roomId: roomIndex + 1,
-      relativePath: `${room.kind}/${index}`,
-      sortOrder: index,
-      note: "",
-      pinWall: "" as const,
-      pinSlot: 0,
-      addedAt: "",
-    })),
-  }));
+  const rooms = LIBRARY_ROOMS.map(({ kind, name }, roomIndex): LibraryRoom => {
+    const items = itemsFor[kind];
+    const placed = plan.rooms[roomIndex];
+    const faceRanges = placed.faces.map((face) => shelfRange(bookcaseItems({ items }, face.faceIndex)));
+    const stackRanges = placed.stacks.map((stack) =>
+      shelfRange(stack.faceIndices.flatMap((faceIndex) => bookcaseItems({ items }, faceIndex))),
+    );
+    return { kind, name, items, faceRanges, stackRanges };
+  });
 
-  return { rooms, layout: layoutExhibition(floorPlan) };
+  return { rooms, plan };
 }

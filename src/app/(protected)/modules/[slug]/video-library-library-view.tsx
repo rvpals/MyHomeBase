@@ -1,11 +1,12 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import type { LibraryShelfItem, LibraryView } from "@/lib/video-library/library-view";
 import type { ResumePoint, Video, VideoScreenshot } from "@/lib/video-library/types";
 import { headshotUrl } from "./video-library-actors-card";
 import { LibraryBook } from "./video-library-library-book";
+import { useVideoLibraryPlayback } from "./video-library-play-buttons";
 
 // Video Library → Library View (2026-12-30): the library as a building to walk through —
 // three rooms of bookcases (Performers, Category, Video ID). A card on a shelf opens a
@@ -21,8 +22,13 @@ import { LibraryBook } from "./video-library-library-book";
 const LibraryWalk = dynamic(() => import("./video-library-library-walk").then((loaded) => loaded.LibraryWalk), {
   ssr: false,
   loading: () => (
-    <div className="flex h-[75vh] min-h-[420px] items-center justify-center rounded-lg border border-line bg-paper text-sm text-muted max-lg:h-[68vh]">
-      Opening the library…
+    // The same words the walk's own cover shows while it builds, so the two read as one wait.
+    <div
+      role="status"
+      className="flex h-[75vh] min-h-[420px] flex-col items-center justify-center gap-3 rounded-lg border border-line bg-paper text-sm text-muted max-lg:h-[68vh]"
+    >
+      <span aria-hidden="true" className="h-8 w-8 animate-spin rounded-full border-2 border-line border-t-brass" />
+      Loading the library in 3D…
     </div>
   ),
 });
@@ -45,6 +51,46 @@ function cardImageUrl(item: LibraryShelfItem): string | undefined {
   }
 }
 
+/**
+ * Play for the video the HEADSET's book shows (Go to VR). Mounted while that page is
+ * open, so the walk-through can press Play the instant the library's headset session
+ * ends: the press must happen inside the trigger pull, so there is no time to mount
+ * anything then. It resumes from the reader's saved spot without asking — the resume
+ * dialog would be on the page, where a headset wearer can't see it. Renders the player
+ * (which opens its own headset session) and nothing else.
+ */
+function LibraryVrPlayback({
+  video,
+  playPaths,
+  resume,
+  handleRef,
+}: {
+  video: Video;
+  playPaths: string[];
+  resume: ResumePoint | undefined;
+  handleRef: MutableRefObject<{ videoId: number; play: () => void } | null>;
+}) {
+  const { playback } = useVideoLibraryPlayback({ video, playPaths });
+  // No deps: re-pointed every render, so the handle always calls this render's playback.
+  useEffect(() => {
+    const resumePath = resume === undefined ? undefined : playPaths[resume.partIndex];
+    handleRef.current =
+      playPaths.length === 0 || playback.isPlaying
+        ? null
+        : {
+            videoId: video.id,
+            play: () =>
+              resumePath === undefined || resume === undefined
+                ? playback.play(playPaths[0])
+                : playback.play(resumePath, resume.positionSeconds),
+          };
+    return () => {
+      if (handleRef.current?.videoId === video.id) handleRef.current = null;
+    };
+  });
+  return <>{playback.player}</>;
+}
+
 export function VideoLibraryLibraryView({
   view,
   videos,
@@ -63,6 +109,10 @@ export function VideoLibraryLibraryView({
   const [open, setOpen] = useState<{ roomIndex: number; itemIndex: number }>();
   const videosById = useMemo(() => new Map(videos.map((video) => [video.id, video])), [videos]);
   const onOpenItem = useCallback((roomIndex: number, itemIndex: number) => setOpen({ roomIndex, itemIndex }), []);
+  // The headset book's open video, and the Play handle `LibraryVrPlayback` fills for it.
+  const [vrVideoId, setVrVideoId] = useState<number>();
+  const vrPlayRef = useRef<{ videoId: number; play: () => void } | null>(null);
+  const vrVideo = vrVideoId === undefined ? undefined : videosById.get(vrVideoId);
 
   const room = open === undefined ? undefined : view.rooms[open.roomIndex];
   const item = open === undefined ? undefined : room?.items[open.itemIndex];
@@ -79,7 +129,26 @@ export function VideoLibraryLibraryView({
           The library has no videos yet, so the shelves are empty. File one from Intake.
         </p>
       )}
-      <LibraryWalk view={view} cardImageUrl={cardImageUrl} onOpenItem={onOpenItem} isPaused={item !== undefined}>
+      {vrVideo !== undefined && (
+        <LibraryVrPlayback
+          key={vrVideo.id}
+          video={vrVideo}
+          playPaths={playPaths[vrVideo.id] ?? []}
+          resume={resume[vrVideo.id]}
+          handleRef={vrPlayRef}
+        />
+      )}
+      <LibraryWalk
+        view={view}
+        cardImageUrl={cardImageUrl}
+        onOpenItem={onOpenItem}
+        isPaused={item !== undefined}
+        videosById={videosById}
+        screenshots={screenshots}
+        playPaths={playPaths}
+        vrPlayRef={vrPlayRef}
+        onVrVideoShown={setVrVideoId}
+      >
         {room !== undefined && item !== undefined && (
           <LibraryBook
             // Keyed by card, so a new book always opens on its contents.

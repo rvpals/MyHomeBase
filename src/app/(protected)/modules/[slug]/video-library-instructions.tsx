@@ -205,12 +205,23 @@ export function VideoLibraryInstructions({ section }: { section: VideoLibrarySec
             first bookcase.
           </li>
           <li>
-            Drag to look around and click or tap the floor to walk there; W A S D or the arrow keys also move you. The
+            The shelves stand in aisles off the walkway down the middle. The label on top of each bookcase, and the sign
+            on each stack&apos;s end, give the first and last name on it, as in a library. There&apos;s a reading corner
+            by every entrance.
+          </li>
+          <li>
+            Drag to look around and click or tap the floor to walk there (the walk goes round shelves and furniture); W
+            A S D or the arrow keys also move you. The
             room buttons at the top right jump straight to a room.
           </li>
           <li>
             Click a card on a shelf to open its book: the contents list its videos. Click one to turn the page to its
             screenshots and Play; Previous and Next turn through the book. Escape goes back a page, then closes it.
+          </li>
+          <li>
+            <strong>Go to VR</strong> (when a headset is available) puts you in the library in VR: left stick walks,
+            right stick turns, the trigger on a card opens its book in front of you. Play in the book starts the VR
+            player from where you left off.
           </li>
         </ul>
       );

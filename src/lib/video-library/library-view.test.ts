@@ -8,8 +8,10 @@ import {
   CARDS_PER_BOOKCASE,
   compareForBook,
   libraryCodeShelf,
-  LIBRARY_VISITOR_RADIUS,
+  shelfRange,
+  shelfRangeText,
 } from "./library-view";
+import { FACES_PER_ROW } from "./library-floor-plan";
 import { testVideo } from "./test-videos";
 import type { VideoActor, VideoTaxonomyItem } from "./types";
 
@@ -35,8 +37,8 @@ describe("buildLibraryView", () => {
     const view = buildLibraryView([], [], []);
     expect(view.rooms.map((room) => room.name)).toEqual(["Performers", "Category", "Video ID"]);
     expect(view.rooms.every((room) => room.items.length === 0)).toBe(true);
-    expect(view.layout.rooms).toHaveLength(3);
-    expect(view.layout.rooms.every((room) => room.layout.placements.length === 0)).toBe(true);
+    expect(view.plan.rooms).toHaveLength(3);
+    expect(view.rooms.every((room) => room.faceRanges.every((range) => range === undefined))).toBe(true);
   });
 
   it("shelves only performers a video names, favourites first then A–Z", () => {
@@ -114,10 +116,23 @@ describe("buildLibraryView", () => {
     const view = buildLibraryView(videos, [], []);
     const room = view.rooms[0];
 
-    expect(view.layout.rooms[0].layout.placements).toHaveLength(2);
+    // One row of stacks holds the two faces' worth; the rest of the row stands empty.
+    expect(view.plan.rooms[0].faces).toHaveLength(FACES_PER_ROW);
     expect(bookcaseItems(room, 0)).toHaveLength(CARDS_PER_BOOKCASE);
     expect(bookcaseItems(room, 1).map((item) => item.key)).toEqual(room.items.slice(CARDS_PER_BOOKCASE).map((item) => item.key));
     expect(bookcaseItems(room, 2)).toEqual([]);
+  });
+
+  it("labels each face and each stack with its first and last card, empty ones with none", () => {
+    const names = Array.from({ length: CARDS_PER_BOOKCASE + 2 }, (_, index) => `Name ${String(index).padStart(2, "0")}`);
+    const videos = names.map((name, index) => testVideo(index + 1, { actors: [name] }));
+    const room = buildLibraryView(videos, [], []).rooms[0];
+
+    expect(room.faceRanges[0]).toEqual({ first: "Name 00", last: `Name ${CARDS_PER_BOOKCASE - 1}` });
+    expect(room.faceRanges[1]).toEqual({ first: `Name ${CARDS_PER_BOOKCASE}`, last: `Name ${CARDS_PER_BOOKCASE + 1}` });
+    expect(room.faceRanges[2]).toBeUndefined();
+    // The west stack holds both faces in use; the east stack stands empty.
+    expect(room.stackRanges).toEqual([{ first: "Name 00", last: `Name ${CARDS_PER_BOOKCASE + 1}` }, undefined]);
   });
 });
 
@@ -145,7 +160,12 @@ describe("helpers", () => {
     expect(libraryCodeShelf("")).toBe("MISC");
   });
 
-  it("keeps the visitor radius under the doorway approach, so tap-to-walk can pass doors", () => {
-    expect(LIBRARY_VISITOR_RADIUS).toBeLessThan(0.8);
+  it("shelfRange and shelfRangeText give full first and last names, one name for one card", () => {
+    const item = (label: string) => ({ key: label, label, videoIds: [1], picture: { kind: "none" as const }, isFavorite: false });
+    expect(shelfRange([])).toBeUndefined();
+    expect(shelfRangeText(shelfRange([item("Wakaba Onoue"), item("Waki"), item("Wakui Yuki")])!)).toBe(
+      "Wakaba Onoue – Wakui Yuki",
+    );
+    expect(shelfRangeText(shelfRange([item("Solo")])!)).toBe("Solo");
   });
 });

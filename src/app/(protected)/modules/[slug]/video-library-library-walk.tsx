@@ -1,15 +1,23 @@
 "use client";
 
-// Video Library → Library View's 3D building: three rooms of bookcases (Performers,
-// Category, Video ID), each shelf holding portrait cards. Plain three.js, the way
-// Picture Gallery's Exhibitions walk is drawn, and wearing the same surfaces
-// (`@/components/walkthrough-surfaces`).
+// Video Library → Library View's 3D building: three rooms (Performers, Category, Video
+// ID) of double-sided stacks standing in aisles off a central walkway, each shelf
+// holding portrait cards, each bookcase topped with a range label ("Wakaba Onoue – Wakui
+// Yuki") and each stack's end carrying the range of the whole stack, as a library's do.
+// A reading corner by the entrance of every room: couch, armchair, rug, lamps, a table
+// with chairs, plants. Plain three.js, the way Picture Gallery's Exhibitions walk is
+// drawn, wearing the same surfaces (`@/components/walkthrough-surfaces`); the furniture
+// is `@/components/walkthrough-furniture`.
 //
-// It DECIDES nothing. What stands on which shelf and where every bookcase is come from
-// `@/lib/video-library/library-view`; walking, doorways and tap-to-walk from
-// `@/lib/exhibitions/layout`. This file builds meshes from that plan and turns pointer
-// and key input into calls on it. A tapped card is handed up (`onOpenItem`); the book
-// it opens is the parent's, drawn over this box as `children`.
+// It DECIDES nothing. What stands on which shelf and what each label says come from
+// `@/lib/video-library/library-view`; where stacks and furniture stand, walking and
+// tap-to-walk (round the stacks) from `@/lib/video-library/library-floor-plan`. This
+// file builds meshes from that plan and turns pointer and key input into calls on it. A
+// tapped card is handed up (`onOpenItem`); the book it opens is the parent's, drawn over
+// this box as `children`.
+//
+// Until the building has drawn its first frame, a "Loading the library in 3D…" cover
+// sits over the box (Min, 2026-12-30): building hundreds of cards takes a moment.
 //
 // Loaded with `next/dynamic` and `ssr: false`, so three.js is fetched only on this screen.
 //
@@ -19,8 +27,13 @@
 // instead of scrolling the page. Everything over the scene sits inside this box, never
 // `fixed`, so nothing is added to the shell's floating layer.
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import {
+  BufferGeometry,
+  Line,
+  LineBasicMaterial,
+  Matrix4,
+  Vector3,
   BoxGeometry,
   CanvasTexture,
   Color,
@@ -53,18 +66,30 @@ import {
   WALL_FACING,
   woodTexture,
 } from "@/components/walkthrough-surfaces";
-import { constrainMove, planWalk, roomIndexAt } from "@/lib/exhibitions/layout";
-import type { FloorPoint, Wall } from "@/lib/exhibitions/types";
+import { buildFurniture, furnitureMaterials } from "@/components/walkthrough-furniture";
+import type { Wall } from "@/lib/exhibitions/types";
+import {
+  BOOKCASE_DEPTH,
+  BOOKCASE_WIDTH,
+  buildWalkGrid,
+  constrainLibraryMove,
+  libraryEntrance,
+  libraryRoomIndexAt,
+  planLibraryWalk,
+  type FloorPoint,
+} from "@/lib/video-library/library-floor-plan";
 import {
   BOOKCASE_COLUMNS,
-  BOOKCASE_DEPTH,
   bookcaseItems,
   CARDS_PER_BOOKCASE,
-  LIBRARY_VISITOR_RADIUS,
+  shelfRangeText,
   type LibraryRoomKind,
   type LibraryShelfItem,
   type LibraryView,
+  type ShelfRange,
 } from "@/lib/video-library/library-view";
+import type { Video, VideoScreenshot } from "@/lib/video-library/types";
+import { createVrBook } from "./video-library-library-vr-book";
 
 const EYE_HEIGHT = 1.6;
 const WALK_SPEED = 2.6; // metres a second, keys
@@ -75,16 +100,14 @@ const DRAG_THRESHOLD = 6; // pixels before a press counts as a drag, not a tap
 const PITCH_LIMIT = 0.8;
 const SKIRTING_HEIGHT = 0.12;
 const JAMB = 0.1;
-/** How far inside a room's entrance a jump (the room buttons) puts the visitor. */
-const ENTRANCE_STEP = 1.5;
 
 // ---- Bookcases ------------------------------------------------------------------------
 //
-// 1.7m wide (a picture slot is 2m, so neighbours keep a gap), 2.3m tall (under the 2.6m
-// door head), four shelves of four cards. Cards are 30 × 40cm portraits leaning back a
-// little, the way a framed photo stands on a shelf.
+// 1.7m wide, 2.3m tall (under the 2.6m door head), four shelves of four cards. Stacks
+// put two back to back. Cards are 30 × 40cm portraits leaning back a little, the way a
+// framed photo stands on a shelf.
 
-const CASE_WIDTH = 1.7;
+const CASE_WIDTH = BOOKCASE_WIDTH;
 const CASE_HEIGHT = 2.3;
 const BOARD = 0.03;
 const SIDE = 0.04;
@@ -245,6 +268,83 @@ function drawCard(
   }
 }
 
+/** What each room's end panels call their cards, as a heading over the range. */
+const ROOM_HEADING: Record<LibraryRoomKind, string> = {
+  performers: "PERFORMERS",
+  categories: "CATEGORIES",
+  codes: "VIDEO IDS",
+};
+
+/** Sets the largest font from `max` down to `min` px at which `text` fits `maxWidth`. */
+function fitFont(context: CanvasRenderingContext2D, text: string, weight: string, max: number, min: number, maxWidth: number) {
+  let size = max;
+  context.font = `${weight} ${size}px sans-serif`;
+  while (size > min && context.measureText(text).width > maxWidth) {
+    size -= 2;
+    context.font = `${weight} ${size}px sans-serif`;
+  }
+  return size;
+}
+
+/** The range label along the top of a bookcase: full names, light on a dark plaque. */
+function rangePlateTexture(range: ShelfRange, plaque: Color, ink: Color): CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1024;
+  canvas.height = 112;
+  const context = canvas.getContext("2d")!;
+  context.fillStyle = css(plaque);
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.strokeStyle = "rgba(255,255,255,0.35)";
+  context.lineWidth = 4;
+  context.strokeRect(8, 8, canvas.width - 16, canvas.height - 16);
+  const text = shelfRangeText(range);
+  context.fillStyle = css(ink);
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  fitFont(context, text, "600", 60, 28, canvas.width - 64);
+  context.fillText(fitText(context, text, canvas.width - 64), canvas.width / 2, canvas.height / 2 + 2);
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  texture.anisotropy = 8;
+  return texture;
+}
+
+/** The sign on a stack's end, facing the walkway: the room, then first "to" last. */
+function endSignTexture(kind: LibraryRoomKind, range: ShelfRange, plaque: Color, ink: Color): CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 400;
+  canvas.height = 580;
+  const context = canvas.getContext("2d")!;
+  context.fillStyle = css(plaque);
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.strokeStyle = "rgba(255,255,255,0.35)";
+  context.lineWidth = 5;
+  context.strokeRect(12, 12, canvas.width - 24, canvas.height - 24);
+  context.fillStyle = css(ink);
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  const maxWidth = canvas.width - 60;
+  context.font = "600 30px sans-serif";
+  context.fillText(ROOM_HEADING[kind], canvas.width / 2, 70);
+  context.fillRect(60, 105, canvas.width - 120, 3);
+  const name = (text: string, y: number) => {
+    fitFont(context, text, "600", 46, 22, maxWidth);
+    context.fillText(fitText(context, text, maxWidth), canvas.width / 2, y);
+  };
+  if (range.first === range.last) {
+    name(range.first, 300);
+  } else {
+    name(range.first, 220);
+    context.font = "italic 30px serif";
+    context.fillText("to", canvas.width / 2, 300);
+    name(range.last, 380);
+  }
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  texture.anisotropy = 8;
+  return texture;
+}
+
 export interface LibraryWalkProps {
   view: LibraryView;
   /**
@@ -258,26 +358,82 @@ export interface LibraryWalkProps {
   isPaused: boolean;
   /** Drawn over the scene, inside its box: the book. */
   children?: ReactNode;
+  // ---- For the headset's own book (Go to VR) ----
+  videosById: ReadonlyMap<number, Video>;
+  screenshots: Record<number, VideoScreenshot[]>;
+  playPaths: Record<number, string[]>;
+  /**
+   * Filled by the parent with "play this video in the VR player" for the video the
+   * headset book shows (see `onVrVideoShown`). Called right after the library's own
+   * headset session has ended, still inside the trigger pull that asked for it.
+   */
+  vrPlayRef: MutableRefObject<{ videoId: number; play: () => void } | null>;
+  /** The headset book turned to a video (or away from one: undefined). */
+  onVrVideoShown: (videoId: number | undefined) => void;
 }
 
-export function LibraryWalk({ view, cardImageUrl, onOpenItem, isPaused, children }: LibraryWalkProps) {
+export function LibraryWalk({
+  view,
+  cardImageUrl,
+  onOpenItem,
+  isPaused,
+  children,
+  videosById,
+  screenshots,
+  playPaths,
+  vrPlayRef,
+  onVrVideoShown,
+}: LibraryWalkProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [roomIndex, setRoomIndex] = useState(0);
   const [hasInteracted, setHasInteracted] = useState(false);
-  // The latest callback and pause flag, read by the long-lived scene without rebuilding it.
+  /** False until the building has drawn its first frame: the loading cover shows till then. */
+  const [isReady, setIsReady] = useState(false);
+  /** Whether this browser can open a headset session: "Go to VR" shows only then. */
+  const [canVr, setCanVr] = useState(false);
+  const [isInVr, setIsInVr] = useState(false);
+  // The latest callbacks, data and pause flag, read by the long-lived scene without rebuilding it.
   const openRef = useRef(onOpenItem);
   const pausedRef = useRef(isPaused);
+  const vrDataRef = useRef({ videosById, screenshots, playPaths, onVrVideoShown });
   /** Filled by the scene: puts the visitor just inside a room's entrance. */
   const goToRoomRef = useRef<(index: number) => void>(() => undefined);
+  /** Filled by the scene: hands it a headset session to draw into. */
+  const enterVrRef = useRef<(session: XRSession) => void>(() => undefined);
   useEffect(() => {
     openRef.current = onOpenItem;
     pausedRef.current = isPaused;
-  }, [onOpenItem, isPaused]);
+    vrDataRef.current = { videosById, screenshots, playPaths, onVrVideoShown };
+  }, [onOpenItem, isPaused, videosById, screenshots, playPaths, onVrVideoShown]);
+
+  // Asked once, ahead of the click: the click itself must not await anything.
+  useEffect(() => {
+    let cancelled = false;
+    if (!window.isSecureContext || navigator.xr === undefined) return;
+    navigator.xr
+      .isSessionSupported("immersive-vr")
+      .then((supported) => {
+        if (!cancelled) setCanVr(supported);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  /** Go to VR: asks for the headset synchronously, inside the click, then hands it over. */
+  const goToVr = () => {
+    if (navigator.xr === undefined) return;
+    navigator.xr
+      .requestSession("immersive-vr", { optionalFeatures: ["local-floor"] })
+      .then((session) => enterVrRef.current(session))
+      .catch(() => undefined);
+  };
 
   useEffect(() => {
     const container = containerRef.current;
     if (container === null) return;
-    const { layout, rooms } = view;
+    const { plan, rooms } = view;
 
     const disposables: { dispose: () => void }[] = [];
     const track = <T extends { dispose: () => void }>(item: T): T => {
@@ -314,6 +470,14 @@ export function LibraryWalk({ view, cardImageUrl, onOpenItem, isPaused, children
     const key = new DirectionalLight(new Color(1, 0.97, 0.9), 1.1);
     key.position.set(-3, 8, 4);
     scene.add(key);
+
+    // The visitor: a rig on the floor that walks and turns, carrying the camera (and, in
+    // a headset, the controllers). On a screen the camera sits at eye height on the rig;
+    // in a headset the headset places it, standing on the real floor.
+    renderer.xr.enabled = true;
+    const rig = new Group();
+    rig.add(camera);
+    scene.add(rig);
 
     // ---- Shared materials -----------------------------------------------------------
     const pickables: Object3D[] = [];
@@ -368,40 +532,43 @@ export function LibraryWalk({ view, cardImageUrl, onOpenItem, isPaused, children
       }
     };
 
-    /** One wall, with a doorway cut in its middle when `hasDoor`. Local x runs along it. */
-    const buildWall = (wall: Wall, size: number, centerZ: number, hasDoor: boolean) => {
+    /**
+     * One wall of a room `width` (x) by `depth` (z), with a doorway cut in its middle
+     * when `hasDoor`. Local x runs along it.
+     */
+    const buildWall = (wall: Wall, width: number, depth: number, centerZ: number, hasDoor: boolean) => {
       const group = new Group();
-      const half = size / 2;
+      const length = wall === "n" || wall === "s" ? width : depth;
       const position: Record<Wall, [number, number]> = {
-        n: [0, centerZ - half],
-        s: [0, centerZ + half],
-        w: [-half, centerZ],
-        e: [half, centerZ],
+        n: [0, centerZ - depth / 2],
+        s: [0, centerZ + depth / 2],
+        w: [-width / 2, centerZ],
+        e: [width / 2, centerZ],
       };
       group.position.set(position[wall][0], 0, position[wall][1]);
       group.rotation.y = WALL_FACING[wall];
-      const height = layout.wallHeight;
+      const height = plan.wallHeight;
       if (!hasDoor) {
-        addWallPiece(group, size, height, 0, height / 2);
+        addWallPiece(group, length, height, 0, height / 2);
       } else {
-        const door = layout.doorWidth;
-        const side = (size - door) / 2;
+        const door = plan.doorWidth;
+        const side = (length - door) / 2;
         addWallPiece(group, side, height, -(door / 2 + side / 2), height / 2);
         addWallPiece(group, side, height, door / 2 + side / 2, height / 2);
-        const lintel = height - layout.doorHeight;
-        addWallPiece(group, door, lintel, 0, layout.doorHeight + lintel / 2);
+        const lintel = height - plan.doorHeight;
+        addWallPiece(group, door, lintel, 0, plan.doorHeight + lintel / 2);
       }
       scene.add(group);
       return group;
     };
 
     const buildDoorFrame = (parent: Object3D) => {
-      const door = layout.doorWidth;
+      const door = plan.doorWidth;
       const depth = 0.2;
       for (const sign of [-1, 1]) {
-        addBox(parent, [JAMB, layout.doorHeight, depth], trimMaterial, [sign * (door / 2 + JAMB / 2), layout.doorHeight / 2, 0]);
+        addBox(parent, [JAMB, plan.doorHeight, depth], trimMaterial, [sign * (door / 2 + JAMB / 2), plan.doorHeight / 2, 0]);
       }
-      addBox(parent, [door + JAMB * 2, JAMB, depth], trimMaterial, [0, layout.doorHeight + JAMB / 2, 0]);
+      addBox(parent, [door + JAMB * 2, JAMB, depth], trimMaterial, [0, plan.doorHeight + JAMB / 2, 0]);
     };
 
     /** The empty carcass of one bookcase: back, sides, top, plinth and shelf boards. */
@@ -419,60 +586,83 @@ export function LibraryWalk({ view, cardImageUrl, onOpenItem, isPaused, children
       }
     };
 
+    // Range labels: light lettering on a plaque of the bookcases' own dark wood.
+    const plaque = caseWood.clone().multiplyScalar(0.6);
+    const plaqueInk = new Color(0.97, 0.93, 0.84);
+    const signFrameMaterial = track(new MeshStandardMaterial({ color: brass, metalness: 0.6, roughness: 0.35 }));
+    const furniture = furnitureMaterials({ paper, brass, ink }, track);
+
     // Cards waiting for their picture, nearest room first (see `loadNext`).
     const pending: { roomIndex: number; url: string; item: LibraryShelfItem; kind: LibraryRoomKind; canvas: HTMLCanvasElement; texture: CanvasTexture }[] = [];
 
     const LETTERING_HEIGHT = 0.42;
-    const letteringY = layout.doorHeight + JAMB + (layout.wallHeight - layout.doorHeight - JAMB) / 2;
+    const letteringY = plan.doorHeight + JAMB + (plan.wallHeight - plan.doorHeight - JAMB) / 2;
     const lettering: { parent: Object3D; name: string; maxWidth: number }[] = [];
     const innerWidth = CASE_WIDTH - SIDE * 2;
     const columnWidth = innerWidth / BOOKCASE_COLUMNS;
 
-    layout.rooms.forEach((placed, index) => {
-      const { size, hasEntrance, hasExit } = placed.layout;
+    plan.rooms.forEach((placed, index) => {
+      const { width, depth, hasEntrance, hasExit, centerZ } = placed;
       const room = rooms[index];
 
       const floorMap = track(woodMap.clone());
-      floorMap.repeat.set(size / FLOOR_TILE, size / FLOOR_TILE);
+      floorMap.repeat.set(width / FLOOR_TILE, depth / FLOOR_TILE);
       floorMap.needsUpdate = true;
-      const floor = new Mesh(track(new PlaneGeometry(size, size)), track(new MeshStandardMaterial({ map: floorMap, roughness: 0.55 })));
+      const floor = new Mesh(track(new PlaneGeometry(width, depth)), track(new MeshStandardMaterial({ map: floorMap, roughness: 0.55 })));
       floor.rotation.x = -Math.PI / 2;
-      floor.position.set(0, 0, placed.centerZ);
+      floor.position.set(0, 0, centerZ);
       floor.userData.pick = { kind: "floor" } satisfies Pick;
       scene.add(floor);
       pickables.push(floor);
 
-      const ceiling = new Mesh(track(new PlaneGeometry(size, size)), ceilingMaterial);
+      const ceiling = new Mesh(track(new PlaneGeometry(width, depth)), ceilingMaterial);
       ceiling.rotation.x = Math.PI / 2;
-      ceiling.position.set(0, layout.wallHeight, placed.centerZ);
+      ceiling.position.set(0, plan.wallHeight, centerZ);
       scene.add(ceiling);
-      const panel = new Mesh(track(new PlaneGeometry(0.7, size * 0.55)), ceilingLightMaterial);
-      panel.rotation.x = Math.PI / 2;
-      panel.position.set(0, layout.wallHeight - 0.005, placed.centerZ);
-      scene.add(panel);
+      // Three long light panels: one over the walkway, one over each side's aisles.
+      for (const x of [0, -width / 3.4, width / 3.4]) {
+        const panel = new Mesh(track(new PlaneGeometry(0.6, depth * 0.7)), ceilingLightMaterial);
+        panel.rotation.x = Math.PI / 2;
+        panel.position.set(x, plan.wallHeight - 0.005, centerZ);
+        scene.add(panel);
+      }
 
-      buildWall("w", size, placed.centerZ, false);
-      buildWall("e", size, placed.centerZ, false);
-      const south = buildWall("s", size, placed.centerZ, hasEntrance);
-      const north = buildWall("n", size, placed.centerZ, hasExit);
+      buildWall("w", width, depth, centerZ, false);
+      buildWall("e", width, depth, centerZ, false);
+      const south = buildWall("s", width, depth, centerZ, hasEntrance);
+      const north = buildWall("n", width, depth, centerZ, hasExit);
       if (hasExit) buildDoorFrame(north);
 
       // Each room's name over the doorway into it, on the side you approach from; the
       // first room's on its entrance wall, behind where the visit starts.
-      if (index === 0) lettering.push({ parent: south, name: placed.name, maxWidth: size - 1 });
-      const next = layout.rooms[index + 1];
-      if (next !== undefined) {
-        lettering.push({ parent: north, name: next.name, maxWidth: Math.min(size, next.layout.size) - 1 });
-      }
+      if (index === 0) lettering.push({ parent: south, name: placed.name, maxWidth: width - 1 });
+      const next = plan.rooms[index + 1];
+      if (next !== undefined) lettering.push({ parent: north, name: next.name, maxWidth: width - 1 });
 
-      placed.layout.placements.forEach((placement, placementIndex) => {
+      // ---- The stacks: a bookcase per face, back to back, cards on every face -------
+      placed.faces.forEach((placement) => {
         const bookcase = new Group();
-        bookcase.position.set(placement.x, 0, placed.centerZ + placement.z);
+        bookcase.position.set(placement.x, 0, centerZ + placement.z);
         bookcase.rotation.y = placement.rotationY;
         buildBookcase(bookcase);
 
-        bookcaseItems(room, placementIndex).forEach((item, slot) => {
-          const itemIndex = placementIndex * CARDS_PER_BOOKCASE + slot;
+        // The range label, standing along the top front edge.
+        const range = room.faceRanges[placement.faceIndex];
+        if (range !== undefined) {
+          const plate = addPlane(
+            bookcase,
+            CASE_WIDTH - 0.1,
+            0.18,
+            track(new MeshBasicMaterial({ map: track(rangePlateTexture(range, plaque, plaqueInk)), toneMapped: false })),
+            0,
+            CASE_HEIGHT + 0.1,
+          );
+          plate.position.z = BOOKCASE_DEPTH - 0.03;
+          addBox(bookcase, [CASE_WIDTH - 0.06, 0.22, 0.02], signFrameMaterial, [0, CASE_HEIGHT + 0.1, BOOKCASE_DEPTH - 0.045]);
+        }
+
+        bookcaseItems(room, placement.faceIndex).forEach((item, slot) => {
+          const itemIndex = placement.faceIndex * CARDS_PER_BOOKCASE + slot;
           const shelf = Math.floor(slot / BOOKCASE_COLUMNS);
           const column = slot % BOOKCASE_COLUMNS;
           const pick: Pick = { kind: "item", roomIndex: index, itemIndex };
@@ -507,6 +697,45 @@ export function LibraryWalk({ view, cardImageUrl, onOpenItem, isPaused, children
         });
         scene.add(bookcase);
       });
+
+      // ---- Each stack's end on the walkway: a panel and its range sign --------------
+      placed.stacks.forEach((stack, stackIndex) => {
+        const end = new Group();
+        end.position.set(stack.end.x, 0, centerZ + stack.end.z);
+        end.rotation.y = stack.end.rotationY;
+        // The group faces the walkway; the panel sits just proud of the stack's end.
+        addBox(end, [BOOKCASE_DEPTH * 2 + 0.04, CASE_HEIGHT, 0.03], caseMaterial, [0, CASE_HEIGHT / 2, 0.015], { kind: "wall" });
+        const range = room.stackRanges[stackIndex];
+        if (range !== undefined) {
+          addBox(end, [0.64, 0.92, 0.015], signFrameMaterial, [0, 1.55, 0.035]);
+          const sign = addPlane(
+            end,
+            0.6,
+            0.87,
+            track(new MeshBasicMaterial({ map: track(endSignTexture(room.kind, range, plaque, plaqueInk)), toneMapped: false })),
+            0,
+            1.55,
+          );
+          sign.position.z = 0.044;
+        }
+        scene.add(end);
+      });
+
+      // ---- The reading corner ------------------------------------------------------
+      for (const piece of placed.furniture) {
+        const built = buildFurniture(piece.kind, piece.tone, furniture, track);
+        built.position.set(piece.x, 0, centerZ + piece.z);
+        built.rotation.y = piece.rotationY;
+        // A tap on a rug walks there, as on the floor; anything else is in the way.
+        const pick: Pick = piece.kind === "rug" ? { kind: "floor" } : { kind: "wall" };
+        built.traverse((child) => {
+          if (child instanceof Mesh) {
+            child.userData.pick = pick;
+            pickables.push(child);
+          }
+        });
+        scene.add(built);
+      }
     });
 
     // ---- Pictures: a few at a time, nearest room first -------------------------------
@@ -561,19 +790,17 @@ export function LibraryWalk({ view, cardImageUrl, onOpenItem, isPaused, children
     })();
 
     // ---- Movement --------------------------------------------------------------------
-    const entranceOf = (index: number): FloorPoint => {
-      const placed = layout.rooms[index];
-      return { x: 0, z: placed.centerZ + placed.layout.size / 2 - ENTRANCE_STEP };
-    };
-    let position: FloorPoint = entranceOf(0);
+    // Tap-to-walk's grid: which spots are clear of walls, stacks and furniture. Once.
+    const walkGrid = buildWalkGrid(plan);
+    let position: FloorPoint = libraryEntrance(plan, 0);
     let yaw = 0; // 0 looks north (-z)
     let pitch = 0;
     let path: FloorPoint[] = [];
     const keys = new Set<string>();
 
     goToRoomRef.current = (index: number) => {
-      if (layout.rooms[index] === undefined) return;
-      position = entranceOf(index);
+      if (plan.rooms[index] === undefined) return;
+      position = libraryEntrance(plan, index);
       yaw = 0;
       pitch = 0;
       path = [];
@@ -594,11 +821,169 @@ export function LibraryWalk({ view, cardImageUrl, onOpenItem, isPaused, children
       camera.aspect = clientWidth / clientHeight;
       camera.updateProjectionMatrix();
     };
-    const observer = new ResizeObserver(resize);
+    const observer = new ResizeObserver(() => {
+      // A headset sets its own size; the renderer refuses a change while presenting.
+      if (!renderer.xr.isPresenting) resize();
+    });
     observer.observe(container);
     resize();
 
+    // ---- In a headset (Go to VR) ---------------------------------------------------------
+    //
+    // The left thumbstick walks the way you look, the right one turns (Min, 2026-12-30:
+    // thumbstick walking, not teleport). Each controller casts a ray; the trigger on a
+    // card opens the headset's own book in front of you, on the book presses its buttons,
+    // anywhere else closes it. Grabbing the headset's menu ends the session as usual.
+    const raycaster = new Raycaster();
+    const vrBook = track(createVrBook({ paper, raised, ink, brass }));
+    // Always drawn over the room, so a shelf you stand close to never cuts into it.
+    (vrBook.mesh.material as MeshBasicMaterial).depthTest = false;
+    vrBook.mesh.renderOrder = 10;
+    vrBook.mesh.visible = false;
+    scene.add(vrBook.mesh);
+
+    const head = new Vector3();
+    const facing = new Vector3();
+    const rayRotation = new Matrix4();
+    const rayMaterial = track(new LineBasicMaterial({ color: brass }));
+    const rayGeometry = track(new BufferGeometry().setFromPoints([new Vector3(0, 0, 0), new Vector3(0, 0, -1)]));
+    const controllers = [0, 1].map((index) => {
+      const controller = renderer.xr.getController(index);
+      const ray = new Line(rayGeometry, rayMaterial);
+      ray.scale.z = 5;
+      controller.add(ray);
+      controller.userData.ray = ray;
+      rig.add(controller);
+      return controller;
+    });
+
+    /** What a controller's ray meets first: the open book, a card, a shelf, a wall… */
+    const xrHit = (controller: Object3D) => {
+      rayRotation.identity().extractRotation(controller.matrixWorld);
+      raycaster.ray.origin.setFromMatrixPosition(controller.matrixWorld);
+      raycaster.ray.direction.set(0, 0, -1).applyMatrix4(rayRotation);
+      const targets = vrBook.mesh.visible ? [vrBook.mesh, ...pickables] : pickables;
+      return raycaster.intersectObjects(targets, false)[0];
+    };
+
+    /** Where you look, flat on the floor. */
+    const lookDirection = () => {
+      camera.getWorldDirection(facing);
+      facing.y = 0;
+      if (facing.lengthSq() < 1e-6) facing.set(0, 0, -1);
+      return facing.normalize();
+    };
+
+    const closeVrBook = () => {
+      vrBook.mesh.visible = false;
+      vrDataRef.current.onVrVideoShown(undefined);
+    };
+
+    const openVrBook = (roomIndex: number, itemIndex: number) => {
+      const room = rooms[roomIndex];
+      const item = room?.items[itemIndex];
+      if (item === undefined) return;
+      const { videosById: byId, screenshots: shots, playPaths: paths } = vrDataRef.current;
+      vrBook.show({
+        room,
+        item,
+        pictureUrl: cardImageUrl(item),
+        videos: item.videoIds.map((id) => byId.get(id)).filter((video): video is Video => video !== undefined),
+        screenshots: shots,
+        playPaths: paths,
+      });
+      // At arm's length in front of you, a little below the eyes, tilted up to them.
+      camera.getWorldPosition(head);
+      const ahead = lookDirection();
+      const y = head.y - 0.2;
+      vrBook.mesh.position.set(head.x + ahead.x * 0.85, y, head.z + ahead.z * 0.85);
+      vrBook.mesh.lookAt(head.x, y, head.z);
+      vrBook.mesh.rotateX(-0.15);
+      vrBook.mesh.visible = true;
+      vrDataRef.current.onVrVideoShown(undefined);
+    };
+
+    /**
+     * Play from the headset's book: only one headset session may be open, so the
+     * library's ends first, then the VR player starts its own — still inside the trigger
+     * pull, which is the user gesture the browser asks for.
+     */
+    const playFromVr = async (videoId: number) => {
+      const handle = vrPlayRef.current;
+      if (handle === null || handle.videoId !== videoId) return;
+      await renderer.xr.getSession()?.end();
+      handle.play();
+    };
+
+    const onXrSelect = (controller: Object3D) => {
+      const hit = xrHit(controller);
+      if (hit !== undefined && hit.object === vrBook.mesh && hit.uv !== undefined) {
+        const action = vrBook.select(hit.uv);
+        if (action.kind === "close") closeVrBook();
+        else if (action.kind === "turned") vrDataRef.current.onVrVideoShown(action.videoId);
+        else if (action.kind === "play") void playFromVr(action.videoId);
+        return;
+      }
+      const pick = hit?.object.userData.pick as Pick | undefined;
+      if (pick?.kind === "item") openVrBook(pick.roomIndex, pick.itemIndex);
+      else if (vrBook.mesh.visible) closeVrBook();
+    };
+    const selectHandlers = controllers.map((controller) => {
+      const handler = () => onXrSelect(controller);
+      controller.addEventListener("select", handler);
+      return { controller, handler };
+    });
+
+    /** Turns the visitor by `angle` about where their head is, not the rig's origin. */
+    const turnAboutHead = (angle: number) => {
+      const { x, z } = camera.position; // the head, in the rig's own space
+      const turned = (a: number) => ({ x: x * Math.cos(a) + z * Math.sin(a), z: -x * Math.sin(a) + z * Math.cos(a) });
+      const before = turned(yaw);
+      const after = turned(yaw + angle);
+      position = { x: position.x + before.x - after.x, z: position.z + before.z - after.z };
+      yaw += angle;
+    };
+
+    /** The thumbsticks, read each frame while presenting. */
+    const readThumbsticks = (session: XRSession, dt: number) => {
+      const deadZone = (value: number) => (Math.abs(value) < 0.15 ? 0 : value);
+      for (const source of session.inputSources) {
+        const pad = source.gamepad;
+        if (!pad) continue;
+        const stickX = deadZone(pad.axes[2] ?? 0);
+        const stickY = deadZone(pad.axes[3] ?? 0);
+        if (source.handedness === "left" && (stickX !== 0 || stickY !== 0)) {
+          const ahead = lookDirection();
+          const step = WALK_SPEED * dt;
+          // Stick up (negative y) walks forward; right of `ahead` is (-z, x).
+          const dx = (ahead.x * -stickY - ahead.z * stickX) * step;
+          const dz = (ahead.z * -stickY + ahead.x * stickX) * step;
+          // The HEAD is what must stay out of the shelves, wherever it stands on the rig.
+          camera.getWorldPosition(head);
+          const from = { x: head.x, z: head.z };
+          const moved = constrainLibraryMove(plan, from, { x: from.x + dx, z: from.z + dz });
+          position = { x: position.x + moved.x - from.x, z: position.z + moved.z - from.z };
+        } else if (source.handedness === "right" && stickX !== 0) {
+          turnAboutHead(-stickX * TURN_SPEED * dt);
+        }
+      }
+    };
+
+    const onSessionEnd = () => {
+      setIsInVr(false);
+      closeVrBook();
+    };
+    enterVrRef.current = (session: XRSession) => {
+      renderer.xr.setReferenceSpaceType("local-floor");
+      session.addEventListener("end", onSessionEnd, { once: true });
+      renderer.xr
+        .setSession(session)
+        .then(() => setIsInVr(true))
+        .catch(() => void session.end().catch(() => undefined));
+    };
+
     let last = performance.now();
+    let hasDrawn = false;
     renderer.setAnimationLoop((now) => {
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
@@ -620,7 +1005,7 @@ export function LibraryWalk({ view, cardImageUrl, onOpenItem, isPaused, children
             x: position.x + (-Math.sin(yaw) * forward + Math.cos(yaw) * strafe) * step,
             z: position.z + (-Math.cos(yaw) * forward - Math.sin(yaw) * strafe) * step,
           };
-          position = constrainMove(layout, position, to, LIBRARY_VISITOR_RADIUS);
+          position = constrainLibraryMove(plan, position, to);
         } else if (path.length > 0) {
           const target = path[0];
           const dx = target.x - position.x;
@@ -628,11 +1013,11 @@ export function LibraryWalk({ view, cardImageUrl, onOpenItem, isPaused, children
           const distance = Math.hypot(dx, dz);
           const step = PATH_SPEED * dt;
           if (distance <= step) {
-            position = constrainMove(layout, position, target, LIBRARY_VISITOR_RADIUS);
+            position = constrainLibraryMove(plan, position, target);
             path.shift();
           } else {
             const to = { x: position.x + (dx / distance) * step, z: position.z + (dz / distance) * step };
-            const moved = constrainMove(layout, position, to, LIBRARY_VISITOR_RADIUS);
+            const moved = constrainLibraryMove(plan, position, to);
             if (moved.x === position.x && moved.z === position.z) path = [];
             position = moved;
             const heading = Math.atan2(-dx, -dz);
@@ -643,15 +1028,33 @@ export function LibraryWalk({ view, cardImageUrl, onOpenItem, isPaused, children
         }
       }
 
-      setRoom(roomIndexAt(layout, position));
-      camera.position.set(position.x, EYE_HEIGHT, position.z);
-      camera.rotation.set(pitch, yaw, 0, "YXZ");
+      const session = renderer.xr.isPresenting ? renderer.xr.getSession() : null;
+      if (session !== null) {
+        // The book stays where it opened, so the sticks wait while it's up.
+        if (!vrBook.mesh.visible) readThumbsticks(session, dt);
+        for (const controller of controllers) {
+          const hit = xrHit(controller);
+          (controller.userData.ray as Line).scale.z = hit === undefined ? 5 : hit.distance;
+        }
+      }
+
+      setRoom(libraryRoomIndexAt(plan, position));
+      rig.position.set(position.x, 0, position.z);
+      rig.rotation.y = yaw;
+      if (session === null) {
+        // On a screen the eye is at a fixed height on the rig; a headset places it itself.
+        camera.position.set(0, EYE_HEIGHT, 0);
+        camera.rotation.set(pitch, 0, 0);
+      }
       renderer.render(scene, camera);
+      if (!hasDrawn) {
+        hasDrawn = true;
+        setIsReady(true);
+      }
     });
 
     // ---- Input -----------------------------------------------------------------------
     const canvas = renderer.domElement;
-    const raycaster = new Raycaster();
     let press: { x: number; y: number; dragged: boolean; id: number } | undefined;
 
     /** The first thing under the pointer: a bookcase or wall in front hides what's behind. */
@@ -700,7 +1103,7 @@ export function LibraryWalk({ view, cardImageUrl, onOpenItem, isPaused, children
         path = [];
         openRef.current(found.pick.roomIndex, found.pick.itemIndex);
       } else if (found.pick.kind === "floor") {
-        path = planWalk(layout, position, { x: found.hit.point.x, z: found.hit.point.z }, LIBRARY_VISITOR_RADIUS);
+        path = planLibraryWalk(plan, walkGrid, position, { x: found.hit.point.x, z: found.hit.point.z });
       }
     };
     const onKeyDown = (event: KeyboardEvent) => {
@@ -728,6 +1131,10 @@ export function LibraryWalk({ view, cardImageUrl, onOpenItem, isPaused, children
     return () => {
       isDisposed = true;
       goToRoomRef.current = () => undefined;
+      enterVrRef.current = () => undefined;
+      for (const { controller, handler } of selectHandlers) controller.removeEventListener("select", handler);
+      // Leaving the screen mid-visit ends the headset session too.
+      void renderer.xr.getSession()?.end().catch(() => undefined);
       renderer.setAnimationLoop(null);
       observer.disconnect();
       canvas.removeEventListener("pointerdown", onPointerDown);
@@ -741,7 +1148,7 @@ export function LibraryWalk({ view, cardImageUrl, onOpenItem, isPaused, children
       renderer.dispose();
       canvas.remove();
     };
-  }, [view, cardImageUrl]);
+  }, [view, cardImageUrl, vrPlayRef]);
 
   const room = view.rooms[roomIndex];
   const cardCount = room?.items.length ?? 0;
@@ -773,12 +1180,35 @@ export function LibraryWalk({ view, cardImageUrl, onOpenItem, isPaused, children
             {entry.name}
           </Button>
         ))}
+        {canVr && (
+          <Button size="sm" variant="secondary" onClick={goToVr} disabled={isInVr} title="Walk the library in your VR headset">
+            {isInVr ? "In VR" : "Go to VR"}
+          </Button>
+        )}
       </div>
+      {isInVr && (
+        <p
+          role="status"
+          className="pointer-events-none absolute inset-x-3 bottom-3 z-10 rounded-md bg-paper/90 px-3 py-1.5 text-center text-sm text-ink"
+        >
+          In the headset: left stick walks, right stick turns, trigger on a card opens its book. Take the headset off or
+          use its menu to come back.
+        </p>
+      )}
       {!hasInteracted && (
         <p className="pointer-events-none absolute inset-x-3 bottom-3 z-10 rounded-md bg-paper/85 px-3 py-1.5 text-center text-xs text-muted">
           Drag to look around · click or tap the floor to walk · click a card to open its book
           <span className="max-lg:hidden"> · W A S D or the arrow keys move you</span>
         </p>
+      )}
+      {!isReady && (
+        <div
+          role="status"
+          className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-paper text-sm text-muted"
+        >
+          <span aria-hidden="true" className="h-8 w-8 animate-spin rounded-full border-2 border-line border-t-brass" />
+          Loading the library in 3D…
+        </div>
       )}
       {children}
     </div>

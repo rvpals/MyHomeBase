@@ -1116,14 +1116,29 @@ filing one **moves** it into the **library folder**.
   each doorway). Three rooms in a row: **Performers** (favourites on the first
   bookcase, then A–Z; only performers a video names), **Category**, and **Video ID** (one
   card per code prefix, e.g. `NISS`, with `MISC` last for videos without a code).
-  Bookcases of four shelves line the walls, each shelf holding portrait cards: the
-  headshot, the category icon, or a cover, with the name and video count. Drag to look,
+  Double-sided stacks stand in aisles off a central walkway, the walls left clear; each
+  bookcase has four shelves of portrait cards (the headshot, the category icon, or a
+  cover, with the name and video count). Like a library, every bookcase is topped with a
+  range label of its first and last names in full ("Wakaba Onoue – Wakui Yuki"), and each
+  stack's end on the walkway carries the range of the whole stack. Each room has a
+  reading corner by its entrance — a couch, armchair and coffee table on a rug, floor
+  lamps, a reading table with chairs, plants — arranged a little differently per room,
+  the same on every visit. You can't walk through stacks or furniture; tap-to-walk finds
+  the way round them along the aisles. A "Loading the library in 3D…" cover shows until
+  the building has drawn. Drag to look,
   click or tap the floor to walk, W A S D or the arrow keys; room buttons jump between
   rooms. Clicking a card opens a **book**: the contents spread lists its videos with
   their covers; clicking one turns the page to a spread with the cover, details and
   **Play** (resume prompt included) on the left and the screenshots on the right.
   Previous / Next turn through the book, Escape steps back. On a phone the book is one
   page and the walk-through keeps tap-to-walk and the room buttons.
+  **Go to VR** (shown when the browser offers a headset) walks the same library in a VR
+  headset: the left thumbstick walks the way you look (still not through shelves), the
+  right one turns. Each controller casts a ray; the trigger on a card opens the book as
+  a two-page board in front of you — contents, then a video's cover, details,
+  screenshots and Play, with Previous / Next and Close. Play hands over to the VR video
+  player, resuming from your saved spot without asking; a flat video plays in the browser
+  window.
 - The nav is grouped: **Watch** (Home, Favorites, Albums, Performers, Library View, Bookmarks, Tree, Keywords), and
   **Manage** (Intake, Meta Data, Custom View, Review, Recycled, Configuration).
 - **Video Tree** browses by category, narrows by tag, and shows the picked video below the
