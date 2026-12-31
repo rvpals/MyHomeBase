@@ -35,6 +35,7 @@ import {
   listFilters,
   listPersons,
   listTags,
+  listTaxonomyCombos,
   resolveJournalPreferences,
   searchEntries,
   tryParseFilterQuery,
@@ -292,6 +293,7 @@ export function JournalEntriesPanel({
       preferences={preferences}
       contentTextures={listDashboardTextures(deps.dashboardTextureRepo)}
       prefillTemplates={listEnabledPrefillTemplates(deps.journalRepo)}
+      taxonomyCombos={listTaxonomyCombos(deps.journalRepo)}
       initialFilterId={initialFilterId}
       appliedQuery={appliedQuery}
       queryError={queryError}

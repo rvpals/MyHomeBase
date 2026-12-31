@@ -1,5 +1,10 @@
 import type { DecodedImage } from "@/lib/shared/image-upload";
-import type { DashboardTexture, DashboardTextureItem, DashboardTextureSettings } from "./types";
+import type {
+  DashboardTexture,
+  DashboardTextureItem,
+  DashboardTextureKind,
+  DashboardTextureSettings,
+} from "./types";
 
 // The use-cases depend on THIS interface, not on a concrete database.
 export interface DashboardTextureRepository {
@@ -16,8 +21,10 @@ export interface DashboardTextureRepository {
    * bytes**: at 20 rows of up to 4 MB, a read that pulled them would put 80 MB
    * through a page render. The admin screen renders thumbnails from the serving
    * route instead.
+   *
+   * With a `kind`, only the pictures of that kind (0225); without, every one.
    */
-  listTextures(): DashboardTextureItem[];
+  listTextures(kind?: DashboardTextureKind): DashboardTextureItem[];
 
   /**
    * One picture's bytes. **The only read that touches a BLOB** — call it from
@@ -32,7 +39,13 @@ export interface DashboardTextureRepository {
    * Appends a picture to the library and returns its new id. The 20-picture cap
    * is enforced by the use-case, not here — see `addDashboardTexture`.
    */
-  addTexture(name: string, image: DecodedImage): number;
+  addTexture(name: string, image: DecodedImage, kind: DashboardTextureKind): number;
+
+  /**
+   * Changes what a picture is for (0225), keeping its bytes, name and knobs. Returns
+   * false when the id is not in the library.
+   */
+  setTextureKind(id: number, kind: DashboardTextureKind): boolean;
 
   /**
    * Swaps the bytes of an existing picture, keeping its name, its knobs and its

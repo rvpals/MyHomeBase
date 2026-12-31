@@ -9,6 +9,8 @@ import {
   saveDashboardTextureSettings,
   selectDashboardTexture,
   setDashboardTextureAppWide,
+  setDashboardTextureKind,
+  type DashboardTextureKind,
   type DashboardTextureSettings,
 } from "@/lib/dashboard-texture";
 import {
@@ -381,6 +383,8 @@ export async function addDashboardTextureAction(
       deps.dashboardTextureRepo,
       String(formData.get("name") ?? ""),
       upload,
+      // Validated by the lib schema; anything else is refused with a sentence.
+      String(formData.get("kind") ?? "background") as DashboardTextureKind,
     );
     // "layout" because the dashboard is a different route from this form.
     revalidatePath("/", "layout");
@@ -450,6 +454,24 @@ export async function deleteDashboardTextureAction(
     return {
       ok: false,
       error: error instanceof Error ? error.message : "Could not remove the texture.",
+    };
+  }
+}
+
+/** Changes what a library picture is for: background, wall or carpet (0225). */
+export async function setDashboardTextureKindAction(
+  id: number,
+  kind: DashboardTextureKind,
+): Promise<DashboardTextureResult> {
+  try {
+    await requireAdmin();
+    setDashboardTextureKind(deps.dashboardTextureRepo, id, kind);
+    revalidatePath("/", "layout");
+    return { ok: true };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : "Could not change the texture's type.",
     };
   }
 }

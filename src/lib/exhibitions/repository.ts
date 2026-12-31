@@ -1,18 +1,71 @@
 import type Database from "better-sqlite3";
 import type { ExhibitionRepository } from "./ports";
 import type {
+  CarpetColor,
+  CarpetPattern,
   Exhibition,
   ExhibitionRoom,
   ExhibitionSummary,
+  FloorKind,
+  FrameStyleName,
   RoomPicture,
+  RoomSettings,
+  RoomSize,
   Wall,
+  WallMode,
+  WallTexture,
 } from "./types";
+
+/** The nine settings columns, shared by rooms and (as defaults) exhibitions. */
+interface SettingsColumns {
+  floor: string;
+  carpet_pattern: string;
+  carpet_color: string;
+  size: string;
+  wall_mode: string;
+  wall_color: string;
+  wall_texture: string;
+  furniture: number;
+  plants: number;
+}
+
+// The values were validated by `roomSettingsPatchSchema` before they were written.
+function toSettings(row: SettingsColumns): RoomSettings {
+  return {
+    floor: row.floor as FloorKind,
+    carpetPattern: row.carpet_pattern as CarpetPattern,
+    carpetColor: row.carpet_color as CarpetColor,
+    size: row.size as RoomSize,
+    wallMode: row.wall_mode as WallMode,
+    wallColor: row.wall_color,
+    wallTexture: row.wall_texture as WallTexture,
+    furniture: row.furniture === 1,
+    plants: row.plants === 1,
+  };
+}
+
+const SETTINGS_ASSIGNMENTS =
+  "floor = ?, carpet_pattern = ?, carpet_color = ?, size = ?, wall_mode = ?, wall_color = ?, wall_texture = ?, furniture = ?, plants = ?";
+
+function settingsParams(settings: RoomSettings): (string | number)[] {
+  return [
+    settings.floor,
+    settings.carpetPattern,
+    settings.carpetColor,
+    settings.size,
+    settings.wallMode,
+    settings.wallColor,
+    settings.wallTexture,
+    settings.furniture ? 1 : 0,
+    settings.plants ? 1 : 0,
+  ];
+}
 
 // The only file in this module that knows SQL. Tables: `pho_exhibitions`,
 // `pho_exhibition_rooms`, `pho_exhibition_pictures` (migrations/0223). There are no
 // foreign keys, per project convention, so deletes remove children explicitly.
 
-interface ExhibitionRow {
+interface ExhibitionRow extends SettingsColumns {
   id: number;
   name: string;
   description: string;
@@ -26,7 +79,7 @@ interface SummaryRow extends ExhibitionRow {
   cover_path: string | null;
 }
 
-interface RoomRow {
+interface RoomRow extends SettingsColumns {
   id: number;
   exhibition_id: number;
   name: string;
@@ -43,6 +96,7 @@ interface PictureRow {
   note: string;
   pin_wall: string;
   pin_slot: number;
+  frame_style: string;
   added_at: string;
 }
 
@@ -51,6 +105,7 @@ function toExhibition(row: ExhibitionRow): Exhibition {
     id: row.id,
     name: row.name,
     description: row.description,
+    defaults: toSettings(row),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -62,6 +117,7 @@ function toRoom(row: RoomRow): ExhibitionRoom {
     exhibitionId: row.exhibition_id,
     name: row.name,
     sortOrder: row.sort_order,
+    settings: toSettings(row),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -77,6 +133,8 @@ function toPicture(row: PictureRow): RoomPicture {
     // The CHECK constraint limits the column to these five values.
     pinWall: row.pin_wall as Wall | "",
     pinSlot: row.pin_slot,
+    // Validated by `frameStyleSchema` before it was written.
+    frameStyle: row.frame_style as FrameStyleName | "",
     addedAt: row.added_at,
   };
 }
@@ -193,18 +251,54 @@ export class SqliteExhibitionRepository implements ExhibitionRepository {
     return row !== undefined;
   }
 
-  createRoom(exhibitionId: number, name: string): ExhibitionRoom {
+  createRoom(exhibitionId: number, name: string, settings: RoomSettings): ExhibitionRoom {
     const row = this.db
       .prepare(
-        `INSERT INTO pho_exhibition_rooms (exhibition_id, name, sort_order, created_at, updated_at)
+        `INSERT INTO pho_exhibition_rooms
+           (exhibition_id, name, sort_order,
+            floor, carpet_pattern, carpet_color, size, wall_mode, wall_color, wall_texture, furniture, plants,
+            created_at, updated_at)
          VALUES (?, ?,
                  (SELECT COALESCE(MAX(sort_order) + 1, 0) FROM pho_exhibition_rooms WHERE exhibition_id = ?),
+                 ?, ?, ?, ?, ?, ?, ?, ?, ?,
                  datetime('now'), datetime('now'))
          RETURNING *`,
       )
-      .get(exhibitionId, name, exhibitionId) as RoomRow;
+      .get(exhibitionId, name, exhibitionId, ...settingsParams(settings)) as RoomRow;
     this.touchExhibition(exhibitionId);
     return toRoom(row);
+  }
+
+  setRoomSettings(roomId: number, settings: RoomSettings): void {
+    this.db
+      .prepare(`UPDATE pho_exhibition_rooms SET ${SETTINGS_ASSIGNMENTS}, updated_at = datetime('now') WHERE id = ?`)
+      .run(...settingsParams(settings), roomId);
+    this.touchRoomExhibition(roomId);
+  }
+
+  setDefaults(exhibitionId: number, settings: RoomSettings): void {
+    this.db
+      .prepare(`UPDATE pho_exhibitions SET ${SETTINGS_ASSIGNMENTS}, updated_at = datetime('now') WHERE id = ?`)
+      .run(...settingsParams(settings), exhibitionId);
+  }
+
+  applyDefaultsToRooms(exhibitionId: number): number {
+    const exhibition = this.get(exhibitionId);
+    if (exhibition === undefined) return 0;
+    const result = this.db
+      .prepare(
+        `UPDATE pho_exhibition_rooms SET ${SETTINGS_ASSIGNMENTS}, updated_at = datetime('now') WHERE exhibition_id = ?`,
+      )
+      .run(...settingsParams(exhibition.defaults), exhibitionId);
+    this.touchExhibition(exhibitionId);
+    return result.changes;
+  }
+
+  setFrameStyle(pictureId: number, frameStyle: FrameStyleName | ""): void {
+    this.db
+      .prepare("UPDATE pho_exhibition_pictures SET frame_style = ? WHERE id = ?")
+      .run(frameStyle, pictureId);
+    this.touchPictureExhibition(pictureId);
   }
 
   renameRoom(roomId: number, name: string): void {

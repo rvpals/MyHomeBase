@@ -53,18 +53,33 @@ import { Button } from "@/components/button";
 import {
   FLOOR_TILE,
   letteringTexture,
-  plasterTexture,
   themeColor,
   WALL_FACING,
   woodTexture,
 } from "@/components/walkthrough-surfaces";
+import {
+  CARPET_TILE,
+  carpetTexture,
+  createFurnitureKit,
+  defaultWallTint,
+  isWholeRoomCarpet,
+  WALL_TILE,
+  wallTexture,
+} from "./gallery-exhibition-dressing";
 import {
   constrainMove,
   planWalk,
   roomIndexAt,
   startPoint,
 } from "@/lib/exhibitions/layout";
-import type { ExhibitionLayout, FloorPoint, Wall } from "@/lib/exhibitions/types";
+import type {
+  ExhibitionLayout,
+  FloorPoint,
+  FrameStyleName,
+  RoomSettings,
+  Wall,
+  WallTexture,
+} from "@/lib/exhibitions/types";
 
 const EYE_HEIGHT = 1.6;
 const WALK_SPEED = 2.6; // metres a second, keys
@@ -82,8 +97,8 @@ const SKIRTING_HEIGHT = 0.12;
 // narrower ring at the sight edge: a raised bead on the gilt frame, a thin gold fillet
 // on the walnut. Inside it, a mat, and a bright bevel-cut edge around the photo.
 //
-// Each picture gets a style from a hash of its path, so a room reads like a real
-// gallery's mix and a picture keeps its frame from visit to visit.
+// Which style a picture wears is decided in the library (`placement.frameStyle`): the
+// one chosen for it, else one from the automatic mix, picked by its path.
 
 /** A ring of moulding: `band` wide, `depth` deep, edges rounded by `bevel`. */
 interface Moulding {
@@ -92,66 +107,127 @@ interface Moulding {
   bevel: number;
 }
 
+interface Finish {
+  color: Color;
+  metalness: number;
+  roughness: number;
+  /** How strongly it reflects the studio environment. */
+  reflection: number;
+}
+
 interface FrameStyle {
-  name: string;
   moulding: Moulding;
   /** The second ring, `inset` metres inside the frame's opening (0 = on its edge). */
   lip?: Moulding & { inset: number };
   /** Mat width around the photo. */
   mat: number;
-  frame: { color: Color; metalness: number; roughness: number; reflection: number };
-  lipFrame?: { color: Color; metalness: number; roughness: number; reflection: number };
+  frame: Finish;
+  lipFrame?: Finish;
   matColor: Color;
+  /** A second, coloured mat just around the photo (a double mat). */
+  innerMat?: { width: number; color: Color };
 }
 
-const GOLD = { color: new Color(0.83, 0.64, 0.3), metalness: 0.9, roughness: 0.32, reflection: 1.1 };
+const GOLD: Finish = { color: new Color(0.83, 0.64, 0.3), metalness: 0.9, roughness: 0.32, reflection: 1.1 };
+const OLD_GOLD: Finish = { ...GOLD, color: new Color(0.72, 0.53, 0.22), roughness: 0.4 };
+const GOLD_FILLET = { inset: 0.012, band: 0.012, depth: 0.012, bevel: 0.003 };
+const CREAM = new Color(0.95, 0.92, 0.84);
+const WHITE_MAT = new Color(0.98, 0.98, 0.97);
 
-const FRAME_STYLES: FrameStyle[] = [
-  {
-    name: "gilt",
+const FRAME_STYLES: Record<FrameStyleName, FrameStyle> = {
+  gilt: {
     moulding: { band: 0.1, depth: 0.055, bevel: 0.018 },
     lip: { inset: 0, band: 0.035, depth: 0.075, bevel: 0.012 },
     mat: 0.08,
     frame: GOLD,
-    lipFrame: { ...GOLD, color: new Color(0.72, 0.53, 0.22), roughness: 0.4 },
-    matColor: new Color(0.95, 0.92, 0.84),
+    lipFrame: OLD_GOLD,
+    matColor: CREAM,
   },
-  {
-    name: "walnut",
+  walnut: {
     moulding: { band: 0.075, depth: 0.045, bevel: 0.012 },
-    lip: { inset: 0.012, band: 0.012, depth: 0.012, bevel: 0.003 },
+    lip: GOLD_FILLET,
     mat: 0.07,
     frame: { color: new Color(0.24, 0.14, 0.08), metalness: 0, roughness: 0.45, reflection: 0.5 },
     lipFrame: GOLD,
     matColor: new Color(0.96, 0.95, 0.91),
   },
-  {
-    name: "black",
+  black: {
     moulding: { band: 0.03, depth: 0.035, bevel: 0.004 },
     mat: 0.12,
     frame: { color: new Color(0.05, 0.05, 0.05), metalness: 0.1, roughness: 0.35, reflection: 0.7 },
-    matColor: new Color(0.98, 0.98, 0.97),
+    matColor: WHITE_MAT,
   },
-  {
-    name: "oak",
+  oak: {
     moulding: { band: 0.05, depth: 0.04, bevel: 0.008 },
     mat: 0.06,
     frame: { color: new Color(0.7, 0.53, 0.34), metalness: 0, roughness: 0.55, reflection: 0.35 },
     matColor: new Color(0.97, 0.96, 0.93),
   },
-];
+  silver: {
+    moulding: { band: 0.085, depth: 0.05, bevel: 0.014 },
+    lip: { inset: 0, band: 0.025, depth: 0.065, bevel: 0.01 },
+    mat: 0.08,
+    frame: { color: new Color(0.76, 0.76, 0.78), metalness: 0.9, roughness: 0.3, reflection: 1.1 },
+    lipFrame: { color: new Color(0.6, 0.6, 0.62), metalness: 0.9, roughness: 0.4, reflection: 1 },
+    matColor: new Color(0.93, 0.93, 0.92),
+  },
+  white: {
+    moulding: { band: 0.05, depth: 0.04, bevel: 0.006 },
+    mat: 0.1,
+    frame: { color: new Color(0.93, 0.93, 0.91), metalness: 0, roughness: 0.5, reflection: 0.4 },
+    matColor: WHITE_MAT,
+  },
+  ebony: {
+    moulding: { band: 0.07, depth: 0.05, bevel: 0.01 },
+    lip: GOLD_FILLET,
+    mat: 0.09,
+    frame: { color: new Color(0.06, 0.05, 0.05), metalness: 0, roughness: 0.3, reflection: 0.8 },
+    lipFrame: GOLD,
+    matColor: new Color(0.95, 0.94, 0.9),
+  },
+  barnwood: {
+    moulding: { band: 0.09, depth: 0.04, bevel: 0.004 },
+    mat: 0.05,
+    frame: { color: new Color(0.45, 0.38, 0.3), metalness: 0, roughness: 0.92, reflection: 0.1 },
+    matColor: new Color(0.9, 0.87, 0.8),
+  },
+  // A floated print: thin wood, and a dark gap instead of a mat, so the photo seems to
+  // hover in the frame.
+  float: {
+    moulding: { band: 0.025, depth: 0.05, bevel: 0.003 },
+    mat: 0.035,
+    frame: { color: new Color(0.55, 0.42, 0.28), metalness: 0, roughness: 0.5, reflection: 0.3 },
+    matColor: new Color(0.1, 0.1, 0.1),
+  },
+  aluminium: {
+    moulding: { band: 0.02, depth: 0.03, bevel: 0.002 },
+    mat: 0.1,
+    frame: { color: new Color(0.78, 0.79, 0.8), metalness: 1, roughness: 0.45, reflection: 1 },
+    matColor: WHITE_MAT,
+  },
+  lacquer: {
+    moulding: { band: 0.07, depth: 0.045, bevel: 0.012 },
+    lip: { ...GOLD_FILLET, band: 0.01 },
+    mat: 0.08,
+    frame: { color: new Color(0.55, 0.07, 0.06), metalness: 0, roughness: 0.2, reflection: 0.9 },
+    lipFrame: GOLD,
+    matColor: new Color(0.95, 0.93, 0.86),
+  },
+  ornate: {
+    moulding: { band: 0.13, depth: 0.07, bevel: 0.022 },
+    lip: { inset: 0, band: 0.045, depth: 0.09, bevel: 0.015 },
+    mat: 0.07,
+    frame: GOLD,
+    lipFrame: OLD_GOLD,
+    matColor: CREAM,
+    innerMat: { width: 0.025, color: new Color(0.45, 0.15, 0.12) },
+  },
+};
 
 /** The widest frame plus mat: how far below a picture its note label must start. */
-const MAX_FRAME_BORDER = Math.max(...FRAME_STYLES.map((style) => style.mat + style.moulding.band));
-
-/** A stable style for a picture, from its path. */
-function frameStyleFor(relativePath: string): FrameStyle {
-  let hash = 0;
-  for (let index = 0; index < relativePath.length; index += 1) {
-    hash = (Math.imul(hash, 31) + relativePath.charCodeAt(index)) | 0;
-  }
-  return FRAME_STYLES[Math.abs(hash) % FRAME_STYLES.length];
-}
+const MAX_FRAME_BORDER = Math.max(
+  ...Object.values(FRAME_STYLES).map((style) => style.mat + style.moulding.band),
+);
 
 /**
  * A rectangular ring around an opening `openWidth` × `openHeight`, extruded toward +z
@@ -375,7 +451,6 @@ export function ExhibitionWalk({ layout, thumbUrl, onOpenPicture, onExit, isPaus
     // ---- Shared materials -----------------------------------------------------------
     const pickables: Object3D[] = [];
     const woodMap = track(woodTexture(wood));
-    const plasterMap = track(plasterTexture(raised));
     const glowMap = track(glowTexture());
     const shadowMap = track(shadowTexture());
 
@@ -404,12 +479,16 @@ export function ExhibitionWalk({ layout, thumbUrl, onOpenPicture, onExit, isPaus
         }),
       );
     const styleMaterials = new Map(
-      FRAME_STYLES.map((style) => [
-        style.name,
+      (Object.entries(FRAME_STYLES) as [FrameStyleName, FrameStyle][]).map(([name, style]) => [
+        name,
         {
           frame: finish(style.frame),
           lip: style.lipFrame === undefined ? undefined : finish(style.lipFrame),
           mat: track(new MeshStandardMaterial({ color: style.matColor, roughness: 1 })),
+          innerMat:
+            style.innerMat === undefined
+              ? undefined
+              : track(new MeshStandardMaterial({ color: style.innerMat.color, roughness: 1 })),
         },
       ]),
     );
@@ -421,12 +500,13 @@ export function ExhibitionWalk({ layout, thumbUrl, onOpenPicture, onExit, isPaus
      * Called with a 4:3 placeholder at first and again when the thumbnail sets the real
      * shape. Rebuilt rather than scaled, so the moulding keeps its width on every side.
      */
-    const mountFrame = (holder: Group, style: FrameStyle, width: number, height: number) => {
+    const mountFrame = (holder: Group, name: FrameStyleName, width: number, height: number) => {
       for (const child of [...holder.children]) {
         holder.remove(child);
         (child as Mesh).geometry.dispose();
       }
-      const materials = styleMaterials.get(style.name)!;
+      const style = FRAME_STYLES[name];
+      const materials = styleMaterials.get(name)!;
       const openWidth = width + style.mat * 2;
       const openHeight = height + style.mat * 2;
       holder.add(new Mesh(track(ringGeometry(openWidth, openHeight, style.moulding)), materials.frame));
@@ -435,6 +515,14 @@ export function ExhibitionWalk({ layout, thumbUrl, onOpenPicture, onExit, isPaus
         holder.add(
           new Mesh(track(ringGeometry(openWidth - inset * 2, openHeight - inset * 2, style.lip)), materials.lip),
         );
+      }
+      // A double mat: a coloured band around the photo, on top of the outer mat. The
+      // white bevel-cut core below then sits between it and the photo.
+      if (style.innerMat !== undefined && materials.innerMat !== undefined) {
+        const band = style.innerMat.width;
+        const inner = new Mesh(track(ringGeometry(width, height, { band, depth: 0.002, bevel: 0 })), materials.innerMat);
+        inner.position.z = 0.002;
+        holder.add(inner);
       }
       const core = new Mesh(track(ringGeometry(width, height, { band: 0.008, depth: 0.002, bevel: 0 })), coreMaterial);
       core.position.z = 0.003;
@@ -454,10 +542,36 @@ export function ExhibitionWalk({ layout, thumbUrl, onOpenPicture, onExit, isPaus
       new MeshBasicMaterial({ map: shadowMap, transparent: true, depthWrite: false }),
     );
 
-    /** Wall material for a piece `width` wide: plaster repeated per two metres. */
-    const wallMaterial = (width: number): Material => {
-      const map = track(plasterMap.clone());
-      map.repeat.set(width / 2, 1);
+    // ---- Room dressing (Room settings) -------------------------------------------
+    // Wall finishes and carpets are painted once per distinct choice and shared by
+    // every room that makes it.
+    const finishes = new Map<string, Texture>();
+    const wallFinish = (settings: RoomSettings): Texture => {
+      const kind: WallTexture = settings.wallMode === "texture" ? settings.wallTexture : "plaster";
+      const tint =
+        settings.wallColor !== ""
+          ? new Color(settings.wallColor)
+          : defaultWallTint(kind, raised, wood);
+      const key = `wall:${kind}:${tint.getHexString()}`;
+      if (!finishes.has(key)) finishes.set(key, track(wallTexture(kind, tint)));
+      return finishes.get(key)!;
+    };
+    const carpetFinish = (settings: RoomSettings): Texture => {
+      const key = `carpet:${settings.carpetPattern}:${settings.carpetColor}`;
+      if (!finishes.has(key)) finishes.set(key, track(carpetTexture(settings.carpetPattern, settings.carpetColor)));
+      return finishes.get(key)!;
+    };
+    const buildFurnishing = createFurnitureKit(track, wood, reflections);
+
+    /**
+     * Wall material for a piece `width` wide, `height` tall, whose bottom edge is
+     * `bottomY` up the wall: the finish repeats every WALL_TILE across and is cropped
+     * vertically, so a lintel shows the top of the wallpaper, not all of it squashed.
+     */
+    const wallMaterial = (finish: Texture, width: number, height: number, bottomY: number): Material => {
+      const map = track(finish.clone());
+      map.repeat.set(width / WALL_TILE, height / layout.wallHeight);
+      map.offset.set(0, bottomY / layout.wallHeight);
       map.needsUpdate = true;
       return track(new MeshStandardMaterial({ map, roughness: 0.95, side: FrontSide }));
     };
@@ -498,15 +612,23 @@ export function ExhibitionWalk({ layout, thumbUrl, onOpenPicture, onExit, isPaus
     };
 
     /** A wall piece with its skirting board along the bottom. */
-    const addWallPiece = (parent: Object3D, width: number, height: number, x: number, y: number) => {
-      addPlane(parent, width, height, wallMaterial(width), x, y, { kind: "wall" });
-      if (y - height / 2 < 0.01) {
+    const addWallPiece = (
+      parent: Object3D,
+      finish: Texture,
+      width: number,
+      height: number,
+      x: number,
+      y: number,
+    ) => {
+      const bottomY = y - height / 2;
+      addPlane(parent, width, height, wallMaterial(finish, width, height, bottomY), x, y, { kind: "wall" });
+      if (bottomY < 0.01) {
         addBox(parent, width, SKIRTING_HEIGHT, 0.02, trimMaterial, x, SKIRTING_HEIGHT / 2, 0.01);
       }
     };
 
     /** One wall, with a doorway cut in its middle when `hasDoor`. Local x runs along it. */
-    const buildWall = (wall: Wall, size: number, centerZ: number, hasDoor: boolean) => {
+    const buildWall = (wall: Wall, size: number, centerZ: number, hasDoor: boolean, finish: Texture) => {
       const group = new Group();
       const half = size / 2;
       const position: Record<Wall, [number, number]> = {
@@ -519,14 +641,14 @@ export function ExhibitionWalk({ layout, thumbUrl, onOpenPicture, onExit, isPaus
       group.rotation.y = WALL_FACING[wall];
       const height = layout.wallHeight;
       if (!hasDoor) {
-        addWallPiece(group, size, height, 0, height / 2);
+        addWallPiece(group, finish, size, height, 0, height / 2);
       } else {
         const door = layout.doorWidth;
         const side = (size - door) / 2;
-        addWallPiece(group, side, height, -(door / 2 + side / 2), height / 2);
-        addWallPiece(group, side, height, door / 2 + side / 2, height / 2);
+        addWallPiece(group, finish, side, height, -(door / 2 + side / 2), height / 2);
+        addWallPiece(group, finish, side, height, door / 2 + side / 2, height / 2);
         const lintel = height - layout.doorHeight;
-        addWallPiece(group, door, lintel, 0, layout.doorHeight + lintel / 2);
+        addWallPiece(group, finish, door, lintel, 0, layout.doorHeight + lintel / 2);
       }
       scene.add(group);
       return group;
@@ -554,15 +676,18 @@ export function ExhibitionWalk({ layout, thumbUrl, onOpenPicture, onExit, isPaus
     const pending: { roomIndex: number; path: string; mesh: Mesh }[] = [];
 
     layout.rooms.forEach((room, index) => {
-      const { size, hasEntrance, hasExit } = room.layout;
+      const { size, hasEntrance, hasExit, settings } = room.layout;
 
-      // Floor: planks, repeated per FLOOR_TILE metres.
-      const floorMap = track(woodMap.clone());
-      floorMap.repeat.set(size / FLOOR_TILE, size / FLOOR_TILE);
+      // Floor: planks, or carpet. A repeating floor tiles per metre; a bordered or
+      // medallion rug is stretched once over the whole room.
+      const isCarpet = settings.floor === "carpet";
+      const floorMap = track((isCarpet ? carpetFinish(settings) : woodMap).clone());
+      const tile = !isCarpet ? FLOOR_TILE : isWholeRoomCarpet(settings.carpetPattern) ? size : CARPET_TILE;
+      floorMap.repeat.set(size / tile, size / tile);
       floorMap.needsUpdate = true;
       const floor = new Mesh(
         track(new PlaneGeometry(size, size)),
-        track(new MeshStandardMaterial({ map: floorMap, roughness: 0.55 })),
+        track(new MeshStandardMaterial({ map: floorMap, roughness: isCarpet ? 1 : 0.55 })),
       );
       floor.rotation.x = -Math.PI / 2;
       floor.position.set(0, 0, room.centerZ);
@@ -580,11 +705,21 @@ export function ExhibitionWalk({ layout, thumbUrl, onOpenPicture, onExit, isPaus
       panel.position.set(0, layout.wallHeight - 0.005, room.centerZ);
       scene.add(panel);
 
-      buildWall("w", size, room.centerZ, false);
-      buildWall("e", size, room.centerZ, false);
-      const south = buildWall("s", size, room.centerZ, hasEntrance);
-      const north = buildWall("n", size, room.centerZ, hasExit);
+      const finish = wallFinish(settings);
+      buildWall("w", size, room.centerZ, false, finish);
+      buildWall("e", size, room.centerZ, false, finish);
+      const south = buildWall("s", size, room.centerZ, hasEntrance, finish);
+      const north = buildWall("n", size, room.centerZ, hasExit, finish);
       if (hasExit) buildDoorFrame(north);
+
+      // Furniture and plants, where the layout put them (it also keeps the visitor out
+      // of them). Not pickable: a tap passes through to the floor or picture behind.
+      for (const item of room.layout.furnishings) {
+        const piece = buildFurnishing(item.kind);
+        piece.position.set(item.x, 0, room.centerZ + item.z);
+        piece.rotation.y = item.rotationY;
+        scene.add(piece);
+      }
 
       // The room's name, in script, "by the entrance": above the doorway into it, on the
       // side you approach from (the previous room's exit wall). The first room has no
@@ -617,7 +752,8 @@ export function ExhibitionWalk({ layout, thumbUrl, onOpenPicture, onExit, isPaus
           return mesh;
         };
 
-        const style = frameStyleFor(placement.relativePath);
+        const styleName = placement.frameStyle;
+        const style = FRAME_STYLES[styleName];
         const border = style.mat + style.moulding.band;
 
         const glow = addPlane(frame, 2.0, 2.4, glowMaterial, 0, 0.3);
@@ -632,7 +768,7 @@ export function ExhibitionWalk({ layout, thumbUrl, onOpenPicture, onExit, isPaus
         // the opening, and as the one pickable surface behind the moulding it makes a
         // tap anywhere on the frame open the picture.
         const mat = sized(
-          addPlane(frame, width + border * 2, height + border * 2, styleMaterials.get(style.name)!.mat, 0, 0, pick),
+          addPlane(frame, width + border * 2, height + border * 2, styleMaterials.get(styleName)!.mat, 0, 0, pick),
           border,
         );
         mat.position.z = wallZ + 0.004;
@@ -643,8 +779,8 @@ export function ExhibitionWalk({ layout, thumbUrl, onOpenPicture, onExit, isPaus
         const holder = new Group();
         holder.position.z = wallZ + 0.003;
         frame.add(holder);
-        mountFrame(holder, style, width, height);
-        picture.userData.mount = { holder, style };
+        mountFrame(holder, styleName, width, height);
+        picture.userData.mount = { holder, styleName };
 
         // The note as a wall label under the picture. Its top sits below the lowest a
         // picture can reach, so it never moves when the thumbnail sets the real shape.
@@ -696,8 +832,8 @@ export function ExhibitionWalk({ layout, thumbUrl, onOpenPicture, onExit, isPaus
           1,
         );
       }
-      const { holder, style } = mesh.userData.mount as { holder: Group; style: FrameStyle };
-      mountFrame(holder, style, width, height);
+      const { holder, styleName } = mesh.userData.mount as { holder: Group; styleName: FrameStyleName };
+      mountFrame(holder, styleName, width, height);
     };
 
     // The room names, lettered once the script face has loaded, in the band of wall

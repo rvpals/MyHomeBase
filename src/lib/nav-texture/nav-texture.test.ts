@@ -15,6 +15,7 @@ function picture(overrides: Partial<DashboardTextureItem> = {}): DashboardTextur
   return {
     id: 4,
     name: "Linen",
+    kind: "background",
     hasImage: true,
     opacity: 0.1,
     mode: "cover",

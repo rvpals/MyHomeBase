@@ -223,6 +223,11 @@ export function VideoLibraryInstructions({ section }: { section: VideoLibrarySec
             right stick turns, the trigger on a card opens its book in front of you. Play in the book starts the VR
             player from where you left off.
           </li>
+          <li>
+            <strong>Library settings</strong> (the card above the building) dresses each room: its size, a wooden or
+            carpeted floor, the wall colour and texture, and whether furniture and potted plants stand in it. Carpet
+            and wall pictures come from the texture library under Administration → App Texture. Save room rebuilds it.
+          </li>
         </ul>
       );
     case "bookmarks":

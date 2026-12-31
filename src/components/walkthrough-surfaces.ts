@@ -8,7 +8,7 @@
 // They are procedural on purpose: a walk-through needs no downloaded assets and follows
 // the active theme.
 
-import { CanvasTexture, Color, RepeatWrapping, SRGBColorSpace, type Texture } from "three";
+import { CanvasTexture, Color, RepeatWrapping, SRGBColorSpace, Texture } from "three";
 import type { Wall } from "@/lib/exhibitions/types";
 
 /**
@@ -122,6 +122,63 @@ export function plasterTexture(base: Color): CanvasTexture {
   texture.colorSpace = SRGBColorSpace;
   texture.wrapS = RepeatWrapping;
   return texture;
+}
+
+/**
+ * A plain carpet (Library settings, migration 0225): a fine, soft pile in the given
+ * colour, with no pattern. Used when a room's floor is carpet but no carpet picture is
+ * chosen. Covers `FLOOR_TILE` metres each way, like the planks.
+ */
+export function carpetTexture(base: Color): CanvasTexture {
+  const size = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const context = canvas.getContext("2d")!;
+  context.fillStyle = css(base);
+  context.fillRect(0, 0, size, size);
+  const image = context.getImageData(0, 0, size, size);
+  const random = seededRandom(23);
+  for (let index = 0; index < image.data.length; index += 4) {
+    const noise = (random() - 0.5) * 22;
+    image.data[index] += noise;
+    image.data[index + 1] += noise;
+    image.data[index + 2] += noise;
+  }
+  context.putImageData(image, 0, 0);
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  texture.wrapS = RepeatWrapping;
+  texture.wrapT = RepeatWrapping;
+  return texture;
+}
+
+/** Metres one repeat of an uploaded carpet or wall picture covers, each way. */
+export const PICTURE_TILE = 1.5;
+
+/**
+ * An uploaded picture as a repeating surface: a carpet pattern or a wall paper from the
+ * texture library (migration 0225). Resolves once the picture has arrived, or to
+ * undefined when it can't be loaded; until then the caller draws the surface in its
+ * plain colour and puts the picture on when it comes. Clone it per surface to set each
+ * one's repeat: clones share the one image.
+ */
+export function pictureTexture(url: string): Promise<Texture | undefined> {
+  return new Promise((resolve) => {
+    const image = new Image();
+    image.decoding = "async";
+    image.onload = () => {
+      const texture = new Texture(image);
+      texture.colorSpace = SRGBColorSpace;
+      texture.wrapS = RepeatWrapping;
+      texture.wrapT = RepeatWrapping;
+      texture.anisotropy = 8;
+      texture.needsUpdate = true;
+      resolve(texture);
+    };
+    image.onerror = () => resolve(undefined);
+    image.src = url;
+  });
 }
 
 /**

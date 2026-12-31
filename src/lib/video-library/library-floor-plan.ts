@@ -34,8 +34,6 @@ export interface FloorRect {
   maxZ: number;
 }
 
-export const ROOM_WIDTH = 16;
-export const WALL_HEIGHT = 3.2;
 export const DOOR_WIDTH = 2;
 export const DOOR_HEIGHT = 2.6;
 /** Half the central walkway's width: stacks start this far either side of the centre line. */
@@ -43,21 +41,45 @@ export const WALKWAY_HALF = 1.5;
 /** One bookcase: its width along the stack, and how far it stands out from its back. */
 export const BOOKCASE_WIDTH = 1.7;
 export const BOOKCASE_DEPTH = 0.35;
-/** Bookcases per stack, end to end; each has a face on both sides of the stack. */
-export const BOOKCASES_PER_STACK = 3;
 /** Width of an aisle between two stacks, and of the cross-aisle by the north wall. */
 export const AISLE_WIDTH = 1.6;
+/** The side aisle between a stack's outer end and the wall. */
+const SIDE_AISLE = 1.4;
 /** Depth of the reading corner between the entrance wall and the first stacks. */
 export const ENTRANCE_ZONE = 4.5;
+
+/**
+ * How big a room is (Library settings, migration 0225): wider — more bookcases to a
+ * stack — and taller. The depth still grows with the cards a room holds. Medium is the
+ * room as first built, and what a room with no settings gets.
+ */
+export type LibraryRoomSize = "small" | "medium" | "large" | "huge";
+
+export const LIBRARY_ROOM_SIZES: readonly LibraryRoomSize[] = ["small", "medium", "large", "huge"];
+
+/** Bookcases per stack, end to end (each has a face on both sides), and the ceiling. */
+export const ROOM_SIZE_SHAPES: Record<LibraryRoomSize, { bookcasesPerStack: number; wallHeight: number }> = {
+  small: { bookcasesPerStack: 2, wallHeight: 2.8 },
+  medium: { bookcasesPerStack: 3, wallHeight: 3.2 },
+  large: { bookcasesPerStack: 4, wallHeight: 3.6 },
+  huge: { bookcasesPerStack: 6, wallHeight: 4.2 },
+};
+
+/** East–west width of a room of this size: walkway, a stack each side, a side aisle each side. */
+export function roomWidth(size: LibraryRoomSize): number {
+  return 2 * (WALKWAY_HALF + ROOM_SIZE_SHAPES[size].bookcasesPerStack * BOOKCASE_WIDTH + SIDE_AISLE);
+}
+
 /** Faces per row of stacks: two stacks (west, east), two faces each, a face per bookcase. */
-export const FACES_PER_ROW = 2 * 2 * BOOKCASES_PER_STACK;
+export function facesPerRow(size: LibraryRoomSize = "medium"): number {
+  return 2 * 2 * ROOM_SIZE_SHAPES[size].bookcasesPerStack;
+}
 /** The visitor's radius: how close to a wall, a stack or a sofa they may stand. */
 export const VISITOR_RADIUS = 0.35;
 /** Grid spacing for tap-to-walk's path search. */
 export const WALK_GRID_STEP = 0.25;
 
 const STACK_DEPTH = BOOKCASE_DEPTH * 2;
-const STACK_LENGTH = BOOKCASE_WIDTH * BOOKCASES_PER_STACK;
 const ROW_PITCH = STACK_DEPTH + AISLE_WIDTH;
 
 export type FurnitureKind =
@@ -130,6 +152,8 @@ export interface LibraryRoomPlan {
   width: number;
   /** North–south (z). */
   depth: number;
+  /** Floor to ceiling. */
+  wallHeight: number;
   hasEntrance: boolean;
   hasExit: boolean;
   faces: ShelfFace[];
@@ -141,7 +165,10 @@ export interface LibraryRoomPlan {
 
 export interface LibraryFloorPlan {
   rooms: LibraryRoomPlan[];
+  /** The tallest room's ceiling. */
   wallHeight: number;
+  /** The widest room's width: the walk grid spans it. */
+  width: number;
   doorWidth: number;
   doorHeight: number;
 }
@@ -158,9 +185,9 @@ function seededRandom(seed: number): () => number {
   };
 }
 
-/** Rows of stacks a room needs for `faceCount` faces: at least one. */
-export function rowsFor(faceCount: number): number {
-  return Math.max(1, Math.ceil(faceCount / FACES_PER_ROW));
+/** Rows of stacks a room of `size` needs for `faceCount` faces: at least one. */
+export function rowsFor(faceCount: number, size: LibraryRoomSize = "medium"): number {
+  return Math.max(1, Math.ceil(faceCount / facesPerRow(size)));
 }
 
 /** North–south depth of a room with `rows` rows of stacks. */
@@ -184,11 +211,13 @@ export function furnitureRect(piece: FurniturePiece, centerZ = 0): FloorRect {
  * chairs on the other, which side seeded per room. Plants in some corners. Coordinates
  * are the room's own (z relative to its centre).
  */
-function furnishRoom(roomIndex: number, depth: number): FurniturePiece[] {
+function furnishRoom(roomIndex: number, depth: number, width: number): FurniturePiece[] {
   const random = seededRandom(1013 + roomIndex * 7919);
   const south = depth / 2;
   const north = -depth / 2;
-  const outer = ROOM_WIDTH / 2;
+  // Every piece is placed from the outer wall in, so a corner keeps its shape in a room
+  // of any size; the same draws are made at every size, so only the room changes.
+  const outer = width / 2;
   const tone = () => Math.floor(random() * 3);
   const pieces: FurniturePiece[] = [];
   const loungeSide = random() < 0.5 ? -1 : 1;
@@ -201,20 +230,20 @@ function furnishRoom(roomIndex: number, depth: number): FurniturePiece[] {
     if (side === loungeSide) {
       const fabric = tone();
       pieces.push(
-        { kind: "rug", x: side * 5.6, z: midZ, rotationY: 0, tone: tone() },
+        { kind: "rug", x: side * (outer - 2.4), z: midZ, rotationY: 0, tone: tone() },
         { kind: "couch", x: side * (outer - 0.5), z: midZ, rotationY: inward, tone: fabric },
-        { kind: "coffee-table", x: side * 6.3, z: midZ, rotationY: inward, tone: 0 },
-        { kind: "armchair", x: side * 4.6, z: midZ, rotationY: outward, tone: random() < 0.5 ? fabric : tone() },
+        { kind: "coffee-table", x: side * (outer - 1.7), z: midZ, rotationY: inward, tone: 0 },
+        { kind: "armchair", x: side * (outer - 3.4), z: midZ, rotationY: outward, tone: random() < 0.5 ? fabric : tone() },
         { kind: "floor-lamp", x: side * (outer - 0.45), z: midZ - 1.5, rotationY: 0, tone: 0 },
       );
     } else {
       pieces.push(
-        { kind: "rug", x: side * 5, z: midZ, rotationY: Math.PI / 2, tone: tone() },
-        { kind: "reading-table", x: side * 5, z: midZ, rotationY: 0, tone: 0 },
-        { kind: "chair", x: side * 4.5, z: midZ - 0.75, rotationY: 0, tone: 0 },
-        { kind: "chair", x: side * 5.5, z: midZ - 0.75, rotationY: 0, tone: 0 },
-        { kind: "chair", x: side * 4.5, z: midZ + 0.75, rotationY: Math.PI, tone: 0 },
-        { kind: "chair", x: side * 5.5, z: midZ + 0.75, rotationY: Math.PI, tone: 0 },
+        { kind: "rug", x: side * (outer - 3), z: midZ, rotationY: Math.PI / 2, tone: tone() },
+        { kind: "reading-table", x: side * (outer - 3), z: midZ, rotationY: 0, tone: 0 },
+        { kind: "chair", x: side * (outer - 3.5), z: midZ - 0.75, rotationY: 0, tone: 0 },
+        { kind: "chair", x: side * (outer - 2.5), z: midZ - 0.75, rotationY: 0, tone: 0 },
+        { kind: "chair", x: side * (outer - 3.5), z: midZ + 0.75, rotationY: Math.PI, tone: 0 },
+        { kind: "chair", x: side * (outer - 2.5), z: midZ + 0.75, rotationY: Math.PI, tone: 0 },
         { kind: "floor-lamp", x: side * (outer - 0.45), z: midZ, rotationY: 0, tone: 0 },
       );
     }
@@ -233,8 +262,13 @@ function furnishRoom(roomIndex: number, depth: number): FurniturePiece[] {
  * In a stack the reading order goes round it: its south faces from the walkway outward,
  * then its north faces back toward the walkway.
  */
-function layoutLibraryRoom(roomIndex: number, name: string, faceCount: number, hasEntrance: boolean, hasExit: boolean) {
-  const rows = rowsFor(faceCount);
+function layoutLibraryRoom(roomIndex: number, room: LibraryRoomInput, hasEntrance: boolean, hasExit: boolean) {
+  const { name, faceCount } = room;
+  const size = room.size ?? "medium";
+  const bookcasesPerStack = ROOM_SIZE_SHAPES[size].bookcasesPerStack;
+  const stackLength = BOOKCASE_WIDTH * bookcasesPerStack;
+  const width = roomWidth(size);
+  const rows = rowsFor(faceCount, size);
   const depth = roomDepth(rows);
   const faces: ShelfFace[] = [];
   const stacks: ShelfStack[] = [];
@@ -244,16 +278,16 @@ function layoutLibraryRoom(roomIndex: number, name: string, faceCount: number, h
     for (const side of [-1, 1] as const) {
       const faceIndices: number[] = [];
       const along = (unit: number) => side * (WALKWAY_HALF + BOOKCASE_WIDTH * (unit + 0.5));
-      for (let unit = 0; unit < BOOKCASES_PER_STACK; unit += 1) {
+      for (let unit = 0; unit < bookcasesPerStack; unit += 1) {
         faceIndices.push(faces.length);
         faces.push({ faceIndex: faces.length, x: along(unit), z: stackZ, rotationY: 0 });
       }
-      for (let unit = BOOKCASES_PER_STACK - 1; unit >= 0; unit -= 1) {
+      for (let unit = bookcasesPerStack - 1; unit >= 0; unit -= 1) {
         faceIndices.push(faces.length);
         faces.push({ faceIndex: faces.length, x: along(unit), z: stackZ, rotationY: Math.PI });
       }
       const near = side * WALKWAY_HALF;
-      const far = side * (WALKWAY_HALF + STACK_LENGTH);
+      const far = side * (WALKWAY_HALF + stackLength);
       stacks.push({
         rect: {
           minX: Math.min(near, far),
@@ -267,16 +301,33 @@ function layoutLibraryRoom(roomIndex: number, name: string, faceCount: number, h
     }
   }
 
-  const furniture = furnishRoom(roomIndex, depth);
-  return { name, width: ROOM_WIDTH, depth, hasEntrance, hasExit, faces, stacks, furniture };
+  // The Furniture and Potted plants switches (0225) leave pieces out; the rest stand
+  // where they would anyway.
+  const furniture = furnishRoom(roomIndex, depth, width).filter((piece) =>
+    piece.kind === "plant" ? room.showPlants !== false : room.showFurniture !== false,
+  );
+  const wallHeight = ROOM_SIZE_SHAPES[size].wallHeight;
+  return { name, width, depth, wallHeight, hasEntrance, hasExit, faces, stacks, furniture };
+}
+
+/** One room to lay out: its name, how many faces of cards, and its settings. */
+export interface LibraryRoomInput {
+  name: string;
+  faceCount: number;
+  /** Default medium. */
+  size?: LibraryRoomSize;
+  /** Default true: couch, chairs, tables, rugs, lamps. */
+  showFurniture?: boolean;
+  /** Default true. */
+  showPlants?: boolean;
 }
 
 /** Lays out every room in order and strings them together, the first room at the origin. */
-export function planLibraryRooms(rooms: readonly { name: string; faceCount: number }[]): LibraryFloorPlan {
+export function planLibraryRooms(rooms: readonly LibraryRoomInput[]): LibraryFloorPlan {
   let centerZ = 0;
   let previousHalf = 0;
   const planned = rooms.map((room, index): LibraryRoomPlan => {
-    const laid = layoutLibraryRoom(index, room.name, room.faceCount, index > 0, index < rooms.length - 1);
+    const laid = layoutLibraryRoom(index, room, index > 0, index < rooms.length - 1);
     const half = laid.depth / 2;
     if (index > 0) centerZ -= previousHalf + half;
     previousHalf = half;
@@ -287,7 +338,13 @@ export function planLibraryRooms(rooms: readonly { name: string; faceCount: numb
     ];
     return { ...laid, centerZ, obstacles };
   });
-  return { rooms: planned, wallHeight: WALL_HEIGHT, doorWidth: DOOR_WIDTH, doorHeight: DOOR_HEIGHT };
+  return {
+    rooms: planned,
+    wallHeight: Math.max(ROOM_SIZE_SHAPES.medium.wallHeight, ...planned.map((room) => room.wallHeight)),
+    width: Math.max(roomWidth("medium"), ...planned.map((room) => room.width)),
+    doorWidth: DOOR_WIDTH,
+    doorHeight: DOOR_HEIGHT,
+  };
 }
 
 /** Where a visit (or a jump to a room) starts: in the walkway just inside its entrance. */
@@ -359,10 +416,10 @@ export interface WalkGrid {
 export function buildWalkGrid(plan: LibraryFloorPlan, radius = VISITOR_RADIUS, step = WALK_GRID_STEP): WalkGrid {
   const first = plan.rooms[0];
   const last = plan.rooms[plan.rooms.length - 1];
-  const originX = -ROOM_WIDTH / 2;
+  const originX = -plan.width / 2;
   const originZ = last === undefined ? 0 : last.centerZ - last.depth / 2;
   const maxZ = first === undefined ? 0 : first.centerZ + first.depth / 2;
-  const columns = Math.max(1, Math.ceil(ROOM_WIDTH / step));
+  const columns = Math.max(1, Math.ceil(plan.width / step));
   const rows = Math.max(1, Math.ceil((maxZ - originZ) / step));
   const walkable = new Uint8Array(columns * rows);
   for (let row = 0; row < rows; row += 1) {

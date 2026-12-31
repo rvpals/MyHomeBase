@@ -39,6 +39,7 @@ function libraryTexture(overrides: Partial<DashboardTextureItem> = {}): Dashboar
   return {
     id: 4,
     name: "Linen",
+    kind: "background",
     hasImage: true,
     opacity: 0.3,
     mode: "tile",

@@ -58,9 +58,12 @@ import {
 } from "three";
 import { Button } from "@/components/button";
 import {
+  carpetTexture,
   css,
   FLOOR_TILE,
   letteringTexture,
+  PICTURE_TILE,
+  pictureTexture,
   plasterTexture,
   themeColor,
   WALL_FACING,
@@ -345,8 +348,27 @@ function endSignTexture(kind: LibraryRoomKind, range: ShelfRange, plaque: Color,
   return texture;
 }
 
+/**
+ * How one room is dressed (Library settings, migration 0225), in `view.rooms` order.
+ * Picture URLs are resolved by the parent; a missing one is a plain carpet or plaster.
+ */
+export interface LibraryRoomLook {
+  floor: "wood" | "carpet";
+  /** The carpet's pattern, when the floor is carpet and one is chosen. */
+  carpetUrl?: string;
+  /** `#rrggbb`, or undefined for the theme's colour. */
+  wallColor?: string;
+  /** The walls' paper, or undefined for plaster. */
+  wallUrl?: string;
+}
+
 export interface LibraryWalkProps {
   view: LibraryView;
+  /**
+   * Each room's floor and walls, by room. Must be stable (memoised): a new array
+   * rebuilds the whole building, which is how a saved setting shows.
+   */
+  looks: readonly LibraryRoomLook[];
   /**
    * The picture URL for a card, or undefined for none. Must be a stable function (a
    * module-level one): a new one rebuilds the whole building.
@@ -374,6 +396,7 @@ export interface LibraryWalkProps {
 
 export function LibraryWalk({
   view,
+  looks,
   cardImageUrl,
   onOpenItem,
   isPaused,
@@ -483,6 +506,8 @@ export function LibraryWalk({
     const pickables: Object3D[] = [];
     const woodMap = track(woodTexture(wood));
     const plasterMap = track(plasterTexture(raised));
+    // A plain carpet: a muted version of the theme's accent, so it suits every theme.
+    const plainCarpet = track(carpetTexture(brass.clone().lerp(paper, 0.35).multiplyScalar(0.7)));
     const trimMaterial = track(new MeshStandardMaterial({ color: trim, roughness: 0.6 }));
     const ceilingMaterial = track(new MeshStandardMaterial({ color: paper, roughness: 1 }));
     const ceilingLightMaterial = track(new MeshBasicMaterial({ color: new Color(1, 0.98, 0.93), toneMapped: false }));
@@ -490,8 +515,53 @@ export function LibraryWalk({
     const caseBackMaterial = track(new MeshStandardMaterial({ color: caseWood.clone().multiplyScalar(0.7), roughness: 0.8 }));
     const cardBackMaterial = track(new MeshStandardMaterial({ color: ink.clone().lerp(caseWood, 0.4), roughness: 0.4 }));
 
+    // Each room's walls (0225): plaster in its colour, or an uploaded paper tinted by it.
+    // The papers and carpets are fetched once per URL, and put on as they arrive.
+    const pictures = new Map<string, ReturnType<typeof pictureTexture>>();
+    const picture = (url: string) => {
+      let loading = pictures.get(url);
+      if (loading === undefined) {
+        loading = pictureTexture(url).then((texture) => (texture === undefined ? undefined : track(texture)));
+        pictures.set(url, loading);
+      }
+      return loading;
+    };
+    /** Puts a picture on a material when it arrives, repeated `repeatX` × `repeatY` times. */
+    const dressWith = (material: MeshStandardMaterial, url: string, repeatX: number, repeatY: number, tint: Color) => {
+      void picture(url).then((texture) => {
+        if (texture === undefined || isDisposed) return;
+        const map = track(texture.clone());
+        map.repeat.set(repeatX, repeatY);
+        map.needsUpdate = true;
+        material.map = map;
+        material.color = tint;
+        material.needsUpdate = true;
+      });
+    };
+    const plasterMaps = new Map<string, ReturnType<typeof plasterTexture>>();
+    let wallLook: LibraryRoomLook = { floor: "wood" };
+    let wallHeight = 0;
     const wallMaterial = (width: number): Material => {
-      const map = track(plasterMap.clone());
+      const colour = wallLook.wallColor === undefined ? raised : new Color(wallLook.wallColor);
+      if (wallLook.wallUrl !== undefined) {
+        // Plain in the wall colour (or a pale paper colour) until the paper arrives.
+        const material = track(new MeshStandardMaterial({ color: colour, roughness: 0.9, side: FrontSide }));
+        dressWith(
+          material,
+          wallLook.wallUrl,
+          width / PICTURE_TILE,
+          wallHeight / PICTURE_TILE,
+          wallLook.wallColor === undefined ? new Color(1, 1, 1) : colour,
+        );
+        return material;
+      }
+      const key = css(colour);
+      let plaster = plasterMaps.get(key);
+      if (plaster === undefined) {
+        plaster = key === css(raised) ? plasterMap : track(plasterTexture(colour));
+        plasterMaps.set(key, plaster);
+      }
+      const map = track(plaster.clone());
       map.repeat.set(width / 2, 1);
       map.needsUpdate = true;
       return track(new MeshStandardMaterial({ map, roughness: 0.95, side: FrontSide }));
@@ -547,7 +617,7 @@ export function LibraryWalk({
       };
       group.position.set(position[wall][0], 0, position[wall][1]);
       group.rotation.y = WALL_FACING[wall];
-      const height = plan.wallHeight;
+      const height = wallHeight;
       if (!hasDoor) {
         addWallPiece(group, length, height, 0, height / 2);
       } else {
@@ -596,19 +666,35 @@ export function LibraryWalk({
     const pending: { roomIndex: number; url: string; item: LibraryShelfItem; kind: LibraryRoomKind; canvas: HTMLCanvasElement; texture: CanvasTexture }[] = [];
 
     const LETTERING_HEIGHT = 0.42;
-    const letteringY = plan.doorHeight + JAMB + (plan.wallHeight - plan.doorHeight - JAMB) / 2;
-    const lettering: { parent: Object3D; name: string; maxWidth: number }[] = [];
+    const letteringYFor = (height: number) => plan.doorHeight + JAMB + (height - plan.doorHeight - JAMB) / 2;
+    const lettering: { parent: Object3D; name: string; maxWidth: number; y: number }[] = [];
     const innerWidth = CASE_WIDTH - SIDE * 2;
     const columnWidth = innerWidth / BOOKCASE_COLUMNS;
 
     plan.rooms.forEach((placed, index) => {
       const { width, depth, hasEntrance, hasExit, centerZ } = placed;
       const room = rooms[index];
+      const look = looks[index] ?? { floor: "wood" };
+      wallLook = look;
+      wallHeight = placed.wallHeight;
 
-      const floorMap = track(woodMap.clone());
-      floorMap.repeat.set(width / FLOOR_TILE, depth / FLOOR_TILE);
-      floorMap.needsUpdate = true;
-      const floor = new Mesh(track(new PlaneGeometry(width, depth)), track(new MeshStandardMaterial({ map: floorMap, roughness: 0.55 })));
+      // The floor (0225): planks, a plain carpet, or an uploaded carpet pattern.
+      let floorMaterial: MeshStandardMaterial;
+      if (look.floor === "wood") {
+        const floorMap = track(woodMap.clone());
+        floorMap.repeat.set(width / FLOOR_TILE, depth / FLOOR_TILE);
+        floorMap.needsUpdate = true;
+        floorMaterial = track(new MeshStandardMaterial({ map: floorMap, roughness: 0.55 }));
+      } else {
+        const floorMap = track(plainCarpet.clone());
+        floorMap.repeat.set(width / FLOOR_TILE, depth / FLOOR_TILE);
+        floorMap.needsUpdate = true;
+        floorMaterial = track(new MeshStandardMaterial({ map: floorMap, roughness: 1 }));
+        if (look.carpetUrl !== undefined) {
+          dressWith(floorMaterial, look.carpetUrl, width / PICTURE_TILE, depth / PICTURE_TILE, new Color(1, 1, 1));
+        }
+      }
+      const floor = new Mesh(track(new PlaneGeometry(width, depth)), floorMaterial);
       floor.rotation.x = -Math.PI / 2;
       floor.position.set(0, 0, centerZ);
       floor.userData.pick = { kind: "floor" } satisfies Pick;
@@ -617,13 +703,13 @@ export function LibraryWalk({
 
       const ceiling = new Mesh(track(new PlaneGeometry(width, depth)), ceilingMaterial);
       ceiling.rotation.x = Math.PI / 2;
-      ceiling.position.set(0, plan.wallHeight, centerZ);
+      ceiling.position.set(0, placed.wallHeight, centerZ);
       scene.add(ceiling);
       // Three long light panels: one over the walkway, one over each side's aisles.
       for (const x of [0, -width / 3.4, width / 3.4]) {
         const panel = new Mesh(track(new PlaneGeometry(0.6, depth * 0.7)), ceilingLightMaterial);
         panel.rotation.x = Math.PI / 2;
-        panel.position.set(x, plan.wallHeight - 0.005, centerZ);
+        panel.position.set(x, placed.wallHeight - 0.005, centerZ);
         scene.add(panel);
       }
 
@@ -635,9 +721,10 @@ export function LibraryWalk({
 
       // Each room's name over the doorway into it, on the side you approach from; the
       // first room's on its entrance wall, behind where the visit starts.
-      if (index === 0) lettering.push({ parent: south, name: placed.name, maxWidth: width - 1 });
+      const y = letteringYFor(placed.wallHeight);
+      if (index === 0) lettering.push({ parent: south, name: placed.name, maxWidth: width - 1, y });
       const next = plan.rooms[index + 1];
-      if (next !== undefined) lettering.push({ parent: north, name: next.name, maxWidth: width - 1 });
+      if (next !== undefined) lettering.push({ parent: north, name: next.name, maxWidth: width - 1, y });
 
       // ---- The stacks: a bookcase per face, back to back, cards on every face -------
       placed.faces.forEach((placement) => {
@@ -769,7 +856,7 @@ export function LibraryWalk({
 
     void (async () => {
       const letterColor = brass.clone().lerp(ink, 0.45);
-      for (const { parent, name, maxWidth } of lettering) {
+      for (const { parent, name, maxWidth, y } of lettering) {
         const { texture, aspect } = await letteringTexture(name, letterColor);
         if (isDisposed) {
           texture.dispose();
@@ -783,7 +870,7 @@ export function LibraryWalk({
           width / aspect,
           track(new MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, toneMapped: false })),
           0,
-          letteringY,
+          y,
         );
         word.position.z = 0.005;
       }
@@ -1148,7 +1235,7 @@ export function LibraryWalk({
       renderer.dispose();
       canvas.remove();
     };
-  }, [view, cardImageUrl, vrPlayRef]);
+  }, [view, looks, cardImageUrl, vrPlayRef]);
 
   const room = view.rooms[roomIndex];
   const cardCount = room?.items.length ?? 0;

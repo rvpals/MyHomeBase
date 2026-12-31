@@ -11,7 +11,7 @@ import {
   shelfRange,
   shelfRangeText,
 } from "./library-view";
-import { FACES_PER_ROW } from "./library-floor-plan";
+import { facesPerRow } from "./library-floor-plan";
 import { testVideo } from "./test-videos";
 import type { VideoActor, VideoTaxonomyItem } from "./types";
 
@@ -117,7 +117,7 @@ describe("buildLibraryView", () => {
     const room = view.rooms[0];
 
     // One row of stacks holds the two faces' worth; the rest of the row stands empty.
-    expect(view.plan.rooms[0].faces).toHaveLength(FACES_PER_ROW);
+    expect(view.plan.rooms[0].faces).toHaveLength(facesPerRow());
     expect(bookcaseItems(room, 0)).toHaveLength(CARDS_PER_BOOKCASE);
     expect(bookcaseItems(room, 1).map((item) => item.key)).toEqual(room.items.slice(CARDS_PER_BOOKCASE).map((item) => item.key));
     expect(bookcaseItems(room, 2)).toEqual([]);

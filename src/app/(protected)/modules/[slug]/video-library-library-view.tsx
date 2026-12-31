@@ -2,10 +2,14 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
+import type { DashboardTextureItem } from "@/lib/dashboard-texture";
+import type { LibraryRoomSettingsByKind } from "@/lib/video-library/library-room-settings";
 import type { LibraryShelfItem, LibraryView } from "@/lib/video-library/library-view";
 import type { ResumePoint, Video, VideoScreenshot } from "@/lib/video-library/types";
 import { headshotUrl } from "./video-library-actors-card";
 import { LibraryBook } from "./video-library-library-book";
+import { VideoLibraryLibrarySettings } from "./video-library-library-settings";
+import type { LibraryRoomLook } from "./video-library-library-walk";
 import { useVideoLibraryPlayback } from "./video-library-play-buttons";
 
 // Video Library → Library View (2026-12-30): the library as a building to walk through —
@@ -51,6 +55,12 @@ function cardImageUrl(item: LibraryShelfItem): string | undefined {
   }
 }
 
+/** A texture library picture's URL, or undefined when it is no longer in the library. */
+function textureUrl(textures: readonly DashboardTextureItem[], id: number | undefined): string | undefined {
+  const texture = id === undefined ? undefined : textures.find((item) => item.id === id);
+  return texture === undefined ? undefined : `/api/dashboard/texture?id=${texture.id}&v=${encodeURIComponent(texture.updatedAt)}`;
+}
+
 /**
  * Play for the video the HEADSET's book shows (Go to VR). Mounted while that page is
  * open, so the walk-through can press Play the instant the library's headset session
@@ -93,6 +103,9 @@ function LibraryVrPlayback({
 
 export function VideoLibraryLibraryView({
   view,
+  roomSettings,
+  wallTextures,
+  carpetTextures,
   videos,
   screenshots,
   playPaths,
@@ -100,6 +113,11 @@ export function VideoLibraryLibraryView({
   isLibraryConfigured,
 }: {
   view: LibraryView;
+  /** Each room's Library settings (0225). */
+  roomSettings: LibraryRoomSettingsByKind;
+  /** The texture library's Wall and Carpet pictures. */
+  wallTextures: DashboardTextureItem[];
+  carpetTextures: DashboardTextureItem[];
   videos: Video[];
   screenshots: Record<number, VideoScreenshot[]>;
   playPaths: Record<number, string[]>;
@@ -113,6 +131,22 @@ export function VideoLibraryLibraryView({
   const [vrVideoId, setVrVideoId] = useState<number>();
   const vrPlayRef = useRef<{ videoId: number; play: () => void } | null>(null);
   const vrVideo = vrVideoId === undefined ? undefined : videosById.get(vrVideoId);
+
+  // Each room's floor and walls, in the walk's room order. Memoised: a new array
+  // rebuilds the building, which is exactly what a saved setting should do, and only that.
+  const looks = useMemo(
+    (): LibraryRoomLook[] =>
+      view.rooms.map(({ kind }) => {
+        const settings = roomSettings[kind];
+        return {
+          floor: settings.floor,
+          carpetUrl: settings.floor === "carpet" ? textureUrl(carpetTextures, settings.carpetTextureId) : undefined,
+          wallColor: settings.wallColor,
+          wallUrl: textureUrl(wallTextures, settings.wallTextureId),
+        };
+      }),
+    [view, roomSettings, wallTextures, carpetTextures],
+  );
 
   const room = open === undefined ? undefined : view.rooms[open.roomIndex];
   const item = open === undefined ? undefined : room?.items[open.itemIndex];
@@ -138,8 +172,10 @@ export function VideoLibraryLibraryView({
           handleRef={vrPlayRef}
         />
       )}
+      <VideoLibraryLibrarySettings rooms={roomSettings} wallTextures={wallTextures} carpetTextures={carpetTextures} />
       <LibraryWalk
         view={view}
+        looks={looks}
         cardImageUrl={cardImageUrl}
         onOpenItem={onOpenItem}
         isPaused={item !== undefined}

@@ -17,13 +17,22 @@
 // the knobs stack from `sm:grid-cols-2` to one column. Restyled with plain
 // responsive variants rather than a `useIsCompact()` branch — it's the same
 // component at every width, which is the rule in design.md.
+//
+// KINDS (migration 0225): the library is the app's one place to upload a texture.
+// Buttons above the gallery show one kind at a time — Background, Wall, Carpet — each
+// with its own 20-picture cap; Add puts the new picture in the kind you're on, and each
+// tile's Type select moves it to another. Only a background can be chosen for the
+// dashboard or tuned; walls and carpets are picked on Video Library → Library View.
 
 import { useRef, useState } from "react";
 import { Button } from "@/components/button";
 import {
+  DASHBOARD_TEXTURE_KINDS,
+  DASHBOARD_TEXTURE_KIND_LABELS,
   MAX_DASHBOARD_TEXTURES,
   MAX_DASHBOARD_TEXTURE_BYTES,
   type DashboardTextureItem,
+  type DashboardTextureKind,
 } from "@/lib/dashboard-texture";
 import { IMAGE_UPLOAD_MIME_TYPES } from "@/lib/shared/image-upload";
 import {
@@ -34,7 +43,16 @@ import {
   saveDashboardTextureSettingsAction,
   selectDashboardTextureAction,
   setDashboardTextureAppWideAction,
+  setDashboardTextureKindAction,
 } from "../../actions";
+
+/** What each kind's pictures are for, under the kind buttons. */
+const KIND_HINT: Record<DashboardTextureKind, string> = {
+  background: "Drawn behind the app's screens. Click a picture to show it on the dashboard.",
+  wall: "Papers the walls of a 3D room. Choose one per room in Video Library → Library View → Library settings.",
+  carpet:
+    "Covers the floor of a 3D room as carpet. Choose one per room in Video Library → Library View → Library settings. A small seamless pattern repeats best.",
+};
 
 const MAX_MB = Math.round(MAX_DASHBOARD_TEXTURE_BYTES / 1024 / 1024);
 
@@ -53,6 +71,7 @@ export function DashboardTextureControl({
   appWide: initialAppWide,
   overridingModules,
 }: {
+  /** Every picture in the library, of every kind. */
   textures: DashboardTextureItem[];
   /** The library row the dashboard draws, or `undefined` for flat paper. */
   selectedId?: number;
@@ -93,8 +112,13 @@ export function DashboardTextureControl({
   const [renamingId, setRenamingId] = useState<number | undefined>(undefined);
   const [draftName, setDraftName] = useState("");
 
-  const editing = items.find((item) => item.id === editingId);
-  const isFull = items.length >= MAX_DASHBOARD_TEXTURES;
+  // Which kind the gallery is showing.
+  const [shownKind, setShownKind] = useState<DashboardTextureKind>("background");
+  const shown = items.filter((item) => item.kind === shownKind);
+
+  // Only a background has knobs: a wall or carpet is drawn at full strength in 3D.
+  const editing = items.find((item) => item.id === editingId && item.kind === "background");
+  const isFull = shown.length >= MAX_DASHBOARD_TEXTURES;
 
   /** A thumbnail URL for one library picture. */
   const imageUrl = (id: number) =>
@@ -154,12 +178,16 @@ export function DashboardTextureControl({
       // editable in place the moment the tile appears. Numbered past the highest
       // existing "Texture N" rather than by count, so deleting #2 of three
       // doesn't make the next upload collide with #3.
+      // Named for its kind: "Texture N" for a background, "Wall N", "Carpet N".
+      const kind = shownKind;
+      const stem = kind === "background" ? "Texture" : DASHBOARD_TEXTURE_KIND_LABELS[kind];
       const highest = items.reduce((max, item) => {
-        const match = /^Texture (\d+)$/.exec(item.name);
-        return match ? Math.max(max, Number(match[1])) : max;
+        const rest = item.name.startsWith(`${stem} `) ? item.name.slice(stem.length + 1) : "";
+        return /^\d+$/.test(rest) ? Math.max(max, Number(rest)) : max;
       }, 0);
-      const name = `Texture ${highest + 1}`;
+      const name = `${stem} ${highest + 1}`;
       body.set("name", name);
+      body.set("kind", kind);
 
       // The new tile is built from the id the action returns, not a placeholder:
       // Tune / Replace / Delete on a just-added picture have to address the real
@@ -181,6 +209,7 @@ export function DashboardTextureControl({
             {
               id: newId,
               name,
+              kind,
               hasImage: true,
               // The column defaults from migration 0113 — a new picture starts
               // quiet, and this is what the server just stored.
@@ -192,7 +221,9 @@ export function DashboardTextureControl({
           ]);
           setVersion(String(Date.now()));
         },
-        "Picture added. Choose it below to show it on the dashboard.",
+        kind === "background"
+          ? "Picture added. Choose it below to show it on the dashboard."
+          : "Picture added. Choose it for a room in Video Library → Library View.",
       );
     } else {
       await run(
@@ -238,6 +269,17 @@ export function DashboardTextureControl({
         if (editingId === id) setEditingId(undefined);
       },
       "Picture removed.",
+    );
+  }
+
+  function handleKind(id: number, kind: DashboardTextureKind) {
+    void run(
+      () => setDashboardTextureKindAction(id, kind),
+      () => {
+        setItems((current) => current.map((item) => (item.id === id ? { ...item, kind } : item)));
+        if (editingId === id) setEditingId(undefined);
+      },
+      `Moved to ${DASHBOARD_TEXTURE_KIND_LABELS[kind]}.`,
     );
   }
 
@@ -344,25 +386,44 @@ export function DashboardTextureControl({
             </p>
           </div>
           <p className="font-mono text-xs text-muted">
-            {items.length} / {MAX_DASHBOARD_TEXTURES}
+            {shown.length} / {MAX_DASHBOARD_TEXTURES}
           </p>
         </div>
+
+        {/* One kind at a time. Wraps on a phone; the same buttons at every width. */}
+        <div role="group" aria-label="Texture type" className="mt-3 flex flex-wrap gap-1">
+          {DASHBOARD_TEXTURE_KINDS.map((kind) => (
+            <Button
+              key={kind}
+              size="sm"
+              ariaPressed={kind === shownKind}
+              variant={kind === shownKind ? "primary" : "secondary"}
+              onClick={() => setShownKind(kind)}
+            >
+              {DASHBOARD_TEXTURE_KIND_LABELS[kind]} ({items.filter((item) => item.kind === kind).length})
+            </Button>
+          ))}
+        </div>
+        <p className="mt-2 text-xs text-muted">{KIND_HINT[shownKind]}</p>
 
         {error && <p className="mt-2 text-xs text-red-400">{error}</p>}
         {!error && note && <p className="mt-2 text-xs text-brass">{note}</p>}
 
-        {items.length === 0 && (
+        {shown.length === 0 && (
           <p className="mt-4 rounded-lg border border-dashed border-line px-3 py-6 text-center text-xs text-muted">
-            No pictures yet. Add one to give the dashboard a background.
+            {shownKind === "background"
+              ? "No pictures yet. Add one to give the dashboard a background."
+              : `No ${DASHBOARD_TEXTURE_KIND_LABELS[shownKind].toLowerCase()} pictures yet.`}
           </p>
         )}
 
         {/* Two columns on a phone, four on a desktop. The tile is the same
             component at every width — only the column count changes. */}
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {items.map((item) => {
+          {shown.map((item) => {
             const isSelected = item.id === selectedId;
             const isEditing = item.id === editingId;
+            const isBackground = item.kind === "background";
 
             return (
               <div
@@ -375,13 +436,19 @@ export function DashboardTextureControl({
                     dashboard's background, which is this screen's main verb. */}
                 <button
                   type="button"
-                  onClick={() => handleSelect(item.id)}
-                  disabled={isBusy}
-                  aria-pressed={isSelected}
+                  onClick={() => {
+                    if (isBackground) handleSelect(item.id);
+                  }}
+                  disabled={isBusy || !isBackground}
+                  aria-pressed={isBackground ? isSelected : undefined}
                   title={
-                    isSelected ? "Showing on the dashboard — click to clear" : "Show on the dashboard"
+                    !isBackground
+                      ? item.name
+                      : isSelected
+                        ? "Showing on the dashboard — click to clear"
+                        : "Show on the dashboard"
                   }
-                  className="relative block aspect-[4/3] w-full overflow-hidden disabled:opacity-60"
+                  className={`relative block aspect-[4/3] w-full overflow-hidden ${isBackground ? "disabled:opacity-60" : "cursor-default"}`}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element -- DB-backed route, not a static asset next/image can optimize. */}
                   <img
@@ -437,15 +504,33 @@ export function DashboardTextureControl({
                     </button>
                   )}
 
-                  <div className="mt-1.5 flex flex-wrap gap-1">
-                    <Button
-                      size="sm"
-                      variant={isEditing ? "primary" : "secondary"}
-                      onClick={() => setEditingId(item.id)}
+                  <label className="mt-1.5 flex items-center gap-1.5 text-[11px] text-muted">
+                    Type
+                    <select
+                      value={item.kind}
                       disabled={isBusy}
+                      onChange={(event) => handleKind(item.id, event.target.value as DashboardTextureKind)}
+                      className="min-w-0 flex-1 rounded border border-line bg-paper px-1 py-0.5 text-xs text-ink"
                     >
-                      Tune
-                    </Button>
+                      {DASHBOARD_TEXTURE_KINDS.map((kind) => (
+                        <option key={kind} value={kind}>
+                          {DASHBOARD_TEXTURE_KIND_LABELS[kind]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <div className="mt-1.5 flex flex-wrap gap-1">
+                    {isBackground && (
+                      <Button
+                        size="sm"
+                        variant={isEditing ? "primary" : "secondary"}
+                        onClick={() => setEditingId(item.id)}
+                        disabled={isBusy}
+                      >
+                        Tune
+                      </Button>
+                    )}
                     <Button
                       size="sm"
                       variant="secondary"
@@ -476,8 +561,8 @@ export function DashboardTextureControl({
             disabled={isBusy || isFull}
             title={
               isFull
-                ? `The library holds ${MAX_DASHBOARD_TEXTURES} pictures. Delete one to add another.`
-                : "Add a picture"
+                ? `The library holds ${MAX_DASHBOARD_TEXTURES} ${DASHBOARD_TEXTURE_KIND_LABELS[shownKind].toLowerCase()} pictures. Delete one to add another.`
+                : `Add a ${DASHBOARD_TEXTURE_KIND_LABELS[shownKind].toLowerCase()} picture`
             }
             className="flex aspect-[4/3] flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-line px-2 text-center text-xs text-muted hover:border-brass hover:text-brass disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-line disabled:hover:text-muted"
           >

@@ -66,7 +66,11 @@ import { SlotIcon } from "@/components/slot-icon";
 import { Tabs } from "@/components/tabs";
 import { getIconSlot } from "@/lib/icons";
 import type { DashboardTextureItem } from "@/lib/dashboard-texture";
-import type { JournalPreferences, JournalPrefillTemplate } from "@/lib/journal";
+import type {
+  JournalPreferences,
+  JournalPrefillTemplate,
+  JournalTaxonomyCombo,
+} from "@/lib/journal";
 import {
   // The threshold is read from lib rather than written as "10" in the copy, so
   // the sentence can't drift from the condition the SQL actually applies.
@@ -156,6 +160,7 @@ export function JournalEntriesView({
   preferences,
   contentTextures,
   prefillTemplates,
+  taxonomyCombos,
   initialFilterId,
   appliedQuery,
   queryError,
@@ -189,6 +194,7 @@ export function JournalEntriesView({
                 preferences={preferences}
                 contentTextures={contentTextures}
                 prefillTemplates={prefillTemplates}
+                taxonomyCombos={taxonomyCombos}
               />
             ),
           },
@@ -216,6 +222,7 @@ export function JournalEntriesView({
           preferences={preferences}
           contentTextures={contentTextures}
           prefillTemplates={prefillTemplates}
+          taxonomyCombos={taxonomyCombos}
           initialFilterId={initialFilterId}
           appliedQuery={appliedQuery}
           queryError={queryError}
@@ -244,6 +251,7 @@ export function JournalEntriesView({
           preferences={preferences}
           contentTextures={contentTextures}
           prefillTemplates={prefillTemplates}
+          taxonomyCombos={taxonomyCombos}
           initialFilterId={initialFilterId}
           appliedQuery={appliedQuery}
           queryError={queryError}
@@ -272,6 +280,7 @@ export function JournalEntriesView({
           preferences={preferences}
           contentTextures={contentTextures}
           prefillTemplates={prefillTemplates}
+          taxonomyCombos={taxonomyCombos}
           initialFilterId={initialFilterId}
           appliedQuery={appliedQuery}
           queryError={queryError}
@@ -305,6 +314,7 @@ export function JournalEntriesView({
           preferences={preferences}
           contentTextures={contentTextures}
           prefillTemplates={prefillTemplates}
+          taxonomyCombos={taxonomyCombos}
           initialFilterId={initialFilterId}
           appliedQuery={appliedQuery}
           queryError={queryError}
@@ -397,6 +407,8 @@ export interface JournalEntriesViewProps {
   preferences: JournalPreferences;
   contentTextures?: DashboardTextureItem[];
   prefillTemplates: JournalPrefillTemplate[];
+  /** Saved taxonomy combos, for Bulk overwrite's "Prefill Category/Tags Combo". */
+  taxonomyCombos?: JournalTaxonomyCombo[];
   /**
    * A saved filter to start on, resolved by the caller (looking a name up needs a
    * DB read, which a client component can't do). Pre-selected but **not** locked:
@@ -480,6 +492,7 @@ function EntriesTab({
   preferences,
   contentTextures,
   prefillTemplates,
+  taxonomyCombos,
   initialFilterId,
   appliedQuery,
   queryError,
@@ -1087,6 +1100,7 @@ function EntriesTab({
               preferences,
               contentTextures,
               prefillTemplates,
+              taxonomyCombos,
             }}
             {...sqlProps}
           />
@@ -1134,6 +1148,7 @@ function SearchTab({
   preferences,
   contentTextures,
   prefillTemplates,
+  taxonomyCombos,
 }: {
   initialEntries: JournalEntry[];
   initialTerm: string;
@@ -1145,6 +1160,7 @@ function SearchTab({
   preferences: JournalPreferences;
   contentTextures?: DashboardTextureItem[];
   prefillTemplates: JournalPrefillTemplate[];
+  taxonomyCombos?: JournalTaxonomyCombo[];
 }) {
   const router = useRouter();
   const [entries, setEntries] = useState(initialEntries);
@@ -1238,6 +1254,7 @@ function SearchTab({
             preferences,
             contentTextures,
             prefillTemplates,
+            taxonomyCombos,
           }}
         />
       </section>

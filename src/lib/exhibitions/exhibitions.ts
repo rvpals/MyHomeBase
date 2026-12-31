@@ -13,12 +13,15 @@ import {
   normaliseRelativePath,
   type PhotoFileStore,
 } from "@/lib/journal-photos";
-import { isDoorSlot, layoutExhibition, slotsPerWallFor } from "./layout";
+import { isDoorSlot, layoutExhibition, minSlotsFor, slotsPerWallFor } from "./layout";
 import type { ExhibitionRepository } from "./ports";
 import {
   exhibitionCreateSchema,
+  exhibitionDefaultsUpdateSchema,
   exhibitionIdSchema,
   exhibitionUpdateSchema,
+  pictureFrameSchema,
+  roomSettingsUpdateSchema,
   MAX_EXHIBITION_ROOMS,
   MAX_ROOM_PICTURES,
   pictureNoteSchema,
@@ -39,6 +42,7 @@ import type {
   ExhibitionSummary,
   ExhibitionWithRooms,
   RoomPicture,
+  RoomSettings,
 } from "./types";
 
 export type ExhibitionResult<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -107,7 +111,7 @@ export function createExhibition(
     return { ok: false, error: `There is already an exhibition called “${name}”.` };
   }
   const exhibition = repo.create(name, description);
-  repo.createRoom(exhibition.id, FIRST_ROOM_NAME);
+  repo.createRoom(exhibition.id, FIRST_ROOM_NAME, exhibition.defaults);
   return { ok: true, value: repo.get(exhibition.id) ?? exhibition };
 }
 
@@ -133,14 +137,63 @@ export function deleteExhibition(repo: ExhibitionRepository, rawId: unknown): Ex
 
 export function addRoom(repo: ExhibitionRepository, input: unknown): ExhibitionResult<ExhibitionRoom> {
   const { exhibitionId, name } = roomCreateSchema.parse(input);
-  if (repo.get(exhibitionId) === undefined) return { ok: false, error: GONE_EXHIBITION };
+  const exhibition = repo.get(exhibitionId);
+  if (exhibition === undefined) return { ok: false, error: GONE_EXHIBITION };
   if (repo.listRooms(exhibitionId).length >= MAX_EXHIBITION_ROOMS) {
     return { ok: false, error: `An exhibition has at most ${MAX_EXHIBITION_ROOMS} rooms.` };
   }
   if (repo.roomNameExists(exhibitionId, name)) {
     return { ok: false, error: `This exhibition already has a room called “${name}”.` };
   }
-  return { ok: true, value: repo.createRoom(exhibitionId, name) };
+  // A new room is dressed with the exhibition's defaults.
+  return { ok: true, value: repo.createRoom(exhibitionId, name, exhibition.defaults) };
+}
+
+/**
+ * Changes how one room is dressed. Only the settings named change; the rest are kept,
+ * so the CLI can set one option and the screen can send the whole form.
+ */
+export function updateRoomSettings(
+  repo: ExhibitionRepository,
+  input: unknown,
+): ExhibitionResult<RoomSettings> {
+  const { roomId, settings } = roomSettingsUpdateSchema.parse(input);
+  const room = repo.getRoom(roomId);
+  if (room === undefined) return { ok: false, error: GONE_ROOM };
+  const merged: RoomSettings = { ...room.settings, ...settings };
+  repo.setRoomSettings(roomId, merged);
+  return { ok: true, value: merged };
+}
+
+/** Changes the settings new rooms in this exhibition start with. Existing rooms keep theirs. */
+export function updateExhibitionDefaults(
+  repo: ExhibitionRepository,
+  input: unknown,
+): ExhibitionResult<RoomSettings> {
+  const { exhibitionId, settings } = exhibitionDefaultsUpdateSchema.parse(input);
+  const exhibition = repo.get(exhibitionId);
+  if (exhibition === undefined) return { ok: false, error: GONE_EXHIBITION };
+  const merged: RoomSettings = { ...exhibition.defaults, ...settings };
+  repo.setDefaults(exhibitionId, merged);
+  return { ok: true, value: merged };
+}
+
+/** Dresses every room of the exhibition with its defaults. Returns how many rooms changed. */
+export function applyDefaultsToAllRooms(
+  repo: ExhibitionRepository,
+  rawExhibitionId: unknown,
+): ExhibitionResult<{ rooms: number }> {
+  const exhibitionId = exhibitionIdSchema.parse(rawExhibitionId);
+  if (repo.get(exhibitionId) === undefined) return { ok: false, error: GONE_EXHIBITION };
+  return { ok: true, value: { rooms: repo.applyDefaultsToRooms(exhibitionId) } };
+}
+
+/** Chooses a frame for one picture, or `""` to return it to the automatic mix. */
+export function setPictureFrame(repo: ExhibitionRepository, input: unknown): ExhibitionResult<null> {
+  const { pictureId, frameStyle } = pictureFrameSchema.parse(input);
+  if (repo.getPicture(pictureId) === undefined) return { ok: false, error: GONE_PICTURE };
+  repo.setFrameStyle(pictureId, frameStyle);
+  return { ok: true, value: null };
 }
 
 export function renameRoom(repo: ExhibitionRepository, input: unknown): ExhibitionResult<null> {
@@ -283,13 +336,17 @@ export function setPictureNote(repo: ExhibitionRepository, input: unknown): Exhi
   return { ok: true, value: null };
 }
 
-/** The doorways a room has, from its place in the exhibition's line. */
+/** The doorways a room has, from its place in the exhibition's line, and its minimum size. */
 function doorsOf(repo: ExhibitionRepository, picture: RoomPicture) {
   const room = repo.getRoom(picture.roomId);
   if (room === undefined) return undefined;
   const rooms = repo.listRooms(room.exhibitionId);
   const index = rooms.findIndex((candidate) => candidate.id === room.id);
-  return { hasEntrance: index > 0, hasExit: index < rooms.length - 1 };
+  return {
+    hasEntrance: index > 0,
+    hasExit: index < rooms.length - 1,
+    minSlots: minSlotsFor(room.settings.size),
+  };
 }
 
 /**
@@ -311,7 +368,8 @@ export function pinPicture(
   if (doors === undefined) return { ok: false, error: GONE_ROOM };
 
   const pictures = repo.listPictures(picture.roomId);
-  const slotsPerWall = slotsPerWallFor(pictures.length, doors.hasEntrance, doors.hasExit);
+  // Sized exactly as `layoutRoom` sizes it, so the editor and this check agree.
+  const slotsPerWall = slotsPerWallFor(pictures.length, doors.hasEntrance, doors.hasExit, doors.minSlots);
   if (slot >= slotsPerWall) {
     return {
       ok: false,

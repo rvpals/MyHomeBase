@@ -14,8 +14,8 @@
 //
 // The hero row (2026-12-26, new_module_ui.md §1c): search beside the menu button
 // (lands on the home tab's `?search=`), then "862 videos · 342 short · last filed 2
-// days ago" and "+ File videos", which opens Intake: `/new` only works with files
-// already picked, and Intake is where they are picked.
+// days ago" and "+ Intake with metadata" (2026-12-31; was "+ File videos", which
+// opened plain Intake), which opens the Intake with metadata tab.
 
 import type { ReactNode } from "react";
 import { Button } from "@/components/button";
@@ -100,8 +100,13 @@ export function VideoLibraryShell({ children }: { children: ReactNode }) {
       heroSummary={describeVideoLibraryGlance(glance)}
       heroPrimaryAction={
         // The label hides on a phone; the "+" stays, and title/aria-label say what it does.
-        <Button href={videoLibrarySectionHref("intake")} size="sm" title="File videos from intake" ariaLabel="File videos from intake">
-          +<span className="max-lg:hidden"> File videos</span>
+        <Button
+          href={videoLibrarySectionHref("intake-with-metadata")}
+          size="sm"
+          title="Intake with metadata"
+          ariaLabel="Intake with metadata"
+        >
+          +<span className="max-lg:hidden"> Intake with metadata</span>
         </Button>
       }
     >

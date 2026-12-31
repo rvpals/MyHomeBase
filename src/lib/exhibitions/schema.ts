@@ -1,5 +1,14 @@
 import { z } from "zod";
 import { photoRelativePathSchema } from "@/lib/journal-photos";
+import {
+  CARPET_COLORS,
+  CARPET_PATTERNS,
+  FLOOR_KINDS,
+  FRAME_STYLE_NAMES,
+  ROOM_SIZES,
+  WALL_MODES,
+  WALL_TEXTURES,
+} from "./types";
 
 // The boundary schemas for exhibitions. Every adapter (server action, CLI command)
 // hands its raw input to a use-case, which parses it through these first.
@@ -95,6 +104,51 @@ export const picturePinSchema = z.object({
   slot: z.coerce.number().int().min(0).max(MAX_ROOM_PICTURES),
 });
 
+/** `#rrggbb` (stored lower-case), or `""` for the theme's own wall colour. */
+export const wallColorSchema = z
+  .string()
+  .trim()
+  .regex(/^(#[0-9a-fA-F]{6})?$/, "A wall colour is #rrggbb, or blank for the theme's.")
+  .transform((value) => value.toLowerCase());
+
+/** A frame chosen for a picture, or `""` for the automatic mix. */
+export const frameStyleSchema = z.union([z.enum(FRAME_STYLE_NAMES), z.literal("")]);
+
+/**
+ * Room settings, every field optional: a write changes only what it names and keeps
+ * the rest, so the CLI can set one option and the screen can send the whole form.
+ */
+export const roomSettingsPatchSchema = z
+  .object({
+    floor: z.enum(FLOOR_KINDS),
+    carpetPattern: z.enum(CARPET_PATTERNS),
+    carpetColor: z.enum(CARPET_COLORS),
+    size: z.enum(ROOM_SIZES),
+    wallMode: z.enum(WALL_MODES),
+    wallColor: wallColorSchema,
+    wallTexture: z.enum(WALL_TEXTURES),
+    furniture: z.boolean(),
+    plants: z.boolean(),
+  })
+  .partial()
+  .strict();
+
+export const roomSettingsUpdateSchema = z.object({
+  roomId: exhibitionIdSchema,
+  settings: roomSettingsPatchSchema,
+});
+
+export const exhibitionDefaultsUpdateSchema = z.object({
+  exhibitionId: exhibitionIdSchema,
+  settings: roomSettingsPatchSchema,
+});
+
+export const pictureFrameSchema = z.object({
+  pictureId: exhibitionIdSchema,
+  frameStyle: frameStyleSchema,
+});
+
+export type RoomSettingsPatch = z.infer<typeof roomSettingsPatchSchema>;
 export type ExhibitionCreateInput = z.infer<typeof exhibitionCreateSchema>;
 export type ExhibitionUpdateInput = z.infer<typeof exhibitionUpdateSchema>;
 export type PicturePinInput = z.infer<typeof picturePinSchema>;

@@ -162,7 +162,9 @@ export function JournalCalendarOverlays({
           date={historyDate}
           categoryIcons={categoryIcons}
           tagIcons={tagIcons}
-          formOptions={mergeFormOptions}
+          // Combos ride along so the dialog grid's Bulk overwrite gets its
+          // "Prefill Category/Tags Combo" button too.
+          formOptions={{ ...mergeFormOptions, taxonomyCombos }}
           taxonomyCombos={taxonomyCombos}
           canSeeExpense={canSeeExpense}
           onClose={() => setHistoryDate(undefined)}

@@ -1552,6 +1552,9 @@ npm run cli -- video-library list
 npm run cli -- video-library list --search beach --kind vr --tag Sea
 npm run cli -- video-library show --id 17
 npm run cli -- video-library remove-part --file 42 [--to-intake]   # deletes the part file, or moves it back to intake
+npm run cli -- video-library library-rooms                         # Library View's room settings, every room
+npm run cli -- video-library library-rooms --room codes --size large --floor carpet --carpet 12 --wall-color "#e8e0d0" --wall none --plants off
+npm run cli -- video-library library-rooms --room codes --reset     # back the way it was first built
 npm run cli -- video-library intake
 npm run cli -- video-library file --name "drop.mp4" --title "Beach" --code 3DVR-344 --vr yes
 npm run cli -- video-library file --names "3DVR-344A.mp4,3DVR-344B.mp4" --code 3DVR-344 --vr yes
@@ -2964,6 +2967,13 @@ optional background picture (migration 0063) — a single-row settings table plu
 | `removeDashboardTextureImage` | `(repo) => void` | — |
 | `saveDashboardTextureSettings` | `(repo, {opacity, mode, blur}) => void` | `dashboardTextureSettingsSchema` |
 | `dashboardTextureCssVars` | `(texture) => Record<string,string> \| undefined` — pure; `undefined` when no picture | — |
+| `listDashboardTextures` | `(repo, kind = "background" \| "wall" \| "carpet" \| "all") => DashboardTextureItem[]` — backgrounds by default (0225) | — |
+| `addDashboardTexture` | `(repo, name, input, kind = "background") => number` — 20 per kind | `dashboardTextureKindSchema` |
+| `setDashboardTextureKind` | `(repo, id, kind) => void` — refused for the picture on the dashboard, or into a full kind (0225) | `dashboardTextureKindSchema` |
+
+Since migration 0225 the library is the app's one texture library: each picture is a
+`background`, `wall` or `carpet`. Every background picker lists backgrounds only; walls and
+carpets dress Video Library → Library View's rooms.
 
 `MAX_DASHBOARD_TEXTURE_BYTES = 4 MB`. `mode` is `"cover" | "tile"`; `opacity` 0..1;
 `blur` 0..40 px — all three CHECK-constrained in the table as well as validated here.

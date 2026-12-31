@@ -37,9 +37,16 @@ import { BulkConfirm } from "@/components/bulk-confirm";
 import { Button } from "@/components/button";
 import { Modal } from "@/components/modal";
 import { Tabs } from "@/components/tabs";
+import { TaxonomyComboPicker } from "@/components/taxonomy-combo-picker";
 import { TokenPicker } from "@/components/token-picker";
 import { isDuplicateLocation } from "@/lib/sys-locations";
-import type { BulkEntryEditInput, JournalEntry } from "@/lib/journal";
+import {
+  applyTaxonomyCombo,
+  type BulkEntryEditInput,
+  type JournalEntry,
+  type JournalTaxonomyCombo,
+} from "@/lib/journal";
+import { journalComboGroupIconUrl } from "./journal-shared";
 import { LocationPickerField, type PickedLocation } from "@/components/location-picker-field";
 import { JournalLocationLibraryPicker } from "./journal-location-library-picker";
 import {
@@ -65,6 +72,11 @@ export interface JournalEntriesBulkOverwriteProps {
    */
   locationCategoryOptions: string[];
   locationTagOptions: string[];
+  /**
+   * Saved taxonomy combos, for the "Prefill Category/Tags Combo" button. The
+   * button is hidden when this is empty, as it is on the entry form.
+   */
+  taxonomyCombos?: JournalTaxonomyCombo[];
   /** Which list the caller wants back after the write. */
   scope: BulkRefreshScope;
   onCancel: () => void;
@@ -78,6 +90,7 @@ export function JournalEntriesBulkOverwrite({
   tagOptions,
   locationCategoryOptions,
   locationTagOptions,
+  taxonomyCombos = [],
   scope,
   onCancel,
   onApplied,
@@ -97,8 +110,30 @@ export function JournalEntriesBulkOverwrite({
   /** The address-search tab's working point, before it is added to the list. */
   const [picked, setPicked] = useState<PickedLocation | null>(null);
 
-  /** Off by default: locked entries are skipped unless the reader ticks this. */
-  const [ignoreLocked, setIgnoreLocked] = useState(false);
+  /**
+   * On by default (Min, 2026-12-31): an overwrite usually means "all of these",
+   * locked or not. Untick it to have locked entries skipped.
+   */
+  const [ignoreLocked, setIgnoreLocked] = useState(true);
+
+  /** The "Prefill Category/Tags Combo" picker. */
+  const [isComboPickerOpen, setIsComboPickerOpen] = useState(false);
+
+  /**
+   * A picked combo fills both lists (lib's `applyTaxonomyCombo`, the same replace
+   * the entry form does) and ticks both fields, so the pick is what gets written
+   * rather than something that silently does nothing until two boxes are ticked.
+   * A combo with an empty list therefore clears that field — which is still
+   * routed through the clear-confirmation in `handleApply`.
+   */
+  function handlePickCombo(combo: JournalTaxonomyCombo) {
+    const selection = applyTaxonomyCombo(combo);
+    setCategories(selection.categories);
+    setTags(selection.tags);
+    setOverwriteCategories(true);
+    setOverwriteTags(true);
+    setIsComboPickerOpen(false);
+  }
 
   const [error, setError] = useState<string | undefined>(undefined);
   const [isSaving, setIsSaving] = useState(false);
@@ -198,9 +233,21 @@ export function JournalEntriesBulkOverwrite({
   }
 
   return (
+    <>
     <Modal
       title="Bulk overwrite entries"
-      description={`${selected.length} ${selected.length === 1 ? "entry" : "entries"} selected. Every field you tick is replaced outright — what these entries hold now is discarded, whether or not you can see it on the rows.`}
+      // The "does not add" explanation lives here, in the screen's own
+      // description, rather than as a red box in the body (Min, 2026-12-31).
+      description={
+        <>
+          {selected.length} {selected.length === 1 ? "entry" : "entries"} selected. Every field
+          you tick is replaced outright — what these entries hold now is discarded, whether or
+          not you can see it on the rows. This screen does not add to what is already there:
+          ticking <span className="text-ink">Categories</span> and picking CAR and FINANCE leaves
+          every selected entry with exactly those two, whatever it had before. Use{" "}
+          <span className="text-ink">Bulk edit</span> if you meant to add or remove a few.
+        </>
+      }
       onClose={onCancel}
       isBusy={isSaving}
       closeOnOverlayClick={false}
@@ -222,8 +269,8 @@ export function JournalEntriesBulkOverwrite({
       <div className="flex flex-col gap-5">
         {error && <p className="text-sm text-red-400">{error}</p>}
 
-        {/* First thing in the dialog, above the warning and the fields, so it is
-            seen before anything is ticked. It applies to the whole overwrite. */}
+        {/* First thing in the dialog, above the fields, so it is seen before
+            anything is ticked. It applies to the whole overwrite. */}
         <div className="flex flex-col gap-1 rounded-md border border-line px-3 py-2">
           <FieldToggle
             label="Ignore locked"
@@ -236,12 +283,18 @@ export function JournalEntriesBulkOverwrite({
           </p>
         </div>
 
-        <p className="rounded-md border border-red-400/40 px-3 py-2 text-xs text-muted">
-          This screen does not add to what is already there. Ticking{" "}
-          <span className="text-ink">Categories</span> and picking CAR and FINANCE leaves every
-          selected entry with exactly those two, whatever it had before. Use{" "}
-          <span className="text-ink">Bulk edit</span> if you meant to add or remove a few.
-        </p>
+        {/* Above the two fields it fills, as on the entry form. Hidden when there
+            are no combos: a button whose dialog is always empty is worse than none. */}
+        {taxonomyCombos.length > 0 && (
+          <div>
+            <Button size="sm" variant="secondary" onClick={() => setIsComboPickerOpen(true)}>
+              Prefill Category/Tags Combo
+            </Button>
+            <span className="mt-1 block text-xs text-muted">
+              Fills and ticks Categories and Tags with a saved combo.
+            </span>
+          </div>
+        )}
 
         <NameField
           label="Categories"
@@ -420,6 +473,17 @@ export function JournalEntriesBulkOverwrite({
         </p>
       </div>
     </Modal>
+
+    {isComboPickerOpen && (
+      <TaxonomyComboPicker
+        combos={taxonomyCombos}
+        onPick={handlePickCombo}
+        onClose={() => setIsComboPickerOpen(false)}
+        groupIconUrl={journalComboGroupIconUrl}
+        recordNoun="entry"
+      />
+    )}
+    </>
   );
 }
 

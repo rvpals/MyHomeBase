@@ -15,6 +15,14 @@
 //   npm run cli -- exhibitions note <picture-id> "The morning we arrived"
 //   npm run cli -- exhibitions pin <picture-id> <n|e|s|w> <position>   position counts from 1
 //   npm run cli -- exhibitions unpin <picture-id>
+//   npm run cli -- exhibitions frame <picture-id> <style|auto>          see FRAME_STYLE_NAMES
+//   npm run cli -- exhibitions room-settings <room-id> floor=carpet carpet-pattern=medallion furniture=on
+//   npm run cli -- exhibitions defaults <exhibition-id> size=large wall-mode=texture wall-texture=brick
+//   npm run cli -- exhibitions apply-defaults <exhibition-id>
+//
+// Settings: floor (wood|carpet), carpet-pattern, carpet-color, size (auto|small|medium|
+// large|huge), wall-mode (color|texture), wall-color (#rrggbb, or "theme"), wall-texture,
+// furniture (on|off), plants (on|off). Only the settings named change.
 //
 // Walls: n = far wall, w = left, e = right, s = entrance wall, as seen walking in.
 // Nothing here touches a photo file; exhibitions store paths only.
@@ -32,11 +40,16 @@ import {
   pinPicture,
   removePicturesFromRoom,
   renameRoom,
+  applyDefaultsToAllRooms,
+  setPictureFrame,
   setPictureNote,
   unpinPicture,
   updateExhibition,
+  updateExhibitionDefaults,
+  updateRoomSettings,
   type AddPicturesOutcome,
   type ExhibitionResult,
+  type RoomSettings,
 } from "@/lib/exhibitions";
 import { NodePhotoFileStore } from "@/lib/journal-photos";
 import { deps } from "@/lib/wiring";
@@ -57,7 +70,43 @@ const USAGE = `Usage:
   exhibitions remove <room-id> <picture-id>...
   exhibitions note <picture-id> <note>
   exhibitions pin <picture-id> <n|e|s|w> <position>
-  exhibitions unpin <picture-id>`;
+  exhibitions unpin <picture-id>
+  exhibitions frame <picture-id> <style|auto>
+  exhibitions room-settings <room-id> <key=value>...
+  exhibitions defaults <exhibition-id> <key=value>...
+  exhibitions apply-defaults <exhibition-id>`;
+
+/**
+ * `floor=carpet furniture=on wall-color=theme` → a settings patch. Keys may be written
+ * kebab-case or camelCase; booleans take on/off; the values themselves are checked by
+ * the use-case's schema, so a typo is reported the same way the screen reports it.
+ */
+function parseSettings(pairs: string[]): Record<string, unknown> {
+  const settings: Record<string, unknown> = {};
+  for (const pair of pairs) {
+    const split = pair.indexOf("=");
+    if (split < 1) throw new Error(`Expected key=value, got "${pair}".`);
+    const key = pair.slice(0, split).replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
+    const raw = pair.slice(split + 1);
+    if (key === "furniture" || key === "plants") {
+      const on = ["on", "true", "yes", "1"].includes(raw.toLowerCase());
+      const off = ["off", "false", "no", "0"].includes(raw.toLowerCase());
+      if (!on && !off) throw new Error(`${key} is on or off, got "${raw}".`);
+      settings[key] = on;
+    } else if (key === "wallColor" && raw.toLowerCase() === "theme") {
+      settings[key] = "";
+    } else {
+      settings[key] = raw;
+    }
+  }
+  return settings;
+}
+
+function printSettings(settings: RoomSettings): void {
+  for (const [key, value] of Object.entries(settings)) {
+    console.log(`  ${key.padEnd(14)} ${value === "" ? "(theme)" : String(value)}`);
+  }
+}
 
 const WALL_NAMES = { n: "far wall", w: "left wall", e: "right wall", s: "entrance wall" } as const;
 
@@ -90,11 +139,19 @@ function show(rawId: string | undefined): void {
     console.log(
       `\n  Room #${room.id}  ${room.name}  (${room.pictures.length} pictures, ${roomLayout.size} m square, ${roomLayout.slotsPerWall} positions a wall)`,
     );
+    const dressing = roomLayout.settings;
+    console.log(
+      `    ${dressing.floor === "carpet" ? `${dressing.carpetColor} ${dressing.carpetPattern} carpet` : "wooden floor"}, ` +
+        `${dressing.wallMode === "texture" ? dressing.wallTexture : "plain"} walls${dressing.wallColor ? ` ${dressing.wallColor}` : ""}, ` +
+        `size ${dressing.size}${roomLayout.outgrewPreset ? " (grown to fit)" : ""}` +
+        `${dressing.furniture ? ", furniture" : ""}${dressing.plants ? ", plants" : ""}`,
+    );
     const ignored = new Set(roomLayout.ignoredPinIds);
     for (const placement of roomLayout.placements) {
       const where = `${WALL_NAMES[placement.wall]} ${placement.slot + 1}`;
       const flag = placement.pinned ? " [pinned]" : ignored.has(placement.pictureId) ? " [pin ignored]" : "";
-      console.log(`    #${placement.pictureId}  ${where.padEnd(18)} ${placement.relativePath}${flag}`);
+      const frame = `${placement.frameStyle}${placement.frameChosen ? "" : " (auto)"}`;
+      console.log(`    #${placement.pictureId}  ${where.padEnd(18)} ${frame.padEnd(18)} ${placement.relativePath}${flag}`);
       if (placement.note !== "") console.log(`${" ".repeat(28)}note: ${placement.note}`);
     }
   });
@@ -190,6 +247,31 @@ export async function exhibitionsCommand(args: string[]): Promise<void> {
       case "unpin":
         if (check(unpinPicture(repo, first))) console.log("Unpinned.");
         return;
+      case "frame": {
+        const style = rest[0] === "auto" ? "" : (rest[0] ?? "");
+        if (check(setPictureFrame(repo, { pictureId: first, frameStyle: style }))) {
+          console.log(style === "" ? "Back to the automatic mix." : `Framed in ${style}.`);
+        }
+        return;
+      }
+      case "room-settings": {
+        const result = updateRoomSettings(repo, { roomId: first, settings: parseSettings(rest) });
+        if (check(result)) printSettings(result.value);
+        return;
+      }
+      case "defaults": {
+        const result = updateExhibitionDefaults(repo, { exhibitionId: first, settings: parseSettings(rest) });
+        if (check(result)) {
+          console.log("New rooms will start with:");
+          printSettings(result.value);
+        }
+        return;
+      }
+      case "apply-defaults": {
+        const result = applyDefaultsToAllRooms(repo, first);
+        if (check(result)) console.log(`Applied the defaults to ${result.value.rooms} room(s).`);
+        return;
+      }
       default:
         console.error(`Unknown action: ${action}`);
         console.error(USAGE);

@@ -2,6 +2,16 @@
 export type DashboardTextureMode = "cover" | "tile";
 
 /**
+ * What a library picture is for (migration 0225): drawn behind a screen, papering a 3D
+ * room's walls, or covering a 3D room's floor as carpet. The library is the app's one
+ * place to upload a texture; every picker lists only the kind it draws.
+ */
+export type DashboardTextureKind = "background" | "wall" | "carpet";
+
+/** Every kind, in the order the Admin library's tabs show them. */
+export const DASHBOARD_TEXTURE_KINDS: readonly DashboardTextureKind[] = ["background", "wall", "carpet"];
+
+/**
  * One picture in the dashboard's texture library — **never the image bytes**.
  *
  * The display knobs ride on each picture rather than on the application
@@ -17,6 +27,8 @@ export interface DashboardTextureItem {
   id: number;
   /** What the admin called it, so a grid of 20 thumbnails is navigable. */
   name: string;
+  /** What the picture is for (0225). Every picture from before then is a background. */
+  kind: DashboardTextureKind;
   hasImage: boolean;
   /** 0..1. Low by default — a picture behind text has to stay quiet. */
   opacity: number;

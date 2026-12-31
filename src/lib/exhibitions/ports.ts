@@ -2,7 +2,9 @@ import type {
   Exhibition,
   ExhibitionRoom,
   ExhibitionSummary,
+  FrameStyleName,
   RoomPicture,
+  RoomSettings,
   Wall,
 } from "./types";
 
@@ -28,8 +30,15 @@ export interface ExhibitionRepository {
   getRoom(roomId: number): ExhibitionRoom | undefined;
   /** Case-insensitive, within one exhibition. */
   roomNameExists(exhibitionId: number, name: string, exceptRoomId?: number): boolean;
-  /** Appends a room after the exhibition's last one. */
-  createRoom(exhibitionId: number, name: string): ExhibitionRoom;
+  /** Appends a room after the exhibition's last one, dressed with `settings`. */
+  createRoom(exhibitionId: number, name: string, settings: RoomSettings): ExhibitionRoom;
+  setRoomSettings(roomId: number, settings: RoomSettings): void;
+  /** The settings new rooms copy. Existing rooms are not touched. */
+  setDefaults(exhibitionId: number, settings: RoomSettings): void;
+  /** Copies the exhibition's defaults onto every one of its rooms; returns how many. */
+  applyDefaultsToRooms(exhibitionId: number): number;
+  /** `""` returns the picture to the automatic mix. */
+  setFrameStyle(pictureId: number, frameStyle: FrameStyleName | ""): void;
   renameRoom(roomId: number, name: string): void;
   /** Deletes the room and its pictures. */
   removeRoom(roomId: number): void;

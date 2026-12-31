@@ -74,7 +74,11 @@ The shell, the chrome and the services every module sits on.
   Documents, Exam, Gallery albums), sitting clear of the section bar and music player.
 - **Icon sets**, uploadable module icons, and uploaded icons for category/tag taxonomies.
   Icons that mark a *place* go through registered slots, so an upload survives a redesign.
-- **A library of background textures**, scoped app-wide or per module.
+- **One texture library** for the whole app (Administration → App Texture), up to 20
+  pictures of each type: **Background** (drawn behind screens, scoped app-wide or per
+  module), **Wall** and **Carpet** (for Video Library → Library View's rooms). Tabs show
+  one type at a time; a picture's type can be changed. Every background picker lists
+  backgrounds only.
 - **Script fonts**, **Card Frames**, **Border Weight**, **Chrome Style**, and elevation
   classes shared by nav bars and cards.
 
@@ -584,10 +588,22 @@ against three bots), **Pac-Man**, **Bridge**, **Pictionary**, **Word Wizard**,
   - **Walk through** in the browser: drag to look, click or tap the floor to walk
     (through doorways too), W A S D or arrow keys on a keyboard, click a picture to open
     it. Each room's name is lettered in the app's script font above the doorway into it
-    (the first room's above its entrance wall). The rooms have plank floors, plaster
-    walls, a lit ceiling, skirting and door frames. Each picture hangs matted in a
-    moulded frame (gilt with a raised bead, walnut with a gold fillet, slim black, or
-    oak, kept per picture) with a soft shadow and a pool of light.
+    (the first room's above its entrance wall). The rooms have a lit ceiling, skirting
+    and door frames, and each picture hangs matted in a moulded frame with a soft shadow
+    and a pool of light.
+  - **Frames**: twelve styles (gilt, walnut, slim black, oak, antique silver, white
+    gallery, ebony, barnwood, float mount, brushed aluminium, red lacquer, ornate gold
+    with a double mat). Pictures get an automatic mix, kept per picture; any picture can
+    be given a frame of its own.
+  - **Room settings** per room: a wooden floor or carpet (six patterns, five colours);
+    a size (fit the pictures, or Small 10 m, Medium 14 m, Large 20 m, Huge 28 m, which
+    grows when the room is too full and says so); walls in a colour or a texture
+    (plaster, damask, striped wallpaper, wood panelling, brick, concrete, linen), tinted
+    by any colour or the theme's; **furniture** (benches, and in rooms 14 m and up a
+    sideboard and armchairs with a side table, which a visitor walks around); and
+    **potted plants** in the corners.
+  - **Exhibition settings**: the settings new rooms start with, and **Apply to every
+    room**.
   - Paths only, like albums: deleting never touches a file. An `exhibitions` CLI runs
     the same use-cases.
 - **Culling** — rank a folder's photographs by sharpness, exposure and contrast, collapse
@@ -1139,6 +1155,14 @@ filing one **moves** it into the **library folder**.
   screenshots and Play, with Previous / Next and Close. Play hands over to the VR video
   player, resuming from your saved spot without asking; a flat video plays in the browser
   window.
+  A **Library settings** card above the building dresses each room (a tab per room),
+  for the whole household: **size** (Small, Medium, Large, Huge — wider, with more
+  bookcases to a stack, and taller; the room still deepens with its cards), **floor**
+  (wooden planks or carpet, the carpet plain or a Carpet pattern from the texture
+  library), **wall colour** (the theme's or one you pick), **wall texture** (plaster, or a
+  Wall picture from the texture library, tinted by the colour), and **Furniture** and
+  **Potted plants** switches. Each room saves on its own and can be reset. CLI:
+  `video-library library-rooms`.
 - The nav is grouped: **Watch** (Home, Favorites, Albums, Performers, Library View, Bookmarks, Tree, Keywords), and
   **Manage** (Intake, Meta Data, Custom View, Review, Recycled, Configuration).
 - **Video Tree** browses by category, narrows by tag, and shows the picked video below the

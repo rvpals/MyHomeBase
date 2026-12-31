@@ -22,6 +22,11 @@ export const dashboardTextureSettingsSchema = z.object({
     .max(40, "Blur cannot exceed 40px."),
 });
 
+/** What a picture is for (migration 0225). */
+export const dashboardTextureKindSchema = z.enum(["background", "wall", "carpet"], {
+  message: "Choose Background, Wall or Carpet.",
+});
+
 export type DashboardTextureSettingsInput = z.infer<typeof dashboardTextureSettingsSchema>;
 
 /**

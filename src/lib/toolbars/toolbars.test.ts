@@ -55,6 +55,7 @@ function toolbar(overrides: Partial<ToolbarWithItems> = {}): ToolbarWithItems {
 function texture(overrides: Partial<DashboardTextureItem> & { id: number }): DashboardTextureItem {
   return {
     name: `Picture ${overrides.id}`,
+    kind: "background",
     hasImage: true,
     opacity: 0.1,
     mode: "tile",

@@ -2,6 +2,9 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { ImageUploadInput } from "@/lib/shared/image-upload";
 import {
+  getLibraryRoomSettings,
+  resetLibraryRoomSettings,
+  saveLibraryRoomSettings,
   VIDEO_LANGUAGE_LABELS,
   findMissingVideoParts,
   removeVideoPart,
@@ -160,6 +163,9 @@ const HEADSHOT_MIME_BY_EXTENSION: Record<string, string> = {
  *   video-library auto-erase-source-folder [on|off]   ("Automatic Delete source folder after intake is
  *        completed."; off when unset)
  *   video-library check-duplicate-id [on|off]   ("Check for duplicate video ID before saving"; on when unset)
+ *   video-library library-rooms [--room performers|categories|codes [--reset | --size S] [--floor wood|carpet]
+ *        [--carpet ID|none] [--wall-color #RRGGBB|theme] [--wall ID|none] [--furniture on|off] [--plants on|off]]
+ *        (Library View's Library settings, migration 0225; no --room lists every room)
  *
  * `file` MOVES the intake file into the library folder, exactly as the browser's
  * File video button does — to `CATEGORY/PREFIX/CODE.mp4`, the first of `--categories`
@@ -305,6 +311,40 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
         if (video.personalNote !== "") console.log(`Personal note: ${video.personalNote}`);
         for (const shot of screenshots) console.log(`Screenshot ${shot.sortOrder}: ${shot.relativePath}`);
         if (video.files.length === 0) console.log("No file: add one in the editor's File card.");
+        return;
+      }
+      case "library-rooms": {
+        // Library View's room settings: list them, or change (or --reset) one room.
+        const rooms = getLibraryRoomSettings(deps.libraryRoomSettingsRepo);
+        const show = (kind: string, room: (typeof rooms)[keyof typeof rooms]) =>
+          console.log(
+            `${kind}: ${room.size}, ${room.floor}${room.floor === "carpet" ? ` (pattern ${room.carpetTextureId ?? "plain"})` : ""}, walls ${room.wallColor ?? "theme colour"} / ${room.wallTextureId === undefined ? "plaster" : `texture ${room.wallTextureId}`}, furniture ${room.showFurniture ? "on" : "off"}, plants ${room.showPlants ? "on" : "off"}`,
+          );
+        const kind = flags.room as keyof typeof rooms | undefined;
+        if (kind === undefined) {
+          for (const [name, room] of Object.entries(rooms)) show(name, room);
+          return;
+        }
+        if (flags.reset !== undefined) {
+          resetLibraryRoomSettings(deps.libraryRoomSettingsRepo, kind);
+          console.log(`${kind} is back the way it was first built.`);
+          return;
+        }
+        const current = rooms[kind];
+        if (current === undefined) throw new Error("Choose --room performers, categories or codes.");
+        const idOrNone = (value: string | undefined, was: number | undefined) =>
+          value === undefined ? was : value === "none" ? undefined : Number(value);
+        const onOff = (value: string | undefined, was: boolean) => (value === undefined ? was : value === "on");
+        const saved = saveLibraryRoomSettings(deps.libraryRoomSettingsRepo, deps.dashboardTextureRepo, kind, {
+          size: (flags.size ?? current.size) as never,
+          floor: (flags.floor ?? current.floor) as never,
+          carpetTextureId: idOrNone(flags.carpet, current.carpetTextureId),
+          wallColor: flags["wall-color"] === "theme" ? undefined : (flags["wall-color"] ?? current.wallColor),
+          wallTextureId: idOrNone(flags.wall, current.wallTextureId),
+          showFurniture: onOff(flags.furniture, current.showFurniture),
+          showPlants: onOff(flags.plants, current.showPlants),
+        });
+        show(kind, saved);
         return;
       }
       case "remove-part": {
@@ -883,7 +923,7 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
       }
       default:
         console.error(
-          "Usage: video-library list [--actor NAME] | entries [--filter Q | --saved ID] | filters | filter-save --name N --filter Q [--category C] [--description D] [--id ID] | filter-delete --id ID | tag-rules | tag-rule-save --input TAG (--to A,B | --skip) [--id ID] | tag-rule-delete --id ID | actors | actor --name N | actor-save --name N [--description T] | actor-rename --name N --to M | actor-headshot --name N --file F|--clear | actor-delete --name N | actor-favorite --name N [--off] | show --id N | missing-files --id N | remove-part --file ID [--to-intake] | intake | file --name FILE [--title ...] | file-shorts --pick DIR --names A,B|--all [--tags T] [--categories C] | discard-uploads --names A,B | shorts [--tags T] [--search S] | random [--tags T] [--shorts] | keywords [--word W] | review | relocate-screenshots [--dry-run] | relocate-thumbnails [--dry-run] | templates | favorites | albums [--id N] | positions --user NAME [--clear ID] | resume [on|off] | personal --id N [--rating 0-5] [--note TEXT] | bookmarks [--id N] [--by category|tag [--group NAME]] | bookmark-add --id N --at T [--part P] [--note TEXT] | bookmark-edit --bookmark B [--at T] [--note TEXT] | bookmark-delete --bookmark B | bookmark-note [on|off] | erase-source-folder [on|off] | auto-erase-source-folder [on|off] | check-duplicate-id [on|off]",
+          "Usage: video-library list [--actor NAME] | entries [--filter Q | --saved ID] | filters | filter-save --name N --filter Q [--category C] [--description D] [--id ID] | filter-delete --id ID | tag-rules | tag-rule-save --input TAG (--to A,B | --skip) [--id ID] | tag-rule-delete --id ID | actors | actor --name N | actor-save --name N [--description T] | actor-rename --name N --to M | actor-headshot --name N --file F|--clear | actor-delete --name N | actor-favorite --name N [--off] | show --id N | missing-files --id N | remove-part --file ID [--to-intake] | intake | file --name FILE [--title ...] | file-shorts --pick DIR --names A,B|--all [--tags T] [--categories C] | discard-uploads --names A,B | shorts [--tags T] [--search S] | random [--tags T] [--shorts] | keywords [--word W] | review | relocate-screenshots [--dry-run] | relocate-thumbnails [--dry-run] | templates | favorites | albums [--id N] | positions --user NAME [--clear ID] | resume [on|off] | personal --id N [--rating 0-5] [--note TEXT] | bookmarks [--id N] [--by category|tag [--group NAME]] | bookmark-add --id N --at T [--part P] [--note TEXT] | bookmark-edit --bookmark B [--at T] [--note TEXT] | bookmark-delete --bookmark B | bookmark-note [on|off] | erase-source-folder [on|off] | auto-erase-source-folder [on|off] | check-duplicate-id [on|off] | library-rooms [--room R [--reset | --size S --floor F --carpet ID|none --wall-color HEX|theme --wall ID|none --furniture on|off --plants on|off]]",
         );
         process.exitCode = 1;
     }

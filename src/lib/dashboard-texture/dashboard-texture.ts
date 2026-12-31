@@ -9,10 +9,15 @@ import {
   type ImageUploadInput,
 } from "@/lib/shared/image-upload";
 import type { DashboardTextureRepository } from "./ports";
-import { dashboardTextureNameSchema, dashboardTextureSettingsSchema } from "./schema";
+import {
+  dashboardTextureKindSchema,
+  dashboardTextureNameSchema,
+  dashboardTextureSettingsSchema,
+} from "./schema";
 import type {
   DashboardTexture,
   DashboardTextureItem,
+  DashboardTextureKind,
   DashboardTextureSettings,
 } from "./types";
 
@@ -51,8 +56,12 @@ export function getDashboardTexture(repo: DashboardTextureRepository): Dashboard
 /** Every picture in the library, in gallery order. Never carries the bytes. */
 export function listDashboardTextures(
   repo: DashboardTextureRepository,
+  kind: DashboardTextureKind | "all" = "background",
 ): DashboardTextureItem[] {
-  return repo.listTextures();
+  // Backgrounds by default (0225): every screen that draws a picture behind a page asks
+  // with no kind, and must never be offered a wall or carpet. Only the Admin library
+  // itself asks for "all".
+  return repo.listTextures(kind === "all" ? undefined : kind);
 }
 
 /**
@@ -95,15 +104,52 @@ export function addDashboardTexture(
   repo: DashboardTextureRepository,
   name: string,
   input: ImageUploadInput,
+  kind: DashboardTextureKind = "background",
 ): number {
-  if (repo.listTextures().length >= MAX_DASHBOARD_TEXTURES) {
+  const cleanKind = dashboardTextureKindSchema.parse(kind);
+  // The cap counts each kind on its own (Min, 2026-12-31, migration 0225).
+  if (repo.listTextures(cleanKind).length >= MAX_DASHBOARD_TEXTURES) {
     throw new Error(
-      `The texture library holds ${MAX_DASHBOARD_TEXTURES} pictures. Remove one before adding another.`,
+      `The texture library holds ${MAX_DASHBOARD_TEXTURES} ${DASHBOARD_TEXTURE_KIND_LABELS[cleanKind].toLowerCase()} pictures. Remove one before adding another.`,
     );
   }
 
   const cleanName = dashboardTextureNameSchema.parse(name);
-  return repo.addTexture(cleanName, decodeImageUpload(input, MAX_DASHBOARD_TEXTURE_BYTES));
+  return repo.addTexture(cleanName, decodeImageUpload(input, MAX_DASHBOARD_TEXTURE_BYTES), cleanKind);
+}
+
+/** What each kind is called on screen. */
+export const DASHBOARD_TEXTURE_KIND_LABELS: Record<DashboardTextureKind, string> = {
+  background: "Background",
+  wall: "Wall",
+  carpet: "Carpet",
+};
+
+/**
+ * Changes what a picture is for (0225) — a background into a wall paper, say.
+ *
+ * Refused for the picture showing on the dashboard: it would stay drawn behind every
+ * page while no longer being listed as a background, with no way to clear it from the
+ * background picker. Clear it there first. Refused too when the target kind is full.
+ */
+export function setDashboardTextureKind(
+  repo: DashboardTextureRepository,
+  id: number,
+  kind: DashboardTextureKind,
+): void {
+  const cleanKind = dashboardTextureKindSchema.parse(kind);
+  const item = repo.getTextureById(id);
+  if (item === undefined) throw new Error("That texture no longer exists.");
+  if (item.kind === cleanKind) return;
+  if (repo.getTexture().selectedId === id) {
+    throw new Error("That picture is showing on the dashboard. Clear it there before changing its type.");
+  }
+  if (repo.listTextures(cleanKind).length >= MAX_DASHBOARD_TEXTURES) {
+    throw new Error(
+      `The library already holds ${MAX_DASHBOARD_TEXTURES} ${DASHBOARD_TEXTURE_KIND_LABELS[cleanKind].toLowerCase()} pictures.`,
+    );
+  }
+  if (!repo.setTextureKind(id, cleanKind)) throw new Error("That texture no longer exists.");
 }
 
 /**
@@ -148,6 +194,10 @@ export function selectDashboardTexture(
   repo: DashboardTextureRepository,
   id: number | undefined,
 ): void {
+  const kind = id === undefined ? undefined : repo.getTextureById(id)?.kind;
+  if (kind !== undefined && kind !== "background") {
+    throw new Error("Only a background picture can show behind the dashboard.");
+  }
   if (!repo.selectTexture(id)) throw new Error("That texture no longer exists.");
 }
 

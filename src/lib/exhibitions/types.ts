@@ -13,11 +13,84 @@ export type Wall = "n" | "e" | "s" | "w";
 /** Every wall, in the order auto-layout fills them (see `layout.ts`). */
 export const WALLS: readonly Wall[] = ["w", "n", "e", "s"];
 
+// ---- Room settings (migrations/0224) ------------------------------------------------
+//
+// The option lists live here, as data, so the schema, the screens and the 3D scene
+// all draw from one list. This file imports nothing, so a client component may import
+// these arrays directly.
+
+export const FLOOR_KINDS = ["wood", "carpet"] as const;
+export type FloorKind = (typeof FLOOR_KINDS)[number];
+
+export const CARPET_PATTERNS = ["plain", "stripes", "diamond", "bordered", "medallion", "herringbone"] as const;
+export type CarpetPattern = (typeof CARPET_PATTERNS)[number];
+
+export const CARPET_COLORS = ["burgundy", "navy", "sage", "charcoal", "sand"] as const;
+export type CarpetColor = (typeof CARPET_COLORS)[number];
+
+/** `auto` sizes the room to its pictures; a preset is a minimum the room grows past when full. */
+export const ROOM_SIZES = ["auto", "small", "medium", "large", "huge"] as const;
+export type RoomSize = (typeof ROOM_SIZES)[number];
+
+export const WALL_MODES = ["color", "texture"] as const;
+export type WallMode = (typeof WALL_MODES)[number];
+
+export const WALL_TEXTURES = ["plaster", "damask", "stripes", "panelling", "brick", "concrete", "linen"] as const;
+export type WallTexture = (typeof WALL_TEXTURES)[number];
+
+/** Every frame the walk-through can draw. A picture with none chosen gets one by its path. */
+export const FRAME_STYLE_NAMES = [
+  "gilt",
+  "walnut",
+  "black",
+  "oak",
+  "silver",
+  "white",
+  "ebony",
+  "barnwood",
+  "float",
+  "aluminium",
+  "lacquer",
+  "ornate",
+] as const;
+export type FrameStyleName = (typeof FRAME_STYLE_NAMES)[number];
+
+/** How one room is dressed. */
+export interface RoomSettings {
+  floor: FloorKind;
+  /** Used only when `floor` is `carpet`; kept otherwise, so switching back restores it. */
+  carpetPattern: CarpetPattern;
+  carpetColor: CarpetColor;
+  size: RoomSize;
+  wallMode: WallMode;
+  /** `#rrggbb`, or `""` for the theme's own wall colour. Tints textures too. */
+  wallColor: string;
+  /** Used only when `wallMode` is `texture`. */
+  wallTexture: WallTexture;
+  furniture: boolean;
+  plants: boolean;
+}
+
+/** What a room looks like before anyone changes it: today's look. */
+export const DEFAULT_ROOM_SETTINGS: RoomSettings = {
+  floor: "wood",
+  carpetPattern: "plain",
+  carpetColor: "burgundy",
+  size: "auto",
+  wallMode: "color",
+  wallColor: "",
+  wallTexture: "plaster",
+  furniture: false,
+  plants: false,
+};
+
 export interface Exhibition {
   id: number;
   name: string;
   /** `""` when nothing was written — never null, per `coding-guide.md`. */
   description: string;
+  /** The settings a new room starts with. Changing them doesn't touch existing rooms. */
+  defaults: RoomSettings;
   createdAt: string;
   updatedAt: string;
 }
@@ -36,6 +109,7 @@ export interface ExhibitionRoom {
   name: string;
   /** Position in the exhibition's line of rooms, ascending. */
   sortOrder: number;
+  settings: RoomSettings;
   createdAt: string;
   updatedAt: string;
 }
@@ -54,6 +128,8 @@ export interface RoomPicture {
   pinWall: Wall | "";
   /** The pinned position on that wall, from the left as seen from inside. */
   pinSlot: number;
+  /** A frame chosen for this picture, or `""` for the automatic mix. */
+  frameStyle: FrameStyleName | "";
   addedAt: string;
 }
 
@@ -84,6 +160,27 @@ export interface PicturePlacement extends WallSlot {
   rotationY: number;
   /** Whether it sits where it was pinned (false for auto-placed pictures). */
   pinned: boolean;
+  /** The frame it hangs in: the one chosen for it, else one from the mix. */
+  frameStyle: FrameStyleName;
+  /** Whether `frameStyle` was chosen (false = from the automatic mix). */
+  frameChosen: boolean;
+}
+
+export const FURNISHING_KINDS = ["bench", "armchair", "side-table", "sideboard", "plant"] as const;
+export type FurnishingKind = (typeof FURNISHING_KINDS)[number];
+
+/**
+ * A piece of furniture or a plant, in the room's own coordinates. `width` runs along
+ * the piece's own x and `depth` along its own z (its front faces +z at rotation 0).
+ * Rotations are quarter turns, so its footprint is an axis-aligned box.
+ */
+export interface Furnishing {
+  kind: FurnishingKind;
+  x: number;
+  z: number;
+  rotationY: number;
+  width: number;
+  depth: number;
 }
 
 /** One room's computed layout. Rooms are square. */
@@ -92,6 +189,12 @@ export interface RoomLayout {
   slotsPerWall: number;
   /** Length of each wall, metres. */
   size: number;
+  /** The room's settings, echoed for the scene. */
+  settings: RoomSettings;
+  /** True when the room is bigger than its size preset, to fit its pictures. */
+  outgrewPreset: boolean;
+  /** Furniture and plants, which a visitor walks around. */
+  furnishings: Furnishing[];
   /** A doorway in the south wall, from the previous room. */
   hasEntrance: boolean;
   /** A doorway in the north wall, to the next room. */

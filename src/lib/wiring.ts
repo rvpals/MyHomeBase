@@ -44,6 +44,7 @@ import { SharpClipImageProcessor } from "./clips/image-processor";
 import { SqliteDocumentsRepository } from "./documents/repository";
 import { NodeDocumentFileStore } from "./documents/file-store";
 import { SqliteVideoLibraryRepository } from "./video-library/repository";
+import { SqliteLibraryRoomSettingsRepository } from "./video-library/library-room-settings-repository";
 import { NodeVideoLibraryFileStore } from "./video-library/file-store";
 import { SharpVideoImageProcessor } from "./video-library/image-processor";
 import { FfmpegFrameGrabber } from "./video-library/ffmpeg-frame-grabber";
@@ -513,6 +514,7 @@ export const deps = {
   // The Video Library (migrations/0193): the catalogue of videos filed from the intake
   // folder, their taxonomy, thumbnails and screenshot rows.
   videoLibraryRepo: new SqliteVideoLibraryRepository(db),
+  libraryRoomSettingsRepo: new SqliteLibraryRoomSettingsRepository(db),
   // The intake and library folders on the share. Takes both folders per call, like
   // documentFileStore, so a corrected setting applies with no restart.
   videoLibraryFileStore: new NodeVideoLibraryFileStore(),

@@ -15,10 +15,15 @@ import {
   renameRoom,
   reorderRoomPictures,
   reorderRooms,
+  applyDefaultsToAllRooms,
+  setPictureFrame,
   setPictureNote,
   unpinPicture,
   updateExhibition,
+  updateExhibitionDefaults,
+  updateRoomSettings,
   type AddPicturesOutcome,
+  type RoomSettings,
   type Exhibition,
   type ExhibitionLayout,
   type ExhibitionResult,
@@ -174,4 +179,38 @@ export async function pinPictureAction(
 export async function unpinPictureAction(pictureId: number): Promise<ExhibitionResult<null>> {
   await requireModuleAccess(ACCESS_MODULE_SLUG);
   return guard(() => unpinPicture(deps.exhibitionRepo, pictureId));
+}
+
+/** Changes how one room is dressed; only the settings sent change. */
+export async function updateRoomSettingsAction(
+  roomId: number,
+  settings: Partial<RoomSettings>,
+): Promise<ExhibitionResult<RoomSettings>> {
+  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  return guard(() => updateRoomSettings(deps.exhibitionRepo, { roomId, settings }));
+}
+
+/** Changes the settings new rooms copy. */
+export async function updateExhibitionDefaultsAction(
+  exhibitionId: number,
+  settings: Partial<RoomSettings>,
+): Promise<ExhibitionResult<RoomSettings>> {
+  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  return guard(() => updateExhibitionDefaults(deps.exhibitionRepo, { exhibitionId, settings }));
+}
+
+export async function applyDefaultsToAllRoomsAction(
+  exhibitionId: number,
+): Promise<ExhibitionResult<{ rooms: number }>> {
+  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  return guard(() => applyDefaultsToAllRooms(deps.exhibitionRepo, exhibitionId));
+}
+
+/** `""` returns the picture to the automatic frame mix. */
+export async function setPictureFrameAction(
+  pictureId: number,
+  frameStyle: string,
+): Promise<ExhibitionResult<null>> {
+  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  return guard(() => setPictureFrame(deps.exhibitionRepo, { pictureId, frameStyle }));
 }

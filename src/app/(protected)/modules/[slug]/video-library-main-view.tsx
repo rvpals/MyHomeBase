@@ -281,6 +281,12 @@ export function VideoLibraryMainView({
               VR
             </span>
           )}
+          {/* Display-only badge: shown when the entry carries the "Uncensor" tag (case-insensitive). */}
+          {row.tags.some((tag) => tag.trim().toLowerCase() === "uncensor") && (
+            <span className="rounded bg-rose-400/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-rose-300">
+              Uncensor
+            </span>
+          )}
           {row.personalRating > 0 && <StarRating value={row.personalRating} size="sm" label="Personal rating" />}
         </span>
         {/* Wrapped at a reading width and clamped to 3 lines, so a long description no
@@ -567,7 +573,7 @@ export function VideoLibraryMainView({
         {viewMode === "coverflow" ? (
           videos.length === 0 ? (
             <p className="rounded-md border border-line bg-paper px-3 py-6 text-center text-sm text-muted">
-              {isFiltered ? "No videos match these filters." : "No videos yet. Use “+ File videos” at the top to add the first one."}
+              {isFiltered ? "No videos match these filters." : "No videos yet. Use “+ Intake with metadata” at the top to add the first one."}
             </p>
           ) : (
             <VideoLibraryCoverFlow
@@ -583,7 +589,7 @@ export function VideoLibraryMainView({
           // album stay on the List view. Order is the server's, as the list's default.
           videos.length === 0 ? (
             <p className="rounded-md border border-line bg-paper px-3 py-6 text-center text-sm text-muted">
-              {isFiltered ? "No videos match these filters." : "No videos yet. Use “+ File videos” at the top to add the first one."}
+              {isFiltered ? "No videos match these filters." : "No videos yet. Use “+ Intake with metadata” at the top to add the first one."}
             </p>
           ) : (
             <ul className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-4">
@@ -610,7 +616,7 @@ export function VideoLibraryMainView({
             getRowKey={(row) => row.id}
             storageKey="video-library-list"
             emptyMessage={
-              isFiltered ? "No videos match these filters." : "No videos yet. Use “+ File videos” at the top to add the first one."
+              isFiltered ? "No videos match these filters." : "No videos yet. Use “+ Intake with metadata” at the top to add the first one."
             }
             exportFileName="videos"
             enableSelection

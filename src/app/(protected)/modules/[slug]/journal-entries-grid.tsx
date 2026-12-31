@@ -69,6 +69,7 @@ import {
   type JournalEntry,
   type JournalPreferences,
   type JournalPrefillTemplate,
+  type JournalTaxonomyCombo,
 } from "@/lib/journal";
 import {
   bulkEncryptJournalEntriesAction,
@@ -253,6 +254,8 @@ export interface JournalEntryFormOptions {
   preferences: JournalPreferences;
   contentTextures?: DashboardTextureItem[];
   prefillTemplates: JournalPrefillTemplate[];
+  /** Saved taxonomy combos, for Bulk overwrite's "Prefill Category/Tags Combo". */
+  taxonomyCombos?: JournalTaxonomyCombo[];
 }
 
 export interface JournalEntriesGridProps<Row extends JournalEntry> {
@@ -655,6 +658,7 @@ export function JournalEntriesGrid<Row extends JournalEntry>({
           tagOptions={formOptions.tagOptions}
           locationCategoryOptions={formOptions.locationCategoryOptions}
           locationTagOptions={formOptions.locationTagOptions}
+          taxonomyCombos={formOptions.taxonomyCombos}
           scope={scope()}
           onCancel={() => setBulkOverwrite(undefined)}
           onApplied={(nextEntries, message) =>

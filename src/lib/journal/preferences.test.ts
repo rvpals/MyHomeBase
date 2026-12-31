@@ -742,6 +742,7 @@ describe("content background texture", () => {
     return {
       id,
       name: `Texture ${id}`,
+      kind: "background",
       hasImage: true,
       opacity: 0.1,
       mode: "cover",

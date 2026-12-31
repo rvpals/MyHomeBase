@@ -4,6 +4,7 @@ import type { DashboardTextureRepository } from "./ports";
 import type {
   DashboardTexture,
   DashboardTextureItem,
+  DashboardTextureKind,
   DashboardTextureSettings,
 } from "./types";
 
@@ -23,13 +24,14 @@ import type {
  * qualified list is what stops the two drifting apart again.
  */
 const textureColumns = (alias: string) => `
-  ${alias}.id, ${alias}.name, ${alias}.opacity, ${alias}.mode, ${alias}.blur,
+  ${alias}.id, ${alias}.name, ${alias}.kind, ${alias}.opacity, ${alias}.mode, ${alias}.blur,
   ${alias}.updated_at, ${alias}.image IS NOT NULL AS has_image
 `;
 
 interface TextureRow {
   id: number;
   name: string;
+  kind: string;
   opacity: number;
   mode: string;
   blur: number;
@@ -79,10 +81,16 @@ function toMode(value: string): "cover" | "tile" {
   return value === "tile" ? "tile" : "cover";
 }
 
+/** Narrowed by the column's CHECK (0225). */
+function toKind(value: string): DashboardTextureKind {
+  return value === "wall" || value === "carpet" ? value : "background";
+}
+
 function toItem(row: TextureRow): DashboardTextureItem {
   return {
     id: row.id,
     name: row.name,
+    kind: toKind(row.kind),
     hasImage: row.has_image === 1,
     opacity: row.opacity,
     mode: toMode(row.mode),
@@ -127,14 +135,15 @@ export class SqliteDashboardTextureRepository implements DashboardTextureReposit
     };
   }
 
-  listTextures(): DashboardTextureItem[] {
+  listTextures(kind?: DashboardTextureKind): DashboardTextureItem[] {
     const rows = this.db
       .prepare(
         `SELECT ${textureColumns("texture")}
            FROM sys_dashboard_textures AS texture
+          WHERE @kind IS NULL OR texture.kind = @kind
           ORDER BY texture.sort_order, texture.id`,
       )
-      .all() as TextureRow[];
+      .all({ kind: kind ?? null }) as TextureRow[];
     return rows.map(toItem);
   }
 
@@ -163,21 +172,33 @@ export class SqliteDashboardTextureRepository implements DashboardTextureReposit
     return { data: row.image, mimeType: row.image_mime_type };
   }
 
-  addTexture(name: string, image: DecodedImage): number {
+  addTexture(name: string, image: DecodedImage, kind: DashboardTextureKind): number {
     // Appended: one past the current maximum, so a picture lands at the end of
     // the gallery where the admin just added it. COALESCE covers the first row,
     // where MAX over no rows is NULL.
     const result = this.db
       .prepare(
         `INSERT INTO sys_dashboard_textures
-                (name, image, image_mime_type, sort_order, updated_at)
-         VALUES (@name, @data, @mimeType,
+                (name, kind, image, image_mime_type, sort_order, updated_at)
+         VALUES (@name, @kind, @data, @mimeType,
                  (SELECT COALESCE(MAX(sort_order), -1) + 1 FROM sys_dashboard_textures),
                  datetime('now'))`,
       )
-      .run({ name, data: image.data, mimeType: image.mimeType });
+      .run({ name, kind, data: image.data, mimeType: image.mimeType });
 
     return Number(result.lastInsertRowid);
+  }
+
+  setTextureKind(id: number, kind: DashboardTextureKind): boolean {
+    const result = this.db
+      .prepare(
+        `UPDATE sys_dashboard_textures
+            SET kind = @kind, updated_at = datetime('now')
+          WHERE id = @id`,
+      )
+      .run({ id, kind });
+
+    return result.changes > 0;
   }
 
   replaceTextureImage(id: number, image: DecodedImage): boolean {

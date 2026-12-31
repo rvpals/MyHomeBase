@@ -24,17 +24,33 @@ import { PhotoViewer, type ViewerPhoto } from "@/components/photo-viewer";
 import { notifyError, notifySuccess } from "@/components/toast-notify";
 import type { AlbumSummary } from "@/lib/albums";
 import type {
+  CarpetColor,
+  CarpetPattern,
   ExhibitionSummary,
+  FrameStyleName,
   RoomLayout,
   RoomPicture,
+  RoomSettings,
+  RoomSize,
   RoomWithPictures,
   Wall,
+  WallTexture,
 } from "@/lib/exhibitions";
+// The option lists, from the file that imports nothing (the module's index also
+// carries the server-only use-cases).
+import {
+  CARPET_COLORS,
+  CARPET_PATTERNS,
+  FRAME_STYLE_NAMES,
+  ROOM_SIZES,
+  WALL_TEXTURES,
+} from "@/lib/exhibitions/types";
 import { listArchiveFolderAction, readPhotoDetailsAction } from "../../photos-viewer-actions";
 import {
   addAlbumToRoomAction,
   addFolderToRoomAction,
   addRoomAction,
+  applyDefaultsToAllRoomsAction,
   createExhibitionAction,
   deleteExhibitionAction,
   deleteRoomAction,
@@ -46,9 +62,12 @@ import {
   renameRoomAction,
   reorderRoomPicturesAction,
   reorderRoomsAction,
+  setPictureFrameAction,
   setPictureNoteAction,
   unpinPictureAction,
   updateExhibitionAction,
+  updateExhibitionDefaultsAction,
+  updateRoomSettingsAction,
   type ExhibitionPlan,
 } from "./gallery-exhibition-actions";
 
@@ -95,6 +114,58 @@ const WALL_LABELS: Record<Wall, string> = {
   s: "Entrance wall",
 };
 const WALL_ORDER: Wall[] = ["w", "n", "e", "s"];
+
+const FRAME_LABELS: Record<FrameStyleName, string> = {
+  gilt: "Gilt, with a raised bead",
+  walnut: "Walnut, gold fillet",
+  black: "Slim black",
+  oak: "Natural oak",
+  silver: "Antique silver",
+  white: "White gallery",
+  ebony: "Ebony, gold lip",
+  barnwood: "Rustic barnwood",
+  float: "Float mount",
+  aluminium: "Brushed aluminium",
+  lacquer: "Red lacquer",
+  ornate: "Ornate gold, double mat",
+};
+
+const SIZE_LABELS: Record<RoomSize, string> = {
+  auto: "Fit the pictures",
+  small: "Small (10 m)",
+  medium: "Medium (14 m)",
+  large: "Large (20 m)",
+  huge: "Huge (28 m)",
+};
+
+const CARPET_PATTERN_LABELS: Record<CarpetPattern, string> = {
+  plain: "Plain",
+  stripes: "Stripes",
+  diamond: "Diamond",
+  bordered: "Bordered",
+  medallion: "Persian medallion",
+  herringbone: "Herringbone weave",
+};
+
+const CARPET_COLOR_LABELS: Record<CarpetColor, string> = {
+  burgundy: "Burgundy",
+  navy: "Navy",
+  sage: "Sage",
+  charcoal: "Charcoal",
+  sand: "Sand",
+};
+
+const WALL_TEXTURE_LABELS: Record<WallTexture, string> = {
+  plaster: "Plaster",
+  damask: "Damask wallpaper",
+  stripes: "Striped wallpaper",
+  panelling: "Wood panelling",
+  brick: "Brick",
+  concrete: "Concrete",
+  linen: "Linen",
+};
+
+const SELECT_CLASS = "rounded-md border border-line bg-paper px-2 py-1 text-sm text-ink";
 
 /** Swaps an item with its neighbour, for the up/down arrows. */
 function moved<T>(items: T[], index: number, delta: -1 | 1): T[] {
@@ -277,6 +348,7 @@ function ExhibitionEditor({ exhibitionId, onBack }: { exhibitionId: number; onBa
   const [selectedRoomId, setSelectedRoomId] = useState<number | undefined>(undefined);
   const [isBusy, setIsBusy] = useState(false);
   const [isRenaming, setIsRenaming] = useState(false);
+  const [isEditingDefaults, setIsEditingDefaults] = useState(false);
   const [isWalking, setIsWalking] = useState(false);
   const [viewing, setViewing] = useState<{ roomIndex: number; placementIndex: number } | undefined>();
 
@@ -361,6 +433,9 @@ function ExhibitionEditor({ exhibitionId, onBack }: { exhibitionId: number; onBa
             <Button size="sm" variant="secondary" onClick={() => setIsRenaming(true)} disabled={isBusy}>
               Rename
             </Button>
+            <Button size="sm" variant="secondary" onClick={() => setIsEditingDefaults(true)} disabled={isBusy}>
+              Settings…
+            </Button>
             <Button
               size="sm"
               variant="danger"
@@ -443,6 +518,50 @@ function ExhibitionEditor({ exhibitionId, onBack }: { exhibitionId: number; onBa
                 updateExhibitionAction(exhibition.id, name, description),
               );
               if (result.ok) setIsRenaming(false);
+            }}
+          />
+        </Modal>
+      )}
+
+      {isEditingDefaults && (
+        <Modal
+          title="Exhibition settings"
+          description="New rooms start with these. Existing rooms keep their own until you apply these to them."
+          onClose={() => setIsEditingDefaults(false)}
+          isBusy={isBusy}
+        >
+          <RoomSettingsForm
+            initial={exhibition.defaults}
+            submitLabel="Save defaults"
+            isBusy={isBusy}
+            onCancel={() => setIsEditingDefaults(false)}
+            onSubmit={async (settings) => {
+              const result = await run("save the exhibition settings", () =>
+                updateExhibitionDefaultsAction(exhibition.id, settings),
+              );
+              if (result.ok) {
+                notifySuccess("Exhibition settings saved");
+                setIsEditingDefaults(false);
+              }
+            }}
+            extraAction={{
+              label: `Save and apply to every room (${rooms.length})`,
+              onClick: async (settings) => {
+                if (!window.confirm("Dress every room in this exhibition with these settings? Each room's own settings are replaced.")) {
+                  return;
+                }
+                const saved = await run("save the exhibition settings", () =>
+                  updateExhibitionDefaultsAction(exhibition.id, settings),
+                );
+                if (!saved.ok) return;
+                const applied = await run("apply the settings to every room", () =>
+                  applyDefaultsToAllRoomsAction(exhibition.id),
+                );
+                if (applied.ok) {
+                  notifySuccess(`Settings applied to ${plural(applied.value.rooms, "room")}`);
+                  setIsEditingDefaults(false);
+                }
+              },
             }}
           />
         </Modal>
@@ -567,6 +686,7 @@ function RoomPanel({
   const [name, setName] = useState(room.name);
   const [isPickingAlbum, setIsPickingAlbum] = useState(false);
   const [isPickingFolder, setIsPickingFolder] = useState(false);
+  const [isDressing, setIsDressing] = useState(false);
 
   const placementById = useMemo(
     () => new Map(roomLayout.placements.map((placement) => [placement.pictureId, placement])),
@@ -630,10 +750,19 @@ function RoomPanel({
         <Button size="sm" variant="secondary" onClick={() => setIsPickingFolder(true)} disabled={isBusy}>
           Add a folder…
         </Button>
+        <Button size="sm" variant="secondary" onClick={() => setIsDressing(true)} disabled={isBusy}>
+          Room settings…
+        </Button>
         <p className="text-xs text-muted">
-          {plural(room.pictures.length, "picture")} · each wall has {roomLayout.slotsPerWall} positions
+          {plural(room.pictures.length, "picture")} · {roomLayout.size} m square · each wall has{" "}
+          {roomLayout.slotsPerWall} positions
         </p>
       </div>
+      {roomLayout.outgrewPreset && (
+        <p className="text-xs text-brass-dark">
+          This room is bigger than {SIZE_LABELS[room.settings.size]} so all {room.pictures.length} pictures fit.
+        </p>
+      )}
 
       {room.pictures.length === 0 ? (
         <p className="rounded-lg border border-dashed border-line p-6 text-center text-sm text-muted">
@@ -665,6 +794,20 @@ function RoomPanel({
         </ol>
       )}
 
+      {isDressing && (
+        <Modal title="Room settings" description={room.name} onClose={() => setIsDressing(false)} isBusy={isBusy}>
+          <RoomSettingsForm
+            initial={room.settings}
+            submitLabel="Save"
+            isBusy={isBusy}
+            onCancel={() => setIsDressing(false)}
+            onSubmit={async (settings) => {
+              const result = await run("save the room settings", () => updateRoomSettingsAction(room.id, settings));
+              if (result.ok) setIsDressing(false);
+            }}
+          />
+        </Modal>
+      )}
       {isPickingAlbum && (
         <AlbumPicker
           onClose={() => setIsPickingAlbum(false)}
@@ -706,7 +849,7 @@ function PictureRow({
   index: number;
   count: number;
   roomLayout: RoomLayout;
-  placement: { wall: Wall; slot: number } | undefined;
+  placement: { wall: Wall; slot: number; frameStyle: FrameStyleName } | undefined;
   isPinIgnored: boolean;
   isBusy: boolean;
   run: RunWrite;
@@ -841,6 +984,29 @@ function PictureRow({
               })}
             </select>
           )}
+
+          <label className="ml-2 text-xs text-muted" htmlFor={`frame-${picture.id}`}>
+            Frame
+          </label>
+          <select
+            id={`frame-${picture.id}`}
+            value={picture.frameStyle}
+            disabled={isBusy}
+            onChange={(event) =>
+              void run("change the frame", () => setPictureFrameAction(picture.id, event.target.value))
+            }
+            className={SELECT_CLASS}
+          >
+            {/* The mix's pick is named, so "Auto" isn't a mystery. */}
+            <option value="">
+              Auto{picture.frameStyle === "" && placement !== undefined ? ` (${FRAME_LABELS[placement.frameStyle]})` : ""}
+            </option>
+            {FRAME_STYLE_NAMES.map((name) => (
+              <option key={name} value={name}>
+                {FRAME_LABELS[name]}
+              </option>
+            ))}
+          </select>
         </div>
 
         <textarea
@@ -972,8 +1138,7 @@ function FolderPicker({
         <p className="text-sm text-red-500">{listing.error}</p>
       ) : (
         <>
-          <p className="mb-2 text-xs text-muted">{plural(listing.photos.length, "photo")} in this folder</p>
-          <ul className="max-h-[50vh] divide-y divide-line overflow-y-auto">
+          <p className="mb-2 text-xs text-muted">{plural(listing.photos.length, "photo")} in this folder</p>          <ul className="max-h-[50vh] divide-y divide-line overflow-y-auto">
             {listing.folders.map((name) => (
               <li key={name}>
                 <button
@@ -990,5 +1155,183 @@ function FolderPicker({
         </>
       )}
     </Modal>
+  );
+}
+
+/**
+ * How a room is dressed: floor, size, wall, furniture and plants. Shared by Room
+ * settings (one room) and Exhibition settings (the defaults new rooms copy), which
+ * passes `extraAction` for "apply to every room". Sends the whole form on save.
+ */
+function RoomSettingsForm({
+  initial,
+  submitLabel,
+  isBusy,
+  onSubmit,
+  onCancel,
+  extraAction,
+}: {
+  initial: RoomSettings;
+  submitLabel: string;
+  isBusy: boolean;
+  onSubmit: (settings: RoomSettings) => void;
+  onCancel: () => void;
+  extraAction?: { label: string; onClick: (settings: RoomSettings) => void };
+}) {
+  const [settings, setSettings] = useState(initial);
+  // The colour picker always needs a value; "use the theme's" is a separate choice.
+  const [useThemeColor, setUseThemeColor] = useState(initial.wallColor === "");
+  const [pickedColor, setPickedColor] = useState(initial.wallColor === "" ? "#e9e4d8" : initial.wallColor);
+  const set = <K extends keyof RoomSettings>(key: K, value: RoomSettings[K]) =>
+    setSettings((current) => ({ ...current, [key]: value }));
+  const result = (): RoomSettings => ({ ...settings, wallColor: useThemeColor ? "" : pickedColor });
+
+  const field = "flex flex-col gap-1";
+  const label = "text-sm font-medium text-ink";
+  const choice = "flex items-center gap-2 text-sm text-ink";
+
+  return (
+    <form
+      className="space-y-5"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSubmit(result());
+      }}
+    >
+      <fieldset className="space-y-2">
+        <legend className={label}>Flooring</legend>
+        <div className="flex flex-wrap gap-4">
+          <label className={choice}>
+            <input type="radio" checked={settings.floor === "wood"} onChange={() => set("floor", "wood")} />
+            Wooden floor
+          </label>
+          <label className={choice}>
+            <input type="radio" checked={settings.floor === "carpet"} onChange={() => set("floor", "carpet")} />
+            Carpet
+          </label>
+        </div>
+        {settings.floor === "carpet" && (
+          <div className="flex flex-wrap gap-3">
+            <label className={field}>
+              <span className="text-xs text-muted">Pattern</span>
+              <select
+                value={settings.carpetPattern}
+                onChange={(event) => set("carpetPattern", event.target.value as CarpetPattern)}
+                className={SELECT_CLASS}
+              >
+                {CARPET_PATTERNS.map((pattern) => (
+                  <option key={pattern} value={pattern}>
+                    {CARPET_PATTERN_LABELS[pattern]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className={field}>
+              <span className="text-xs text-muted">Colour</span>
+              <select
+                value={settings.carpetColor}
+                onChange={(event) => set("carpetColor", event.target.value as CarpetColor)}
+                className={SELECT_CLASS}
+              >
+                {CARPET_COLORS.map((color) => (
+                  <option key={color} value={color}>
+                    {CARPET_COLOR_LABELS[color]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        )}
+      </fieldset>
+
+      <label className={field}>
+        <span className={label}>Room size</span>
+        <select
+          value={settings.size}
+          onChange={(event) => set("size", event.target.value as RoomSize)}
+          className={`${SELECT_CLASS} self-start`}
+        >
+          {ROOM_SIZES.map((size) => (
+            <option key={size} value={size}>
+              {SIZE_LABELS[size]}
+            </option>
+          ))}
+        </select>
+        <span className="text-xs text-muted">A room grows past its size when it holds more pictures than fit.</span>
+      </label>
+
+      <fieldset className="space-y-2">
+        <legend className={label}>Walls</legend>
+        <div className="flex flex-wrap gap-4">
+          <label className={choice}>
+            <input type="radio" checked={settings.wallMode === "color"} onChange={() => set("wallMode", "color")} />
+            Colour
+          </label>
+          <label className={choice}>
+            <input type="radio" checked={settings.wallMode === "texture"} onChange={() => set("wallMode", "texture")} />
+            Texture
+          </label>
+        </div>
+        {settings.wallMode === "texture" && (
+          <label className={field}>
+            <span className="text-xs text-muted">Texture</span>
+            <select
+              value={settings.wallTexture}
+              onChange={(event) => set("wallTexture", event.target.value as WallTexture)}
+              className={`${SELECT_CLASS} self-start`}
+            >
+              {WALL_TEXTURES.map((texture) => (
+                <option key={texture} value={texture}>
+                  {WALL_TEXTURE_LABELS[texture]}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <div className="flex flex-wrap items-center gap-3">
+          <label className={choice}>
+            <input type="checkbox" checked={useThemeColor} onChange={(event) => setUseThemeColor(event.target.checked)} />
+            The theme&apos;s wall colour
+          </label>
+          <label className={choice}>
+            <span className="text-xs text-muted">{settings.wallMode === "texture" ? "Tint" : "Colour"}</span>
+            <input
+              type="color"
+              value={pickedColor}
+              disabled={useThemeColor}
+              onChange={(event) => setPickedColor(event.target.value)}
+              className="h-8 w-12 cursor-pointer rounded border border-line bg-paper disabled:opacity-40"
+              aria-label="Wall colour"
+            />
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset className="space-y-2">
+        <legend className={label}>Furnishings</legend>
+        <label className={choice}>
+          <input type="checkbox" checked={settings.furniture} onChange={(event) => set("furniture", event.target.checked)} />
+          Furniture: benches; in rooms 14 m and up, armchairs and a sideboard too
+        </label>
+        <label className={choice}>
+          <input type="checkbox" checked={settings.plants} onChange={(event) => set("plants", event.target.checked)} />
+          Potted plants in the corners
+        </label>
+      </fieldset>
+
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button type="button" variant="secondary" onClick={onCancel} disabled={isBusy}>
+          Cancel
+        </Button>
+        {extraAction !== undefined && (
+          <Button type="button" variant="secondary" disabled={isBusy} onClick={() => extraAction.onClick(result())}>
+            {extraAction.label}
+          </Button>
+        )}
+        <Button type="submit" disabled={isBusy}>
+          {isBusy ? "Working…" : submitLabel}
+        </Button>
+      </div>
+    </form>
   );
 }

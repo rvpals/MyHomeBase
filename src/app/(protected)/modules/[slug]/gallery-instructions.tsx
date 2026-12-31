@@ -333,6 +333,30 @@ function ExhibitionsInstructions() {
             label under the picture (a long note is cut short there), and in full when you
             open the picture.
           </li>
+          <li>
+            Each picture gets a <strong className="text-ink">frame</strong> from an automatic
+            mix of twelve. Pick one of its own with the <strong className="text-ink">Frame</strong>{" "}
+            list on its row; <strong className="text-ink">Auto</strong> puts it back in the mix.
+          </li>
+        </ul>
+      </Section>
+      <Section title="Dressing the rooms">
+        <ul className="flex list-disc flex-col gap-1 pl-5">
+          <li>
+            <strong className="text-ink">Room settings…</strong> on a room sets its floor (wood,
+            or a carpet in a pattern and colour), its size, its walls (a colour, or a texture
+            tinted by a colour), and whether it has furniture and potted plants.
+          </li>
+          <li>
+            A size is a minimum: a room with more pictures than fit grows, and the room says
+            so. Furniture is benches, plus armchairs and a sideboard in rooms 14 m and up;
+            you walk around it.
+          </li>
+          <li>
+            <strong className="text-ink">Settings…</strong> on the exhibition sets what new rooms
+            start with. <strong className="text-ink">Save and apply to every room</strong> dresses
+            the rooms you already have the same way.
+          </li>
         </ul>
       </Section>
       <Section title="Walking through">

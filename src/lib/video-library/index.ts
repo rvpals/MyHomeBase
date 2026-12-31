@@ -200,6 +200,7 @@ export {
 export { getPerformerGallery, type PerformerGallery } from "./performer-gallery";
 export { screenshotsByVideo } from "./screenshots-by-video";
 export { buildLibraryView, type LibraryView } from "./library-view";
+export { LIBRARY_ROOM_SIZES, type LibraryRoomSize } from "./library-floor-plan";
 
 export {
   BOOKMARK_NOTE_SECONDS,
@@ -555,4 +556,21 @@ export {
 } from "./frame-sample";
 
 export { SqliteVideoLibraryRepository } from "./repository";
+export { SqliteLibraryRoomSettingsRepository } from "./library-room-settings-repository";
+export {
+  DEFAULT_LIBRARY_ROOM,
+  LIBRARY_FLOORS,
+  getLibraryRoomSettings,
+  libraryRoomKindSchema,
+  libraryRoomSettingsSchema,
+  resetLibraryRoomSettings,
+  saveLibraryRoomSettings,
+} from "./library-room-settings";
+export type {
+  LibraryFloor,
+  LibraryRoomSettings,
+  LibraryRoomSettingsByKind,
+  LibraryRoomSettingsInput,
+  LibraryRoomSettingsRepository,
+} from "./library-room-settings";
 export { describeVideoLibraryGlance, getVideoLibraryGlance, type VideoLibraryGlance } from "./glance";

@@ -13,7 +13,7 @@
 // Pure functions over plain data, and only pure leaves imported, so the client walk-
 // through may import this file directly (not through the barrel — see `index.ts`).
 
-import { planLibraryRooms, type LibraryFloorPlan } from "./library-floor-plan";
+import { planLibraryRooms, type LibraryFloorPlan, type LibraryRoomSize } from "./library-floor-plan";
 import { MISC_FOLDER, videoCodePrefix } from "./library-layout";
 import type { Video, VideoActor, VideoTaxonomyItem } from "./types";
 
@@ -191,6 +191,8 @@ export function buildLibraryView(
   videos: readonly Video[],
   performers: readonly VideoActor[],
   categories: readonly VideoTaxonomyItem[],
+  /** Each room's Library settings that change its layout (0225); a room left out is medium, fully furnished. */
+  roomShapes: Partial<Record<LibraryRoomKind, { size: LibraryRoomSize; showFurniture: boolean; showPlants: boolean }>> = {},
 ): LibraryView {
   const itemsFor: Record<LibraryRoomKind, LibraryShelfItem[]> = {
     performers: performerItems(videos, performers),
@@ -198,7 +200,13 @@ export function buildLibraryView(
     codes: codeItems(videos),
   };
   const plan = planLibraryRooms(
-    LIBRARY_ROOMS.map(({ kind, name }) => ({ name, faceCount: bookcaseCount(itemsFor[kind].length) })),
+    LIBRARY_ROOMS.map(({ kind, name }) => ({
+      name,
+      faceCount: bookcaseCount(itemsFor[kind].length),
+      size: roomShapes[kind]?.size,
+      showFurniture: roomShapes[kind]?.showFurniture,
+      showPlants: roomShapes[kind]?.showPlants,
+    })),
   );
 
   const rooms = LIBRARY_ROOMS.map(({ kind, name }, roomIndex): LibraryRoom => {

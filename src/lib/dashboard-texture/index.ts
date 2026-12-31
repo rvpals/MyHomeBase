@@ -10,13 +10,20 @@
 export type {
   DashboardTexture,
   DashboardTextureItem,
+  DashboardTextureKind,
   DashboardTextureMode,
   DashboardTextureSettings,
 } from "./types";
+export { DASHBOARD_TEXTURE_KINDS } from "./types";
 export type { DashboardTextureRepository } from "./ports";
-export { dashboardTextureNameSchema, dashboardTextureSettingsSchema } from "./schema";
+export {
+  dashboardTextureKindSchema,
+  dashboardTextureNameSchema,
+  dashboardTextureSettingsSchema,
+} from "./schema";
 export type { DashboardTextureSettingsInput } from "./schema";
 export {
+  DASHBOARD_TEXTURE_KIND_LABELS,
   MAX_DASHBOARD_TEXTURES,
   MAX_DASHBOARD_TEXTURE_BYTES,
   addDashboardTexture,
@@ -30,4 +37,5 @@ export {
   saveDashboardTextureSettings,
   selectDashboardTexture,
   setDashboardTextureAppWide,
+  setDashboardTextureKind,
 } from "./dashboard-texture";

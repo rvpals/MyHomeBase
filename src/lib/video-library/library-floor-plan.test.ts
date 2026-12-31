@@ -4,13 +4,14 @@ import { describe, expect, it } from "vitest";
 import {
   buildWalkGrid,
   constrainLibraryMove,
-  FACES_PER_ROW,
+  facesPerRow,
   isLibraryWalkable,
   libraryEntrance,
   libraryRoomIndexAt,
   planLibraryRooms,
   planLibraryWalk,
   roomDepth,
+  roomWidth,
   rowsFor,
   WALKWAY_HALF,
   type FloorPoint,
@@ -19,7 +20,7 @@ import {
 } from "./library-floor-plan";
 
 const THREE_ROOMS = [
-  { name: "Performers", faceCount: FACES_PER_ROW + 1 },
+  { name: "Performers", faceCount: facesPerRow() + 1 },
   { name: "Category", faceCount: 3 },
   { name: "Video ID", faceCount: 0 },
 ];
@@ -46,9 +47,9 @@ describe("planLibraryRooms", () => {
 
   it("gives each room enough rows of stacks, at least one, and grows its depth with them", () => {
     expect(rowsFor(0)).toBe(1);
-    expect(rowsFor(FACES_PER_ROW)).toBe(1);
-    expect(rowsFor(FACES_PER_ROW + 1)).toBe(2);
-    expect(plan.rooms.map((room) => room.faces.length)).toEqual([FACES_PER_ROW * 2, FACES_PER_ROW, FACES_PER_ROW]);
+    expect(rowsFor(facesPerRow())).toBe(1);
+    expect(rowsFor(facesPerRow() + 1)).toBe(2);
+    expect(plan.rooms.map((room) => room.faces.length)).toEqual([facesPerRow() * 2, facesPerRow(), facesPerRow()]);
     expect(plan.rooms[0].depth).toBe(roomDepth(2));
     expect(plan.rooms[0].faces.map((face) => face.faceIndex)).toEqual([...plan.rooms[0].faces.keys()]);
   });
@@ -137,5 +138,76 @@ describe("walking", () => {
     expect(isLibraryWalkable(plan, end)).toBe(true);
     expect(Math.hypot(end.x - table.x, end.z - table.z)).toBeLessThan(2);
     expect(walkStaysClear(plan, from, walk)).toBe(true);
+  });
+});
+
+describe("room settings (migration 0225)", () => {
+  it("makes a bigger room wider and taller, with more bookcases to a stack, medium as before", () => {
+    expect(roomWidth("medium")).toBeCloseTo(16);
+    const widths = (["small", "medium", "large", "huge"] as const).map(roomWidth);
+    expect([...widths].sort((a, b) => a - b)).toEqual(widths);
+    const plan = planLibraryRooms([
+      { name: "Small", faceCount: 1, size: "small" },
+      { name: "Huge", faceCount: 1, size: "huge" },
+    ]);
+    expect(plan.rooms[0].faces).toHaveLength(facesPerRow("small"));
+    expect(plan.rooms[1].faces).toHaveLength(facesPerRow("huge"));
+    expect(plan.rooms[0].wallHeight).toBeLessThan(plan.rooms[1].wallHeight);
+    expect(plan.wallHeight).toBe(plan.rooms[1].wallHeight);
+    expect(plan.width).toBeCloseTo(roomWidth("huge"));
+  });
+
+  it("needs fewer rows, so less depth, for the same cards in a bigger room", () => {
+    const cards = facesPerRow("small") * 3;
+    const plan = planLibraryRooms([
+      { name: "Small", faceCount: cards, size: "small" },
+      { name: "Huge", faceCount: cards, size: "huge" },
+    ]);
+    expect(plan.rooms[0].depth).toBeGreaterThan(plan.rooms[1].depth);
+  });
+
+  it("keeps every size's obstacles inside the room, off the walkway and apart", () => {
+    for (const size of ["small", "medium", "large", "huge"] as const) {
+      const plan = planLibraryRooms([0, 1, 2].map((index) => ({ name: `Room ${index}`, faceCount: 30, size })));
+      for (const room of plan.rooms) {
+        for (const rect of room.obstacles) {
+          expect(rect.minX >= WALKWAY_HALF || rect.maxX <= -WALKWAY_HALF).toBe(true);
+          expect(rect.minX).toBeGreaterThanOrEqual(-room.width / 2);
+          expect(rect.maxX).toBeLessThanOrEqual(room.width / 2);
+        }
+        room.obstacles.forEach((rect, index) =>
+          room.obstacles.slice(index + 1).forEach((other) => expect(overlaps(rect, other)).toBe(false)),
+        );
+      }
+    }
+  });
+
+  it("leaves out the furniture, or the plants, when switched off", () => {
+    const [bare, plantsOnly, furnitureOnly] = planLibraryRooms([
+      { name: "Bare", faceCount: 1, showFurniture: false, showPlants: false },
+      { name: "Plants", faceCount: 1, showFurniture: false },
+      { name: "Furniture", faceCount: 1, showPlants: false },
+    ]).rooms;
+    expect(bare.furniture).toEqual([]);
+    expect(plantsOnly.furniture.length).toBeGreaterThan(0);
+    expect(plantsOnly.furniture.every((piece) => piece.kind === "plant")).toBe(true);
+    expect(furnitureOnly.furniture.some((piece) => piece.kind === "plant")).toBe(false);
+    expect(furnitureOnly.furniture.map((piece) => piece.kind)).toContain("couch");
+  });
+
+  it("walks between rooms of different widths", () => {
+    const plan = planLibraryRooms([
+      { name: "Huge", faceCount: 5, size: "huge" },
+      { name: "Small", faceCount: 5, size: "small" },
+    ]);
+    const grid = buildWalkGrid(plan);
+    const from = libraryEntrance(plan, 0);
+    const to = libraryEntrance(plan, 1);
+    const walk = planLibraryWalk(plan, grid, from, to);
+    expect(walk.length).toBeGreaterThan(0);
+    expect(walkStaysClear(plan, from, walk)).toBe(true);
+    // Beyond the small room's wall, but inside the huge room's: no floor there.
+    const small = plan.rooms[1];
+    expect(isLibraryWalkable(plan, { x: small.width / 2 + 1, z: small.centerZ })).toBe(false);
   });
 });

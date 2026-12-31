@@ -14,9 +14,10 @@ import {
   saveDashboardTextureSettings,
   selectDashboardTexture,
   setDashboardTextureAppWide,
+  setDashboardTextureKind,
 } from "./dashboard-texture";
 import type { DashboardTextureRepository } from "./ports";
-import type { DashboardTextureItem, DashboardTextureSettings } from "./types";
+import type { DashboardTextureItem, DashboardTextureKind, DashboardTextureSettings } from "./types";
 
 /**
  * An in-memory stand-in for the library table plus the selection pointer, so
@@ -70,18 +71,19 @@ function makeRepo(): DashboardTextureRepository & {
         updatedAt: selected.updatedAt,
       };
     },
-    listTextures() {
-      return repo.items;
+    listTextures(kind?: DashboardTextureKind) {
+      return kind === undefined ? repo.items : repo.items.filter((item) => item.kind === kind);
     },
     getTextureImage(id?: number) {
       const target = id ?? repo.selectedId;
       return target === undefined ? undefined : repo.images.get(target);
     },
-    addTexture(name: string, image: DecodedImage) {
+    addTexture(name: string, image: DecodedImage, kind: DashboardTextureKind) {
       const id = nextId++;
       repo.items.push({
         id,
         name,
+        kind,
         hasImage: true,
         opacity: 0.1,
         mode: "cover",
@@ -95,6 +97,13 @@ function makeRepo(): DashboardTextureRepository & {
       const item = repo.find(id);
       if (!item) return false;
       repo.images.set(id, image);
+      item.updatedAt = stamp();
+      return true;
+    },
+    setTextureKind(id: number, kind: DashboardTextureKind) {
+      const item = repo.find(id);
+      if (!item) return false;
+      item.kind = kind;
       item.updatedAt = stamp();
       return true;
     },
@@ -552,5 +561,70 @@ describe("getDashboardTextureById", () => {
     deleteDashboardTexture(repo, id);
 
     expect(getDashboardTextureById(repo, id)).toBeUndefined();
+  });
+});
+
+describe("texture kinds (migration 0225)", () => {
+  it("adds a background by default, and lists backgrounds by default", () => {
+    const repo = makeRepo();
+    const background = addDashboardTexture(repo, "Paper", PNG);
+    addDashboardTexture(repo, "Brick", PNG, "wall");
+    addDashboardTexture(repo, "Persian", PNG, "carpet");
+
+    expect(listDashboardTextures(repo).map((item) => item.id)).toEqual([background]);
+    expect(listDashboardTextures(repo, "wall").map((item) => item.name)).toEqual(["Brick"]);
+    expect(listDashboardTextures(repo, "carpet").map((item) => item.name)).toEqual(["Persian"]);
+    expect(listDashboardTextures(repo, "all")).toHaveLength(3);
+  });
+
+  it("refuses a kind that isn't one of the three", () => {
+    const repo = makeRepo();
+    expect(() => addDashboardTexture(repo, "Odd", PNG, "ceiling" as DashboardTextureKind)).toThrow(/Background, Wall or Carpet/);
+    expect(listDashboardTextures(repo, "all")).toHaveLength(0);
+  });
+
+  it("caps each kind on its own", () => {
+    const repo = makeRepo();
+    for (let index = 0; index < MAX_DASHBOARD_TEXTURES; index++) {
+      addDashboardTexture(repo, `Texture ${index + 1}`, PNG);
+    }
+    expect(() => addDashboardTexture(repo, "One too many", PNG)).toThrow(/background/);
+    expect(() => addDashboardTexture(repo, "Brick", PNG, "wall")).not.toThrow();
+  });
+
+  it("changes a picture's kind", () => {
+    const repo = makeRepo();
+    const id = addDashboardTexture(repo, "Brick", PNG);
+    setDashboardTextureKind(repo, id, "wall");
+    expect(getDashboardTextureById(repo, id)?.kind).toBe("wall");
+    expect(listDashboardTextures(repo)).toHaveLength(0);
+  });
+
+  it("refuses to change the kind of the picture showing on the dashboard", () => {
+    const repo = makeRepo();
+    const id = addDashboardTexture(repo, "Paper", PNG);
+    selectDashboardTexture(repo, id);
+    expect(() => setDashboardTextureKind(repo, id, "carpet")).toThrow(/dashboard/);
+    expect(getDashboardTextureById(repo, id)?.kind).toBe("background");
+  });
+
+  it("refuses to change into a kind that is full", () => {
+    const repo = makeRepo();
+    for (let index = 0; index < MAX_DASHBOARD_TEXTURES; index++) {
+      addDashboardTexture(repo, `Wall ${index + 1}`, PNG, "wall");
+    }
+    const id = addDashboardTexture(repo, "Paper", PNG);
+    expect(() => setDashboardTextureKind(repo, id, "wall")).toThrow(/wall/);
+  });
+
+  it("refuses an unknown id", () => {
+    expect(() => setDashboardTextureKind(makeRepo(), 99, "wall")).toThrow(/no longer exists/);
+  });
+
+  it("won't show a wall or carpet picture on the dashboard", () => {
+    const repo = makeRepo();
+    const id = addDashboardTexture(repo, "Brick", PNG, "wall");
+    expect(() => selectDashboardTexture(repo, id)).toThrow(/background/);
+    expect(getDashboardTexture(repo).selectedId).toBeUndefined();
   });
 });

@@ -25,7 +25,10 @@ import { DashboardTextureControl } from "./dashboard-texture-control";
 import { NavTextureControl } from "./nav-texture-control";
 
 export default function DashboardTexturePage() {
-  const textures = listDashboardTextures(deps.dashboardTextureRepo);
+  // Every kind for the library itself (0225); the navigation picker draws behind a
+  // page, so it is offered backgrounds only.
+  const library = listDashboardTextures(deps.dashboardTextureRepo, "all");
+  const textures = library.filter((texture) => texture.kind === "background");
   const selected = getDashboardTexture(deps.dashboardTextureRepo);
 
   // The navigation's own texture: two settings rows, read raw and handed to the
@@ -67,14 +70,16 @@ export default function DashboardTexturePage() {
       </p>
       <h1 className="mt-2 font-display text-3xl font-semibold text-ink">App Texture</h1>
       <p className="mt-2 text-sm text-muted">
-        Background pictures for the app — keep up to {MAX_DASHBOARD_TEXTURES} and choose one
-        to show. Each picture keeps its own opacity, blur and layout, so switching between
+        The app&apos;s texture library: background pictures, and the wall and carpet pictures
+        Video Library → Library View dresses its rooms with. Keep up to{" "}
+        {MAX_DASHBOARD_TEXTURES} of each type, and choose one background to show. Each background keeps its own opacity, blur and
+        layout, so switching between
         them restores the way you tuned each one. A texture sits behind the cards, so keep it
         quiet. With none chosen the app uses the color theme&apos;s plain background.
       </p>
 
       <DashboardTextureControl
-        textures={textures}
+        textures={library}
         selectedId={selected.selectedId}
         appWide={selected.appWide}
         overridingModules={overridingModules}

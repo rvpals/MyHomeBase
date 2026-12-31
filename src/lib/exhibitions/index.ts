@@ -9,21 +9,41 @@
 // each room hanging photographs from anywhere in the archive. Paths only, like Albums.
 // See migrations/0223_create_exhibitions.md.
 export type {
+  CarpetColor,
+  CarpetPattern,
   Exhibition,
   ExhibitionLayout,
   ExhibitionRoom,
   ExhibitionSummary,
   ExhibitionWithRooms,
+  FloorKind,
   FloorPoint,
+  FrameStyleName,
+  Furnishing,
+  FurnishingKind,
   PicturePlacement,
   PlacedRoom,
   RoomLayout,
   RoomPicture,
+  RoomSettings,
+  RoomSize,
   RoomWithPictures,
   Wall,
+  WallMode,
   WallSlot,
+  WallTexture,
 } from "./types";
-export { WALLS } from "./types";
+export {
+  CARPET_COLORS,
+  CARPET_PATTERNS,
+  DEFAULT_ROOM_SETTINGS,
+  FLOOR_KINDS,
+  FRAME_STYLE_NAMES,
+  ROOM_SIZES,
+  WALL_MODES,
+  WALL_TEXTURES,
+  WALLS,
+} from "./types";
 export type { ExhibitionRepository } from "./ports";
 export {
   exhibitionCreateSchema,
@@ -32,14 +52,19 @@ export {
   MAX_EXHIBITION_ROOMS,
   MAX_ROOM_PICTURES,
   picturePinSchema,
+  roomSettingsPatchSchema,
   wallSchema,
+  type RoomSettingsPatch,
 } from "./schema";
 export { SqliteExhibitionRepository } from "./repository";
 export {
   constrainMove,
+  furnishRoom,
   isWalkable,
   layoutExhibition,
   layoutRoom,
+  minSlotsFor,
+  mixedFrameFor,
   planWalk,
   roomIndexAt,
   startPoint,
@@ -49,6 +74,7 @@ export {
   addFolderToRoom,
   addPicturesToRoom,
   addRoom,
+  applyDefaultsToAllRooms,
   createExhibition,
   deleteExhibition,
   deleteRoom,
@@ -61,9 +87,12 @@ export {
   renameRoom,
   reorderRoomPictures,
   reorderRooms,
+  setPictureFrame,
   setPictureNote,
   unpinPicture,
   updateExhibition,
+  updateExhibitionDefaults,
+  updateRoomSettings,
   type AddPicturesOutcome,
   type ExhibitionResult,
 } from "./exhibitions";

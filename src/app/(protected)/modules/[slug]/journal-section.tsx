@@ -204,6 +204,7 @@ function SectionBody({
         ),
         contentTextures: listDashboardTextures(deps.dashboardTextureRepo),
         prefillTemplates: listEnabledPrefillTemplates(deps.journalRepo),
+        taxonomyCombos: listTaxonomyCombos(deps.journalRepo),
       };
       return (
         <JournalView

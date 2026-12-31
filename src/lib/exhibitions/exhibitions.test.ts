@@ -23,16 +23,23 @@ import {
   renameRoom,
   reorderRoomPictures,
   reorderRooms,
+  applyDefaultsToAllRooms,
+  setPictureFrame,
   setPictureNote,
   unpinPicture,
   updateExhibition,
+  updateExhibitionDefaults,
+  updateRoomSettings,
 } from "./exhibitions";
+import { DEFAULT_ROOM_SETTINGS } from "./types";
 import { SqliteExhibitionRepository } from "./repository";
 import { MAX_EXHIBITION_ROOMS, MAX_ROOM_PICTURES } from "./schema";
 
 function newRepo(): { repo: SqliteExhibitionRepository; db: Database.Database } {
   const db = new Database(":memory:");
-  db.exec(readFileSync(path.join(process.cwd(), "migrations", "0223_create_exhibitions.sql"), "utf8"));
+  for (const migration of ["0223_create_exhibitions.sql", "0224_add_exhibition_room_settings.sql"]) {
+    db.exec(readFileSync(path.join(process.cwd(), "migrations", migration), "utf8"));
+  }
   return { repo: new SqliteExhibitionRepository(db), db };
 }
 
@@ -280,5 +287,72 @@ describe("pins", () => {
 
   it("rejects an unknown wall at the boundary", () => {
     expect(() => pinPicture(repo, { pictureId: ids[0], wall: "up", slot: 0 })).toThrow();
+  });
+
+  it("counts positions on a room's preset size, not just its pictures", () => {
+    must(updateRoomSettings(repo, { roomId: firstRoomId, settings: { size: "medium" } }));
+    // Four pictures alone would make 3 positions a wall; Medium has 6.
+    expect(pinPicture(repo, { pictureId: ids[0], wall: "w", slot: 5 }).ok).toBe(true);
+  });
+});
+
+describe("room settings", () => {
+  it("starts every room with today's look", () => {
+    expect(repo.getRoom(firstRoomId)?.settings).toEqual(DEFAULT_ROOM_SETTINGS);
+  });
+
+  it("changes only the settings named, and stores colours lower-case", () => {
+    must(updateRoomSettings(repo, { roomId: firstRoomId, settings: { floor: "carpet", carpetPattern: "medallion" } }));
+    const value = must(updateRoomSettings(repo, { roomId: firstRoomId, settings: { wallColor: "#A0B1C2" } }));
+    expect(value).toMatchObject({ floor: "carpet", carpetPattern: "medallion", wallColor: "#a0b1c2", size: "auto" });
+    expect(repo.getRoom(firstRoomId)?.settings).toEqual(value);
+  });
+
+  it("refuses an unknown option or a malformed colour", () => {
+    expect(() => updateRoomSettings(repo, { roomId: firstRoomId, settings: { floor: "lava" } })).toThrow();
+    expect(() => updateRoomSettings(repo, { roomId: firstRoomId, settings: { wallColor: "red" } })).toThrow();
+    expect(() => updateRoomSettings(repo, { roomId: firstRoomId, settings: { sofa: true } })).toThrow();
+    expect(updateRoomSettings(repo, { roomId: 999, settings: {} }).ok).toBe(false);
+  });
+
+  it("dresses new rooms with the exhibition's defaults, leaving existing rooms alone", () => {
+    must(updateExhibitionDefaults(repo, { exhibitionId, settings: { furniture: true, wallTexture: "brick", wallMode: "texture" } }));
+    expect(repo.getRoom(firstRoomId)?.settings.furniture).toBe(false);
+    const added = must(addRoom(repo, { exhibitionId, name: "Split" }));
+    expect(added.settings).toMatchObject({ furniture: true, wallMode: "texture", wallTexture: "brick" });
+  });
+
+  it("applies the defaults to every room on request", () => {
+    must(addRoom(repo, { exhibitionId, name: "Split" }));
+    must(updateExhibitionDefaults(repo, { exhibitionId, settings: { plants: true, size: "large" } }));
+    expect(must(applyDefaultsToAllRooms(repo, exhibitionId))).toEqual({ rooms: 2 });
+    for (const room of repo.listRooms(exhibitionId)) {
+      expect(room.settings).toMatchObject({ plants: true, size: "large" });
+    }
+    expect(applyDefaultsToAllRooms(repo, 999).ok).toBe(false);
+  });
+
+  it("carries the settings into the plan", () => {
+    must(updateRoomSettings(repo, { roomId: firstRoomId, settings: { size: "huge", plants: true } }));
+    const room = getExhibitionPlan(repo, exhibitionId)!.layout.rooms[0].layout;
+    expect(room.size).toBe(28);
+    expect(room.furnishings.filter((item) => item.kind === "plant")).toHaveLength(4);
+  });
+});
+
+describe("picture frames", () => {
+  it("chooses a frame for one picture and returns it to the mix", () => {
+    must(addPicturesToRoom(repo, { roomId: firstRoomId, relativePaths: paths(1) }));
+    const [picture] = repo.listPictures(firstRoomId);
+    expect(picture.frameStyle).toBe("");
+    must(setPictureFrame(repo, { pictureId: picture.id, frameStyle: "silver" }));
+    expect(repo.getPicture(picture.id)?.frameStyle).toBe("silver");
+    must(setPictureFrame(repo, { pictureId: picture.id, frameStyle: "" }));
+    expect(repo.getPicture(picture.id)?.frameStyle).toBe("");
+  });
+
+  it("refuses an unknown frame", () => {
+    expect(() => setPictureFrame(repo, { pictureId: 1, frameStyle: "plastic" })).toThrow();
+    expect(setPictureFrame(repo, { pictureId: 999, frameStyle: "oak" }).ok).toBe(false);
   });
 });

@@ -1,5 +1,6 @@
 import { CollapsibleCard } from "@/components/collapsible-card";
 import { attachTagIcons, buildTaxonomyTree, isInTreeSelection, treeSelectionFilter } from "@/lib/shared/taxonomy-tree";
+import { listDashboardTextures } from "@/lib/dashboard-texture";
 import { joinVideoPath } from "@/lib/video";
 import {
   bookmarksInGroup,
@@ -22,6 +23,7 @@ import {
   getPerformerGallery,
   type PerformerGallery,
   buildLibraryView,
+  getLibraryRoomSettings,
   screenshotsByVideo,
   listTags,
   listVideoActors,
@@ -320,10 +322,21 @@ export async function VideoLibrarySection({
   // Library View (2026-12-30): the whole library on its shelves, every video and its
   // screenshot index rows read up front so a book opens with no round trip.
   const libraryVideos = view === "library-view" ? listVideos(deps.videoLibraryRepo) : [];
+  // Each room's Library settings (0225), and the texture library's wall and carpet
+  // pictures they choose from.
+  const libraryRooms = view === "library-view" ? getLibraryRoomSettings(deps.libraryRoomSettingsRepo) : undefined;
   const libraryView =
     view === "library-view"
-      ? buildLibraryView(libraryVideos, listActors(deps.videoLibraryRepo), listCategories(deps.videoLibraryRepo))
+      ? buildLibraryView(
+          libraryVideos,
+          listActors(deps.videoLibraryRepo),
+          listCategories(deps.videoLibraryRepo),
+          libraryRooms,
+        )
       : undefined;
+  const libraryWallTextures = view === "library-view" ? listDashboardTextures(deps.dashboardTextureRepo, "wall") : [];
+  const libraryCarpetTextures =
+    view === "library-view" ? listDashboardTextures(deps.dashboardTextureRepo, "carpet") : [];
   const libraryScreenshots = view === "library-view" ? screenshotsByVideo(deps.videoLibraryRepo, libraryVideos) : {};
   const libraryPlayPaths = Object.fromEntries(libraryVideos.map((video) => [video.id, partPathsOf(video)]));
 
@@ -486,9 +499,12 @@ export async function VideoLibrarySection({
               isLibraryConfigured={isLibraryConfigured}
             />
           )}
-          {view === "library-view" && libraryView && (
+          {view === "library-view" && libraryView && libraryRooms && (
             <VideoLibraryLibraryView
               view={libraryView}
+              roomSettings={libraryRooms}
+              wallTextures={libraryWallTextures}
+              carpetTextures={libraryCarpetTextures}
               videos={libraryVideos}
               screenshots={libraryScreenshots}
               playPaths={libraryPlayPaths}
