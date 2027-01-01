@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Button } from "@/components/button";
 import { DataGrid, type DataGridColumn } from "@/components/data-grid";
 import type { CreateQuoteInput, DailyQuote, QuoteCategory } from "@/lib/daily-quote";
 import { deleteQuoteAction, setQuoteEnabledAction, updateQuoteAction } from "./actions";
@@ -131,15 +132,31 @@ export function DailyQuoteView({ quotes, categories }: DailyQuoteViewProps) {
       <p className="font-mono text-xs font-medium uppercase tracking-widest text-brass-dark">
         Administration
       </p>
-      <h1 className="mt-2 font-display text-3xl font-semibold text-ink">Daily Quote</h1>
+      <h1 className="mt-2 font-display text-3xl font-semibold text-ink">Daily Quotes</h1>
       <p className="mt-2 text-sm text-muted">
         Manage the inspirational quotes shown on the home screen. A random quote is picked on
         every visit to the home page. Disabled quotes stay in this list but are never picked —
         if every quote is disabled, the home screen shows no quote at all.
       </p>
 
-      {/* Adding moved to its own screen (Daily Quote → Add Quote); editing stays
-          here, because Edit is pressed on a row of the grid below. */}
+      {/* Add and Import left the menu when Administration went one-screen
+          (2026-12-31): each opens as its own tab from here and closes back to this
+          one. Plain links, so the routes and their bookmarks are unchanged. */}
+      <div className="mt-4 flex flex-wrap gap-3">
+        <Button href="/admin/daily-quote/add" size="sm" title="Add a single quote by hand">
+          + Add quote
+        </Button>
+        <Button
+          href="/admin/daily-quote/import"
+          variant="secondary"
+          size="sm"
+          title="Paste a 3-2-1 issue and import the quotes it contains"
+        >
+          Import from newsletter
+        </Button>
+      </div>
+
+      {/* Editing stays here, because Edit is pressed on a row of the grid below. */}
       {editing && (
         <div className="mt-6 rounded-lg border border-line bg-paper-raised p-6">
           <h2 className="mb-4 font-display text-lg font-semibold text-ink">

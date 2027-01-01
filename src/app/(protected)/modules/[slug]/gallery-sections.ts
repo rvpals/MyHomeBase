@@ -17,6 +17,8 @@ export const GALLERY_SECTIONS = [
   "magic-list",
   "picture-browser",
   "exhibitions",
+  // Last on purpose — the usual "settings at the bottom" place, as in Clips.
+  "configuration",
 ] as const;
 
 export type GallerySection = (typeof GALLERY_SECTIONS)[number];
@@ -58,6 +60,10 @@ export const GALLERY_SECTION_INFO: Record<
     description:
       "Hang your photographs in rooms you name, then walk through them in 3D. Tap a picture to see it up close, with its note and EXIF.",
   },
+  configuration: {
+    label: "Configuration",
+    description: "The folder on the NAS that Picture Browser starts from.",
+  },
 };
 
 /** Section -> nav icon key, resolved by TreeIcon. */
@@ -84,6 +90,8 @@ export const GALLERY_SECTION_ICONS: Record<GallerySection, string> = {
   // There is no gallery or frame glyph yet; a drawn one can replace this through the
   // `gallery_section_exhibitions` slot without a code change.
   exhibitions: "window",
+  // `gear`, the same glyph Clips' Configuration wears.
+  configuration: "gear",
 };
 
 const BASE_PATH = "/modules/picture-gallery";

@@ -1,5 +1,17 @@
 # Change History
 
+## 2026-12-31 (night) — Administration goes one-screen; Library View and Exhibitions share one room dressing; Picture Browser gets a starting folder
+
+**Migration 0227** (`carpet_pattern`, `carpet_color`, `wall_texture` on `vid_library_rooms`; defaults reproduce every room as it was). No `DEFAULT_MODULES` change, no new dependency.
+
+- **Administration** is drawn like every other module: the name with a spin-out menu (an accordion on a phone) and each screen as a closable tab. The pinned Administration tab is an overview with one card per group and a status dot per screen (failed jobs, last backup, unread messages, counts). The hero shows user, module and unread counts and a **Save settings** button. Reset to defaults is a danger card on Configuration → Application. Daily Quotes opens Add quote and Import as tabs.
+- **Library View** uses Exhibitions' drawn carpets (six patterns, theme colour or five named ones) and seven wall finishes; a texture-library picture still replaces what is drawn. The two modules now share `RoomDressingFields` and `src/lib/room-dressing`.
+- **Exhibitions** walk-through shows a "Loading…" cover, offers **Go to VR**, and uses Library View's furniture; the shared walk-through engine, room and box code moved into `src/components/walkthrough-*.ts`.
+- **Picture Gallery → Picture Browser** starts from a configurable folder (anywhere on the NAS, else the Journal archive) and can't go above it; a new **Configuration** screen sets it, with **Check access**. Thumbnails come from a new thumb route.
+- Logic in `src/lib/admin/` and `src/lib/picture-browser/` (with tests).
+- `MyHomeBase_feature.md`, `components.md`, `design.md`, `modules.md`, `new_module_ui.md` and `CLAUDE.md` updated.
+
+
 ## 2026-12-31 (afternoon) — Exhibitions rooms can use carpet and wall pictures from the texture library
 
 **Migration 0226** (`carpet_texture_id`, `wall_texture_id` on `pho_exhibition_rooms` and `pho_exhibitions`). No `DEFAULT_MODULES` change, no new dependency, no new icon slot.

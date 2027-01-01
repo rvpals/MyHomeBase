@@ -164,8 +164,12 @@ const HEADSHOT_MIME_BY_EXTENSION: Record<string, string> = {
  *        completed."; off when unset)
  *   video-library check-duplicate-id [on|off]   ("Check for duplicate video ID before saving"; on when unset)
  *   video-library library-rooms [--room performers|categories|codes [--reset | --size S] [--floor wood|carpet]
- *        [--carpet ID|none] [--wall-color #RRGGBB|theme] [--wall ID|none] [--furniture on|off] [--plants on|off]]
- *        (Library View's Library settings, migration 0225; no --room lists every room)
+ *        [--carpet-pattern P] [--carpet-color C|theme] [--carpet ID|none] [--wall-texture T]
+ *        [--wall-color #RRGGBB|theme] [--wall ID|none] [--furniture on|off] [--plants on|off]]
+ *        (Library View's Library settings, migrations 0225 and 0227; no --room lists every room.
+ *        P, C and T are the room-dressing lists: plain|stripes|diamond|bordered|medallion|herringbone,
+ *        burgundy|navy|sage|charcoal|sand, plaster|damask|stripes|panelling|brick|concrete|linen.
+ *        A --carpet or --wall picture replaces the drawn carpet or finish.)
  *
  * `file` MOVES the intake file into the library folder, exactly as the browser's
  * File video button does — to `CATEGORY/PREFIX/CODE.mp4`, the first of `--categories`
@@ -318,7 +322,7 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
         const rooms = getLibraryRoomSettings(deps.libraryRoomSettingsRepo);
         const show = (kind: string, room: (typeof rooms)[keyof typeof rooms]) =>
           console.log(
-            `${kind}: ${room.size}, ${room.floor}${room.floor === "carpet" ? ` (pattern ${room.carpetTextureId ?? "plain"})` : ""}, walls ${room.wallColor ?? "theme colour"} / ${room.wallTextureId === undefined ? "plaster" : `texture ${room.wallTextureId}`}, furniture ${room.showFurniture ? "on" : "off"}, plants ${room.showPlants ? "on" : "off"}`,
+            `${kind}: ${room.size}, ${room.floor}${room.floor === "carpet" ? ` (${room.carpetTextureId === undefined ? `${room.carpetColor ?? "theme-coloured"} ${room.carpetPattern}` : `picture ${room.carpetTextureId}`})` : ""}, walls ${room.wallColor ?? "theme colour"} / ${room.wallTextureId === undefined ? room.wallTexture : `picture ${room.wallTextureId}`}, furniture ${room.showFurniture ? "on" : "off"}, plants ${room.showPlants ? "on" : "off"}`,
           );
         const kind = flags.room as keyof typeof rooms | undefined;
         if (kind === undefined) {
@@ -338,8 +342,11 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
         const saved = saveLibraryRoomSettings(deps.libraryRoomSettingsRepo, deps.dashboardTextureRepo, kind, {
           size: (flags.size ?? current.size) as never,
           floor: (flags.floor ?? current.floor) as never,
+          carpetPattern: (flags["carpet-pattern"] ?? current.carpetPattern) as never,
+          carpetColor: (flags["carpet-color"] === "theme" ? undefined : (flags["carpet-color"] ?? current.carpetColor)) as never,
           carpetTextureId: idOrNone(flags.carpet, current.carpetTextureId),
           wallColor: flags["wall-color"] === "theme" ? undefined : (flags["wall-color"] ?? current.wallColor),
+          wallTexture: (flags["wall-texture"] ?? current.wallTexture) as never,
           wallTextureId: idOrNone(flags.wall, current.wallTextureId),
           showFurniture: onOff(flags.furniture, current.showFurniture),
           showPlants: onOff(flags.plants, current.showPlants),
@@ -923,7 +930,7 @@ export async function videoLibraryCommand(args: string[]): Promise<void> {
       }
       default:
         console.error(
-          "Usage: video-library list [--actor NAME] | entries [--filter Q | --saved ID] | filters | filter-save --name N --filter Q [--category C] [--description D] [--id ID] | filter-delete --id ID | tag-rules | tag-rule-save --input TAG (--to A,B | --skip) [--id ID] | tag-rule-delete --id ID | actors | actor --name N | actor-save --name N [--description T] | actor-rename --name N --to M | actor-headshot --name N --file F|--clear | actor-delete --name N | actor-favorite --name N [--off] | show --id N | missing-files --id N | remove-part --file ID [--to-intake] | intake | file --name FILE [--title ...] | file-shorts --pick DIR --names A,B|--all [--tags T] [--categories C] | discard-uploads --names A,B | shorts [--tags T] [--search S] | random [--tags T] [--shorts] | keywords [--word W] | review | relocate-screenshots [--dry-run] | relocate-thumbnails [--dry-run] | templates | favorites | albums [--id N] | positions --user NAME [--clear ID] | resume [on|off] | personal --id N [--rating 0-5] [--note TEXT] | bookmarks [--id N] [--by category|tag [--group NAME]] | bookmark-add --id N --at T [--part P] [--note TEXT] | bookmark-edit --bookmark B [--at T] [--note TEXT] | bookmark-delete --bookmark B | bookmark-note [on|off] | erase-source-folder [on|off] | auto-erase-source-folder [on|off] | check-duplicate-id [on|off] | library-rooms [--room R [--reset | --size S --floor F --carpet ID|none --wall-color HEX|theme --wall ID|none --furniture on|off --plants on|off]]",
+          "Usage: video-library list [--actor NAME] | entries [--filter Q | --saved ID] | filters | filter-save --name N --filter Q [--category C] [--description D] [--id ID] | filter-delete --id ID | tag-rules | tag-rule-save --input TAG (--to A,B | --skip) [--id ID] | tag-rule-delete --id ID | actors | actor --name N | actor-save --name N [--description T] | actor-rename --name N --to M | actor-headshot --name N --file F|--clear | actor-delete --name N | actor-favorite --name N [--off] | show --id N | missing-files --id N | remove-part --file ID [--to-intake] | intake | file --name FILE [--title ...] | file-shorts --pick DIR --names A,B|--all [--tags T] [--categories C] | discard-uploads --names A,B | shorts [--tags T] [--search S] | random [--tags T] [--shorts] | keywords [--word W] | review | relocate-screenshots [--dry-run] | relocate-thumbnails [--dry-run] | templates | favorites | albums [--id N] | positions --user NAME [--clear ID] | resume [on|off] | personal --id N [--rating 0-5] [--note TEXT] | bookmarks [--id N] [--by category|tag [--group NAME]] | bookmark-add --id N --at T [--part P] [--note TEXT] | bookmark-edit --bookmark B [--at T] [--note TEXT] | bookmark-delete --bookmark B | bookmark-note [on|off] | erase-source-folder [on|off] | auto-erase-source-folder [on|off] | check-duplicate-id [on|off] | library-rooms [--room R [--reset | --size S --floor F --carpet-pattern P --carpet-color C|theme --carpet ID|none --wall-texture T --wall-color HEX|theme --wall ID|none --furniture on|off --plants on|off]]",
         );
         process.exitCode = 1;
     }

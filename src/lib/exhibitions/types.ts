@@ -16,17 +16,21 @@ export const WALLS: readonly Wall[] = ["w", "n", "e", "s"];
 // ---- Room settings (migrations/0224) ------------------------------------------------
 //
 // The option lists live here, as data, so the schema, the screens and the 3D scene
-// all draw from one list. This file imports nothing, so a client component may import
-// these arrays directly.
+// all draw from one list. Floors, carpets and wall finishes are the shared room
+// dressing's (`@/lib/room-dressing`, also Library View's), re-exported here.
 
-export const FLOOR_KINDS = ["wood", "carpet"] as const;
-export type FloorKind = (typeof FLOOR_KINDS)[number];
+import type { CarpetColor, CarpetPattern, FloorKind, WallTexture } from "@/lib/room-dressing";
 
-export const CARPET_PATTERNS = ["plain", "stripes", "diamond", "bordered", "medallion", "herringbone"] as const;
-export type CarpetPattern = (typeof CARPET_PATTERNS)[number];
-
-export const CARPET_COLORS = ["burgundy", "navy", "sage", "charcoal", "sand"] as const;
-export type CarpetColor = (typeof CARPET_COLORS)[number];
+export {
+  CARPET_COLORS,
+  CARPET_PATTERNS,
+  FLOOR_KINDS,
+  WALL_TEXTURES,
+  type CarpetColor,
+  type CarpetPattern,
+  type FloorKind,
+  type WallTexture,
+} from "@/lib/room-dressing";
 
 /** `auto` sizes the room to its pictures; a preset is a minimum the room grows past when full. */
 export const ROOM_SIZES = ["auto", "small", "medium", "large", "huge"] as const;
@@ -34,9 +38,6 @@ export type RoomSize = (typeof ROOM_SIZES)[number];
 
 export const WALL_MODES = ["color", "texture"] as const;
 export type WallMode = (typeof WALL_MODES)[number];
-
-export const WALL_TEXTURES = ["plaster", "damask", "stripes", "panelling", "brick", "concrete", "linen"] as const;
-export type WallTexture = (typeof WALL_TEXTURES)[number];
 
 /** Every frame the walk-through can draw. A picture with none chosen gets one by its path. */
 export const FRAME_STYLE_NAMES = [
@@ -60,7 +61,8 @@ export interface RoomSettings {
   floor: FloorKind;
   /** Used only when `floor` is `carpet`; kept otherwise, so switching back restores it. */
   carpetPattern: CarpetPattern;
-  carpetColor: CarpetColor;
+  /** A named colour, or `""` for the theme's own carpet colour. */
+  carpetColor: CarpetColor | "";
   size: RoomSize;
   wallMode: WallMode;
   /** `#rrggbb`, or `""` for the theme's own wall colour. Tints textures too. */

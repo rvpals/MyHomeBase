@@ -77,8 +77,8 @@ export const HOME_MENU_ITEM_ID = "home";
  *
  * **The only hand-written entries in this file, and they are a debt, not a pattern.**
  * Everything else here is derived precisely so there is no list to remember to
- * update; these three exist because a menu item id is permanent once shipped
- * (see `src/lib/menu-items/types.ts`) and three nav nodes were retired after shipping.
+ * update; these exist because a menu item id is permanent once shipped
+ * (see `src/lib/menu-items/types.ts`) and these nav nodes were retired after shipping.
  *
  * Security, System Log and Message Queue were three Administration screens until they
  * were folded into the three tabs of System Messages. `ADMIN_TREE_MODULE.sections`
@@ -125,6 +125,22 @@ const RETIRED_ADMIN_MENU_ITEMS: {
     hint: "Read the application-wide message queue, and delete messages from it",
     href: "/admin/system-messages?tab=messages",
     icon: "bell",
+  },
+  // Retired 2026-12-31 when Administration went one-screen: both became editor tabs
+  // opened from Daily Quotes, so they left `adminNav`. The routes are unchanged.
+  {
+    nodeId: "daily-quote-add",
+    title: "Add Quote",
+    hint: "Add a single quote by hand",
+    href: "/admin/daily-quote/add",
+    icon: "plus",
+  },
+  {
+    nodeId: "daily-quote-import",
+    title: "Import from Newsletter",
+    hint: "Paste a 3-2-1 issue and import the quotes it contains",
+    href: "/admin/daily-quote/import",
+    icon: "newspaper",
   },
 ];
 

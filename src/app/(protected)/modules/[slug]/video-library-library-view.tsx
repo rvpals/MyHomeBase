@@ -140,8 +140,11 @@ export function VideoLibraryLibraryView({
         const settings = roomSettings[kind];
         return {
           floor: settings.floor,
+          carpetPattern: settings.carpetPattern,
+          carpetColor: settings.carpetColor,
           carpetUrl: settings.floor === "carpet" ? textureUrl(carpetTextures, settings.carpetTextureId) : undefined,
           wallColor: settings.wallColor,
+          wallTexture: settings.wallTexture,
           wallUrl: textureUrl(wallTextures, settings.wallTextureId),
         };
       }),

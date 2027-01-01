@@ -20,7 +20,7 @@
 //   npm run cli -- exhibitions defaults <exhibition-id> size=large wall-mode=texture wall-texture=brick
 //   npm run cli -- exhibitions apply-defaults <exhibition-id>
 //
-// Settings: floor (wood|carpet), carpet-pattern, carpet-color, size (auto|small|medium|
+// Settings: floor (wood|carpet), carpet-pattern, carpet-color (a colour, or "theme"), size (auto|small|medium|
 // large|huge), wall-mode (color|texture), wall-color (#rrggbb, or "theme"), wall-texture,
 // furniture (on|off), plants (on|off), carpet-picture and wall-picture (a texture
 // library picture's id, or "none"). Only the settings named change.
@@ -99,7 +99,7 @@ function parseSettings(pairs: string[]): Record<string, unknown> {
       const off = ["off", "false", "no", "0"].includes(raw.toLowerCase());
       if (!on && !off) throw new Error(`${key} is on or off, got "${raw}".`);
       settings[key] = on;
-    } else if (key === "wallColor" && raw.toLowerCase() === "theme") {
+    } else if ((key === "wallColor" || key === "carpetColor") && raw.toLowerCase() === "theme") {
       settings[key] = "";
     } else {
       settings[key] = raw;
@@ -148,7 +148,7 @@ function show(rawId: string | undefined): void {
     );
     const dressing = roomLayout.settings;
     console.log(
-      `    ${dressing.floor === "carpet" ? `${dressing.carpetColor} ${dressing.carpetPattern} carpet` : "wooden floor"}, ` +
+      `    ${dressing.floor === "carpet" ? `${dressing.carpetColor || "theme-coloured"} ${dressing.carpetPattern} carpet` : "wooden floor"}, ` +
         `${dressing.wallMode === "texture" ? dressing.wallTexture : "plain"} walls${dressing.wallColor ? ` ${dressing.wallColor}` : ""}, ` +
         `size ${dressing.size}${roomLayout.outgrewPreset ? " (grown to fit)" : ""}` +
         `${dressing.furniture ? ", furniture" : ""}${dressing.plants ? ", plants" : ""}`,

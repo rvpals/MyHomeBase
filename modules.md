@@ -2242,11 +2242,25 @@ the board is not re-simulated on the server — see the fifth bullet above for w
 trade is deliberate and what changing it would cost.
 
 **Picture Gallery** (`picture-gallery`) — the photo archive, gathered into one place.
-Four sections: **Home screen**, the Random Photo card; **Favorite photos**, the list of
+Seven sections, the first four: **Home screen**, the Random Photo card; **Favorite photos**, the list of
 kept pictures; **Albums**, collections the reader assembles by hand; and **Magic List**,
 a saved *search* that draws a random set from the archive. The first two existed before
 the module and were moved into it rather than rebuilt (migration 0084); Albums is the
-module's own (migration 0087), as is Magic List (migration 0093).
+module's own (migration 0087), as is Magic List (migration 0093). Picture Browser,
+Exhibitions and Configuration came later; Configuration is last in the menu.
+
+**Configuration holds the Picture Browser's starting folder (2026-12-31).** The
+`picture_browser_root` module setting on `picture-gallery` — an absolute path anywhere on
+the NAS, read by `src/lib/picture-browser` and resolved per request by
+`gallery-browse-root.ts`. Empty falls back to the Journal archive (`photo_root`), so an
+install that never sets it behaves as before. It governs **the Picture Browser only**:
+every other section stores paths relative to the Journal archive, and pointing them at a
+second root would break every saved favourite, album and index row. Because the starting
+folder can be outside the archive, the browser has its own thumbnail route,
+`/api/gallery/picture-browser/thumb`, rather than reusing `/api/journal/photos/thumb`.
+Saving and checking are `requireAdmin()`: the folder decides which part of the NAS every
+reader with the module can browse and download from. The browser's favourite folders are
+relative to the starting folder, so the screen warns that changing it can orphan them.
 
 For its first two sections it **owns nothing**: the archive is the folder configured in
 the Journal module and read through `src/lib/journal-photos`, and the kept pictures are

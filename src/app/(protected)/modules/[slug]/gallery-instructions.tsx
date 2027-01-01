@@ -257,6 +257,10 @@ function PictureBrowserInstructions() {
             take you back.
           </li>
           <li>
+            It starts from the folder set in <strong className="text-ink">Configuration</strong>,
+            or the Journal&apos;s photo archive when none is set, and cannot go above it.
+          </li>
+          <li>
             <strong className="text-ink">Rest the pointer on a picture</strong> for a moment
             and a thumbnail pops up beside it. On a phone,{" "}
             <strong className="text-ink">press and hold</strong> a picture; let go and it
@@ -390,7 +394,39 @@ function ExhibitionsInstructions() {
   );
 }
 
+function ConfigurationInstructions() {
+  return (
+    <>
+      <Section title="Picture Browser starting folder">
+        <ul className="flex list-disc flex-col gap-1 pl-5">
+          <li>
+            The folder on the NAS that <strong className="text-ink">Picture Browser</strong>{" "}
+            opens on. Nobody can browse, search or download above it. It can be anywhere the
+            server can read.
+          </li>
+          <li>
+            Type the full path, then <strong className="text-ink">Check access</strong> to
+            make sure the server can open it, then <strong className="text-ink">Save</strong>.
+            Empty the box and save to go back to the Journal&apos;s photo archive.
+          </li>
+          <li>
+            Only Picture Browser uses it. Home screen, Favorite photos, Albums, Magic List
+            and Exhibitions always read the Journal&apos;s photo archive, because the
+            pictures they keep are saved relative to it.
+          </li>
+          <li>
+            Picture Browser&apos;s favorite folders are saved relative to the starting
+            folder, so changing it can leave them pointing nowhere.
+          </li>
+          <li>Only an administrator can change it.</li>
+        </ul>
+      </Section>
+    </>
+  );
+}
+
 export function GalleryInstructions({ section }: { section: GallerySection }) {
+  if (section === "configuration") return <ConfigurationInstructions />;
   if (section === "exhibitions") return <ExhibitionsInstructions />;
   if (section === "picture-browser") return <PictureBrowserInstructions />;
   if (section === "favorites") return <FavoritesInstructions />;

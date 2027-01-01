@@ -68,6 +68,16 @@ describe("buildMenuItemSeeds", () => {
     }
   });
 
+  it("keeps Add Quote and Import from Newsletter addressable after they left the menu", () => {
+    // Both became editor tabs opened from Daily Quotes (2026-12-31), so `adminNav`
+    // no longer lists them; their routes are unchanged.
+    const byId = new Map(SEEDS.map((seed) => [seed.id, seed]));
+    expect(byId.get("admin_section_daily_quote_add")?.href).toBe("/admin/daily-quote/add");
+    expect(byId.get("admin_section_daily_quote_import")?.href).toBe("/admin/daily-quote/import");
+    const adminHrefs = ADMIN_TREE_MODULE.sections.map((section) => section.href);
+    expect(adminHrefs).not.toContain("/admin/daily-quote/add");
+  });
+
   it("does not draw the retired ids as a second navigation entry", () => {
     // They are menu items only. `adminNav` has one node where it had three, so the
     // tree and the section panel must show System Messages alone — an alias that

@@ -1,14 +1,7 @@
 import { z } from "zod";
 import { photoRelativePathSchema } from "@/lib/journal-photos";
-import {
-  CARPET_COLORS,
-  CARPET_PATTERNS,
-  FLOOR_KINDS,
-  FRAME_STYLE_NAMES,
-  ROOM_SIZES,
-  WALL_MODES,
-  WALL_TEXTURES,
-} from "./types";
+import { carpetColorSchema, carpetPatternSchema, floorKindSchema, wallTextureSchema } from "@/lib/room-dressing";
+import { FRAME_STYLE_NAMES, ROOM_SIZES, WALL_MODES } from "./types";
 
 // The boundary schemas for exhibitions. Every adapter (server action, CLI command)
 // hands its raw input to a use-case, which parses it through these first.
@@ -120,13 +113,14 @@ export const frameStyleSchema = z.union([z.enum(FRAME_STYLE_NAMES), z.literal(""
  */
 export const roomSettingsPatchSchema = z
   .object({
-    floor: z.enum(FLOOR_KINDS),
-    carpetPattern: z.enum(CARPET_PATTERNS),
-    carpetColor: z.enum(CARPET_COLORS),
+    floor: floorKindSchema,
+    carpetPattern: carpetPatternSchema,
+    // A named colour, or "" for the theme's own carpet colour.
+    carpetColor: z.union([carpetColorSchema, z.literal("")]),
     size: z.enum(ROOM_SIZES),
     wallMode: z.enum(WALL_MODES),
     wallColor: wallColorSchema,
-    wallTexture: z.enum(WALL_TEXTURES),
+    wallTexture: wallTextureSchema,
     furniture: z.boolean(),
     plants: z.boolean(),
     // A texture library picture's id, or null for none. Whether it exists and is the

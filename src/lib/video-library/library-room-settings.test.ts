@@ -47,8 +47,11 @@ const TEXTURES = makeTextures([
 const DRESSED = {
   size: "large",
   floor: "carpet",
+  carpetPattern: "medallion",
+  carpetColor: "navy",
   carpetTextureId: 3,
   wallColor: "#AABBCC",
+  wallTexture: "brick",
   wallTextureId: 2,
   showFurniture: false,
   showPlants: true,
@@ -99,6 +102,37 @@ describe("saveLibraryRoomSettings", () => {
     const repo = makeRepo();
     saveLibraryRoomSettings(repo, TEXTURES, "codes", { ...DRESSED, floor: "wood" });
     expect(getLibraryRoomSettings(repo).codes.carpetTextureId).toBe(3);
+    expect(getLibraryRoomSettings(repo).codes.carpetPattern).toBe("medallion");
+  });
+
+  it("saves a drawn carpet in the theme's colour and a drawn wall finish, with no pictures (0227)", () => {
+    const repo = makeRepo();
+    saveLibraryRoomSettings(repo, TEXTURES, "performers", {
+      ...DRESSED,
+      carpetColor: undefined,
+      carpetTextureId: undefined,
+      wallTexture: "damask",
+      wallTextureId: undefined,
+    });
+    expect(getLibraryRoomSettings(repo).performers).toMatchObject({
+      carpetPattern: "medallion",
+      carpetColor: undefined,
+      wallTexture: "damask",
+    });
+  });
+
+  it("refuses a carpet pattern, carpet colour or wall finish that isn't one of the choices", () => {
+    const repo = makeRepo();
+    expect(() =>
+      saveLibraryRoomSettings(repo, TEXTURES, "codes", { ...DRESSED, carpetPattern: "tartan" as never }),
+    ).toThrow(/carpet pattern/);
+    expect(() => saveLibraryRoomSettings(repo, TEXTURES, "codes", { ...DRESSED, carpetColor: "teal" as never })).toThrow(
+      /carpet colour/,
+    );
+    expect(() => saveLibraryRoomSettings(repo, TEXTURES, "codes", { ...DRESSED, wallTexture: "marble" as never })).toThrow(
+      /wall texture/,
+    );
+    expect(repo.saved).toEqual({});
   });
 });
 

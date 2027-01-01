@@ -7,6 +7,9 @@ import { listFavorites as listPictureBrowserFavorites } from "@/lib/file-center"
 import { countIndexedPhotos, listPhotoMagicLists } from "@/lib/photo-magic";
 import { deps } from "@/lib/wiring";
 import { AlbumsView } from "./gallery-albums-view";
+import { getPictureBrowserSettings } from "@/lib/picture-browser";
+import { pictureBrowserRoot } from "./gallery-browse-root";
+import { GalleryConfigurationView } from "./gallery-configuration-view";
 import { ExhibitionsView } from "./gallery-exhibitions-view";
 import { MagicListView } from "./gallery-magic-view";
 import { FavPhotosList } from "./gallery-fav-photos-list";
@@ -36,7 +39,14 @@ function magicDeps() {
   };
 }
 
-export async function GallerySection({ section }: { section: GallerySectionName }) {
+export async function GallerySection({
+  section,
+  isAdmin = false,
+}: {
+  section: GallerySectionName;
+  /** Whether this reader may change the module-wide Configuration settings. */
+  isAdmin?: boolean;
+}) {
   const info = GALLERY_SECTION_INFO[section];
 
   return (
@@ -98,11 +108,12 @@ export async function GallerySection({ section }: { section: GallerySectionName 
             />
           )}
           {section === "picture-browser" && (
-            // The archive path is read per render, so a change on the Journal's
-            // configuration shows on the next load. The folder itself loads in the
-            // browser (see the view); the favorites are one small SQL read.
+            // The starting folder is read per render, so a change on the Configuration
+            // section (or, when unset, the Journal's archive) shows on the next load. The
+            // folder itself loads in the browser (see the view); the favorites are one
+            // small SQL read.
             <PictureBrowserView
-              root={configuredPhotoRoot()}
+              root={pictureBrowserRoot()}
               initialFavorites={listPictureBrowserFavorites(deps.pictureBrowserFavoriteRepo)}
             />
           )}
@@ -110,6 +121,15 @@ export async function GallerySection({ section }: { section: GallerySectionName 
             // Only the summaries, pure SQL: nothing touches the archive until an
             // exhibition is opened, and the 3D scene loads only on "Walk through".
             <ExhibitionsView initialExhibitions={listExhibitions(deps.exhibitionRepo)} />
+          )}
+          {section === "configuration" && (
+            // Admin-only to change; everyone with the module sees what is set.
+            <GalleryConfigurationView
+              browseRoot={getPictureBrowserSettings(deps.moduleRepo, deps.moduleSettingsRepo).browseRoot}
+              archiveRoot={configuredPhotoRoot()}
+              favoriteCount={listPictureBrowserFavorites(deps.pictureBrowserFavoriteRepo).length}
+              canEdit={isAdmin}
+            />
           )}
         </div>
       </div>

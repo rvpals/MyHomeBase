@@ -1,4 +1,5 @@
 import type Database from "better-sqlite3";
+import type { CarpetColor, CarpetPattern, WallTexture } from "@/lib/room-dressing";
 import type { LibraryRoomSize } from "./library-floor-plan";
 import type {
   LibraryFloor,
@@ -8,14 +9,18 @@ import type {
 } from "./library-room-settings";
 import type { LibraryRoomKind } from "./library-view";
 
-// `vid_library_rooms` (migration 0225): one row per Library View room.
+// `vid_library_rooms` (migrations 0225, 0227): one row per Library View room.
 
 interface RoomRow {
   room_kind: LibraryRoomKind;
   size: LibraryRoomSize;
   floor: LibraryFloor;
+  carpet_pattern: CarpetPattern;
+  /** A named colour, or '' for the theme's. */
+  carpet_color: CarpetColor | "";
   carpet_texture_id: number | null;
   wall_color: string;
+  wall_texture: WallTexture;
   wall_texture_id: number | null;
   show_furniture: number;
   show_plants: number;
@@ -27,7 +32,8 @@ export class SqliteLibraryRoomSettingsRepository implements LibraryRoomSettingsR
   listRooms(): Partial<LibraryRoomSettingsByKind> {
     const rows = this.db
       .prepare(
-        `SELECT room_kind, size, floor, carpet_texture_id, wall_color, wall_texture_id, show_furniture, show_plants
+        `SELECT room_kind, size, floor, carpet_pattern, carpet_color, carpet_texture_id, wall_color, wall_texture,
+                wall_texture_id, show_furniture, show_plants
            FROM vid_library_rooms`,
       )
       .all() as RoomRow[];
@@ -36,8 +42,11 @@ export class SqliteLibraryRoomSettingsRepository implements LibraryRoomSettingsR
       byKind[row.room_kind] = {
         size: row.size,
         floor: row.floor,
+        carpetPattern: row.carpet_pattern,
+        carpetColor: row.carpet_color === "" ? undefined : row.carpet_color,
         carpetTextureId: row.carpet_texture_id ?? undefined,
         wallColor: row.wall_color === "" ? undefined : row.wall_color,
+        wallTexture: row.wall_texture,
         wallTextureId: row.wall_texture_id ?? undefined,
         showFurniture: row.show_furniture === 1,
         showPlants: row.show_plants === 1,
@@ -50,15 +59,18 @@ export class SqliteLibraryRoomSettingsRepository implements LibraryRoomSettingsR
     this.db
       .prepare(
         `INSERT INTO vid_library_rooms
-                (room_kind, size, floor, carpet_texture_id, wall_color, wall_texture_id,
-                 show_furniture, show_plants, updated_at)
-         VALUES (@kind, @size, @floor, @carpetTextureId, @wallColor, @wallTextureId,
-                 @showFurniture, @showPlants, datetime('now'))
+                (room_kind, size, floor, carpet_pattern, carpet_color, carpet_texture_id, wall_color,
+                 wall_texture, wall_texture_id, show_furniture, show_plants, updated_at)
+         VALUES (@kind, @size, @floor, @carpetPattern, @carpetColor, @carpetTextureId, @wallColor,
+                 @wallTexture, @wallTextureId, @showFurniture, @showPlants, datetime('now'))
          ON CONFLICT(room_kind) DO UPDATE SET
                 size = excluded.size,
                 floor = excluded.floor,
+                carpet_pattern = excluded.carpet_pattern,
+                carpet_color = excluded.carpet_color,
                 carpet_texture_id = excluded.carpet_texture_id,
                 wall_color = excluded.wall_color,
+                wall_texture = excluded.wall_texture,
                 wall_texture_id = excluded.wall_texture_id,
                 show_furniture = excluded.show_furniture,
                 show_plants = excluded.show_plants,
@@ -68,8 +80,11 @@ export class SqliteLibraryRoomSettingsRepository implements LibraryRoomSettingsR
         kind,
         size: settings.size,
         floor: settings.floor,
+        carpetPattern: settings.carpetPattern,
+        carpetColor: settings.carpetColor ?? "",
         carpetTextureId: settings.carpetTextureId ?? null,
         wallColor: settings.wallColor ?? "",
+        wallTexture: settings.wallTexture,
         wallTextureId: settings.wallTextureId ?? null,
         showFurniture: settings.showFurniture ? 1 : 0,
         showPlants: settings.showPlants ? 1 : 0,

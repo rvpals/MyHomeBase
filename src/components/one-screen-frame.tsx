@@ -80,6 +80,11 @@ export interface OneScreenFrameProps {
   menuItems: ModuleMenuItem[];
   /** The grouped sections, one column each in the menu. Empty for a flat module. */
   menuGroups?: ModuleMenuGroup[];
+  /**
+   * How the grouped menu is drawn on a phone: side-by-side columns (the default) or
+   * an accordion, one group open at a time. See `ModuleMenuFan`'s `compactLayout`.
+   */
+  menuCompactLayout?: "columns" | "accordion";
   /** Every route a tab can stand for: those sections plus any editor routes. */
   tabRoutes: ModuleTabRoute[];
   currentUser: { id: number; fullName: string; avatarMimeType?: string; updatedAt?: string };
@@ -100,6 +105,7 @@ export function OneScreenFrame({
   atHome = false,
   menuItems,
   menuGroups,
+  menuCompactLayout,
   tabRoutes,
   currentUser,
   showAdmin,
@@ -180,6 +186,7 @@ export function OneScreenFrame({
               items={menuItems}
               groups={menuGroups}
               iconNamespace={iconNamespace}
+              compactLayout={menuCompactLayout}
             />
             {heroActions}
             {(heroSummary || heroPrimaryAction) && (

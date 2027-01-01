@@ -80,6 +80,8 @@ belongs in `src/components/` as usual.
 | [`JournalEntriesGrid`](#journalentriesgrid) ⚑ | **Any list of journal entries** — the shared columns, tick-boxes, seven bulk actions and their dialogs. **Route-local** (see below) | [journal-entries-grid.tsx](<src/app/(protected)/modules/[slug]/journal-entries-grid.tsx>) | yes |
 | [`DayExpensesDialog`](#dayexpensesdialog) | **What was spent around one date**, across every card — the Journal's `$` buttons and Expense's `?date=` landing | [src/components/day-expenses-dialog.tsx](src/components/day-expenses-dialog.tsx) | yes |
 | [`FullscreenStage`](#fullscreenstage) | **A real fullscreen display** — chromeless black stage via the Fullscreen API | [src/components/fullscreen-stage.tsx](src/components/fullscreen-stage.tsx) | yes |
+| [`WalkthroughBox` / `createWalkthrough`](#walkthroughbox--createwalkthrough) | **A 3D walk-through of rooms** — the box with its HUD, hint, loading cover and Go to VR, the Walkthrough Engine that runs the scene, walking and the headset, and the room builder for walls, doorways, floor, ceiling and lettering | [src/components/walkthrough-box.tsx](src/components/walkthrough-box.tsx), [src/components/walkthrough-engine.ts](src/components/walkthrough-engine.ts), [src/components/walkthrough-room.ts](src/components/walkthrough-room.ts) | yes |
+| [`RoomDressingFields`](#roomdressingfields) | **How a walk-through room is dressed**: size, floor and carpet, wall finish, picture and colour, furniture and plants, as form fields | [src/components/room-dressing-fields.tsx](src/components/room-dressing-fields.tsx) | yes |
 | [`FloatingLayer`](#floatinglayer) | **A component that floats over the page** — puck in a corner, window card when opened | [src/components/floating-layer.tsx](src/components/floating-layer.tsx) | yes |
 | [`OneScreenFrame`](#onescreenframe) | **The chrome of a one-screen module**: hero, spin-out menu, tab bar, floating bell + profile. Via `OneScreenShell`, **not called directly** | [src/components/one-screen-frame.tsx](src/components/one-screen-frame.tsx) | yes |
 | [`ModuleMenuFan`](#modulemenufan) | The menu that spins out beside a one-screen module's name: its sections (no Home item; the floating cluster's Home button goes home) | [src/components/module-menu-fan.tsx](src/components/module-menu-fan.tsx) | yes |
@@ -1202,6 +1204,113 @@ level and cannot be intercepted, so a custom one would duplicate or fight it.
 [music-player-view.tsx](src/app/(protected)/modules/[slug]/music-player-view.tsx), for
 the visualizer. Audio is unaffected — it lives in `MusicPlayerProvider` above the
 screen, so the track keeps playing while the stage is up.
+
+## WalkthroughBox / createWalkthrough
+
+**A 3D walk-through of rooms**, in two halves that are always used together:
+
+- **`createWalkthrough(container, options)`**: the Walkthrough Engine. It's plain three.js
+  (not React), called from inside an effect and disposed from its cleanup. It owns the
+  renderer, light and haze, the visitor rig and camera, the theme colours
+  (`walk.theme`), the disposables (`walk.track`), resizing, and every way of moving: W A S D
+  and the arrow keys, drag to look, tap the floor to walk, and in a headset the
+  thumbsticks with a ray from each controller. The module builds its own contents into
+  `walk.scene`.
+- **`<WalkthroughBox>`**: the focusable box the engine draws into. It shows the room's
+  name top-left, the module's buttons top-right with "Go to VR" after them (only when
+  the browser can open a headset), the first-visit and in-headset hints, and the loading
+  cover until the first frame.
+
+- **`createRoomBuilder(walk, door)`**: the shell of each room,
+  [walkthrough-room.ts](src/components/walkthrough-room.ts). `buildRoom` draws four walls
+  with doorways, skirting, a door frame on each exit, the floor (pickable), the ceiling and
+  its light panels, and returns the south and north walls. `letter` puts each room's name
+  over a doorway. `dressWithPicture` puts a texture-library picture on a floor or wall
+  when it arrives. `addPlane` and `addBox` are there for the module's own contents. The
+  module hands in what the room is dressed in: a floor material, and a material for each
+  wall piece. `finishMaterial` and `floorMaterial` tile a texture correctly for those.
+
+The room's surfaces are [walkthrough-surfaces.ts](src/components/walkthrough-surfaces.ts):
+planks, plaster, `carpetTexture` (six drawn patterns, coloured by `carpetPalette`: five
+named colours or the theme's), `wallTexture` (seven drawn finishes, tinted; brick and
+concrete keep their own colour by `defaultWallTint`) and the lettering. Its furniture is
+the one kit [walkthrough-furniture.ts](src/components/walkthrough-furniture.ts):
+`buildFurniture(kind, footprint, tone, materials, track)` builds any of eleven pieces
+(couch, armchair, coffee table, rug, floor lamp, plant, reading table, chair, bench,
+side table, sideboard) to the footprint the module's floor plan gives, in one of three
+colourways. The option lists are `@/lib/room-dressing`'s; the settings that choose them
+are [`RoomDressingFields`](#roomdressingfields).
+
+- **Source:** [src/components/walkthrough-engine.ts](src/components/walkthrough-engine.ts),
+  [src/components/walkthrough-box.tsx](src/components/walkthrough-box.tsx)
+- **Import:** `import { createWalkthrough, type WalkPick } from "@/components/walkthrough-engine";`
+  and `import { WalkthroughBox } from "@/components/walkthrough-box";`
+- **Client component:** yes (WebGL, WebXR, `document`)
+
+| Option (`createWalkthrough`) | Type | Notes |
+|------|------|-------|
+| `floor` | `WalkthroughFloor` | `start`, `roomIndexAt`, `constrainMove`, `planWalk`: the module's floor plan from its own `src/lib/`. The engine decides nothing about where the visitor may stand. |
+| `isPaused` | `() => boolean` | True while something is open over the scene: keys and taps don't walk. |
+| `onRoomChange` / `onInteract` / `onFirstFrame` | callbacks | Drive the box's room name, hint and loading cover. |
+| `onPick` | `(pick: P) => void` | A tap on a pickable that's neither `floor` nor `wall`. |
+| `onVrChange` | `(isInVr) => void` | A headset session started or ended. |
+| `vr?` | `{ extraTargets, onSelect, isStickLocked }` | For a module that shows something of its own in the headset (Library View's book). Without it, the trigger does nothing. |
+
+**Picks:** `walk.makePickable(mesh, pick)`. A `{ kind: "floor" }` walks there when
+tapped. A `{ kind: "wall" }` is in the way: it hides what's behind it, so put it on
+anything solid. Any other kind is the module's and goes to `onPick`, with a pointer
+cursor on hover.
+
+**Going to VR:** the box asks for the session inside the click, which is the only place a
+browser grants one, and hands it to `vr.onEnter`. Pass `walk.enterVr` there, through a
+ref filled by the effect.
+
+**Narrow behaviour:** the same at every width. The box is a little shorter under 1024px
+and its buttons wrap. Everything sits inside the box and nothing is `fixed`, so it adds
+no floating surface.
+
+**Used by:** Picture Gallery → Exhibitions
+([gallery-exhibition-walk.tsx](src/app/(protected)/modules/[slug]/gallery-exhibition-walk.tsx))
+and Video Library → Library View
+([video-library-library-walk.tsx](src/app/(protected)/modules/[slug]/video-library-library-walk.tsx)).
+
+## RoomDressingFields
+
+**How a walk-through room is dressed, as form fields**: room size, floor (wood, or a
+drawn carpet in a pattern and colour, or a carpet picture from the texture library),
+wall finish and wall picture, wall colour (the theme's or a chosen `#rrggbb`), and the
+Furniture and Potted plants switches. Button rows, `ColorField`, `TextureTileGrid` and
+`ToggleSwitch`.
+
+**Fields only.** The module's form around it owns the draft, Save, Cancel or Reset,
+the busy state and where it sits. Each module converts its own stored settings to a
+`RoomDressing` and back (`toDressing` / `fromDressing` beside each form), so how a
+module stores "none" or "the theme's" (`null`, `""`, `undefined`) stays its own.
+
+- **Source:** [src/components/room-dressing-fields.tsx](src/components/room-dressing-fields.tsx)
+- **Import:** `import { RoomDressingFields, roomDressingError, pictureStillInLibrary, type RoomDressing } from "@/components/room-dressing-fields";`
+- **Client component:** yes
+
+| Prop | Type | Notes |
+|------|------|-------|
+| `value` / `onChange` | `RoomDressing<Size>` | The draft. `wallColor` is the text as typed; `roomDressingError(value)` says when it isn't `#rrggbb` yet. Disable Save until it's undefined. |
+| `sizes` | `{ value: Size; label }[]` | The module's own room sizes, in order. |
+| `sizeHint` | `string` | How a size behaves in this module. |
+| `carpetPictures` / `wallPictures` | `DashboardTextureItem[]` | The texture library's `carpet` and `wall` pictures. Empty shows how an admin adds them. |
+| `wallPictureTinted` | `boolean` | Whether the wall colour tints a wall picture (Library View) or it shows as uploaded (Exhibitions). Only changes the hint; the walk-through draws it. |
+| `furnitureHint` / `plantsHint?` | `string` | What the switches put in this module's rooms. |
+| `disabled?` | `boolean` | While saving. |
+
+**`pictureStillInLibrary(pictures, id)`** turns a picture deleted from the library
+since it was chosen into `undefined`, so a save clears it rather than being refused.
+
+**Narrow behaviour:** the same fields. The choice rows wrap, and the picture grids drop
+to four columns.
+
+**Used by:** Picture Gallery → Exhibitions → Room settings and Exhibition settings
+([gallery-exhibitions-view.tsx](src/app/(protected)/modules/[slug]/gallery-exhibitions-view.tsx)),
+and Video Library → Library View → Library settings
+([video-library-library-settings.tsx](src/app/(protected)/modules/[slug]/video-library-library-settings.tsx)).
 
 ## BulkConfirm
 
@@ -3609,13 +3718,16 @@ description), the [`ModuleTabBar`](#moduletabbar--moduletabsprovider--usemodulet
 - **Not called directly.** A module's `*-shell.tsx` wraps
   [`OneScreenShell`](<src/app/(protected)/one-screen-shell.tsx>), the server side, which
   reads the reader, the module row and its texture and builds the menu items and tab routes
-  from the module's `sections` and `editorRoutes`.
+  from the module's `sections` and `editorRoutes`. The two callers that are not modules
+  build those props themselves: the one-screen Home (`home-one-screen-shell.tsx`) and
+  Administration (`admin/layout.tsx` → `AdminShell`, from `adminNav`; it also passes
+  `menuCompactLayout="accordion"`).
 
 Narrow: the name drops to 24px, the hero leaves the floating cluster a row of its own above
 the name, the menu drops straight down with labels to the left, and the tab bar scrolls
 sideways. Nothing claims the bottom edge.
 
-**Used by:** Document Library, Video Library, My Journal, Investments, Expense, Household, Tools, Games, Clips, Code Library, CSV Analysis, Picture Gallery, Music Library, Classroom.
+**Used by:** Document Library, Video Library, My Journal, Investments, Expense, Household, Tools, Games, Clips, Code Library, CSV Analysis, Picture Gallery, Music Library, Classroom, the one-screen Home, and Administration (since 2026-12-31).
 
 ## ModuleMenuFan
 
@@ -3634,6 +3746,7 @@ the `✕` closes it; arrow keys move through it.
 | `items` | `ModuleMenuItem[]` | `{ id, label, hint?, href, icon? }` per ungrouped section. |
 | `groups` | `ModuleMenuGroup[]?` | `{ id, label, hint?, icon?, items }` per group. Omit for a flat module. |
 | `iconNamespace` | `string` | Each item draws its section's `<namespace>_section_<id>` slot; a group heading draws `<namespace>_section_<group id>`. |
+| `compactLayout` | `"columns" \| "accordion"`? | Phone only, and only with `groups`. Default `"columns"`. `"accordion"` (2026-12-31, Administration) draws one list down the screen's left margin: the ungrouped items, then each heading as a button showing its count; tapping one opens that group's items, indented, and closes any other. Placed by `accordionLayout` in `src/lib/module-tabs/`. For a menu with too many or too tall groups for side-by-side phone columns (mockup `docs/mockups/admin-one-screen-menu.html`). Desktop always draws columns. |
 
 Motion is the `.module-menu-*` classes in globals.css, with a reduced-motion branch (items
 fade in place). Two shapes, placed by `menuLayout` in `src/lib/module-tabs/`: a flat module
@@ -3643,7 +3756,7 @@ labels cut off at the column width (the tooltip keeps the full label). With grou
 ungrouped `items` fill those columns row by row above the headings (the Journal's six loose
 sections take three rows, not six); with none, the headings take the first row.
 
-**Used by:** `OneScreenFrame` (Document Library, Video Library, My Journal, Investments, Expense, Household, Tools, Games, Clips, Code Library, CSV Analysis, Picture Gallery, Music Library, Classroom).
+**Used by:** `OneScreenFrame` (Document Library, Video Library, My Journal, Investments, Expense, Household, Tools, Games, Clips, Code Library, CSV Analysis, Picture Gallery, Music Library, Classroom, the one-screen Home, and Administration, the one caller with `compactLayout="accordion"`).
 
 ## OnePageUiTab (1PAGE_UI_TAB)
 

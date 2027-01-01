@@ -4143,10 +4143,46 @@ html[data-shell="one-screen"] {
 
 /* Columns (a module with groups, new_module_ui.md §3): labels to the right on both
    layouts, cut off at the column's width; the full label is the item's tooltip. */
-.module-menu[data-layout="columns"] .module-menu-label {
+.module-menu[data-layout="columns"] .module-menu-label,
+.module-menu[data-layout="accordion"] .module-menu-label {
   max-width: var(--fan-label-max, 12rem);
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Accordion (opt-in, phone only; `ModuleMenuFan`'s `compactLayout`): the heading is a
+   button that opens its group, so it takes the pointer and drops the button chrome. */
+.module-menu[data-layout="accordion"] .module-menu-heading {
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.module-menu[data-open][data-layout="accordion"] .module-menu-heading {
+  pointer-events: auto;
+}
+
+.module-menu[data-layout="accordion"] .module-menu-heading-pill {
+  padding: 0.5rem 0.75rem;
+}
+
+.module-menu[data-layout="accordion"] .module-menu-heading:focus-visible {
+  outline: none;
+}
+
+.module-menu[data-layout="accordion"] .module-menu-heading:focus-visible .module-menu-heading-pill,
+.module-menu[data-layout="accordion"] .module-menu-heading[aria-expanded="true"] .module-menu-heading-pill {
+  border-color: var(--brass);
+  color: var(--brass);
+}
+
+.module-menu-heading-count {
+  margin-left: 0.25rem;
+  font-weight: 600;
+  letter-spacing: 0;
 }
 
 /* A group heading: a label over its column, not a destination. Smaller and quieter

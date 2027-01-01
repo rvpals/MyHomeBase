@@ -102,7 +102,7 @@ export interface MenuLayoutInput {
 }
 
 export interface MenuLayout {
-  shape: "spiral" | "drop" | "columns";
+  shape: "spiral" | "drop" | "columns" | "accordion";
   lead: MenuPoint[];
   groups: { heading: MenuPoint; items: MenuPoint[] }[];
   /** Columns only: the widest a label may be before it is cut off, in pixels. */
@@ -187,4 +187,45 @@ export function menuLayout({ leadCount, groupSizes, compact, viewport }: MenuLay
     ),
   }));
   return { shape: "columns", lead, groups, labelMax };
+}
+
+export interface AccordionLayoutInput {
+  /** Entries before any group. */
+  leadCount: number;
+  /** How many destinations each group holds, in order. */
+  groupSizes: readonly number[];
+  /** The one group shown open, by index; `null` for all closed. */
+  openGroup: number | null;
+  /** The button's centre and the screen's width, in viewport pixels. */
+  viewport?: { buttonX: number; width: number };
+}
+
+/** An open group's items sit this far right of its heading. */
+const ACCORDION_INDENT = 24;
+
+/**
+ * The phone's accordion (opt-in per module, `ModuleMenuFan`'s `compactLayout`): one list
+ * lined up with the screen's left margin, lead entries first, then each heading, with
+ * only the open group's items under it. For a module whose groups are too many or too
+ * tall for side-by-side phone columns (Administration).
+ *
+ * A closed group's `items` is empty: its destinations are not drawn at all.
+ */
+export function accordionLayout({
+  leadCount,
+  groupSizes,
+  openGroup,
+  viewport,
+}: AccordionLayoutInput): MenuLayout {
+  const { buttonX, width } = viewport ?? FALLBACK_VIEWPORT;
+  const x = COMPACT_MARGIN + DOT_HALF - buttonX;
+  let row = 0;
+  const next = (indent: number) => polar(x + indent, 58 + row++ * ROW);
+  const lead = Array.from({ length: leadCount }, () => next(0));
+  const groups = groupSizes.map((size, index) => ({
+    heading: next(0),
+    items: index === openGroup ? Array.from({ length: size }, () => next(ACCORDION_INDENT)) : [],
+  }));
+  const labelMax = Math.max(0, Math.floor(width - 2 * COMPACT_MARGIN - DOT_AND_GAP - 8 - ACCORDION_INDENT));
+  return { shape: "accordion", lead, groups, labelMax };
 }

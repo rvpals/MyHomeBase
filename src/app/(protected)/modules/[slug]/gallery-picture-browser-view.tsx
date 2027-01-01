@@ -33,8 +33,8 @@ import {
 // this module exists to find them, not to manage them (journal-photos/file-store.ts).
 //
 // The thumbnail: a mouse resting on an image row for a moment, or a finger holding one,
-// asks `VirtualFileList` for a preview; `HoverThumbnail` draws it from the archive's
-// existing thumbnail route at the `card` size (an embedded preview when the camera wrote
+// asks `VirtualFileList` for a preview; `HoverThumbnail` draws it from the browser's
+// thumbnail route (the archive's, re-rooted) at the `card` size (an embedded preview when the camera wrote
 // one, otherwise a shrink limited across requests — see journal-photos/thumbnail.ts).
 //
 // Narrow: the toolbar and filter row wrap, the list drops two columns and grows its rows
@@ -71,9 +71,14 @@ function downloadUrl(paths: readonly string[], inline = false): string {
   return `/api/gallery/picture-browser/download?${params.toString()}`;
 }
 
-/** The archive's thumbnail route, at the size the photo cards use (480px, crisp at 200). */
+/**
+ * The browser's own thumbnail route, at the size the photo cards use (480px, crisp at
+ * 200). Not the archive's `/api/journal/photos/thumb`: the starting folder set on the
+ * Configuration section can be anywhere on the NAS, so a path relative to it means
+ * nothing to the archive's route.
+ */
 function thumbnailUrl(path: string): string {
-  return `/api/journal/photos/thumb?${new URLSearchParams({ path, size: "card" }).toString()}`;
+  return `/api/gallery/picture-browser/thumb?${new URLSearchParams({ path, size: "card" }).toString()}`;
 }
 
 /** `/2019/06` for a relative path; `/` for the top. */
@@ -87,7 +92,7 @@ export function PictureBrowserView({
   root,
   initialFavorites,
 }: {
-  /** The photo archive's folder; blank = not configured. */
+  /** The starting folder (Configuration section, else the photo archive); blank = not configured. */
   root: string;
   /** The household's favorite folders, shared by everyone with Picture Gallery. */
   initialFavorites: FileCenterFavorite[];
@@ -282,7 +287,7 @@ export function PictureBrowserView({
   }
 
   if (root === "") {
-    return <EmptyState>No photo folder is configured yet — set one in the Journal module&apos;s configuration.</EmptyState>;
+    return <EmptyState>No folder is configured yet — set a starting folder in this module&apos;s Configuration section, or the photo archive in the Journal module&apos;s configuration.</EmptyState>;
   }
 
   const crumbs = [{ label: listing?.rootName ?? "Top", path: "" }, ...path.split("/").filter(Boolean).map((segment, index, all) => ({ label: segment, path: all.slice(0, index + 1).join("/") }))];

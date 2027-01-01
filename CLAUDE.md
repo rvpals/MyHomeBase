@@ -24,12 +24,13 @@ Strict layering: **all logic lives in `src/lib/`; the presentation layers
 - **A new module never builds its own navigation.** Every module is one-screen, and a new
   one is built one-screen from the start: follow `./new_module_ui.md` → *§7 Building a
   new module*. Declare `sections`, add one entry to `src/app/(protected)/module-sections.ts`
-  (the tree on Home and Admin still lists the sections, so **both are required**), and
+  (the tree on the classic Home still lists the sections, so **both are required**), and
   write its `*-shell.tsx` as a thin `OneScreenShell` wrapper (props: `new_module_ui.md`
   §1a). Copy `documents-shell.tsx` or `expense-shell.tsx` for a flat section list and
   `journal-shell.tsx` for a grouped one (heading nodes, no `href`, sections as
   `children`). Never write a new `ModuleShell` wrapper: no module shell has rendered it
-  since Tools moved (2026-12-25), and only Home and Admin draw the two-tier shell. Never
+  since Tools moved (2026-12-25), and only the classic Home and `/account` draw the
+  two-tier shell (Administration went one-screen 2026-12-31, from `admin/nav.ts`). Never
   hand-copy reader, texture or tree reads into a shell. `iconNamespace` is required:
   never guess it from the slug. Adding a bottom bar, a tab row or a compact-only nav to
   a module is the fastest way to break a phone layout: the menu and the tab bar are the

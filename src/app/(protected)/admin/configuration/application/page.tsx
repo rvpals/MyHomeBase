@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/button";
 import { useAdminSettings } from "../../admin-shell";
 import { PAGE_CONTAINER } from "../../../page-container";
 import { CameraRollRootControl } from "./camera-roll-root-control";
@@ -17,7 +18,7 @@ import { VrVideoRootControl } from "./vr-video-root-control";
 import { VideoPrepRootControl } from "./video-prep-root-control";
 
 export default function ApplicationConfigurationPage() {
-  const { applicationName, setApplicationName } = useAdminSettings();
+  const { applicationName, setApplicationName, reset, isSaving } = useAdminSettings();
 
   return (
     <div className={PAGE_CONTAINER}>
@@ -52,6 +53,26 @@ export default function ApplicationConfigurationPage() {
         <HomeLayoutControl />
         <SecurityAlertsControl />
         <HttpTimeoutControl />
+      </div>
+
+      {/* Reset to Default used to sit in a `fixed` bar beside Save on every admin
+          screen (retired 2026-12-31, when Save moved into the hero row). It resets
+          settings for the whole application, so it lives in one place, marked as
+          dangerous. `reset()` asks for confirmation before it does anything. */}
+      <div className="mt-8 rounded-xl border border-red-800/60 bg-paper-raised p-5">
+        <h2 className="text-sm font-semibold text-red-400">Reset to defaults</h2>
+        <p className="mt-1 text-sm text-muted">
+          Puts every application-wide setting back to its seeded value, not just the ones on this
+          screen: the name, theme, icons, fonts, borders and chrome, the home screen&apos;s widgets and
+          layout, the backup schedule and folders, the system log, sign-up and the other settings
+          stored for the whole application. It also restores the modules&apos; names, order and
+          visibility. Module settings, users and content are left alone. This cannot be undone.
+        </p>
+        <div className="mt-4">
+          <Button variant="danger" onClick={reset} disabled={isSaving}>
+            Reset to defaults
+          </Button>
+        </div>
       </div>
     </div>
   );

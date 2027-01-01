@@ -171,7 +171,7 @@ function renderSection(
     return <MusicSection section={section} />;
   }
   if (slug === PICTURE_GALLERY_MODULE_SLUG && isGallerySection(section)) {
-    return <GallerySection section={section} />;
+    return <GallerySection section={section} isAdmin={isAdmin} />;
   }
   if (slug === TOOLS_MODULE_SLUG && isToolsSection(section)) {
     return <ToolsSection section={section} />;

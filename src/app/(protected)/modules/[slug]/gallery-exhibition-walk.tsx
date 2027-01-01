@@ -1,7 +1,12 @@
 "use client";
 
 // The 3D walk-through of one exhibition: rooms, doorways and framed photographs, drawn
-// with plain three.js (no React renderer), the same way the VR video player is.
+// with plain three.js (no React renderer). The Walkthrough Engine
+// (`@/components/walkthrough-engine`) runs it — renderer, walking, input, and a headset
+// through "Go to VR" — in its box (`@/components/walkthrough-box`), as it runs Video
+// Library → Library View; this file adds the rooms and the pictures. In a headset the
+// sticks walk and turn; the trigger does nothing on a picture yet (the photo viewer is
+// a page overlay, which a headset can't show).
 //
 // It DECIDES nothing. Where every room and picture is, where a visitor may stand and
 // which way to walk to a tapped point all come from `@/lib/exhibitions/layout`
@@ -20,54 +25,37 @@
 import { useEffect, useRef, useState } from "react";
 import {
   AdditiveBlending,
-  BoxGeometry,
   CanvasTexture,
   Color,
-  DirectionalLight,
   ExtrudeGeometry,
-  Fog,
-  FrontSide,
   Group,
-  HemisphereLight,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
-  NeutralToneMapping,
   Path,
-  PerspectiveCamera,
-  PlaneGeometry,
   PMREMGenerator,
-  Raycaster,
   Shape,
   SRGBColorSpace,
-  Scene,
   TextureLoader,
-  Vector2,
-  WebGLRenderer,
-  type Material,
-  type Object3D,
   type Texture,
 } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { Button } from "@/components/button";
-import {
-  FLOOR_TILE,
-  letteringTexture,
-  PICTURE_TILE,
-  pictureTexture,
-  themeColor,
-  WALL_FACING,
-  woodTexture,
-} from "@/components/walkthrough-surfaces";
+import { WalkthroughBox } from "@/components/walkthrough-box";
+import { createWalkthrough, type WalkPick } from "@/components/walkthrough-engine";
+import { createRoomBuilder } from "@/components/walkthrough-room";
+import { buildFurniture, furnitureMaterials } from "@/components/walkthrough-furniture";
 import {
   CARPET_TILE,
+  carpetPalette,
   carpetTexture,
-  createFurnitureKit,
   defaultWallTint,
+  FLOOR_TILE,
   isWholeRoomCarpet,
-  WALL_TILE,
+  PICTURE_TILE,
   wallTexture,
-} from "./gallery-exhibition-dressing";
+  woodTexture,
+} from "@/components/walkthrough-surfaces";
 import {
   constrainMove,
   planWalk,
@@ -76,21 +64,10 @@ import {
 } from "@/lib/exhibitions/layout";
 import type {
   ExhibitionLayout,
-  FloorPoint,
   FrameStyleName,
   RoomSettings,
-  Wall,
   WallTexture,
 } from "@/lib/exhibitions/types";
-
-const EYE_HEIGHT = 1.6;
-const WALK_SPEED = 2.6; // metres a second, keys
-const PATH_SPEED = 3.2; // metres a second, tap-to-walk
-const TURN_SPEED = 1.8; // radians a second, arrow keys
-const DRAG_TURN = 0.005; // radians a pixel
-const DRAG_THRESHOLD = 6; // pixels before a press counts as a drag, not a tap
-const PITCH_LIMIT = 0.7;
-const SKIRTING_HEIGHT = 0.12;
 
 // ---- Frames ---------------------------------------------------------------------------
 //
@@ -266,13 +243,10 @@ function ringGeometry(openWidth: number, openHeight: number, { band, depth, beve
   geometry.translate(0, 0, bevel);
   return geometry;
 }
-const JAMB = 0.1;
 
 /** What a picked mesh is, read back off `userData` by the raycaster. */
-type Pick =
-  | { kind: "floor" }
-  | { kind: "wall" }
-  | { kind: "picture"; roomIndex: number; placementIndex: number };
+type PicturePick = { kind: "picture"; roomIndex: number; placementIndex: number };
+type Pick = WalkPick | PicturePick;
 
 // ---- Surfaces, painted once on canvases ---------------------------------------------
 //
@@ -397,10 +371,15 @@ export function ExhibitionWalk({ layout, thumbUrl, onOpenPicture, onExit, isPaus
   const containerRef = useRef<HTMLDivElement>(null);
   const [roomIndex, setRoomIndex] = useState(0);
   const [hasInteracted, setHasInteracted] = useState(false);
+  /** False until the exhibition has drawn its first frame: the loading cover shows till then. */
+  const [isReady, setIsReady] = useState(false);
+  const [isInVr, setIsInVr] = useState(false);
   // The latest callbacks and pause flag, read by the long-lived scene without
   // rebuilding it when the parent re-renders.
   const openRef = useRef(onOpenPicture);
   const pausedRef = useRef(isPaused);
+  /** Filled by the scene: hands it a headset session to draw into. */
+  const enterVrRef = useRef<(session: XRSession) => void>(() => undefined);
   useEffect(() => {
     openRef.current = onOpenPicture;
     pausedRef.current = isPaused;
@@ -410,59 +389,38 @@ export function ExhibitionWalk({ layout, thumbUrl, onOpenPicture, onExit, isPaus
     const container = containerRef.current;
     if (container === null) return;
 
-    // Set on unmount; anything that arrives asynchronously after that is dropped.
-    let isDisposed = false;
-    const disposables: { dispose: () => void }[] = [];
-    const track = <T extends { dispose: () => void }>(item: T): T => {
-      disposables.push(item);
-      return item;
-    };
+    // Pictures are loaded nearest the visitor's room first (see `loadNext`).
+    let currentRoom = 0;
+    let loadNext = () => undefined as void;
 
-    const paper = themeColor("--color-paper", "#f5f1e8");
-    const raised = themeColor("--color-paper-raised", "#ffffff");
-    const line = themeColor("--color-line", "#c9c2b2");
-    const ink = themeColor("--color-ink", "#1f1b16");
-    const brass = themeColor("--color-brass", "#b08d57");
-
-    // Wood takes its warmth from the theme's brass, darkened; trim is a darker wall tone.
-    const wood = brass.clone().lerp(ink, 0.35);
-    const trim = raised.clone().lerp(ink, 0.12);
-
-    const renderer = new WebGLRenderer({ antialias: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.outputColorSpace = SRGBColorSpace;
-    // Gentle tone mapping keeps lit plaster from clipping to flat white.
-    renderer.toneMapping = NeutralToneMapping;
-    container.appendChild(renderer.domElement);
-    renderer.domElement.style.touchAction = "none";
-    renderer.domElement.style.display = "block";
-
-    const scene = new Scene();
-    const backdrop = paper.clone().multiplyScalar(0.8);
-    scene.background = backdrop;
-    // A faint haze toward the far rooms, for depth through the doorways.
-    scene.fog = new Fog(backdrop, 14, 60);
-    const camera = new PerspectiveCamera(70, 1, 0.05, 300);
-
-    // Light: a soft sky/floor fill, and one key light from high on one side so each wall
-    // takes a different shade, the way a real room does. No shadow maps: too costly
-    // on a phone; frames get a painted shadow instead.
-    scene.add(new HemisphereLight(paper.clone().lerp(new Color(1, 1, 1), 0.5), wood, 2.2));
-    const key = new DirectionalLight(new Color(1, 0.97, 0.9), 1.1);
-    key.position.set(-3, 8, 4);
-    scene.add(key);
+    const walk = createWalkthrough<PicturePick>(container, {
+      floor: {
+        start: startPoint(layout),
+        roomIndexAt: (point) => roomIndexAt(layout, point),
+        constrainMove: (from, to) => constrainMove(layout, from, to),
+        planWalk: (from, to) => planWalk(layout, from, to),
+      },
+      isPaused: () => pausedRef.current,
+      onRoomChange: (index) => {
+        currentRoom = index;
+        setRoomIndex(index);
+        loadNext();
+      },
+      onInteract: () => setHasInteracted(true),
+      onFirstFrame: () => setIsReady(true),
+      onPick: (pick) => openRef.current(pick.roomIndex, pick.placementIndex),
+      onVrChange: setIsInVr,
+    });
+    enterVrRef.current = walk.enterVr;
+    const { renderer, scene, track } = walk;
+    const { paper, raised, line, ink, brass, wood } = walk.theme;
+    const builder = createRoomBuilder(walk, { width: layout.doorWidth, height: layout.doorHeight });
+    const { addPlane } = builder;
 
     // ---- Shared materials -----------------------------------------------------------
-    const pickables: Object3D[] = [];
     const woodMap = track(woodTexture(wood));
     const glowMap = track(glowTexture());
     const shadowMap = track(shadowTexture());
-
-    const trimMaterial = track(new MeshStandardMaterial({ color: trim, roughness: 0.6 }));
-    const ceilingMaterial = track(new MeshStandardMaterial({ color: paper, roughness: 1 }));
-    const ceilingLightMaterial = track(
-      new MeshBasicMaterial({ color: new Color(1, 0.98, 0.93), toneMapped: false }),
-    );
     // Reflections for the frames only: a soft studio environment, so gilt reads as gold
     // and lacquer catches a highlight. Not set as the scene's environment, which would
     // also relight the walls.
@@ -562,162 +520,19 @@ export function ExhibitionWalk({ layout, thumbUrl, onOpenPicture, onExit, isPaus
     };
     const carpetFinish = (settings: RoomSettings): Texture => {
       const key = `carpet:${settings.carpetPattern}:${settings.carpetColor}`;
-      if (!finishes.has(key)) finishes.set(key, track(carpetTexture(settings.carpetPattern, settings.carpetColor)));
+      if (!finishes.has(key)) {
+        // "" is the theme's own carpet colour.
+        const palette = carpetPalette(settings.carpetColor === "" ? undefined : settings.carpetColor, walk.theme);
+        finishes.set(key, track(carpetTexture(palette, settings.carpetPattern)));
+      }
       return finishes.get(key)!;
     };
-    const buildFurnishing = createFurnitureKit(track, wood, reflections);
-
-    /**
-     * Wall material for a piece `width` wide, `height` tall, whose bottom edge is
-     * `bottomY` up the wall: the finish repeats every WALL_TILE across and is cropped
-     * vertically, so a lintel shows the top of the wallpaper, not all of it squashed.
-     */
-    const wallMaterial = (finish: Texture, width: number, height: number, bottomY: number): MeshStandardMaterial => {
-      const map = track(finish.clone());
-      map.repeat.set(width / WALL_TILE, height / layout.wallHeight);
-      map.offset.set(0, bottomY / layout.wallHeight);
-      map.needsUpdate = true;
-      return track(new MeshStandardMaterial({ map, roughness: 0.95, side: FrontSide }));
-    };
-
-    // Texture library pictures (Room settings → a carpet or wall picture). Each URL is
-    // fetched once and shared; a surface wears its drawn pattern until the picture has
-    // arrived, and keeps it if the picture can't be loaded.
-    const libraryPictures = new Map<string, Promise<Texture | undefined>>();
-    const libraryPicture = (url: string) => {
-      let loading = libraryPictures.get(url);
-      if (loading === undefined) {
-        loading = pictureTexture(url).then((texture) => (texture === undefined ? undefined : track(texture)));
-        libraryPictures.set(url, loading);
-      }
-      return loading;
-    };
-    /**
-     * Puts a library picture on a surface, repeating every PICTURE_TILE metres. The
-     * offset keeps a wall paper's pattern continuous from a wall piece to the lintel
-     * above it. Shown exactly as uploaded: the material's colour stays white.
-     */
-    const dressWithPicture = (
-      material: MeshStandardMaterial,
-      url: string,
-      width: number,
-      height: number,
-      bottomY = 0,
-    ) => {
-      void libraryPicture(url).then((picture) => {
-        if (picture === undefined || isDisposed) return;
-        const map = track(picture.clone());
-        map.repeat.set(width / PICTURE_TILE, height / PICTURE_TILE);
-        map.offset.set(0, bottomY / PICTURE_TILE);
-        map.needsUpdate = true;
-        material.map = map;
-        material.color.set(1, 1, 1);
-        material.needsUpdate = true;
-      });
-    };
-    /** The wall pieces of the room being built, so a wall picture can dress them all. */
-    let roomWallPieces: { material: MeshStandardMaterial; width: number; height: number; bottomY: number }[] = [];
-
-    const addPlane = (
-      parent: Object3D,
-      width: number,
-      height: number,
-      material: Material,
-      x: number,
-      y: number,
-      pick?: Pick,
-    ): Mesh => {
-      const mesh = new Mesh(track(new PlaneGeometry(width, height)), material);
-      mesh.position.set(x, y, 0);
-      parent.add(mesh);
-      if (pick !== undefined) {
-        mesh.userData.pick = pick;
-        pickables.push(mesh);
-      }
-      return mesh;
-    };
-
-    const addBox = (
-      parent: Object3D,
-      width: number,
-      height: number,
-      depth: number,
-      material: Material,
-      x: number,
-      y: number,
-      z: number,
-    ): Mesh => {
-      const mesh = new Mesh(track(new BoxGeometry(width, height, depth)), material);
-      mesh.position.set(x, y, z);
-      parent.add(mesh);
-      return mesh;
-    };
-
-    /** A wall piece with its skirting board along the bottom. */
-    const addWallPiece = (
-      parent: Object3D,
-      finish: Texture,
-      width: number,
-      height: number,
-      x: number,
-      y: number,
-    ) => {
-      const bottomY = y - height / 2;
-      const material = wallMaterial(finish, width, height, bottomY);
-      roomWallPieces.push({ material, width, height, bottomY });
-      addPlane(parent, width, height, material, x, y, { kind: "wall" });
-      if (bottomY < 0.01) {
-        addBox(parent, width, SKIRTING_HEIGHT, 0.02, trimMaterial, x, SKIRTING_HEIGHT / 2, 0.01);
-      }
-    };
-
-    /** One wall, with a doorway cut in its middle when `hasDoor`. Local x runs along it. */
-    const buildWall = (wall: Wall, size: number, centerZ: number, hasDoor: boolean, finish: Texture) => {
-      const group = new Group();
-      const half = size / 2;
-      const position: Record<Wall, [number, number]> = {
-        n: [0, centerZ - half],
-        s: [0, centerZ + half],
-        w: [-half, centerZ],
-        e: [half, centerZ],
-      };
-      group.position.set(position[wall][0], 0, position[wall][1]);
-      group.rotation.y = WALL_FACING[wall];
-      const height = layout.wallHeight;
-      if (!hasDoor) {
-        addWallPiece(group, finish, size, height, 0, height / 2);
-      } else {
-        const door = layout.doorWidth;
-        const side = (size - door) / 2;
-        addWallPiece(group, finish, side, height, -(door / 2 + side / 2), height / 2);
-        addWallPiece(group, finish, side, height, door / 2 + side / 2, height / 2);
-        const lintel = height - layout.doorHeight;
-        addWallPiece(group, finish, door, lintel, 0, layout.doorHeight + lintel / 2);
-      }
-      scene.add(group);
-      return group;
-    };
-
-    /**
-     * The door frame: two jambs and a head, as boxes straddling the wall so both rooms
-     * see them. Outside the walkable passage (door width less the visitor's radius).
-     */
-    const buildDoorFrame = (parent: Object3D) => {
-      const door = layout.doorWidth;
-      const depth = 0.2;
-      for (const sign of [-1, 1]) {
-        addBox(parent, JAMB, layout.doorHeight, depth, trimMaterial, sign * (door / 2 + JAMB / 2), layout.doorHeight / 2, 0);
-      }
-      addBox(parent, door + JAMB * 2, JAMB, depth, trimMaterial, 0, layout.doorHeight + JAMB / 2, 0);
-    };
-
-    /** Where a room's name is lettered: centred above the doorway, under the ceiling. */
-    const LETTERING_HEIGHT = 0.42;
-    const letteringY = layout.doorHeight + JAMB + (layout.wallHeight - layout.doorHeight - JAMB) / 2;
-    const lettering: { parent: Object3D; name: string; maxWidth: number }[] = [];
+    const furniture = furnitureMaterials({ paper, brass, ink }, track);
 
     // Pictures waiting for their texture, nearest room first (see `loadNext`).
     const pending: { roomIndex: number; path: string; mesh: Mesh }[] = [];
+    // Each room's name, lettered over its doorway once the script face has loaded.
+    const lettering: Parameters<typeof builder.letter>[0][number][] = [];
 
     layout.rooms.forEach((room, index) => {
       const { size, hasEntrance, hasExit, settings } = room.layout;
@@ -725,67 +540,62 @@ export function ExhibitionWalk({ layout, thumbUrl, onOpenPicture, onExit, isPaus
       // Floor: planks, or carpet. A repeating floor tiles per metre; a bordered or
       // medallion rug is stretched once over the whole room.
       const isCarpet = settings.floor === "carpet";
-      const floorMap = track((isCarpet ? carpetFinish(settings) : woodMap).clone());
       const tile = !isCarpet ? FLOOR_TILE : isWholeRoomCarpet(settings.carpetPattern) ? size : CARPET_TILE;
-      floorMap.repeat.set(size / tile, size / tile);
-      floorMap.needsUpdate = true;
-      const floorMaterial = track(new MeshStandardMaterial({ map: floorMap, roughness: isCarpet ? 1 : 0.55 }));
+      const floorMaterial = builder.floorMaterial(
+        isCarpet ? carpetFinish(settings) : woodMap,
+        size / tile,
+        size / tile,
+        isCarpet ? 1 : 0.55,
+      );
       // A carpet picture from the texture library replaces the drawn pattern once loaded.
       if (room.layout.carpetPictureUrl !== undefined) {
-        dressWithPicture(floorMaterial, room.layout.carpetPictureUrl, size, size);
+        builder.dressWithPicture(floorMaterial, room.layout.carpetPictureUrl, { width: size, height: size, tile: PICTURE_TILE });
       }
-      const floor = new Mesh(track(new PlaneGeometry(size, size)), floorMaterial);
-      floor.rotation.x = -Math.PI / 2;
-      floor.position.set(0, 0, room.centerZ);
-      floor.userData.pick = { kind: "floor" } satisfies Pick;
-      scene.add(floor);
-      pickables.push(floor);
 
-      // Ceiling, facing down, with a long light panel down the middle.
-      const ceiling = new Mesh(track(new PlaneGeometry(size, size)), ceilingMaterial);
-      ceiling.rotation.x = Math.PI / 2;
-      ceiling.position.set(0, layout.wallHeight, room.centerZ);
-      scene.add(ceiling);
-      const panel = new Mesh(track(new PlaneGeometry(0.7, size * 0.55)), ceilingLightMaterial);
-      panel.rotation.x = Math.PI / 2;
-      panel.position.set(0, layout.wallHeight - 0.005, room.centerZ);
-      scene.add(panel);
-
+      // Walls in the room's finish; a wall picture from the texture library, when
+      // chosen, papers every piece of them once it has arrived, shown as uploaded.
       const finish = wallFinish(settings);
-      roomWallPieces = [];
-      buildWall("w", size, room.centerZ, false, finish);
-      buildWall("e", size, room.centerZ, false, finish);
-      const south = buildWall("s", size, room.centerZ, hasEntrance, finish);
-      const north = buildWall("n", size, room.centerZ, hasExit, finish);
-      if (hasExit) buildDoorFrame(north);
-      // A wall picture from the texture library papers every piece of this room's walls.
       const wallPictureUrl = room.layout.wallPictureUrl;
-      if (wallPictureUrl !== undefined) {
-        for (const piece of roomWallPieces) {
-          dressWithPicture(piece.material, wallPictureUrl, piece.width, piece.height, piece.bottomY);
-        }
-      }
+      const { south, north } = builder.buildRoom({
+        width: size,
+        depth: size,
+        centerZ: room.centerZ,
+        wallHeight: layout.wallHeight,
+        hasEntrance,
+        hasExit,
+        floorMaterial,
+        wallMaterial: (piece) => {
+          const material = builder.finishMaterial(finish, piece, layout.wallHeight);
+          if (wallPictureUrl !== undefined) {
+            builder.dressWithPicture(material, wallPictureUrl, { ...piece, tile: PICTURE_TILE });
+          }
+          return material;
+        },
+        // One long light panel down the middle.
+        lightPanels: [{ x: 0, width: 0.7, length: size * 0.55 }],
+      });
 
       // Furniture and plants, where the layout put them (it also keeps the visitor out
       // of them). Not pickable: a tap passes through to the floor or picture behind.
-      for (const item of room.layout.furnishings) {
-        const piece = buildFurnishing(item.kind);
+      // Each piece takes one of the kit's colourways, in turn, so a room isn't all one.
+      room.layout.furnishings.forEach((item, itemIndex) => {
+        const piece = buildFurniture(item.kind, item, (index + itemIndex) % 3, furniture, track);
         piece.position.set(item.x, 0, room.centerZ + item.z);
         piece.rotation.y = item.rotationY;
         scene.add(piece);
-      }
+      });
 
       // The room's name, in script, "by the entrance": above the doorway into it, on the
       // side you approach from (the previous room's exit wall). The first room has no
       // doorway in, so its name goes above the middle of its entrance wall, behind
       // where the visit starts.
-      const previous = layout.rooms[index - 1];
-      if (previous === undefined) {
-        lettering.push({ parent: south, name: room.name, maxWidth: size - 1 });
+      const wallHeight = layout.wallHeight;
+      if (index === 0) {
+        lettering.push({ parent: south, name: room.name, maxWidth: size - 1, wallHeight });
       }
       const next = layout.rooms[index + 1];
       if (next !== undefined) {
-        lettering.push({ parent: north, name: next.name, maxWidth: Math.min(size, next.layout.size) - 1 });
+        lettering.push({ parent: north, name: next.name, maxWidth: Math.min(size, next.layout.size) - 1, wallHeight });
       }
 
       room.layout.placements.forEach((placement, placementIndex) => {
@@ -864,7 +674,6 @@ export function ExhibitionWalk({ layout, thumbUrl, onOpenPicture, onExit, isPaus
     // ---- Textures: a few at a time, nearest room first ------------------------------
     const loader = new TextureLoader();
     let inFlight = 0;
-    let currentRoom = 0;
     const MAX_IN_FLIGHT = 4;
 
     /** Gives the photo its real shape, and resizes its shadow, moulding and mat to match. */
@@ -889,33 +698,10 @@ export function ExhibitionWalk({ layout, thumbUrl, onOpenPicture, onExit, isPaus
       mountFrame(holder, styleName, width, height);
     };
 
-    // The room names, lettered once the script face has loaded, in the band of wall
-    // between the door frame's head and the ceiling.
-    void (async () => {
-      const letterColor = brass.clone().lerp(ink, 0.45);
-      for (const { parent, name, maxWidth } of lettering) {
-        const { texture, aspect } = await letteringTexture(name, letterColor);
-        if (isDisposed) {
-          texture.dispose();
-          return;
-        }
-        track(texture);
-        const width = Math.min(maxWidth, LETTERING_HEIGHT * aspect);
-        const height = width / aspect;
-        const word = addPlane(
-          parent,
-          width,
-          height,
-          track(new MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, toneMapped: false })),
-          0,
-          letteringY,
-        );
-        word.position.z = 0.005;
-      }
-    })();
+    builder.letter(lettering);
 
-    const loadNext = () => {
-      while (!isDisposed && inFlight < MAX_IN_FLIGHT && pending.length > 0) {
+    loadNext = () => {
+      while (!walk.isDisposed() && inFlight < MAX_IN_FLIGHT && pending.length > 0) {
         pending.sort(
           (a, b) => Math.abs(a.roomIndex - currentRoom) - Math.abs(b.roomIndex - currentRoom),
         );
@@ -925,7 +711,7 @@ export function ExhibitionWalk({ layout, thumbUrl, onOpenPicture, onExit, isPaus
           thumbUrl(job.path),
           (texture) => {
             inFlight -= 1;
-            if (isDisposed) {
+            if (walk.isDisposed()) {
               texture.dispose();
               return;
             }
@@ -947,192 +733,35 @@ export function ExhibitionWalk({ layout, thumbUrl, onOpenPicture, onExit, isPaus
     };
     loadNext();
 
-    // ---- Movement --------------------------------------------------------------------
-    let position: FloorPoint = startPoint(layout);
-    let yaw = 0; // 0 looks north (-z)
-    let pitch = 0;
-    let path: FloorPoint[] = [];
-    const keys = new Set<string>();
-
-    const setRoom = (index: number) => {
-      if (index >= 0 && index !== currentRoom) {
-        currentRoom = index;
-        setRoomIndex(index);
-      }
-    };
-
-    const resize = () => {
-      const { clientWidth, clientHeight } = container;
-      if (clientWidth === 0 || clientHeight === 0) return;
-      renderer.setSize(clientWidth, clientHeight);
-      camera.aspect = clientWidth / clientHeight;
-      camera.updateProjectionMatrix();
-    };
-    const observer = new ResizeObserver(resize);
-    observer.observe(container);
-    resize();
-
-    let last = performance.now();
-    renderer.setAnimationLoop((now) => {
-      const dt = Math.min(0.1, (now - last) / 1000);
-      last = now;
-
-      if (!pausedRef.current) {
-        let forward = 0;
-        let strafe = 0;
-        if (keys.has("w") || keys.has("arrowup")) forward += 1;
-        if (keys.has("s") || keys.has("arrowdown")) forward -= 1;
-        if (keys.has("d")) strafe += 1;
-        if (keys.has("a")) strafe -= 1;
-        if (keys.has("arrowleft")) yaw += TURN_SPEED * dt;
-        if (keys.has("arrowright")) yaw -= TURN_SPEED * dt;
-
-        if (forward !== 0 || strafe !== 0) {
-          path = [];
-          const step = WALK_SPEED * dt;
-          // Looking along yaw: forward is (-sin, -cos); right is (cos, -sin).
-          const to = {
-            x: position.x + (-Math.sin(yaw) * forward + Math.cos(yaw) * strafe) * step,
-            z: position.z + (-Math.cos(yaw) * forward - Math.sin(yaw) * strafe) * step,
-          };
-          position = constrainMove(layout, position, to);
-        } else if (path.length > 0) {
-          const target = path[0];
-          const dx = target.x - position.x;
-          const dz = target.z - position.z;
-          const distance = Math.hypot(dx, dz);
-          const step = PATH_SPEED * dt;
-          if (distance <= step) {
-            position = constrainMove(layout, position, target);
-            path.shift();
-          } else {
-            const to = { x: position.x + (dx / distance) * step, z: position.z + (dz / distance) * step };
-            const moved = constrainMove(layout, position, to);
-            if (moved.x === position.x && moved.z === position.z) path = [];
-            position = moved;
-            // Turn gently toward where the walk is going, so a doorway comes into view.
-            const heading = Math.atan2(-dx, -dz);
-            let turn = heading - yaw;
-            turn = Math.atan2(Math.sin(turn), Math.cos(turn));
-            yaw += turn * Math.min(1, dt * 4);
-          }
-        }
-      }
-
-      setRoom(roomIndexAt(layout, position));
-      camera.position.set(position.x, EYE_HEIGHT, position.z);
-      camera.rotation.set(pitch, yaw, 0, "YXZ");
-      renderer.render(scene, camera);
-    });
-
-    // ---- Input -----------------------------------------------------------------------
-    const canvas = renderer.domElement;
-    const raycaster = new Raycaster();
-    let press: { x: number; y: number; dragged: boolean; id: number } | undefined;
-
-    const onPointerDown = (event: PointerEvent) => {
-      press = { x: event.clientX, y: event.clientY, dragged: false, id: event.pointerId };
-      canvas.setPointerCapture(event.pointerId);
-      setHasInteracted(true);
-    };
-    const onPointerMove = (event: PointerEvent) => {
-      if (press === undefined || press.id !== event.pointerId) return;
-      const dx = event.clientX - press.x;
-      const dy = event.clientY - press.y;
-      if (!press.dragged && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
-      press.dragged = true;
-      yaw += dx * DRAG_TURN;
-      pitch = Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, pitch + dy * DRAG_TURN));
-      press.x = event.clientX;
-      press.y = event.clientY;
-    };
-    const onPointerUp = (event: PointerEvent) => {
-      if (press === undefined || press.id !== event.pointerId) return;
-      const wasTap = !press.dragged;
-      press = undefined;
-      if (!wasTap || pausedRef.current) return;
-
-      const rect = canvas.getBoundingClientRect();
-      const pointer = new Vector2(
-        ((event.clientX - rect.left) / rect.width) * 2 - 1,
-        -((event.clientY - rect.top) / rect.height) * 2 + 1,
-      );
-      raycaster.setFromCamera(pointer, camera);
-      // The FIRST thing hit decides: a wall in front of a picture hides it.
-      const [hit] = raycaster.intersectObjects(pickables, false);
-      const pick = hit?.object.userData.pick as Pick | undefined;
-      if (hit === undefined || pick === undefined) return;
-      if (pick.kind === "picture") {
-        path = [];
-        openRef.current(pick.roomIndex, pick.placementIndex);
-      } else if (pick.kind === "floor") {
-        path = planWalk(layout, position, { x: hit.point.x, z: hit.point.z });
-      }
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      const key = event.key.toLowerCase();
-      if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(key)) {
-        event.preventDefault();
-        keys.add(key);
-        setHasInteracted(true);
-      }
-    };
-    const onKeyUp = (event: KeyboardEvent) => keys.delete(event.key.toLowerCase());
-    const onBlur = () => keys.clear();
-
-    canvas.addEventListener("pointerdown", onPointerDown);
-    canvas.addEventListener("pointermove", onPointerMove);
-    canvas.addEventListener("pointerup", onPointerUp);
-    canvas.addEventListener("pointercancel", onPointerUp);
-    container.addEventListener("keydown", onKeyDown);
-    container.addEventListener("keyup", onKeyUp);
-    container.addEventListener("blur", onBlur);
-    container.focus({ preventScroll: true });
-
     return () => {
-      isDisposed = true;
-      renderer.setAnimationLoop(null);
-      observer.disconnect();
-      canvas.removeEventListener("pointerdown", onPointerDown);
-      canvas.removeEventListener("pointermove", onPointerMove);
-      canvas.removeEventListener("pointerup", onPointerUp);
-      canvas.removeEventListener("pointercancel", onPointerUp);
-      container.removeEventListener("keydown", onKeyDown);
-      container.removeEventListener("keyup", onKeyUp);
-      container.removeEventListener("blur", onBlur);
-      for (const item of disposables) item.dispose();
-      renderer.dispose();
-      canvas.remove();
+      enterVrRef.current = () => undefined;
+      walk.dispose();
     };
   }, [layout, thumbUrl]);
 
   const room = layout.rooms[roomIndex];
 
   return (
-    <div
-      ref={containerRef}
-      tabIndex={0}
-      aria-label="Exhibition walk-through. Drag to look around, click the floor to walk, click a picture to open it."
-      className="relative h-[70vh] min-h-[360px] overflow-hidden rounded-lg border border-line bg-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass max-lg:h-[62vh]"
-    >
-      {/* The HUD: inside the canvas's box, absolutely placed, never `fixed`. */}
-      <div className="pointer-events-none absolute left-3 top-3 z-10 rounded-md bg-paper/85 px-3 py-1.5 text-sm text-ink shadow-sm">
-        <span className="font-display">{room?.name ?? ""}</span>
-        <span className="ml-2 text-muted">
-          Room {roomIndex + 1} of {layout.rooms.length}
-        </span>
-      </div>
-      <div className="absolute right-3 top-3 z-10">
+    <WalkthroughBox
+      containerRef={containerRef}
+      ariaLabel="Exhibition walk-through. Drag to look around, click the floor to walk, click a picture to open it."
+      roomName={room?.name ?? ""}
+      roomDetail={`Room ${roomIndex + 1} of ${layout.rooms.length}`}
+      actions={
         <Button size="sm" variant="secondary" onClick={onExit}>
           Leave
         </Button>
-      </div>
-      {!hasInteracted && (
-        <p className="pointer-events-none absolute inset-x-3 bottom-3 z-10 rounded-md bg-paper/85 px-3 py-1.5 text-center text-xs text-muted">
-          Drag to look around · click or tap the floor to walk · click a picture to open it
-          <span className="max-lg:hidden"> · W A S D or the arrow keys move you</span>
-        </p>
-      )}
-    </div>
+      }
+      hint="Drag to look around · click or tap the floor to walk · click a picture to open it"
+      hasInteracted={hasInteracted}
+      isReady={isReady}
+      loadingText="Loading the exhibition in 3D…"
+      vr={{
+        onEnter: (session) => enterVrRef.current(session),
+        isInVr,
+        title: "Walk the exhibition in your VR headset",
+        hint: "In the headset: left stick walks, right stick turns. Take the headset off or use its menu to come back.",
+      }}
+    />
   );
 }

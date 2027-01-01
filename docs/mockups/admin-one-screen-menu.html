@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup — Administration, one-screen menu</title>
+<style>
+  /* ---- Theme tokens (values copied from src/lib/settings/themes.ts) ---- */
+  :root, [data-theme="signal"] {
+    --paper:#12161A; --paper-raised:#1A1F26; --ink:#EEF2F3; --line:#2B323B;
+    --muted:#8B96A1; --brass:#33E2B8; --brass-dark:#1C8A71;
+    --brass-soft: color-mix(in srgb, var(--brass) 15%, var(--paper-raised));
+    --scrim: rgba(0,0,0,.55); --warn:#F5A524; --bad:#F43F5E;
+  }
+  [data-theme="daybreak"] {
+    --paper:#F4F1F2; --paper-raised:#FFFFFF; --ink:#232830; --line:#E7E2E4;
+    --muted:#6B7280; --brass:#F43F5E; --brass-dark:#C21E48;
+    --brass-soft:#FCE4EA; --scrim: rgba(35,40,48,.35); --warn:#B45309; --bad:#B91C1C;
+  }
+  * { box-sizing:border-box; }
+  html,body { margin:0; min-height:100%; }
+  body {
+    background:#0b0d10; color:var(--ink);
+    font-family:"Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+    display:flex; flex-direction:column; align-items:center;
+  }
+  body[data-theme="daybreak"] { background:#d9d4d6; }
+
+  /* ---- Mockup controls (not part of the design) ---- */
+  .mock-bar {
+    width:100%; display:flex; gap:8px 14px; align-items:center; justify-content:center; flex-wrap:wrap;
+    padding:10px; font-size:12px; color:#9aa3ad; background:#07090b; border-bottom:1px solid #1d2228;
+  }
+  .mock-bar .grp { display:flex; gap:6px; align-items:center; }
+  .mock-bar b { color:#cfd6dc; font-weight:600; margin-right:2px; }
+  .mock-bar button {
+    font:inherit; color:#cfd6dc; background:#141920; border:1px solid #2b323b;
+    border-radius:999px; padding:5px 12px; cursor:pointer;
+  }
+  .mock-bar button[aria-pressed="true"] { border-color:#33E2B8; color:#33E2B8; }
+  .mock-bar button:disabled { opacity:.35; cursor:default; }
+
+  .stats {
+    width:100%; display:flex; gap:8px; justify-content:center; flex-wrap:wrap;
+    padding:8px 10px; font-size:12px; background:#0e1115; border-bottom:1px solid #1d2228; color:#cfd6dc;
+  }
+  .stat { padding:3px 10px; border-radius:999px; border:1px solid #2b323b; }
+  .stat.ok { border-color:#1C8A71; color:#33E2B8; }
+  .stat.warn { border-color:#8a6212; color:#F5A524; }
+  .stat.bad { border-color:#8f2236; color:#ff6b83; }
+
+  /* ---- The stage = the app viewport ---- */
+  .stage {
+    position:relative; overflow:hidden; background:var(--paper); color:var(--ink);
+    width:100%; height:calc(100vh - 96px); min-height:640px;
+  }
+  .stage.phone {
+    width:390px; height:820px; min-height:0; margin:14px 0;
+    border-radius:28px; border:1px solid var(--line); box-shadow:0 20px 60px rgba(0,0,0,.45);
+  }
+  .page { max-width:1180px; margin:0 auto; padding:28px 32px 40px; position:relative; }
+  .phone .page { padding:64px 16px 40px; }
+
+  /* Floating utility cluster: Home, bell, you */
+  .cluster {
+    position:absolute; top:14px; right:16px; z-index:40; display:flex; gap:4px; padding:4px;
+    border-radius:999px; background:var(--paper-raised); border:1px solid var(--line);
+  }
+  .cluster span {
+    width:30px; height:30px; border-radius:50%; display:grid; place-items:center; font-size:13px; color:var(--muted);
+  }
+  .cluster .me { background:var(--brass-soft); color:var(--brass); font-weight:700; font-size:11px; }
+
+  /* Hero row */
+  .hero { position:relative; z-index:30; display:flex; align-items:center; gap:12px; padding-right:150px; }
+  .phone .hero { padding-right:0; gap:10px; }
+  .mod-icon {
+    width:48px; height:48px; border-radius:14px; display:grid; place-items:center; flex:none;
+    background:var(--brass-soft); color:var(--brass);
+  }
+  .phone .mod-icon { width:40px; height:40px; border-radius:12px; }
+  h1 { margin:0; font-family:"Space Grotesk", system-ui, sans-serif; font-size:30px; font-weight:700; white-space:nowrap; }
+  .phone h1 { font-size:22px; }
+  .hint-dot { width:10px; height:10px; border-radius:50%; background:#22c55e; flex:none; }
+  .menu-anchor { position:relative; width:40px; height:40px; flex:none; }
+  .menu-btn {
+    width:40px; height:40px; border-radius:12px; border:1px solid var(--line); background:var(--paper-raised);
+    color:var(--ink); font-size:18px; cursor:pointer; position:relative; z-index:2;
+  }
+  .hero .spacer { flex:1; }
+  .save {
+    font:inherit; font-size:13px; font-weight:600; padding:8px 14px; border-radius:10px; cursor:not-allowed;
+    border:1px solid var(--line); background:var(--paper-raised); color:var(--muted);
+  }
+  .phone .save .word { display:none; }
+
+  /* Tabs + body (context only) */
+  .tabs { display:flex; gap:6px; margin:22px 0 0; border-bottom:1px solid var(--line); }
+  .tab {
+    padding:8px 14px; border:1px solid var(--line); border-bottom:none; border-radius:10px 10px 0 0;
+    font-size:13px; background:color-mix(in srgb, var(--paper) 80%, var(--line)); color:var(--muted);
+  }
+  .tab.on { background:var(--paper-raised); color:var(--ink); border-color:var(--brass); }
+  .card { margin-top:18px; padding:18px; border-radius:14px; border:1px solid var(--line); background:var(--paper-raised); }
+  .card .bar { height:10px; border-radius:6px; background:var(--line); margin:10px 0; }
+  .card .bar.s { width:60%; }
+
+  /* ---- The spin-out menu ---- */
+  .scrim { position:absolute; inset:0; background:var(--scrim); z-index:20; display:none; }
+  .open .scrim { display:block; }
+  .menu { position:absolute; left:20px; top:20px; width:0; height:0; z-index:1; display:none; }
+  .open .menu { display:block; }
+  .entry {
+    position:absolute; display:flex; align-items:center; gap:10px; white-space:nowrap;
+    animation:pop .22s ease both;
+  }
+  @media (prefers-reduced-motion: reduce) { .entry { animation:none; } }
+  @keyframes pop { from { opacity:0; transform:scale(.6); } to { opacity:1; transform:none; } }
+  .dot {
+    width:40px; height:40px; border-radius:50%; flex:none; display:grid; place-items:center;
+    background:var(--paper-raised); border:1px solid var(--line); color:var(--brass);
+    font-size:11px; font-weight:700; letter-spacing:.02em;
+  }
+  .label {
+    overflow:hidden; text-overflow:ellipsis; font-size:14px; padding:6px 10px; border-radius:999px;
+    background:var(--paper-raised); border:1px solid var(--line);
+  }
+  .entry.link { cursor:pointer; }
+  .entry.link:hover .label { border-color:var(--brass); }
+  .entry.heading .dot { background:var(--brass); color:var(--paper); border-color:var(--brass); }
+  .entry.heading .label {
+    font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--muted);
+    background:transparent; border-color:transparent; padding-left:0;
+  }
+  .entry.heading.toggle { cursor:pointer; }
+  .entry.heading.toggle .label::after { content:"  ▸"; }
+  .entry.heading.toggle.expanded .label::after { content:"  ▾"; }
+  .entry.off .label, .entry.off .dot { outline:2px dashed var(--bad); outline-offset:2px; }
+  .entry.cut .label { box-shadow:inset 0 0 0 1px var(--warn); }
+
+  /* ---- Notes under the stage ---- */
+  .notes {
+    width:min(1180px, 100%); padding:18px 24px 40px; color:#cfd6dc; font-size:14px; line-height:1.55;
+  }
+  body[data-theme="daybreak"] .notes { color:#232830; }
+  .notes h2 { font-size:16px; margin:0 0 6px; }
+  .notes table { border-collapse:collapse; width:100%; margin:10px 0 16px; font-size:13px; }
+  .notes th, .notes td { text-align:left; vertical-align:top; padding:6px 8px; border-bottom:1px solid #2b323b; }
+  .notes code { font-size:12px; }
+</style>
+</head>
+<body data-theme="signal">
+
+<div class="mock-bar">
+  <div class="grp"><b>Grouping</b>
+    <button data-opt="today">Today's adminNav</button>
+    <button data-opt="a">A · 3 columns</button>
+    <button data-opt="b">B · lead + 4 columns</button>
+  </div>
+  <div class="grp"><b>Device</b>
+    <button data-dev="desktop">Desktop</button>
+    <button data-dev="phone">Phone 390</button>
+  </div>
+  <div class="grp"><b>Phone menu</b>
+    <button data-pm="columns">Columns (today's frame)</button>
+    <button data-pm="accordion">Accordion (proposed)</button>
+  </div>
+  <div class="grp"><b>Theme</b>
+    <button data-th="signal">Signal</button>
+    <button data-th="daybreak">Daybreak</button>
+  </div>
+</div>
+<div class="stats" id="stats"></div>
+
+<div class="stage open" id="stage">
+  <div class="cluster"><span title="Home">⌂</span><span title="Messages">🔔</span><span class="me" title="You">MH</span></div>
+  <div class="scrim" id="scrim"></div>
+  <div class="page">
+    <div class="hero">
+      <div class="mod-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>
+      </div>
+      <h1>Administration</h1>
+      <span class="hint-dot" title="About Administration"></span>
+      <div class="menu-anchor">
+        <button class="menu-btn" id="menuBtn" aria-label="Menu">✕</button>
+        <div class="menu" id="menu"></div>
+      </div>
+      <span class="spacer"></span>
+      <button class="save" title="Nothing to save">💾 <span class="word">Save settings</span></button>
+    </div>
+    <div class="tabs"><span class="tab">Administration</span><span class="tab on">Modules ✕</span></div>
+    <div class="card"><div class="bar s"></div><div class="bar"></div><div class="bar"></div><div class="bar s"></div></div>
+    <div class="card"><div class="bar"></div><div class="bar s"></div></div>
+  </div>
+</div>
+
+<div class="notes" id="notes"></div>
+
+<script>
+/* Every destination, with its label and hint from src/app/(protected)/admin/nav.ts. */
+const S = {
+  "configuration-application": ["Application", "General settings that apply across the application"],
+  "configuration-modules": ["Modules", "Configuration of modules in the application"],
+  "configuration-backup": ["Backup Data", "Where attachment files and database archives are backed up to"],
+  "configuration-themes": ["Color Themes", "Change color theme for the application"],
+  "configuration-icons": ["Icons", "Change the module icon set for the application"],
+  "display-settings-script-fonts": ["Script Fonts", "Choose the handwriting for the Daily Quote and for Journal entries"],
+  "display-settings-taxonomy-chips": ["Tags & Categories", "Choose how each module draws its category and tag chips"],
+  "configuration-texture": ["App Texture", "Set an optional background picture for the home dashboard"],
+  "display-settings-widgets": ["Dashboard Widgets", "Choose which cards the home screen shows, and in what order"],
+  "display-settings-floating": ["Floating Components", "Choose which components may float over the application"],
+  "display-settings-toolbars": ["Personal Toolbars", "Add bars of shortcuts docked to the edge of the screen"],
+  "display-settings-menu-items": ["Menu Items", "Rename any screen in the application, or change the description under it"],
+  "display-settings-card-frames": ["Card Frames", "Use a picture as the border and background of a card"],
+  "display-settings-borders": ["Border Weight", "Set how thick the application's borders are drawn"],
+  "display-settings-chrome": ["Chrome Style", "Set the border treatment for the header and the navigation tree"],
+  "display-settings-scratchpad": ["Scratchpad Categories", "Set the tabs the Scratchpad shows, for everyone"],
+  "user-management": ["User Management", "Manage users, roles, and module access"],
+  "daily-quote": ["Daily Quote", "Manage the inspirational quotes shown on the home screen"],
+  "daily-quote-list": ["All Quotes", "Browse, edit and delete every quote in the collection"],
+  "todo-lists": ["TODO Lists", "Add, rename, reorder and remove the household's TODO lists"],
+  "locations-manager": ["Location Manager", "Saved places you can pick from across the application"],
+  "locations-metadata": ["Location Meta Data", "Categories and tags for places"],
+  "system-messages": ["System Messages", "Sign-ins, what the application logged, and the message queue"],
+  "background-tasks": ["Background Tasks", "What the server runs on a timer, and when each job last ran"],
+  "sql-explorer": ["SQL Explorer", "Run read-only or ad-hoc SQL against the application database"],
+  "code-tester": ["Code Tester", "Try out experiments, such as timing a photo resize on the server"],
+  "about": ["About", "Version, system information, and the project's change log"],
+};
+const DISPLAY_13 = ["configuration-themes","configuration-icons","display-settings-script-fonts","display-settings-taxonomy-chips",
+  "configuration-texture","display-settings-widgets","display-settings-floating","display-settings-toolbars",
+  "display-settings-menu-items","display-settings-card-frames","display-settings-borders","display-settings-chrome",
+  "display-settings-scratchpad"].filter((id, i, a) => a.indexOf(id) === i);
+
+/* The three groupings. `lead` = ungrouped entries; each group = one column. */
+const OPTIONS = {
+  today: {
+    name: "Today's adminNav, as splitMenuNodes reads it",
+    lead: ["user-management","daily-quote","todo-lists","system-messages","background-tasks","sql-explorer","code-tester","about"],
+    groups: [
+      { id:"configuration", label:"Configuration", items:["configuration-application","configuration-modules","configuration-backup"] },
+      { id:"display-settings", label:"Display Settings", items:DISPLAY_13 },
+      { id:"locations", label:"Locations", items:["locations-manager","locations-metadata"] },
+    ],
+    missing: ["Add Quote", "Import from Newsletter"],
+  },
+  a: {
+    name: "A · three columns, no lead",
+    lead: [],
+    groups: [
+      { id:"configuration", label:"Configuration", items:["configuration-application","configuration-modules","configuration-backup",
+        "user-management","todo-lists","daily-quote-list","locations-manager","locations-metadata"] },
+      { id:"display-settings", label:"Display Settings", items:DISPLAY_13 },
+      { id:"system", label:"System", items:["system-messages","background-tasks","sql-explorer","code-tester","about"], isNew:true },
+    ],
+    missing: [],
+  },
+  b: {
+    name: "B · system screens as the lead, four shorter columns",
+    lead: ["user-management","system-messages","background-tasks","sql-explorer","code-tester","about"],
+    groups: [
+      { id:"configuration", label:"Configuration", items:["configuration-application","configuration-modules","configuration-backup"] },
+      { id:"content", label:"Content", items:["todo-lists","daily-quote-list","locations-manager","locations-metadata"], isNew:true },
+      { id:"display-settings", label:"Display Settings", items:["configuration-themes","configuration-icons","display-settings-script-fonts",
+        "display-settings-taxonomy-chips","configuration-texture","display-settings-card-frames","display-settings-borders","display-settings-chrome"] },
+      { id:"screen-layout", label:"Screen Layout", items:["display-settings-widgets","display-settings-floating","display-settings-toolbars",
+        "display-settings-menu-items","display-settings-scratchpad"], isNew:true },
+    ],
+    missing: [],
+  },
+};
+
+/* Constants and maths copied from src/lib/module-tabs/menu-layout.ts (x/y, not polar). */
+const ROW = 46, HEADING_GAP = 52, HEADING_TO_ITEM = 40, DESKTOP_FIRST_X = 104, DESKTOP_COLUMN = 240,
+      COMPACT_MARGIN = 16, DOT_HALF = 20, DOT_AND_GAP = 50;
+function menuLayout(leadCount, groupSizes, compact, vp) {
+  const firstY = compact ? 58 : 0;
+  let colX, labelMax;
+  if (compact) {
+    const w = (vp.width - 2 * COMPACT_MARGIN) / groupSizes.length;
+    colX = (c) => COMPACT_MARGIN + c * w + DOT_HALF - vp.buttonX;
+    labelMax = Math.max(0, Math.floor(w - DOT_AND_GAP - 8));
+  } else {
+    colX = (c) => DESKTOP_FIRST_X + c * DESKTOP_COLUMN;
+    labelMax = DESKTOP_COLUMN - DOT_AND_GAP - 10;
+  }
+  const cols = groupSizes.length;
+  const lead = Array.from({ length: leadCount }, (_, i) => ({ x: colX(i % cols), y: firstY + Math.floor(i / cols) * ROW }));
+  const leadRows = Math.ceil(leadCount / cols);
+  const headingY = leadRows === 0 ? firstY : firstY + (leadRows - 1) * ROW + HEADING_GAP;
+  const groups = groupSizes.map((n, c) => ({
+    heading: { x: colX(c), y: headingY },
+    items: Array.from({ length: n }, (_, i) => ({ x: colX(c), y: headingY + HEADING_TO_ITEM + i * ROW })),
+  }));
+  return { lead, groups, labelMax };
+}
+
+const state = { opt: "today", dev: "desktop", pm: "columns", th: "signal", expanded: "display-settings" };
+const stage = document.getElementById("stage");
+const menu = document.getElementById("menu");
+
+function initials(label) {
+  const w = label.replace(/&/g, "").split(/\s+/).filter(Boolean);
+  return (w.length > 1 ? w[0][0] + w[1][0] : label.slice(0, 2)).toUpperCase();
+}
+function entry(kind, id, label, hint, p, labelMax, extra = "") {
+  const el = document.createElement("div");
+  el.className = `entry ${kind} ${extra}`;
+  el.style.left = `${p.x - 20}px`;
+  el.style.top = `${p.y - 20}px`;
+  el.title = hint || label;
+  el.dataset.id = id;
+  el.innerHTML = `<span class="dot">${initials(label)}</span><span class="label">${label}</span>`;
+  el.querySelector(".label").style.maxWidth = `${labelMax}px`;
+  return el;
+}
+
+function render() {
+  document.body.dataset.theme = state.th;
+  stage.classList.toggle("phone", state.dev === "phone");
+  document.querySelectorAll("[data-opt]").forEach(b => b.setAttribute("aria-pressed", b.dataset.opt === state.opt));
+  document.querySelectorAll("[data-dev]").forEach(b => b.setAttribute("aria-pressed", b.dataset.dev === state.dev));
+  document.querySelectorAll("[data-th]").forEach(b => b.setAttribute("aria-pressed", b.dataset.th === state.th));
+  document.querySelectorAll("[data-pm]").forEach(b => {
+    b.setAttribute("aria-pressed", b.dataset.pm === state.pm);
+    b.disabled = state.dev !== "phone";
+  });
+
+  menu.innerHTML = "";
+  const o = OPTIONS[state.opt];
+  const compact = state.dev === "phone";
+  const sRect = stage.getBoundingClientRect();
+  const bRect = document.getElementById("menuBtn").getBoundingClientRect();
+  const vp = { buttonX: bRect.left + bRect.width / 2 - sRect.left, width: sRect.width };
+  let delay = 0;
+  const add = (el) => { el.style.animationDelay = `${(delay++) * 12}ms`; menu.appendChild(el); };
+
+  if (compact && state.pm === "accordion") {
+    // Proposed: one list lined up with the screen's left margin. Headings fold.
+    const x0 = COMPACT_MARGIN + DOT_HALF - vp.buttonX;
+    const max = vp.width - 2 * COMPACT_MARGIN - DOT_AND_GAP - 8;
+    let row = 0;
+    const at = (indent) => ({ x: x0 + indent, y: 58 + (row++) * ROW });
+    o.lead.forEach(id => add(entry("link", id, S[id][0], S[id][1], at(0), max)));
+    o.groups.forEach(g => {
+      const open = state.expanded === g.id;
+      const h = entry("heading toggle" + (open ? " expanded" : ""), g.id, `${g.label} · ${g.items.length}`, "", at(0), max);
+      h.addEventListener("click", () => { state.expanded = open ? null : g.id; render(); });
+      add(h);
+      if (open) g.items.forEach(id => add(entry("link", id, S[id][0], S[id][1], at(24), max - 24)));
+    });
+  } else {
+    const L = menuLayout(o.lead.length, o.groups.map(g => g.items.length), compact, vp);
+    o.lead.forEach((id, i) => add(entry("link", id, S[id][0], S[id][1], L.lead[i], L.labelMax)));
+    o.groups.forEach((g, c) => {
+      add(entry("heading", g.id, g.label, "", L.groups[c].heading, L.labelMax));
+      g.items.forEach((id, i) => add(entry("link", id, S[id][0], S[id][1], L.groups[c].items[i], L.labelMax)));
+    });
+  }
+
+  // Measure what the reader would actually see.
+  requestAnimationFrame(() => {
+    const sr = stage.getBoundingClientRect();
+    let off = 0, cut = 0, lowest = 0;
+    const btnY = bRect.top + bRect.height / 2;
+    menu.querySelectorAll(".entry").forEach(el => {
+      const r = el.getBoundingClientRect();
+      const lab = el.querySelector(".label");
+      const isOff = r.bottom > sr.bottom || r.right > sr.right + 1 || r.left < sr.left - 1;
+      const isCut = lab.scrollWidth > lab.clientWidth + 1;
+      el.classList.toggle("off", isOff);
+      el.classList.toggle("cut", isCut);
+      off += isOff; cut += isCut && !el.classList.contains("heading") ? 1 : 0;
+      lowest = Math.max(lowest, r.bottom - btnY);
+    });
+    const links = o.lead.length + o.groups.reduce((n, g) => n + g.items.length, 0);
+    const tallest = Math.max(...o.groups.map(g => g.items.length));
+    const cols = compact && state.pm === "accordion" ? "1 list" : `${o.groups.length} columns`;
+    const stats = [
+      ["", `${o.name}`],
+      ["", `${links} destinations · ${cols} · tallest group ${tallest}`],
+      [lowest > sr.height - 120 ? "warn" : "ok", `reaches ${Math.round(lowest)}px below ≡`],
+      [off ? "bad" : "ok", off ? `${off} entries off screen (red dashes)` : "nothing off screen"],
+      [cut ? "warn" : "ok", cut ? `${cut} labels cut off (amber)` : "no labels cut off"],
+    ];
+    if (o.missing.length) stats.push(["bad", `missing from the menu: ${o.missing.join(", ")}`]);
+    document.getElementById("stats").innerHTML =
+      stats.map(([k, t]) => `<span class="stat ${k}">${t}</span>`).join("");
+  });
+}
+
+document.querySelectorAll("[data-opt]").forEach(b => b.onclick = () => { state.opt = b.dataset.opt; render(); });
+document.querySelectorAll("[data-dev]").forEach(b => b.onclick = () => { state.dev = b.dataset.dev; render(); });
+document.querySelectorAll("[data-pm]").forEach(b => b.onclick = () => { state.pm = b.dataset.pm; render(); });
+document.querySelectorAll("[data-th]").forEach(b => b.onclick = () => { state.th = b.dataset.th; render(); });
+document.getElementById("menuBtn").onclick = () => {
+  stage.classList.toggle("open");
+  document.getElementById("menuBtn").textContent = stage.classList.contains("open") ? "✕" : "≡";
+};
+document.getElementById("scrim").onclick = () => document.getElementById("menuBtn").click();
+window.addEventListener("resize", render);
+
+document.getElementById("notes").innerHTML = `
+  <h2>What to look at</h2>
+  <p>The menu positions use the real <code>menuLayout()</code> constants (46px rows, 240px desktop columns,
+  phone columns sized to the screen). Red dashes mark an entry that is off screen. Amber marks a label that
+  is cut off. Hover an entry for its hint. On a phone, try the <b>Accordion</b> view: tap a heading to open it.</p>
+  <table>
+    <tr><th>Option</th><th>Menu</th><th>Changes to adminNav</th><th>New icon slots</th></tr>
+    <tr><td><b>Today</b></td><td>8 loose entries + Configuration 3 / Display Settings 13 / Locations 2</td>
+      <td>none, and that is the bug: Daily Quote has an <code>href</code> and children, so
+      <code>splitMenuNodes</code> makes it a plain link and <b>Add Quote and Import from Newsletter disappear</b></td><td>—</td></tr>
+    <tr><td><b>A</b></td><td>Configuration 8 / Display Settings 13 / System 5</td>
+      <td>Users, TODO Lists, Daily Quote and Locations move under Configuration. New System heading.
+      Add Quote and Import become tabs opened from All Quotes. The Locations heading leaves the menu.</td>
+      <td><code>admin_section_system</code></td></tr>
+    <tr><td><b>B</b></td><td>6 loose system entries, then Configuration 3 / Content 4 / Display Settings 8 / Screen Layout 5</td>
+      <td>Display Settings splits in two (how things look vs. what's on screen). New Content and Screen Layout headings.
+      Add Quote and Import become tabs, as in A.</td>
+      <td><code>admin_section_content</code>, <code>admin_section_screen_layout</code></td></tr>
+  </table>
+  <p><b>Every option:</b> section ids don't change, so existing <code>admin_section_&lt;id&gt;</code> uploads carry over.
+  Retired heading slots stay registered. The tree on Home reads the same <code>adminNav</code>, so a regrouping shows there too.
+  <b>Accordion</b> is a change to the shared <code>ModuleMenuFan</code>. It could be a phone-only option Admin turns on,
+  or the default for every grouped module (Household's cut-off column labels would benefit too).</p>
+  <p>The hero's Save button is shown disabled (nothing to save). It stands in for the fixed Save/Reset bar, which is a separate decision.</p>
+`;
+
+render();
+</script>
+</body>
+</html>

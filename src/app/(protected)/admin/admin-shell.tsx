@@ -3,14 +3,13 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/button";
-import type { NavLink } from "@/components/nav-menus";
-import { TwoTierShell } from "@/components/two-tier-shell";
+import type { ModuleMenuGroup, ModuleMenuItem } from "@/components/module-menu-fan";
+import type { ModuleTabRoute } from "@/components/module-tab-bar";
+import { OneScreenFrame } from "@/components/one-screen-frame";
 import type { DashboardTextureItem } from "@/lib/dashboard-texture";
 import type { ModuleSetting } from "@/lib/module-settings";
 import type { ModuleTextureSource } from "@/lib/module-texture";
 import type { Module } from "@/lib/modules";
-import type { ResolvedNavTexture } from "@/lib/nav-texture";
-import type { NavigationTree, TreeModule } from "@/lib/navigation";
 import {
   DEFAULT_COLOR_THEME_ID,
   DEFAULT_ICON_SET_ID,
@@ -24,8 +23,11 @@ import {
   type ScriptFontId,
   type Setting,
 } from "@/lib/settings";
-import { adminNav } from "./nav";
 import { resetAdminSettingsAction, saveAdminSettingsAction } from "./actions";
+
+/** The hero's hint dot. Administration has no `sys_modules` row to carry one. */
+const ADMIN_DESCRIPTION =
+  "Set up the application for everyone: users, modules, how it looks, the shared lists, and the system's own logs and jobs. The menu lists every screen; the overview tab shows each one's status.";
 
 export interface ModuleDraft {
   id: number;
@@ -175,14 +177,12 @@ export function AdminShell({
   initialModuleSettings,
   textureLibrary,
   moduleTextureChoices,
-  railLinks,
-  tree,
-  expandedModules,
-  adminTreeModule,
-  navTexture,
-  setExpandedModules,
+  menuItems,
+  menuGroups,
+  tabRoutes,
+  heroSummary,
   currentUser,
-  headerActions,
+  utilityActions,
   logoutAction,
   viewportPinned,
 }: {
@@ -196,41 +196,29 @@ export function AdminShell({
    */
   textureLibrary: DashboardTextureItem[];
   moduleTextureChoices: Record<string, ModuleTextureChoice>;
-  /** Tier 1's module list, loaded by the layout — this is a client component. */
-  railLinks: NavLink[];
   /**
-   * The full layout's navigation tree, loaded by the layout for the same reason
-   * `railLinks` is. `sections={adminNav}` below still feeds the compact bottom
-   * bar, which the tree does not touch.
+   * The one-screen menu (`adminNav` through `splitMenuNodes`) and every route a tab
+   * can stand for, built by the layout: plain data, so this client component needs
+   * no server reads.
    */
-  tree: NavigationTree;
-  /** This admin's stored expanded set. */
-  expandedModules: string[];
-  /** Administration's own heading in the tree. */
-  adminTreeModule: TreeModule;
+  menuItems: ModuleMenuItem[];
+  menuGroups: ModuleMenuGroup[];
+  tabRoutes: ModuleTabRoute[];
+  /** The hero's at-a-glance line, worded by `describeAdminGlance`. */
+  heroSummary: string;
   /**
-   * The app-wide navigation texture, from `getNavTreeData` like `tree`. Not
-   * tree-only: `TwoTierShell` draws it on whichever navigation it renders, so
-   * the compact bottom bar gets it too.
+   * The floating cluster's whole-app actions: the message bell. A slot because its
+   * host is a server component that reads the unread count.
    */
-  navTexture?: ResolvedNavTexture;
-  /** Persists the expanded set — a server action, passed in like `logoutAction`. */
-  setExpandedModules: (slugs: string[]) => Promise<void>;
-  /**
-   * Whole-app header actions — the message queue. Taken as a slot rather than
-   * imported here for the same reason `railLinks` is a prop: this is a client
-   * component, and the queue's host is a server one that reads the unread count.
-   */
-  headerActions?: ReactNode;
+  utilityActions?: ReactNode;
   currentUser: { id: number; fullName: string; avatarMimeType?: string; updatedAt?: string };
   logoutAction: () => Promise<void>;
   viewportPinned: boolean;
 }) {
   const router = useRouter();
-  // No orientation state any more: `TwoTierShell` owns the layout, and the
-  // section panel is a side column at every state rather than a bar that has to
-  // stack. `adminNav` keeps its nested groups — the panel renders them as an
-  // accordion on desktop and flattens them into the sheet on compact.
+  // The drafts below live in the admin layout, which stays mounted while the reader
+  // moves between tabs: an unsaved change survives a tab switch, and the hero's Save
+  // commits every screen's draft at once.
   const [modules, setModules] = useState<ModuleDraft[]>(() => initialModules.map(toDraft));
   const [applicationName, setApplicationNameState] = useState(
     () => initialSettings.find((setting) => setting.key === "application_name")?.value ?? "",
@@ -482,40 +470,47 @@ export function AdminShell({
         reset,
       }}
     >
-      <TwoTierShell
-        links={railLinks}
-        sections={adminNav}
+      <OneScreenFrame
+        // Administration isn't a module: no `sys_modules` row, no admin-editable
+        // name. So, as for the one-screen home, these are constants. `shield` is
+        // the glyph System Messages and the tree's Administration heading use.
+        module={{ slug: "admin", name: "Administration", icon: "shield", description: ADMIN_DESCRIPTION }}
         iconNamespace="admin"
-        // Administration isn't a module — it has no row in the module table and
-        // no admin-editable name — so unlike every other caller these are
-        // constants rather than a lookup. `shield` is the tree-icon concept
-        // `adminNav`'s own System Messages entry uses, and the closest match to
-        // `AdminIcon` across the generated icon sets.
-        module={{ name: "Administration", icon: "shield", href: "/admin" }}
+        homeHref="/"
+        rootPath="/admin"
+        menuItems={menuItems}
+        menuGroups={menuGroups}
+        // Four groups are too many for side-by-side columns on a phone
+        // (docs/mockups/admin-one-screen-menu.html): one list, one group open.
+        menuCompactLayout="accordion"
+        tabRoutes={tabRoutes}
         currentUser={currentUser}
         // Always true: the layout redirects a non-admin before this renders.
         showAdmin
-        headerActions={headerActions}
         logoutAction={logoutAction}
         viewportPinned={viewportPinned}
-        // The full layout's one navigation column. `sections={adminNav}` above
-        // still feeds the compact bottom bar, which is unchanged.
-        tree={tree}
-        expandedModules={expandedModules}
-        onExpandedChange={setExpandedModules}
-        adminTreeModule={adminTreeModule}
-        navTexture={navTexture}
+        utilityActions={utilityActions}
+        heroSummary={heroSummary}
+        // Save commits the drafts of the screens that use them (Application,
+        // Modules, Icons, Themes, Border Weight, Chrome Style, Script Fonts); on
+        // every other tab it simply stays disabled. Reset to Default lives on
+        // Configuration → Application. Replaced a `fixed` Save/Reset bar.
+        heroPrimaryAction={
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={save}
+            disabled={isSaving || !isDirty}
+            title={isDirty ? "Save the changed settings" : "Nothing to save"}
+            ariaLabel="Save settings"
+          >
+            <span aria-hidden>{isSaving ? "…" : "✓"}</span>
+            <span className="max-lg:hidden">{isSaving ? "Saving…" : "Save settings"}</span>
+          </Button>
+        }
       >
-        <div className="relative p-8 pb-24 max-lg:p-4 max-lg:pb-24">{children}</div>
-      </TwoTierShell>
-      <div className="fixed bottom-6 right-6 z-20 flex gap-3">
-        <Button variant="secondary" onClick={reset} disabled={isSaving}>
-          Reset to Default
-        </Button>
-        <Button variant="primary" onClick={save} disabled={isSaving || !isDirty}>
-          {isSaving ? "Saving…" : "Save Settings"}
-        </Button>
-      </div>
+        {children}
+      </OneScreenFrame>
     </AdminContext.Provider>
   );
 }

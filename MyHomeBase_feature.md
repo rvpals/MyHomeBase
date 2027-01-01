@@ -576,7 +576,11 @@ against three bots), **Pac-Man**, **Bridge**, **Pictionary**, **Word Wizard**,
   tab and download (several items as one zip). **A thumbnail pops up** over a picture
   when the pointer rests on its row, or when a finger holds it on a phone. Its own
   **favorite folders**, shared by the household and separate from File Center's.
-  Read-only: no upload, move or delete.
+  Read-only: no upload, move or delete. It starts from the **starting folder** set in
+  Configuration (anywhere on the NAS), else the Journal archive, and cannot go above it.
+- **Configuration** — the Picture Browser's starting folder, with **Check access**
+  (counts the folders and pictures the server can see there). Admin-only to change;
+  empty falls back to the Journal archive.
 - **Exhibitions** — walk-through 3D galleries. An exhibition is a set of rooms you name,
   joined in a line by doorways; each room hangs up to 60 photos from anywhere in the
   archive, filled from an album or a folder.
@@ -590,17 +594,22 @@ against three bots), **Pac-Man**, **Bridge**, **Pictionary**, **Word Wizard**,
     it. Each room's name is lettered in the app's script font above the doorway into it
     (the first room's above its entrance wall). The rooms have a lit ceiling, skirting
     and door frames, and each picture hangs matted in a moulded frame with a soft shadow
-    and a pool of light.
+    and a pool of light. A "Loading the exhibition in 3D…" cover shows until it has
+    drawn. **Go to VR** (shown when the browser offers a headset) walks the exhibition in
+    a VR headset: the left thumbstick walks, the right one turns; the trigger doesn't
+    open a picture yet.
   - **Frames**: twelve styles (gilt, walnut, slim black, oak, antique silver, white
     gallery, ebony, barnwood, float mount, brushed aluminium, red lacquer, ornate gold
     with a double mat). Pictures get an automatic mix, kept per picture; any picture can
     be given a frame of its own.
-  - **Room settings** per room: a wooden floor or carpet (six patterns, five colours);
+  - **Room settings** per room, in the same fields as Library View's settings: a wooden
+    floor or carpet (six patterns, in the theme's colour or five others);
     a size (fit the pictures, or Small 10 m, Medium 14 m, Large 20 m, Huge 28 m, which
     grows when the room is too full and says so); walls in a colour or a texture
     (plaster, damask, striped wallpaper, wood panelling, brick, concrete, linen), tinted
     by any colour or the theme's; **furniture** (benches, and in rooms 14 m and up a
-    sideboard and armchairs with a side table, which a visitor walks around); and
+    sideboard and armchairs with a side table, which a visitor walks around, in the same
+    furniture as Library View's reading corners); and
     **potted plants** in the corners.
   - **Carpets and wall papers from the texture library**: a carpet floor or textured
     walls can use a Carpet or Wall picture an admin uploaded under Configuration → App
@@ -1160,11 +1169,13 @@ filing one **moves** it into the **library folder**.
   player, resuming from your saved spot without asking; a flat video plays in the browser
   window.
   A **Library settings** card above the building dresses each room (a tab per room),
-  for the whole household: **size** (Small, Medium, Large, Huge — wider, with more
-  bookcases to a stack, and taller; the room still deepens with its cards), **floor**
-  (wooden planks or carpet, the carpet plain or a Carpet pattern from the texture
-  library), **wall colour** (the theme's or one you pick), **wall texture** (plaster, or a
-  Wall picture from the texture library, tinted by the colour), and **Furniture** and
+  for the whole household, in the same fields as Exhibitions' Room settings: **size**
+  (Small, Medium, Large, Huge — wider, with more bookcases to a stack, and taller; the
+  room still deepens with its cards), **floor** (wooden planks or carpet: a drawn carpet
+  in six patterns, in the theme's colour or five others, or a Carpet picture from the
+  texture library), **wall finish** (plaster, damask, striped wallpaper, wood panelling,
+  brick, concrete, linen, or a Wall picture from the texture library, tinted by the
+  colour), **wall colour** (the theme's or one you pick), and **Furniture** and
   **Potted plants** switches. Each room saves on its own and can be reset. CLI:
   `video-library library-rooms`.
 - The nav is grouped: **Watch** (Home, Favorites, Albums, Performers, Library View, Bookmarks, Tree, Keywords), and
@@ -1333,6 +1344,14 @@ filing one **moves** it into the **library folder**.
 
 ## Admin
 
+- **One screen (2026-12-31)** — drawn like every module: the name with a spin-out menu
+  (six system screens, then Configuration, Content, Display Settings and Screen Layout;
+  an accordion on a phone) and each screen as a closable tab. The hero shows "6 users ·
+  14 modules · 3 unread messages" and a **Save settings** button, enabled only when a
+  settings screen has an unsaved change. The pinned **Administration** tab is an overview:
+  one card per group, each screen with a hint dot giving its status (failed jobs, last
+  backup, unread messages, counts), and a red line under anything that needs looking at.
+  **Reset to defaults** is a danger card on Configuration → Application.
 - **Configuration** — module and application configuration (including the photo-culling
   ceiling, a switch for resizing photos on the server to make strip thumbnails, the
   **Public sign-up** switch, the Camera Roll Sorter's and File Center's root folders and the Code Tester's **VR
@@ -1348,7 +1367,7 @@ filing one **moves** it into the **library folder**.
   new tab**), Menu Items, Card Frames, Border Weight, Chrome Style, Scratchpad Categories.
 - **User Management** — admin-only, including setting another user's avatar and editing
   anyone's preferences.
-- **Daily Quote** — all quotes, add a quote, import from a newsletter. A quote can be
+- **Daily Quotes** — all quotes, with Add quote and Import from newsletter opening as tabs. A quote can be
   **disabled** — kept, dimmed in the list, and never drawn for the home widget — and enabled again.
 - **Locations** — Location Manager with Venn and Graph views, bulk location edit, and
   location metadata.

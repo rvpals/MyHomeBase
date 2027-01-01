@@ -1144,8 +1144,9 @@ case in `NavStylePreview` — not a new bar somewhere else.
 ### One-screen modules: every module, and every new one
 
 Since 2026-12-25 **every module is one-screen**, and a new module is built that way from
-the start (`new_module_ui.md` → *§7 Building a new module*). Only Home and Admin draw
-the two-tier shell described above.
+the start (`new_module_ui.md` → *§7 Building a new module*). Since 2026-12-31
+Administration is one-screen too; only the classic Home and `/account` draw the
+two-tier shell described above.
 
 A module on the **one-screen UI** (full guide: `new_module_ui.md`) draws neither
 the tree nor the compact bar. Its shell is `OneScreenShell` → `OneScreenFrame`: the module
@@ -1165,8 +1166,11 @@ Tracker and Home Products, with admin-only Configuration alone on the top row) a
 plays in a full-size Modal, so the floating cluster and the hero step down to z-index 0
 while any Modal is open) and, all flat, **Clips**, **Code Library**, **CSV Analysis**,
 **Picture Gallery** and **Music Library**, and last **Classroom** (two groups,
-Attendance and Exam, headings on the first row). Every module is now converted; only
-Home and Admin still draw the two-tier shell.
+Attendance and Exam, headings on the first row). Every module is now converted, and
+**Administration** followed on 2026-12-31 (six loose system screens, then four groups;
+on a phone its menu is an accordion, `compactLayout="accordion"`, because four columns
+leave no room for a label). Only the classic Home and `/account` still draw the
+two-tier shell.
 The list lives in `new_module_ui.md` → *Converted modules*.
 
 The tab bar (2026-12-25) is [`OnePageUiTab`](components.md#onepageuitab-1page_ui_tab)

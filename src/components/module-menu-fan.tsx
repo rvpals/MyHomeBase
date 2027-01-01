@@ -15,6 +15,9 @@
 //   - a grouped module: one column per group under its heading, side by side. On a
 //     phone the columns line up with the screen edges, so the button's position is
 //     measured when the menu opens.
+//   - opt-in, phone only (`compactLayout="accordion"`, Administration): one list down
+//     the left margin, the headings as buttons, one group open at a time
+//     (`accordionLayout`).
 //
 // The geometry is handed to CSS as custom properties (`--fan-angle`, `--fan-radius`,
 // `--fan-delay`); the transition itself is the named `.module-menu-item` class in
@@ -24,7 +27,13 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { getIconSlot, sectionSlotId } from "@/lib/icons";
-import { menuLayout, type MenuGroup, type MenuLink, type MenuPoint } from "@/lib/module-tabs";
+import {
+  accordionLayout,
+  menuLayout,
+  type MenuGroup,
+  type MenuLink,
+  type MenuPoint,
+} from "@/lib/module-tabs";
 import { SlotIcon } from "./slot-icon";
 import { TreeIcon } from "./tree-icons";
 import { useIsCompact } from "./viewport-context";
@@ -44,6 +53,13 @@ export interface ModuleMenuFanProps {
   groups?: ModuleMenuGroup[];
   /** The module's icon-slot namespace, so each item draws its section's slot. */
   iconNamespace: string;
+  /**
+   * How a grouped menu is drawn on a phone. `"columns"` (the default) puts the groups
+   * side by side; `"accordion"` lists the headings down the screen and opens one group
+   * at a time, for a menu whose groups are too many or too tall for columns
+   * (Administration). Desktop always draws columns.
+   */
+  compactLayout?: "columns" | "accordion";
   className?: string;
 }
 
@@ -74,9 +90,15 @@ export function ModuleMenuFan({
   items,
   groups = [],
   iconNamespace,
+  compactLayout = "columns",
   className = "",
 }: ModuleMenuFanProps) {
   const [open, setOpen] = useState(false);
+  // Accordion only: the one group shown open, and whether the reader has toggled one
+  // since the menu opened (after which entries move at once rather than on the
+  // opening stagger).
+  const [openGroup, setOpenGroup] = useState<number | null>(null);
+  const [settled, setSettled] = useState(false);
   // The button's centre and the screen width, measured on open: compact columns line
   // up with the screen, not with the button.
   const [viewport, setViewport] = useState<{ buttonX: number; width: number }>();
@@ -86,13 +108,13 @@ export function ModuleMenuFan({
   const menuId = useId();
 
   const lead: Entry[] = items;
-  const linkCount = lead.length + groups.reduce((sum, group) => sum + group.items.length, 0);
-  const layout = menuLayout({
-    leadCount: lead.length,
-    groupSizes: groups.map((group) => group.items.length),
-    compact: isCompact,
-    viewport,
-  });
+  const isAccordion = isCompact && compactLayout === "accordion" && groups.length > 0;
+  const groupSizes = groups.map((group) => group.items.length);
+  const layout = isAccordion
+    ? accordionLayout({ leadCount: lead.length, groupSizes, openGroup, viewport })
+    : menuLayout({ leadCount: lead.length, groupSizes, compact: isCompact, viewport });
+  // Only what is drawn: an accordion's closed groups draw no items.
+  const linkCount = lead.length + layout.groups.reduce((sum, group) => sum + group.items.length, 0);
   // Everything that spins out (headings too), for the stagger.
   const animatedCount = linkCount + groups.length;
 
@@ -121,7 +143,13 @@ export function ModuleMenuFan({
       const rect = buttonRef.current.getBoundingClientRect();
       setViewport({ buttonX: rect.left + rect.width / 2, width: document.documentElement.clientWidth });
     }
+    setSettled(false);
     setOpen((value) => !value);
+  }
+
+  function toggleGroup(index: number) {
+    setSettled(true);
+    setOpenGroup((current) => (current === index ? null : index));
   }
 
   // Arrow keys walk every destination in order: the ungrouped ones, then each
@@ -145,7 +173,11 @@ export function ModuleMenuFan({
   let order = 0;
   let linkIndex = 0;
   const delayFor = (position: number) =>
-    open ? position * OPEN_STAGGER_MS : (animatedCount - 1 - position) * CLOSE_STAGGER_MS;
+    open
+      ? settled
+        ? 0
+        : position * OPEN_STAGGER_MS
+      : (animatedCount - 1 - position) * CLOSE_STAGGER_MS;
 
   function renderLink(entry: Entry, point: MenuPoint) {
     const focusIndex = linkIndex++;
@@ -176,7 +208,13 @@ export function ModuleMenuFan({
     <div
       className={`module-menu relative h-10 w-10 shrink-0 ${className}`}
       data-open={open ? "" : undefined}
-      data-layout={layout.shape === "columns" ? "columns" : isCompact ? "compact" : "full"}
+      data-layout={
+        layout.shape === "columns" || layout.shape === "accordion"
+          ? layout.shape
+          : isCompact
+            ? "compact"
+            : "full"
+      }
       style={layout.labelMax === undefined ? undefined : ({ "--fan-label-max": `${layout.labelMax}px` } as CSSProperties)}
     >
       {/* The scrim: dims the page and closes the menu on a click. Always rendered so
@@ -217,19 +255,43 @@ export function ModuleMenuFan({
           const headingId = `${menuId}-${group.id}`;
           const headingSlot = getIconSlot(sectionSlotId(iconNamespace, group.id));
           const headingStyle = fanStyle(points.heading, delayFor(order++));
+          const pill = (
+            <span className="module-menu-heading-pill card-raised">
+              {headingSlot ? (
+                <SlotIcon slot={headingSlot} className="h-3.5 w-3.5" />
+              ) : (
+                <TreeIcon name={group.icon} className="h-3.5 w-3.5" />
+              )}
+              <span id={headingId}>{group.label}</span>
+              {isAccordion ? (
+                <span aria-hidden className="module-menu-heading-count">
+                  {group.items.length} {openGroup === groupIndex ? "▾" : "▸"}
+                </span>
+              ) : null}
+            </span>
+          );
+          // The accordion's heading is a button that opens its group; elsewhere the
+          // heading is a label, not a destination.
+          const visible = isAccordion ? group.items.slice(0, points.items.length) : group.items;
           return (
             <div key={group.id} role="group" aria-labelledby={headingId}>
-              <div className="module-menu-heading" style={headingStyle} title={group.hint}>
-                <span className="module-menu-heading-pill card-raised">
-                  {headingSlot ? (
-                    <SlotIcon slot={headingSlot} className="h-3.5 w-3.5" />
-                  ) : (
-                    <TreeIcon name={group.icon} className="h-3.5 w-3.5" />
-                  )}
-                  <span id={headingId}>{group.label}</span>
-                </span>
-              </div>
-              {group.items.map((item, index) => renderLink(item, points.items[index]))}
+              {isAccordion ? (
+                <button
+                  type="button"
+                  className="module-menu-heading"
+                  style={headingStyle}
+                  title={group.hint}
+                  aria-expanded={openGroup === groupIndex}
+                  onClick={() => toggleGroup(groupIndex)}
+                >
+                  {pill}
+                </button>
+              ) : (
+                <div className="module-menu-heading" style={headingStyle} title={group.hint}>
+                  {pill}
+                </div>
+              )}
+              {visible.map((item, index) => renderLink(item, points.items[index]))}
             </div>
           );
         })}

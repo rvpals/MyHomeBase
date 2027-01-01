@@ -2,7 +2,7 @@ import { PassThrough, Readable } from "node:stream";
 import { NextResponse } from "next/server";
 import { FileCenterError, contentDisposition, planDownload, writeDownloadZip } from "@/lib/file-center";
 import { deps } from "@/lib/wiring";
-import { configuredPhotoRoot } from "@/app/(protected)/modules/[slug]/journal-photo-root";
+import { pictureBrowserRoot } from "@/app/(protected)/modules/[slug]/gallery-browse-root";
 import { routeModuleAccess } from "../../../route-access";
 
 // Sends files from Picture Gallery → Picture Browser: GET ?path=a&path=b[&inline=1].
@@ -24,7 +24,7 @@ export async function GET(request: Request) {
   const store = deps.fileCenterFiles;
   let plan;
   try {
-    plan = await planDownload(configuredPhotoRoot(), params.getAll("path"), store);
+    plan = await planDownload(pictureBrowserRoot(), params.getAll("path"), store);
   } catch (error) {
     const message = error instanceof FileCenterError ? error.message : "Could not prepare that download.";
     if (!(error instanceof FileCenterError)) console.error("[picture-browser] download plan failed", error);

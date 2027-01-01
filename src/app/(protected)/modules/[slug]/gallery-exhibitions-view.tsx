@@ -21,13 +21,16 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/button";
 import { Modal } from "@/components/modal";
 import { PhotoViewer, type ViewerPhoto } from "@/components/photo-viewer";
-import { TextureTileGrid } from "@/components/texture-tile-grid";
+import {
+  pictureStillInLibrary,
+  RoomDressingFields,
+  roomDressingError,
+  type RoomDressing,
+} from "@/components/room-dressing-fields";
 import type { DashboardTextureItem } from "@/lib/dashboard-texture";
 import { notifyError, notifySuccess } from "@/components/toast-notify";
 import type { AlbumSummary } from "@/lib/albums";
 import type {
-  CarpetColor,
-  CarpetPattern,
   ExhibitionSummary,
   FrameStyleName,
   RoomLayout,
@@ -36,17 +39,10 @@ import type {
   RoomSize,
   RoomWithPictures,
   Wall,
-  WallTexture,
 } from "@/lib/exhibitions";
-// The option lists, from the file that imports nothing (the module's index also
-// carries the server-only use-cases).
-import {
-  CARPET_COLORS,
-  CARPET_PATTERNS,
-  FRAME_STYLE_NAMES,
-  ROOM_SIZES,
-  WALL_TEXTURES,
-} from "@/lib/exhibitions/types";
+// The option lists, from the types file, which has no server-only code (the module's
+// index also carries the server-only use-cases).
+import { FRAME_STYLE_NAMES, ROOM_SIZES } from "@/lib/exhibitions/types";
 import { listArchiveFolderAction, readPhotoDetailsAction } from "../../photos-viewer-actions";
 import {
   addAlbumToRoomAction,
@@ -138,33 +134,6 @@ const SIZE_LABELS: Record<RoomSize, string> = {
   medium: "Medium (14 m)",
   large: "Large (20 m)",
   huge: "Huge (28 m)",
-};
-
-const CARPET_PATTERN_LABELS: Record<CarpetPattern, string> = {
-  plain: "Plain",
-  stripes: "Stripes",
-  diamond: "Diamond",
-  bordered: "Bordered",
-  medallion: "Persian medallion",
-  herringbone: "Herringbone weave",
-};
-
-const CARPET_COLOR_LABELS: Record<CarpetColor, string> = {
-  burgundy: "Burgundy",
-  navy: "Navy",
-  sage: "Sage",
-  charcoal: "Charcoal",
-  sand: "Sand",
-};
-
-const WALL_TEXTURE_LABELS: Record<WallTexture, string> = {
-  plaster: "Plaster",
-  damask: "Damask wallpaper",
-  stripes: "Striped wallpaper",
-  panelling: "Wood panelling",
-  brick: "Brick",
-  concrete: "Concrete",
-  linen: "Linen",
 };
 
 const SELECT_CLASS = "rounded-md border border-line bg-paper px-2 py-1 text-sm text-ink";
@@ -1170,10 +1139,56 @@ function FolderPicker({
   );
 }
 
+/** A room's settings, as the shared fields edit them. */
+function toDressing(settings: RoomSettings): RoomDressing<RoomSize> {
+  const isTextured = settings.wallMode === "texture";
+  return {
+    size: settings.size,
+    floor: settings.floor,
+    carpetPattern: settings.carpetPattern,
+    carpetColor: settings.carpetColor === "" ? undefined : settings.carpetColor,
+    carpetPictureId: settings.carpetTextureId ?? undefined,
+    // Plain colour walls are plaster in that colour, with no picture.
+    wallTexture: isTextured ? settings.wallTexture : "plaster",
+    wallPictureId: isTextured ? (settings.wallTextureId ?? undefined) : undefined,
+    wallColor: settings.wallColor === "" ? undefined : settings.wallColor,
+    furniture: settings.furniture,
+    plants: settings.plants,
+  };
+}
+
 /**
- * How a room is dressed: floor, size, wall, furniture and plants. Shared by Room
- * settings (one room) and Exhibition settings (the defaults new rooms copy), which
- * passes `extraAction` for "apply to every room". Sends the whole form on save.
+ * The fields' draft back as settings. Plaster with no picture is the plain-colour mode,
+ * which keeps the room's last texture and picture, so choosing them again restores them.
+ */
+function fromDressing(
+  dressing: RoomDressing<RoomSize>,
+  initial: RoomSettings,
+  carpetPictures: readonly DashboardTextureItem[],
+  wallPictures: readonly DashboardTextureItem[],
+): RoomSettings {
+  const wallPictureId = pictureStillInLibrary(wallPictures, dressing.wallPictureId);
+  const isTextured = dressing.wallTexture !== "plaster" || wallPictureId !== undefined;
+  return {
+    size: dressing.size,
+    floor: dressing.floor,
+    carpetPattern: dressing.carpetPattern,
+    carpetColor: dressing.carpetColor ?? "",
+    carpetTextureId: pictureStillInLibrary(carpetPictures, dressing.carpetPictureId) ?? null,
+    wallMode: isTextured ? "texture" : "color",
+    wallTexture: isTextured ? dressing.wallTexture : initial.wallTexture,
+    wallTextureId: isTextured ? (wallPictureId ?? null) : initial.wallTextureId,
+    wallColor: (dressing.wallColor ?? "").toLowerCase(),
+    furniture: dressing.furniture,
+    plants: dressing.plants,
+  };
+}
+
+/**
+ * How a room is dressed: the shared `RoomDressingFields`, as Library View's settings
+ * use. Shared by Room settings (one room) and Exhibition settings (the defaults new
+ * rooms copy), which passes `extraAction` for "apply to every room". Sends the whole
+ * form on save.
  */
 function RoomSettingsForm({
   initial,
@@ -1195,213 +1210,46 @@ function RoomSettingsForm({
   onCancel: () => void;
   extraAction?: { label: string; onClick: (settings: RoomSettings) => void };
 }) {
-  const [settings, setSettings] = useState(initial);
-  // The colour picker always needs a value; "use the theme's" is a separate choice.
-  const [useThemeColor, setUseThemeColor] = useState(initial.wallColor === "");
-  const [pickedColor, setPickedColor] = useState(initial.wallColor === "" ? "#e9e4d8" : initial.wallColor);
-  const set = <K extends keyof RoomSettings>(key: K, value: RoomSettings[K]) =>
-    setSettings((current) => ({ ...current, [key]: value }));
-  // A picture deleted from the library since it was chosen shows as None, and is
-  // cleared on save rather than refused, as Library View's settings do.
-  const inLibrary = (pictures: readonly DashboardTextureItem[], id: number | null) =>
-    id !== null && pictures.some((picture) => picture.id === id) ? id : null;
-  const carpetPictureId = inLibrary(carpetPictures, settings.carpetTextureId);
-  const wallPictureId = inLibrary(wallPictures, settings.wallTextureId);
-  const result = (): RoomSettings => ({
-    ...settings,
-    wallColor: useThemeColor ? "" : pickedColor,
-    carpetTextureId: carpetPictureId,
-    wallTextureId: wallPictureId,
-  });
-  const noPictures = (what: string) => (
-    <p className="text-xs text-muted">
-      No {what} pictures yet. An admin adds them under Administration → Configuration → App Texture, as {what}{" "}
-      pictures.
-    </p>
-  );
-
-  const field = "flex flex-col gap-1";
-  const label = "text-sm font-medium text-ink";
-  const choice = "flex items-center gap-2 text-sm text-ink";
+  const [draft, setDraft] = useState(() => toDressing(initial));
+  const draftError = roomDressingError(draft);
+  const result = () => fromDressing(draft, initial, carpetPictures, wallPictures);
 
   return (
     <form
       className="space-y-5"
       onSubmit={(event) => {
         event.preventDefault();
-        onSubmit(result());
+        if (draftError === undefined) onSubmit(result());
       }}
     >
-      <fieldset className="space-y-2">
-        <legend className={label}>Flooring</legend>
-        <div className="flex flex-wrap gap-4">
-          <label className={choice}>
-            <input type="radio" checked={settings.floor === "wood"} onChange={() => set("floor", "wood")} />
-            Wooden floor
-          </label>
-          <label className={choice}>
-            <input type="radio" checked={settings.floor === "carpet"} onChange={() => set("floor", "carpet")} />
-            Carpet
-          </label>
-        </div>
-        {settings.floor === "carpet" && (
-          <div className="flex flex-wrap gap-3">
-            <label className={field}>
-              <span className="text-xs text-muted">Pattern</span>
-              <select
-                value={settings.carpetPattern}
-                onChange={(event) => set("carpetPattern", event.target.value as CarpetPattern)}
-                className={SELECT_CLASS}
-              >
-                {CARPET_PATTERNS.map((pattern) => (
-                  <option key={pattern} value={pattern}>
-                    {CARPET_PATTERN_LABELS[pattern]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className={field}>
-              <span className="text-xs text-muted">Colour</span>
-              <select
-                value={settings.carpetColor}
-                onChange={(event) => set("carpetColor", event.target.value as CarpetColor)}
-                className={SELECT_CLASS}
-              >
-                {CARPET_COLORS.map((color) => (
-                  <option key={color} value={color}>
-                    {CARPET_COLOR_LABELS[color]}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-        )}
-        {settings.floor === "carpet" && (
-          <div>
-            <p className="text-xs text-muted">
-              Or a carpet picture from the texture library, which replaces the pattern. None keeps the pattern.
-            </p>
-            {carpetPictures.length === 0 ? (
-              noPictures("carpet")
-            ) : (
-              <TextureTileGrid
-                textures={carpetPictures}
-                selectedId={carpetPictureId ?? undefined}
-                onSelect={(id) => set("carpetTextureId", id ?? null)}
-                noneTitle="Use the pattern"
-                disabled={isBusy}
-                className="mt-2"
-              />
-            )}
-          </div>
-        )}
-      </fieldset>
-
-      <label className={field}>
-        <span className={label}>Room size</span>
-        <select
-          value={settings.size}
-          onChange={(event) => set("size", event.target.value as RoomSize)}
-          className={`${SELECT_CLASS} self-start`}
-        >
-          {ROOM_SIZES.map((size) => (
-            <option key={size} value={size}>
-              {SIZE_LABELS[size]}
-            </option>
-          ))}
-        </select>
-        <span className="text-xs text-muted">A room grows past its size when it holds more pictures than fit.</span>
-      </label>
-
-      <fieldset className="space-y-2">
-        <legend className={label}>Walls</legend>
-        <div className="flex flex-wrap gap-4">
-          <label className={choice}>
-            <input type="radio" checked={settings.wallMode === "color"} onChange={() => set("wallMode", "color")} />
-            Colour
-          </label>
-          <label className={choice}>
-            <input type="radio" checked={settings.wallMode === "texture"} onChange={() => set("wallMode", "texture")} />
-            Texture
-          </label>
-        </div>
-        {settings.wallMode === "texture" && (
-          <label className={field}>
-            <span className="text-xs text-muted">Texture</span>
-            <select
-              value={settings.wallTexture}
-              onChange={(event) => set("wallTexture", event.target.value as WallTexture)}
-              className={`${SELECT_CLASS} self-start`}
-            >
-              {WALL_TEXTURES.map((texture) => (
-                <option key={texture} value={texture}>
-                  {WALL_TEXTURE_LABELS[texture]}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        {settings.wallMode === "texture" && (
-          <div>
-            <p className="text-xs text-muted">
-              Or a wall picture from the texture library, which replaces the texture and shows exactly as
-              uploaded (the colour doesn&apos;t tint it). None keeps the texture.
-            </p>
-            {wallPictures.length === 0 ? (
-              noPictures("wall")
-            ) : (
-              <TextureTileGrid
-                textures={wallPictures}
-                selectedId={wallPictureId ?? undefined}
-                onSelect={(id) => set("wallTextureId", id ?? null)}
-                noneTitle="Use the texture"
-                disabled={isBusy}
-                className="mt-2"
-              />
-            )}
-          </div>
-        )}
-        <div className="flex flex-wrap items-center gap-3">
-          <label className={choice}>
-            <input type="checkbox" checked={useThemeColor} onChange={(event) => setUseThemeColor(event.target.checked)} />
-            The theme&apos;s wall colour
-          </label>
-          <label className={choice}>
-            <span className="text-xs text-muted">{settings.wallMode === "texture" ? "Tint" : "Colour"}</span>
-            <input
-              type="color"
-              value={pickedColor}
-              disabled={useThemeColor}
-              onChange={(event) => setPickedColor(event.target.value)}
-              className="h-8 w-12 cursor-pointer rounded border border-line bg-paper disabled:opacity-40"
-              aria-label="Wall colour"
-            />
-          </label>
-        </div>
-      </fieldset>
-
-      <fieldset className="space-y-2">
-        <legend className={label}>Furnishings</legend>
-        <label className={choice}>
-          <input type="checkbox" checked={settings.furniture} onChange={(event) => set("furniture", event.target.checked)} />
-          Furniture: benches; in rooms 14 m and up, armchairs and a sideboard too
-        </label>
-        <label className={choice}>
-          <input type="checkbox" checked={settings.plants} onChange={(event) => set("plants", event.target.checked)} />
-          Potted plants in the corners
-        </label>
-      </fieldset>
+      <RoomDressingFields
+        value={draft}
+        onChange={setDraft}
+        sizes={ROOM_SIZES.map((size) => ({ value: size, label: SIZE_LABELS[size] }))}
+        sizeHint="A room grows past its size when it holds more pictures than fit."
+        carpetPictures={carpetPictures}
+        wallPictures={wallPictures}
+        wallPictureTinted={false}
+        furnitureHint="Benches; in rooms 14 m and up, armchairs round a side table and a sideboard too."
+        plantsHint="In the corners."
+        disabled={isBusy}
+      />
 
       <div className="flex flex-wrap justify-end gap-2">
         <Button type="button" variant="secondary" onClick={onCancel} disabled={isBusy}>
           Cancel
         </Button>
         {extraAction !== undefined && (
-          <Button type="button" variant="secondary" disabled={isBusy} onClick={() => extraAction.onClick(result())}>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={isBusy || draftError !== undefined}
+            onClick={() => extraAction.onClick(result())}
+          >
             {extraAction.label}
           </Button>
         )}
-        <Button type="submit" disabled={isBusy}>
+        <Button type="submit" disabled={isBusy || draftError !== undefined}>
           {isBusy ? "Working…" : submitLabel}
         </Button>
       </div>

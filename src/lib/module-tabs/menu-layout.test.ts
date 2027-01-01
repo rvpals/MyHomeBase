@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { menuLayout, splitMenuNodes, type MenuNode, type MenuPoint } from "./menu-layout";
+import { accordionLayout, menuLayout, splitMenuNodes, type MenuNode, type MenuPoint } from "./menu-layout";
 
 const node = (id: string): MenuNode => ({ id, label: id.toUpperCase(), href: `/m/${id}`, icon: "grid" });
 
@@ -145,5 +145,44 @@ describe("menuLayout", () => {
   it("falls back to a phone width before the button is measured", () => {
     const layout = menuLayout({ leadCount: 1, groupSizes: [1, 1], compact: true });
     expect(xy(layout.lead[0])).toEqual({ x: 36 - 260, y: 58 });
+  });
+});
+
+describe("accordionLayout", () => {
+  const viewport = { buttonX: 300, width: 390 };
+
+  it("lists the lead, then every heading, with nothing open", () => {
+    const layout = accordionLayout({ leadCount: 2, groupSizes: [3, 4], openGroup: null, viewport });
+    expect(layout.shape).toBe("accordion");
+    expect(layout.lead.map(xy)).toEqual([
+      { x: 36 - 300, y: 58 },
+      { x: 36 - 300, y: 104 },
+    ]);
+    expect(layout.groups.map((group) => xy(group.heading))).toEqual([
+      { x: 36 - 300, y: 150 },
+      { x: 36 - 300, y: 196 },
+    ]);
+    expect(layout.groups.every((group) => group.items.length === 0)).toBe(true);
+  });
+
+  it("opens one group's items, indented, and pushes the later headings down", () => {
+    const layout = accordionLayout({ leadCount: 0, groupSizes: [2, 1], openGroup: 0, viewport });
+    expect(layout.groups[0].items.map(xy)).toEqual([
+      { x: 60 - 300, y: 104 },
+      { x: 60 - 300, y: 150 },
+    ]);
+    expect(xy(layout.groups[1].heading)).toEqual({ x: 36 - 300, y: 196 });
+    expect(layout.groups[1].items).toEqual([]);
+  });
+
+  it("gives labels the screen's width, less margins, dot and indent", () => {
+    const layout = accordionLayout({ leadCount: 1, groupSizes: [1], openGroup: null, viewport });
+    expect(layout.labelMax).toBe(390 - 32 - 50 - 8 - 24);
+  });
+
+  it("treats an out-of-range open group as all closed, and falls back before measuring", () => {
+    const layout = accordionLayout({ leadCount: 0, groupSizes: [2], openGroup: 5 });
+    expect(layout.groups[0].items).toEqual([]);
+    expect(xy(layout.groups[0].heading)).toEqual({ x: 36 - 260, y: 58 });
   });
 });

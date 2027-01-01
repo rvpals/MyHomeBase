@@ -36,7 +36,7 @@ function toSettings(row: SettingsColumns): RoomSettings {
   return {
     floor: row.floor as FloorKind,
     carpetPattern: row.carpet_pattern as CarpetPattern,
-    carpetColor: row.carpet_color as CarpetColor,
+    carpetColor: row.carpet_color as CarpetColor | "",
     size: row.size as RoomSize,
     wallMode: row.wall_mode as WallMode,
     wallColor: row.wall_color,

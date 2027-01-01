@@ -1,7 +1,9 @@
 // Video Library → Library View's room settings (Min, 2026-12-31, migration 0225): how
 // each of the three rooms is dressed — its size, its floor (wood, or carpet with a
 // pattern from the texture library), its wall colour and wall paper, and whether its
-// furniture and potted plants stand in it.
+// furniture and potted plants stand in it. Migration 0227 added the drawn carpet
+// pattern and colour and the drawn wall finish Exhibitions already had
+// (`@/lib/room-dressing`): a texture-library picture, when chosen, replaces them.
 //
 // Household-wide, and changeable by anyone granted Video Library: it only changes how
 // a room looks. A room with no row is the room as first built (`DEFAULT_LIBRARY_ROOM`).
@@ -12,6 +14,14 @@
 
 import { z } from "zod";
 import type { DashboardTextureKind, DashboardTextureRepository } from "@/lib/dashboard-texture";
+import {
+  carpetColorSchema,
+  carpetPatternSchema,
+  wallTextureSchema,
+  type CarpetColor,
+  type CarpetPattern,
+  type WallTexture,
+} from "@/lib/room-dressing";
 import { LIBRARY_ROOM_SIZES, type LibraryRoomSize } from "./library-floor-plan";
 import { LIBRARY_ROOMS, type LibraryRoomKind } from "./library-view";
 
@@ -23,11 +33,17 @@ export const LIBRARY_FLOORS: readonly LibraryFloor[] = ["wood", "carpet"];
 export interface LibraryRoomSettings {
   size: LibraryRoomSize;
   floor: LibraryFloor;
-  /** A `carpet` picture in the texture library, or undefined for a plain carpet. */
+  /** The drawn carpet's pattern (0227). Kept while the floor is wood. */
+  carpetPattern: CarpetPattern;
+  /** The drawn carpet's colour, or undefined for the theme's carpet colour (0227). */
+  carpetColor: CarpetColor | undefined;
+  /** A `carpet` picture in the texture library, replacing the drawn carpet; undefined for none. */
   carpetTextureId: number | undefined;
-  /** `#rrggbb`, or undefined for the theme's colour. */
+  /** `#rrggbb`, or undefined for the theme's colour. Tints the wall finish and paper. */
   wallColor: string | undefined;
-  /** A `wall` picture in the texture library, or undefined for plaster. */
+  /** The drawn wall finish (0227). */
+  wallTexture: WallTexture;
+  /** A `wall` picture in the texture library, replacing the drawn finish; undefined for none. */
   wallTextureId: number | undefined;
   showFurniture: boolean;
   showPlants: boolean;
@@ -40,8 +56,11 @@ export type LibraryRoomSettingsByKind = Record<LibraryRoomKind, LibraryRoomSetti
 export const DEFAULT_LIBRARY_ROOM: LibraryRoomSettings = {
   size: "medium",
   floor: "wood",
+  carpetPattern: "plain",
+  carpetColor: undefined,
   carpetTextureId: undefined,
   wallColor: undefined,
+  wallTexture: "plaster",
   wallTextureId: undefined,
   showFurniture: true,
   showPlants: true,
@@ -58,7 +77,10 @@ export const libraryRoomSettingsSchema = z.object({
     message: "Choose small, medium, large or huge.",
   }),
   floor: z.enum(LIBRARY_FLOORS as [LibraryFloor, ...LibraryFloor[]], { message: "Choose a wooden floor or carpet." }),
+  carpetPattern: carpetPatternSchema,
+  carpetColor: carpetColorSchema.optional(),
   carpetTextureId: textureIdSchema,
+  wallTexture: wallTextureSchema,
   wallColor: z
     .string()
     .trim()
@@ -115,8 +137,11 @@ export function saveLibraryRoomSettings(
   const settings: LibraryRoomSettings = {
     size: parsed.size,
     floor: parsed.floor,
+    carpetPattern: parsed.carpetPattern,
+    carpetColor: parsed.carpetColor,
     carpetTextureId: parsed.carpetTextureId,
     wallColor: parsed.wallColor,
+    wallTexture: parsed.wallTexture,
     wallTextureId: parsed.wallTextureId,
     showFurniture: parsed.showFurniture,
     showPlants: parsed.showPlants,

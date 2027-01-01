@@ -4,15 +4,17 @@ How to build a module as **one screen**: the module's name, a spin-out menu besi
 its sections opening as closable tabs. This replaces the desktop navigation column and the
 phone bottom bar *for that module only*.
 
-- **Status (2026-12-25): every module is one-screen.** All fourteen modules use it (list
+- **Status (2026-12-31): every module, and Administration, is one-screen.** All fourteen modules use it (list
   in [Converted modules](#converted-modules)). **A new module is built one-screen from the
   start** ([§7](#7-building-a-new-module)); it never gets a `ModuleShell` / two-tier
-  shell. Only **Home** and **Admin** still draw the two-tier shell (`TwoTierShell` with
-  the `NavTree` column and the compact `SectionPanel` bar), and they are not modules.
+  shell. Only the classic **Home** and `/account` still draw the two-tier shell
+  (`TwoTierShell` with the `NavTree` column and the compact `SectionPanel` bar), and
+  they are not modules.
 - **Home has a one-screen layout too (2026-12-28), behind a household switch.**
   `home_screen_layout` (migration 0220) picks `classic` (the default and the fallback,
-  still two-tier) or `one-screen`. See [§9](#9-the-one-screen-home). Admin and
-  `/account` stay two-tier.
+  still two-tier) or `one-screen`. See [§9](#9-the-one-screen-home). `/account` stays
+  two-tier.
+- **Administration is one-screen since 2026-12-31** ([§10](#10-administration)).
 - **First built:** Document Library (`documents`, 2026-12-24), the pilot; its shell is
   still the simplest example to copy.
 - **Reference mockup:** `docs/mockups/document-library-one-screen.html` (updated 2026-12-25
@@ -216,6 +218,13 @@ tested), and the component hands the result to CSS.
 | Flat | Compact | Straight drop under the button, pills growing **leftward** so nothing leaves a 390 px screen | angle = `90°`, radius = `58 + i × 46` px |
 | Grouped | Desktop | Any ungrouped sections fill the columns **row by row** from the spiral's first spot; then one column per group, headings 52 px below the last lead row, or **on the first row** when nothing is ungrouped | columns at x = `104 + c × 240` px; items 40 px under the heading, then every 46 px |
 | Grouped | Compact | The same columns, but lined up with the **screen**: the screen's width split evenly, 16 px margins, pills to the right | the button's position is measured when the menu opens |
+| Grouped, `compactLayout="accordion"` | Compact | **Opt-in** (Administration only, 2026-12-31). One list at the screen's left margin: the ungrouped sections, then each heading as a button with its count; tapping a heading opens its items, indented 24 px, and closes any other | `accordionLayout`: every row 46 px apart from 58 px below the button; labels get the screen's width less margins, dot and indent |
+
+**When to opt into the accordion.** Four or more groups, or a group past about 8 items,
+leave a phone's columns unusable: four columns give a label ~31 px, and a tall column
+runs off the bottom (mockup `docs/mockups/admin-one-screen-menu.html` measures both).
+Pass `menuCompactLayout="accordion"` to `OneScreenFrame` (or `compactLayout` to
+`ModuleMenuFan`). Desktop is unaffected: it always draws columns.
 
 The flat shapes hold up to about 9 items. Past that, group the sections (the tree's
 groups are usually the right ones) rather than squeezing the spacing. A grouped column
@@ -322,7 +331,7 @@ the `ModuleShell` wrapper that `modules.md` step 7 still mentions.
    each group a heading node with a `<ns>_section_<group id>` slot. Ungrouped sections
    beside groups fill the columns row by row; don't invent a group just to hold them.
 3. **Register in `module-sections.ts`** (`SECTION_BUILDERS`, keyed by the full slug). The
-   module draws no tree, but the tree on Home and Admin lists its sections, and the
+   module draws no tree, but the tree on the classic Home lists its sections, and the
    breadcrumb and the compact bar there read the same builder.
 4. **Write `<module>-shell.tsx` as a thin `OneScreenShell` wrapper** (§1a). Copy:
    - flat, with editor tabs: `documents-shell.tsx`
@@ -522,6 +531,34 @@ Today, the system tabs and Moments. Phase 2 adds recently visited sections and
 *Jump back in* (`sys_user_recent_visits`), which replaces My Shortcuts on Today.
 Phase 3 adds a per-person *Arrange* tab (`today_layout`) and the Ctrl K *Go to*
 palette. Each phase's new slots are registered only when that phase ships.
+
+## 10. Administration
+
+Administration is not a module (no `sys_modules` row), but since 2026-12-31 it is drawn
+by the same `OneScreenFrame`. Menu mockup: `docs/mockups/admin-one-screen-menu.html`
+(option B chosen).
+
+| Piece | File |
+|---|---|
+| The screens, in menu order: six loose system screens, then Configuration, Content, Display Settings and Screen Layout | `src/app/(protected)/admin/nav.ts` (`adminNav`; also feeds the classic Home's tree and the menu-item registry) |
+| Menu, tab routes, editor routes and the hero's summary read | `src/app/(protected)/admin/layout.tsx` |
+| The frame, the settings drafts and the hero's **Save** (`heroPrimaryAction`) | `src/app/(protected)/admin/admin-shell.tsx` |
+| The pinned tab, `/admin`: an Instruction card, then one card per group; each screen has a `PopUpHint` carrying its status, and a status that needs attention is also written under it in red | `src/app/(protected)/admin/page.tsx`, `overview-view.tsx` |
+| Words: the summary line and each screen's status | `src/lib/admin/glance.ts` (`describeAdminGlance`, `describeAdminStatuses`) |
+
+- **Constants, not a lookup:** name "Administration", icon `shield`, slug `admin` (the
+  tabs' storage key), `rootPath="/admin"`, `iconNamespace="admin"`.
+- **Phone menu:** `menuCompactLayout="accordion"` (§3): four groups don't fit as columns.
+- **Save** sits in the hero on every tab, enabled only while a draft is dirty. The drafts
+  live in the admin layout, which stays mounted across tabs. **Reset to defaults** moved to
+  a danger card on Configuration → Application: it resets every application-wide setting.
+  No `fixed` bar.
+- **Editor tabs:** Add quote and Import quotes (opened from Daily Quotes; they left the
+  menu and are re-emitted in `menu-item-source.ts` so saved toolbar rows keep working) and
+  User preferences (`match: "prefix"`).
+- **Retired headings:** `daily-quote` and `locations`; their slots stay registered. New
+  heading slots: `admin_section_content`, `admin_section_screen_layout`.
+- The app-wide navigation texture is not drawn here any more: there is no tree.
 
 ## Converted modules
 

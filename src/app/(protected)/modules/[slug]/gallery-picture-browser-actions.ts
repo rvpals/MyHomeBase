@@ -12,7 +12,8 @@
 // no copy/move/delete/upload action exists here -- don't add one.
 //
 // Opening and downloading are a route handler (`/api/gallery/picture-browser/download`);
-// the hover thumbnails reuse the archive's `/api/journal/photos/thumb`.
+// the hover thumbnails are `/api/gallery/picture-browser/thumb`. The folder is
+// `pictureBrowserRoot()`: the Configuration section's starting folder, else the archive.
 
 import {
   FileCenterError,
@@ -32,7 +33,7 @@ import {
 } from "@/lib/file-center";
 import { deps } from "@/lib/wiring";
 import { requireModuleAccess } from "../../require-access";
-import { configuredPhotoRoot } from "./journal-photo-root";
+import { pictureBrowserRoot } from "./gallery-browse-root";
 
 const PICTURE_GALLERY_MODULE_SLUG = "picture-gallery";
 
@@ -60,7 +61,7 @@ export async function listPictureBrowserFolderAction(path: string): Promise<List
   try {
     await requireModuleAccess(PICTURE_GALLERY_MODULE_SLUG);
     if (typeof path !== "string") return { ok: false, error: "That path is not valid." };
-    return { ok: true, listing: await listFolder(configuredPhotoRoot(), path, deps.fileCenterFiles) };
+    return { ok: true, listing: await listFolder(pictureBrowserRoot(), path, deps.fileCenterFiles) };
   } catch (error) {
     return toErrorResult(error, "Could not open that folder.");
   }
@@ -76,7 +77,7 @@ export async function searchPictureBrowserAction(path: string, query: string, in
     await requireModuleAccess(PICTURE_GALLERY_MODULE_SLUG);
     const parsed = searchSchema.safeParse({ path, query, includeHidden });
     if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the search." };
-    const result = await searchFolder(configuredPhotoRoot(), parsed.data.path, parsed.data.query, { includeHidden: parsed.data.includeHidden }, deps.fileCenterFiles);
+    const result = await searchFolder(pictureBrowserRoot(), parsed.data.path, parsed.data.query, { includeHidden: parsed.data.includeHidden }, deps.fileCenterFiles);
     return { ok: true, result };
   } catch (error) {
     return toErrorResult(error, "Could not search.");
@@ -96,7 +97,7 @@ export async function addPictureBrowserFavoritesAction(input: AddFavoritesSchema
     const user = await requireModuleAccess(PICTURE_GALLERY_MODULE_SLUG);
     const parsed = addFavoritesSchema.safeParse(input);
     if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the folders." };
-    const outcome = await saveFavorites(deps.pictureBrowserFavoriteRepo, configuredPhotoRoot(), parsed.data.folders, deps.fileCenterFiles, user.id);
+    const outcome = await saveFavorites(deps.pictureBrowserFavoriteRepo, pictureBrowserRoot(), parsed.data.folders, deps.fileCenterFiles, user.id);
     const favorites = listFavorites(deps.pictureBrowserFavoriteRepo);
     if (outcome.saved.length === 0) {
       return { ok: false, error: outcome.failures[0]?.message ?? "Nothing was saved.", favorites, failures: outcome.failures };

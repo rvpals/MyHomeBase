@@ -1,20 +1,54 @@
 import type { ReactNode } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import type { ModuleTabRoute } from "@/components/module-tab-bar";
+import { describeAdminGlance } from "@/lib/admin";
 import { SESSION_COOKIE_NAME, getCurrentUser } from "@/lib/auth";
 import { listDashboardTextures } from "@/lib/dashboard-texture";
+import { countMessages } from "@/lib/messages";
 import { listAllModuleSettings } from "@/lib/module-settings";
 import { getModuleTexture } from "@/lib/module-texture";
+import { splitMenuNodes } from "@/lib/module-tabs";
 import { listModules } from "@/lib/modules";
 import { listSettings } from "@/lib/settings";
-import { getAccessibleModules, isAdmin } from "@/lib/user";
+import { isAdmin, listUsers } from "@/lib/user";
 import { VIEWPORT_PINNED_COOKIE } from "@/lib/viewport";
 import { deps } from "@/lib/wiring";
 import { logoutAction } from "../../login/actions";
 import { MessageQueueHost } from "../message-queue-host";
-import { getNavTreeData } from "../nav-tree-data";
-import { setExpandedModulesAction } from "../nav-tree-actions";
 import { AdminShell } from "./admin-shell";
+import { adminNav } from "./nav";
+
+/**
+ * Routes that open as a tab but are not in the menu (new_module_ui.md §1a, editor
+ * routes). Each closes back to the tab that opened it. No icon slot: an editor is not
+ * a place.
+ */
+const ADMIN_EDITOR_ROUTES: ModuleTabRoute[] = [
+  {
+    id: "daily-quote-add",
+    label: "Add quote",
+    path: "/admin/daily-quote/add",
+    icon: "plus",
+    returnsToOpener: true,
+  },
+  {
+    id: "daily-quote-import",
+    label: "Import quotes",
+    path: "/admin/daily-quote/import",
+    icon: "newspaper",
+    returnsToOpener: true,
+  },
+  {
+    // One tab that follows the reader from user to user.
+    id: "user-preferences",
+    label: "User preferences",
+    path: "/admin/user-management/preferences",
+    match: "prefix",
+    icon: "users",
+    returnsToOpener: true,
+  },
+];
 
 export default async function AdminLayout({ children }: { children: ReactNode }) {
   const cookieStore = await cookies();
@@ -27,13 +61,10 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   const moduleSettings = listAllModuleSettings(deps.moduleSettingsRepo);
 
   // The texture library and each module's current choice, for Module
-  // Configuration's background picker (migration 0117). Read here for the same
-  // reason `railLinks` is: `AdminShell` is a client component and cannot touch
-  // `deps`.
-  //
-  // Cheap despite being per-module: every one of these reads is a primary-key
-  // lookup that derives `image IS NOT NULL` in SQL, so no picture bytes are
-  // materialised — and the library list never carries bytes either.
+  // Configuration's background picker (migration 0117). Read here because
+  // `AdminShell` is a client component and cannot touch `deps`. Every read is a
+  // primary-key lookup that derives `image IS NOT NULL` in SQL, so no picture bytes
+  // are materialised.
   const moduleTextures = listDashboardTextures(deps.dashboardTextureRepo);
   const moduleTextureChoices = Object.fromEntries(
     modules.map((appModule) => {
@@ -45,27 +76,28 @@ export default async function AdminLayout({ children }: { children: ReactNode })
     }),
   );
 
-  // The two-tier shell's own data. `AdminShell` is a client component and can't
-  // read `deps` or `cookies()` itself, so unlike the module shells — which are
-  // server components and load this for themselves — it arrives as props.
-  //
-  // `includeHidden` above is for the *admin table*; the rail must show only what
-  // this reader can actually open, so it takes the accessible list instead.
-  const railLinks = getAccessibleModules(
-    currentUser,
-    listModules(deps.moduleRepo),
-    deps.userRepo,
-  ).map((appModule) => ({
-    slug: appModule.slug,
-    name: appModule.shortName,
-    href: `/modules/${appModule.slug}`,
-    icon: appModule.icon,
-    hint: appModule.description,
-  }));
+  // The one-screen menu and the tabs it can open (new_module_ui.md). Administration
+  // has no `main` section in `adminNav`: its home is the `/admin` overview, the pinned
+  // tab, so no id is dropped here.
+  const menu = splitMenuNodes(adminNav, "main");
+  const tabRoutes: ModuleTabRoute[] = [
+    ...menu.links.map((link) => ({
+      id: link.id,
+      path: link.href,
+      label: link.label,
+      icon: link.icon,
+      isSection: true,
+    })),
+    ...ADMIN_EDITOR_ROUTES,
+  ];
 
-  // The full layout's navigation tree, loaded here for the same reason
-  // `railLinks` is: `AdminShell` is a client component and can't read `deps`.
-  const navTree = getNavTreeData(currentUser);
+  // The hero's summary line, worded in `src/lib/admin`. Three cheap reads: the user
+  // list, the module list already read above, and the message counts the bell reads.
+  const heroSummary = describeAdminGlance({
+    users: listUsers(deps.userRepo).length,
+    modules: modules.length,
+    unreadMessages: countMessages(deps.messageRepo).unread,
+  });
 
   return (
     <AdminShell
@@ -74,19 +106,17 @@ export default async function AdminLayout({ children }: { children: ReactNode })
       initialModuleSettings={moduleSettings}
       textureLibrary={moduleTextures}
       moduleTextureChoices={moduleTextureChoices}
-      railLinks={railLinks}
-      tree={navTree.tree}
-      expandedModules={navTree.expandedModules}
-      adminTreeModule={navTree.adminTreeModule}
-      navTexture={navTree.navTexture}
-      setExpandedModules={setExpandedModulesAction}
+      menuItems={menu.items}
+      menuGroups={menu.groups}
+      tabRoutes={tabRoutes}
+      heroSummary={heroSummary}
       currentUser={{
         id: currentUser.id,
         fullName: currentUser.fullName,
         avatarMimeType: currentUser.avatarMimeType,
         updatedAt: currentUser.updatedAt,
       }}
-      headerActions={<MessageQueueHost />}
+      utilityActions={<MessageQueueHost />}
       logoutAction={logoutAction}
       viewportPinned={cookieStore.get(VIEWPORT_PINNED_COOKIE)?.value === "1"}
     >
