@@ -102,10 +102,22 @@ export function getExhibitionPlan(
   repo: ExhibitionRepository,
   rawId: unknown,
   libraryPictures: readonly DashboardTextureItem[] = [],
+  textureUrl: TextureUrlBuilder = signedInTextureUrl,
 ): { exhibition: ExhibitionWithRooms; layout: ExhibitionLayout } | undefined {
   const exhibition = getExhibition(repo, rawId);
   if (exhibition === undefined) return undefined;
-  return { exhibition, layout: layoutExhibition(exhibition.rooms, pictureResolver(libraryPictures)) };
+  return { exhibition, layout: layoutExhibition(exhibition.rooms, pictureResolver(libraryPictures, textureUrl)) };
+}
+
+/**
+ * Builds the URL that draws one texture library picture. Signed-in screens use the
+ * dashboard's route; a shared exhibition uses its own, which a visitor can reach.
+ */
+export type TextureUrlBuilder = (picture: DashboardTextureItem) => string;
+
+/** The signed-in route, with the `?v=` cache-buster (it caches for 5 minutes). */
+function signedInTextureUrl(picture: DashboardTextureItem): string {
+  return `/api/dashboard/texture?id=${picture.id}&v=${encodeURIComponent(picture.updatedAt)}`;
 }
 
 /** Just enough of the texture library to check a chosen picture. */
@@ -138,12 +150,15 @@ function checkLibraryPictures(
  * with the `?v=` cache-buster (the serving route caches for 5 minutes, so a replaced
  * picture would otherwise keep its old look). Gone or wrong-kind → undefined.
  */
-function pictureResolver(pictures: readonly DashboardTextureItem[]): LibraryPictureResolver {
+function pictureResolver(
+  pictures: readonly DashboardTextureItem[],
+  textureUrl: TextureUrlBuilder,
+): LibraryPictureResolver {
   const byId = new Map(pictures.map((picture) => [picture.id, picture]));
   return (id, kind) => {
     const picture = byId.get(id);
     if (picture === undefined || picture.kind !== kind) return undefined;
-    return `/api/dashboard/texture?id=${picture.id}&v=${encodeURIComponent(picture.updatedAt)}`;
+    return textureUrl(picture);
   };
 }
 

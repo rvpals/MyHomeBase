@@ -1,6 +1,7 @@
 import type {
   Exhibition,
   ExhibitionRoom,
+  ExhibitionSharing,
   ExhibitionSummary,
   FrameStyleName,
   RoomPicture,
@@ -18,6 +19,10 @@ export interface ExhibitionRepository {
   /** Every exhibition with counts and a cover, newest first. */
   listSummaries(): ExhibitionSummary[];
   get(id: number): Exhibition | undefined;
+  /** The exhibition whose link carries this token, whatever its mode. */
+  getByShareToken(token: string): Exhibition | undefined;
+  /** Writes the mode, token and password together. */
+  setSharing(id: number, sharing: ExhibitionSharing): void;
   /** Case-insensitive; `exceptId` lets a rename keep its own name. */
   nameExists(name: string, exceptId?: number): boolean;
   create(name: string, description: string): Exhibition;

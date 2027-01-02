@@ -30,7 +30,18 @@ import { GAMES_SECTION_INFO, type GamesSection as GamesSectionName } from "./gam
 
 const TOP_SCORE_LIMIT = 100;
 
-export async function GamesSection({ section }: { section: GamesSectionName }) {
+export async function GamesSection({
+  section,
+  openGameKey,
+}: {
+  section: GamesSectionName;
+  /**
+   * A game to open on load (`/modules/games?game=<key>`), raw from the URL — the home
+   * screen's Games card links each game here. Only a playable key opens anything;
+   * `GamesArcadeView` matches it against the list it was handed.
+   */
+  openGameKey?: string;
+}) {
   const info = GAMES_SECTION_INFO[section];
 
   /*
@@ -90,6 +101,7 @@ export async function GamesSection({ section }: { section: GamesSectionName }) {
               arrowBests={arrowBestScores(deps.gamesRepo)}
               wordPool={wordPool}
               seenWords={seenWords}
+              initialOpenKey={openGameKey}
             />
           )}
           {section === "scores" && (

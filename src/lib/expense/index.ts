@@ -298,3 +298,4 @@ export {
 } from "./card-usage-csv-import";
 export { SqliteCardBalanceRepository } from "./card-usage-repository";
 export { describeExpenseGlance, getExpenseGlance, type ExpenseGlance } from "./glance";
+export { getMonthSpend, type MonthSpend } from "./month-spend";

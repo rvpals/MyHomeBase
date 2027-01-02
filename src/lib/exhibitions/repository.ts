@@ -1,10 +1,13 @@
 import type Database from "better-sqlite3";
 import type { ExhibitionRepository } from "./ports";
+import { SHARING_MODES } from "./types";
 import type {
   CarpetColor,
   CarpetPattern,
   Exhibition,
   ExhibitionRoom,
+  ExhibitionSharing,
+  SharingMode,
   ExhibitionSummary,
   FloorKind,
   FrameStyleName,
@@ -75,6 +78,9 @@ interface ExhibitionRow extends SettingsColumns {
   id: number;
   name: string;
   description: string;
+  share_mode: string;
+  share_token: string | null;
+  share_password: string;
   created_at: string;
   updated_at: string;
 }
@@ -112,6 +118,13 @@ function toExhibition(row: ExhibitionRow): Exhibition {
     name: row.name,
     description: row.description,
     defaults: toSettings(row),
+    sharing: {
+      // Validated by `sharingModeSchema` before it was written; anything else reads as
+      // private, so a garbled row never opens an exhibition to the internet.
+      mode: (SHARING_MODES as readonly string[]).includes(row.share_mode) ? (row.share_mode as SharingMode) : "private",
+      token: row.share_token,
+      password: row.share_password,
+    },
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -180,6 +193,21 @@ export class SqliteExhibitionRepository implements ExhibitionRepository {
       | ExhibitionRow
       | undefined;
     return row === undefined ? undefined : toExhibition(row);
+  }
+
+  getByShareToken(token: string): Exhibition | undefined {
+    const row = this.db.prepare("SELECT * FROM pho_exhibitions WHERE share_token = ?").get(token) as
+      | ExhibitionRow
+      | undefined;
+    return row === undefined ? undefined : toExhibition(row);
+  }
+
+  setSharing(id: number, sharing: ExhibitionSharing): void {
+    this.db
+      .prepare(
+        "UPDATE pho_exhibitions SET share_mode = ?, share_token = ?, share_password = ?, updated_at = datetime('now') WHERE id = ?",
+      )
+      .run(sharing.mode, sharing.token, sharing.password, id);
   }
 
   nameExists(name: string, exceptId?: number): boolean {

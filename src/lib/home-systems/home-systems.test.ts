@@ -37,6 +37,19 @@ describe("HOME_SYSTEMS", () => {
     const classroom = HOME_SYSTEMS.find((system) => system.id === "classroom");
     expect(classroom?.slugs).toEqual(["classroom"]);
   });
+
+  it("gives Tools and Games cards of their own and files Code Library under Journal & Notes", () => {
+    const slugsOf = (id: string) => HOME_SYSTEMS.find((system) => system.id === id)?.slugs;
+    expect(slugsOf("tools")).toEqual(["tools", "csv-analysis"]);
+    expect(slugsOf("games")).toEqual(["games"]);
+    expect(slugsOf("journal")).toContain("code-library");
+    expect(slugsOf("household")).not.toContain("tools");
+    expect(slugsOf("media")).not.toContain("games");
+  });
+
+  it("no longer registers Workbench", () => {
+    expect(HOME_SYSTEMS.some((system) => (system.id as string) === "workbench")).toBe(false);
+  });
 });
 
 describe("groupModulesBySystem", () => {

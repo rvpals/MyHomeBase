@@ -1,7 +1,14 @@
 import { z } from "zod";
 import { photoRelativePathSchema } from "@/lib/journal-photos";
 import { carpetColorSchema, carpetPatternSchema, floorKindSchema, wallTextureSchema } from "@/lib/room-dressing";
-import { FRAME_STYLE_NAMES, ROOM_SIZES, WALL_MODES } from "./types";
+import {
+  FRAME_STYLE_NAMES,
+  MAX_SHARE_PASSWORD_LENGTH,
+  MIN_SHARE_PASSWORD_LENGTH,
+  ROOM_SIZES,
+  SHARING_MODES,
+  WALL_MODES,
+} from "./types";
 
 // The boundary schemas for exhibitions. Every adapter (server action, CLI command)
 // hands its raw input to a use-case, which parses it through these first.
@@ -145,6 +152,31 @@ export const pictureFrameSchema = z.object({
   pictureId: exhibitionIdSchema,
   frameStyle: frameStyleSchema,
 });
+
+// ---- Sharing (migrations/0229) -------------------------------------------------------
+
+export const sharingModeSchema = z.enum(SHARING_MODES);
+
+/** A share password as typed: trimmed, so a stray space doesn't lock a visitor out. */
+export const sharePasswordSchema = z
+  .string()
+  .trim()
+  .min(MIN_SHARE_PASSWORD_LENGTH, `A share password is at least ${MIN_SHARE_PASSWORD_LENGTH} characters.`)
+  .max(MAX_SHARE_PASSWORD_LENGTH, `A share password is at most ${MAX_SHARE_PASSWORD_LENGTH} characters.`);
+
+/**
+ * A sharing change. `password` is read only in `password` mode: omitted, the stored one
+ * is kept (or one is generated when none is stored). It is checked by the use-case, so a
+ * too-short password comes back as a result the screen can print, not a throw.
+ */
+export const exhibitionSharingUpdateSchema = z.object({
+  exhibitionId: exhibitionIdSchema,
+  mode: sharingModeSchema,
+  password: z.string().optional(),
+});
+
+/** 32 random bytes, base64url: exactly 43 characters of A–Z a–z 0–9 _ -. */
+export const shareTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 
 export type RoomSettingsPatch = z.infer<typeof roomSettingsPatchSchema>;
 export type ExhibitionCreateInput = z.infer<typeof exhibitionCreateSchema>;

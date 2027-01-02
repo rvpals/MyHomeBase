@@ -1,5 +1,17 @@
 # Change History
 
+## 2027-01-01 (night) — Share an exhibition by link; a HOME URL setting; the Control Center regrouped
+
+**Migrations 0229** (`share_mode`, `share_token`, `share_password` on `pho_exhibitions`) **and 0230** (seeds the `home_url` setting). No `DEFAULT_MODULES` change, no new dependency.
+
+- **Exhibitions → Settings → Exhibition Sharing Options**: **Private** (default), **Public** (anyone with the link walks it, no sign-in) or **Public with password** (generated, can be typed over). The link is the HOME URL + `/share/exhibition/<token>`, with Copy and **New link** (the old one stops working). Visitors get the walk-through, notes and full-size photos, never file names, paths, photo details or downloads; ten wrong passwords a minute lock a link for a minute. Shared exhibitions say so on their card. CLI: `exhibitions share`, `exhibitions new-link`.
+- **Administration → Configuration → Application → HOME URL**: the NAS's outside address that shared links are built on; `http(s)` only, no query or fragment. CLI: `home-url`.
+- **Control Center card** regrouped: Workbench retired; Code Library joins Journal & Notes, CSV Analysis joins a new **Tools** panel, and **Games** gets its own panel. The `homescreen_system_workbench` slot stays registered, now labelled "Tools system".
+- Money panel shows **this month's spend** (the Expense dashboard's rule) and a T-Bill row.
+- Home links open straight into things: Games card → `?game=<key>`, Household cards → `?add=1` opens Add product / Add HSA expense.
+- Logic in `src/lib/exhibitions/sharing.ts`, `src/lib/settings/home-url.ts`, `src/lib/expense/month-spend.ts` and `src/lib/treasury-bills/` (with tests).
+- `MyHomeBase_feature.md`, `CLI_registry.md` and `modules.md` updated.
+
 ## 2027-01-01 — Library View gets a movie projector; walk-throughs get graphics quality and richer rooms; a pop-up video player
 
 **Migration 0228** (`show_projector` on `vid_library_rooms`, default off). No `DEFAULT_MODULES` change, no new dependency. Walk-through quality uses three `sys_module_settings` rows, so no migration.

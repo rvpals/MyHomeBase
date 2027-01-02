@@ -77,7 +77,14 @@ export function GamesArcadeView({
   arrowBests,
   wordPool,
   seenWords,
+  initialOpenKey,
 }: {
+  /**
+   * A game to open on load, from `?game=<key>` — the home screen's Games card links
+   * straight into a game. Honoured only when it names a playable game in `games`, so a
+   * stale or crafted key just shows the Arcade.
+   */
+  initialOpenKey?: string;
   games: GameSummary[];
   /** Best score per Arrow Clearing tier. One card, three scoreboards — see below. */
   arrowBests: Record<ArrowDifficulty, number>;
@@ -89,7 +96,11 @@ export function GamesArcadeView({
   /** Words the household has already been dealt, per tier. See `listSeenWords`. */
   seenWords: Record<PictionaryTier, readonly string[]>;
 }) {
-  const [openKey, setOpenKey] = useState<string | undefined>(undefined);
+  const [openKey, setOpenKey] = useState<string | undefined>(() =>
+    games.some((entry) => entry.game.key === initialOpenKey && entry.game.status === "available")
+      ? initialOpenKey
+      : undefined,
+  );
   // Whether the Bridge board is showing its rules. Owned here rather than in
   // `GameBridgeView` because the button that toggles it lives in the `Modal` header,
   // which this component renders — pushing the state down would mean handing a callback
@@ -167,6 +178,14 @@ export function GamesArcadeView({
   function closeGame() {
     setIsRulesOpen(false);
     setOpenKey(undefined);
+    // Arrived through `?game=`: drop it, so a reload after closing shows the Arcade
+    // rather than reopening the game. `replaceState`, not a router push — nothing on
+    // the server depends on it, and Back should not step into the game again.
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("game")) {
+      url.searchParams.delete("game");
+      window.history.replaceState(window.history.state, "", url);
+    }
   }
 
   return (

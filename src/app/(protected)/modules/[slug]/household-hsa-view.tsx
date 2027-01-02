@@ -111,7 +111,10 @@ export function HouseholdHsaView({
   productServices,
   payees,
   receiptRootSet,
+  openAddForm = false,
 }: {
+  /** `?add=1` — arrive with the Add expense dialog open (the home screen's "Add HSA receipt"). */
+  openAddForm?: boolean;
   expenses: HsaExpense[];
   /** Every card; only the active ones are offered in the editor. */
   cards: HsaCard[];
@@ -124,7 +127,12 @@ export function HouseholdHsaView({
   const router = useRouter();
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const [dialog, setDialog] = useState<Dialog>({ kind: "closed" });
+  // Same state the Add expense button sets, so the link and the button open one dialog.
+  const [dialog, setDialog] = useState<Dialog>(() =>
+    openAddForm
+      ? { kind: "edit", form: emptyForm(), receipt: { kind: "keep" }, existingReceiptName: "" }
+      : { kind: "closed" },
+  );
   const [viewMode, setViewMode] = useState<HsaViewMode>("all");
   // Which group (year or type) is expanded. One at a time: several open grids each
   // carry their own toolbar, paging and footer total, at which point nothing reads as

@@ -241,10 +241,13 @@ export function HouseholdProductsView({
   products,
   brands,
   lists,
+  openAddForm = false,
 }: {
   products: ProductSummary[];
   brands: string[];
   lists: ProductPickLists;
+  /** `?add=1` — arrive with the Add product dialog open (the home screen's Household card). */
+  openAddForm?: boolean;
 }) {
   const router = useRouter();
   const isCompact = useIsCompact();
@@ -252,7 +255,20 @@ export function HouseholdProductsView({
   const viewMode: ProductsViewMode = isCompact && storedViewMode === "cards" ? "list" : storedViewMode;
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const [dialog, setDialog] = useState<Dialog>({ kind: "closed" });
+  // Same state the Add product button sets, so the link and the button open one dialog.
+  const [dialog, setDialog] = useState<Dialog>(() =>
+    openAddForm
+      ? {
+          kind: "edit",
+          form: emptyForm(),
+          image: { kind: "keep" },
+          image2: { kind: "keep" },
+          hasStoredImage: false,
+          hasStoredImage2: false,
+          imageVersion: "",
+        }
+      : { kind: "closed" },
+  );
   const statusFilter = readProductStatusFilter(useStoredValue(STATUS_FILTER_KEY));
   const shown = filterProductsByStatus(products, statusFilter);
   const emptyText = emptyMessage(products.length, statusFilter);

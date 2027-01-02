@@ -23,6 +23,8 @@ export {
   describePurchase,
   getPurchaseById,
   listPurchases,
+  listRecentPurchases,
+  type RecentTBillPurchase,
   summarizePurchases,
   updatePurchase,
 } from "./treasury-bills";

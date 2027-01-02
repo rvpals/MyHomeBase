@@ -22,7 +22,11 @@ import { DEFAULT_HOME_COLUMNS } from "@/lib/home-layout";
 import { groupModulesBySystem, type HomeSystemId } from "@/lib/home-systems";
 import { pickRandomRecipes } from "@/lib/household";
 import { listRecentEntries, listTodayInHistory, pickRandomSubstantialEntry } from "@/lib/journal";
+import { getMonthSpend, resolveExpenseSettings } from "@/lib/expense";
+import { listPlayableGames } from "@/lib/games";
+import { listModuleSettingsFor } from "@/lib/module-settings";
 import { listTopPlayedTracks } from "@/lib/music";
+import { listRecentPurchases } from "@/lib/treasury-bills";
 import { listPendingPopupMessages } from "@/lib/messages";
 import { listModules } from "@/lib/modules";
 import { getSetting, getStartupMessage } from "@/lib/settings";
@@ -48,6 +52,7 @@ import { DailyQuoteWidget } from "./daily-quote-widget";
 import { HomeShell } from "./home-shell";
 import {
   HomeSystemsWidget,
+  type HomeSystemAction,
   type HomeSystemActivity,
   type HomeSystemPanel,
 } from "./home-systems-widget";
@@ -57,6 +62,9 @@ import { PhotoAlbumsWidget } from "./photo-albums-widget";
 import { getNavTreeData } from "./nav-tree-data";
 import { buildFolders, MODULE_FOLDERS } from "@/lib/navigation";
 import { classroomSectionHref } from "./modules/[slug]/classroom-sections";
+import { expenseSectionHref } from "./modules/[slug]/expense-sections";
+import { gamesSectionHref } from "./modules/[slug]/games-sections";
+import { TOOLS_SECTIONS, TOOLS_SECTION_INFO, toolsSectionHref } from "./modules/[slug]/tools-sections";
 import {
   HOUSEHOLD_GROUPS,
   HOUSEHOLD_SECTION_INFO,
@@ -78,6 +86,10 @@ const INVESTMENTS_MODULE_SLUG = "investments";
 const JOURNAL_MODULE_SLUG = "journal";
 const GALLERY_MODULE_SLUG = "picture-gallery";
 const TOOLS_MODULE_SLUG = "tools";
+const EXPENSE_MODULE_SLUG = "expense";
+const GAMES_MODULE_SLUG = "games";
+/** How many T-Bill purchases the Money card lists. Fixed; not a Control Center setting. */
+const HOME_TBILL_COUNT = 3;
 
 export async function ClassicHome({
   searchParams,
@@ -379,6 +391,62 @@ export async function ClassicHome({
         }))
       : undefined;
 
+  // The Money panel's two extra strips, each on the same gate as every strip above: the
+  // Systems card is shown AND the reader can open the module the figures belong to.
+  // Month spend is one date-bounded read summed in lib by the Expense dashboard's own rule
+  // (excluded categories left out); the T-Bills are one small table read.
+  const expenseModule = modules.find((appModule) => appModule.slug === EXPENSE_MODULE_SLUG);
+  const monthSpend =
+    expenseModule && shows("systems")
+      ? getMonthSpend(
+          deps.expenseRepo,
+          resolveExpenseSettings(listModuleSettingsFor(deps.moduleSettingsRepo, expenseModule.id))
+            .statsExcludedCategories,
+          todayIsoLocal(),
+        )
+      : undefined;
+  const recentTBills =
+    stockModule && shows("systems")
+      ? listRecentPurchases(deps.tbillRepo, HOME_TBILL_COUNT, todayIsoLocal())
+      : undefined;
+
+  // The buttons across the top of a panel, each set only for a reader who can open the
+  // module they land in. Routes come from each module's own section helper so they can't
+  // drift from its navigation.
+  const gamesModule = modules.find((appModule) => appModule.slug === GAMES_MODULE_SLUG);
+  function actionsFor(id: HomeSystemId): HomeSystemAction[] | undefined {
+    if (id === "classroom") {
+      // The two things a teacher opens Classroom to do.
+      return [
+        { label: "Take attendance", href: classroomSectionHref("main"), primary: true },
+        { label: "Report", href: classroomSectionHref("report") },
+      ];
+    }
+    if (id === "household" && householdModule) {
+      // `?add=1` lands on the list with its Add dialog already open.
+      return [
+        { label: "Add recipe", href: `${householdSectionHref("recipes")}?add=1` },
+        { label: "Add HSA receipt", href: `${householdSectionHref("hsa")}?add=1` },
+        { label: "Add product", href: `${householdSectionHref("products")}?add=1` },
+      ];
+    }
+    if (id === "tools" && toolsModule) {
+      // Every tool, in the module's own order. Not the Dashboard: the module row opens it.
+      return TOOLS_SECTIONS.filter((section) => section !== "main").map((section) => ({
+        label: TOOLS_SECTION_INFO[section].label,
+        href: toolsSectionHref(section),
+      }));
+    }
+    if (id === "games" && gamesModule) {
+      // Every playable game, opened straight into its board by the Arcade's `?game=`.
+      return listPlayableGames().map((game) => ({
+        label: game.name,
+        href: `${gamesSectionHref("main")}?game=${encodeURIComponent(game.key)}`,
+      }));
+    }
+    return undefined;
+  }
+
   // Plain data across the boundary — the card is a client island and cannot be handed
   // the module records themselves. Names and descriptions come from the rows rather
   // than from the system registry, because both are admin-editable at runtime.
@@ -395,21 +463,34 @@ export async function ClassicHome({
       href: `/modules/${appModule.slug}`,
     })),
     activity: systemActivity[card.system.id],
-    // Buttons, not rows: these are the two things a teacher opens Classroom to do.
-    // Routes come from the module's own section helper so they can't drift from its nav.
-    actions:
-      card.system.id === "classroom"
-        ? [
-            { label: "Take attendance", href: classroomSectionHref("main"), primary: true },
-            { label: "Report", href: classroomSectionHref("report") },
-          ]
+    actions: actionsFor(card.system.id),
+    monthSpend:
+      card.system.id === "money" && monthSpend
+        ? { ...monthSpend, href: expenseSectionHref("transactions") }
+        : undefined,
+    tbills:
+      card.system.id === "money" && recentTBills
+        ? {
+            href: stockSectionHref("t-bill"),
+            purchases: recentTBills.map((bill) => ({
+              id: bill.id,
+              symbol: bill.symbol,
+              description: bill.description,
+              datePurchased: bill.datePurchased,
+              datePayout: bill.datePayout,
+              amountSpentCents: bill.amountSpentCents,
+              payoutAmountCents: bill.payoutAmountCents,
+              yieldPct: bill.yieldPct,
+              daysUntilPayout: bill.daysUntilPayout,
+            })),
+          }
         : undefined,
     // Money lists T-Bill as a row beside Investments and Expenses, only for a reader who
     // can open Investments. Label, description and icon slot are the section's own, so
     // the row reads exactly like the T-Bill entry in Investments' section panel.
     //
     // Household lists its two parts that live inside the module rather than as modules of
-    // their own — Home Products and the HSA Tracker — beside the Household and Tools rows.
+    // their own — Home Products and the HSA Tracker — beside the Household row.
     // Recipes needs no row: the panel's "Recipes to try" block already opens them. Each
     // row lands on the part's list section, under the group heading's own name and icon
     // slot, so an uploaded tree icon shows here too. Gated on `householdModule` for the

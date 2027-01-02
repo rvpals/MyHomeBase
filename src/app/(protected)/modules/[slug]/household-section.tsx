@@ -42,8 +42,14 @@ export async function HouseholdSection({
   category,
   tag,
   openRecipeId,
+  openAddForm = false,
 }: {
   section: HouseholdSectionName;
+  /**
+   * `?add=1` — the Recipes, Receipts or Products screen opens its Add dialog on load.
+   * The home screen's Household card links its three Add buttons here.
+   */
+  openAddForm?: boolean;
   /** `?recipe=` — the Recipes screen opens its viewer on this one. */
   openRecipeId?: number;
   /** Configuration is admin-only — it sets the receipt folder and lists the server's own folders. */
@@ -110,6 +116,7 @@ export async function HouseholdSection({
               category={category ?? ""}
               tag={tag ?? ""}
               openRecipeId={openRecipeId}
+              openAddForm={openAddForm}
             />
           )}
           {section === "recipes-import" && <HouseholdImportView namedMappings={importMappings} />}
@@ -120,6 +127,7 @@ export async function HouseholdSection({
               productServices={listHsaProductServices(deps.hsaRepo)}
               payees={listHsaPayees(deps.hsaRepo)}
               receiptRootSet={configuredHsaReceiptRoot() !== ""}
+              openAddForm={openAddForm}
             />
           )}
           {section === "products" && (
@@ -127,6 +135,7 @@ export async function HouseholdSection({
               products={listProducts(deps.productRepo)}
               brands={listProductBrands(deps.productRepo)}
               lists={listProductPickLists(deps.productRepo)}
+              openAddForm={openAddForm}
             />
           )}
           {section === "products-import" && (

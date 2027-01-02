@@ -19,6 +19,12 @@
 //   npm run cli -- exhibitions room-settings <room-id> floor=carpet carpet-pattern=medallion furniture=on
 //   npm run cli -- exhibitions defaults <exhibition-id> size=large wall-mode=texture wall-texture=brick
 //   npm run cli -- exhibitions apply-defaults <exhibition-id>
+//   npm run cli -- exhibitions share <exhibition-id> public                 link, no password
+//   npm run cli -- exhibitions share <exhibition-id> password [password]    generated if none given
+//   npm run cli -- exhibitions share <exhibition-id> private
+//   npm run cli -- exhibitions new-link <exhibition-id>                     the old link stops working
+//
+// Sharing (migrations/0229): the link is the HOME URL (`home-url`) + /share/exhibition/<token>.
 //
 // Settings: floor (wood|carpet), carpet-pattern, carpet-color (a colour, or "theme"), size (auto|small|medium|
 // large|huge), wall-mode (color|texture), wall-color (#rrggbb, or "theme"), wall-texture,
@@ -48,10 +54,15 @@ import {
   updateExhibition,
   updateExhibitionDefaults,
   updateRoomSettings,
+  describeSharing,
+  regenerateShareLink,
+  updateExhibitionSharing,
   type AddPicturesOutcome,
   type ExhibitionResult,
+  type ExhibitionSharing,
   type RoomSettings,
 } from "@/lib/exhibitions";
+import { getHomeUrl } from "@/lib/settings";
 import { NodePhotoFileStore } from "@/lib/journal-photos";
 import { deps } from "@/lib/wiring";
 import { messageOf } from "./error-message";
@@ -75,7 +86,9 @@ const USAGE = `Usage:
   exhibitions frame <picture-id> <style|auto>
   exhibitions room-settings <room-id> <key=value>...
   exhibitions defaults <exhibition-id> <key=value>...
-  exhibitions apply-defaults <exhibition-id>`;
+  exhibitions apply-defaults <exhibition-id>
+  exhibitions share <exhibition-id> <private|public|password> [password]
+  exhibitions new-link <exhibition-id>`;
 
 /**
  * `floor=carpet furniture=on wall-color=theme` → a settings patch. Keys may be written
@@ -117,6 +130,17 @@ function printSettings(settings: RoomSettings): void {
 
 const WALL_NAMES = { n: "far wall", w: "left wall", e: "right wall", s: "entrance wall" } as const;
 
+/** Who can walk it, with the link built on the HOME URL, as the Sharing form shows it. */
+function printSharing(sharing: ExhibitionSharing): void {
+  const view = describeSharing(sharing, getHomeUrl(deps.settingsRepo));
+  console.log(`  sharing   ${view.mode}`);
+  if (view.mode === "private") return;
+  console.log(
+    `  link      ${view.url ?? `(HOME URL not set: set it with \`home-url <address>\`) ${view.path ?? ""}`}`,
+  );
+  if (view.mode === "password") console.log(`  password  ${view.password}`);
+}
+
 /** Prints a result's error and sets the exit code; returns whether it succeeded. */
 function check<T>(result: ExhibitionResult<T>): result is { ok: true; value: T } {
   if (!result.ok) {
@@ -141,6 +165,7 @@ function show(rawId: string | undefined): void {
   }
   const { exhibition, layout } = plan;
   console.log(`#${exhibition.id}  ${exhibition.name}${exhibition.description ? ` — ${exhibition.description}` : ""}`);
+  printSharing(exhibition.sharing);
   exhibition.rooms.forEach((room, index) => {
     const roomLayout = layout.rooms[index].layout;
     console.log(
@@ -283,6 +308,24 @@ export async function exhibitionsCommand(args: string[]): Promise<void> {
       case "apply-defaults": {
         const result = applyDefaultsToAllRooms(repo, first);
         if (check(result)) console.log(`Applied the defaults to ${result.value.rooms} room(s).`);
+        return;
+      }
+      case "share": {
+        const [mode, ...password] = rest;
+        const result = updateExhibitionSharing(repo, {
+          exhibitionId: first,
+          mode,
+          password: password.length === 0 ? undefined : password.join(" "),
+        });
+        if (check(result)) printSharing(result.value);
+        return;
+      }
+      case "new-link": {
+        const result = regenerateShareLink(repo, first);
+        if (check(result)) {
+          console.log("New link made; the old one no longer works.");
+          printSharing(result.value);
+        }
         return;
       }
       default:

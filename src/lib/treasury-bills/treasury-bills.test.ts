@@ -10,6 +10,7 @@ import {
   deletePurchase,
   describePurchase,
   listPurchases,
+  listRecentPurchases,
   summarizePurchases,
   updatePurchase,
 } from "./treasury-bills";
@@ -393,5 +394,45 @@ describe("the use-cases", () => {
       purchase({ id: 1, amountSpentCents: 980_000, payoutAmountCents: 1_000_000 }),
     ]);
     expect(summarizePurchases(repo).totalGainedCents).toBe(20_000);
+  });
+});
+
+describe("listRecentPurchases", () => {
+  // Unsorted on purpose: the fake's ORDER BY is bypassed by a plain-array repo below.
+  const rows = [
+    purchase({ id: 1, datePurchased: "2026-06-01", datePayout: "2026-09-01" }),
+    purchase({ id: 2, datePurchased: "2026-12-01", datePayout: "2027-03-01" }),
+    purchase({ id: 3, datePurchased: "2026-09-15", datePayout: "2026-12-15" }),
+    purchase({ id: 4, datePurchased: "2026-12-01", datePayout: "2027-01-05" }),
+  ];
+  const unsortedRepo = { listPurchases: () => rows };
+
+  it("returns the newest by purchase date, id breaking a tie, capped at the limit", () => {
+    const recent = listRecentPurchases(unsortedRepo, 3, "2027-01-01");
+    expect(recent.map((row) => row.id)).toEqual([4, 2, 3]);
+  });
+
+  it("measures days to payout from today: positive while running, negative once matured", () => {
+    const recent = listRecentPurchases(unsortedRepo, 4, "2027-01-01");
+    const byId = new Map(recent.map((row) => [row.id, row]));
+    expect(byId.get(4)?.daysUntilPayout).toBe(4);
+    expect(byId.get(3)?.daysUntilPayout).toBe(-17);
+  });
+
+  it("carries the derived figures the T-Bill screen shows", () => {
+    const [first] = listRecentPurchases(fakeRepo([purchase()]), 1, "2026-01-05");
+    expect(first.gainAmountCents).toBe(12_500);
+    expect(first.yieldPct).toBeGreaterThan(0);
+    expect(first.daysUntilPayout).toBe(90);
+  });
+
+  it("returns nothing for an empty ledger or a limit of 0", () => {
+    expect(listRecentPurchases(fakeRepo(), 3, "2027-01-01")).toEqual([]);
+    expect(listRecentPurchases(unsortedRepo, 0, "2027-01-01")).toEqual([]);
+  });
+
+  it("refuses a negative or fractional limit", () => {
+    expect(() => listRecentPurchases(unsortedRepo, -1, "2027-01-01")).toThrow(/limit/);
+    expect(() => listRecentPurchases(unsortedRepo, 1.5, "2027-01-01")).toThrow(/limit/);
   });
 });

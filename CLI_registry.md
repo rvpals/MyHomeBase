@@ -1557,6 +1557,11 @@ npm run cli -- video-library library-rooms --room codes --size large --floor car
 npm run cli -- video-library library-rooms --room codes --reset     # back the way it was first built
 npm run cli -- walk-quality picture-gallery                              # a walk-through's graphics quality
 npm run cli -- walk-quality video-library screen=standard headset=low turn=smooth
+npm run cli -- exhibitions share 3 public                              # share an exhibition by link (private | public | password)
+npm run cli -- exhibitions share 3 password [sunflower]                # link + password; generated when none is given
+npm run cli -- exhibitions new-link 3                                  # replace the link; the old one stops working
+npm run cli -- home-url                                                # the HOME URL shared links are built on
+npm run cli -- home-url https://home.example.com                       # set it (--clear to clear)
 npm run cli -- video-library intake
 npm run cli -- video-library file --name "drop.mp4" --title "Beach" --code 3DVR-344 --vr yes
 npm run cli -- video-library file --names "3DVR-344A.mp4,3DVR-344B.mp4" --code 3DVR-344 --vr yes

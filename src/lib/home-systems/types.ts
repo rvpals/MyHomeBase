@@ -26,9 +26,10 @@ export type HomeSystemId =
   | "money"
   | "journal"
   | "household"
+  | "tools"
   | "media"
+  | "games"
   | "classroom"
-  | "workbench"
   | "other";
 
 /** One cluster of modules, as the home screen draws it. */
@@ -72,10 +73,15 @@ export interface HomeSystemCard<M> {
  * a different audience (a class, not the household) and it owns two sizeable
  * section groups of its own.
  *
- * Six tints for seven systems, and that is deliberate — "Everything else" takes
- * the plain surface, which is what `""` means in this palette. Adding a seventh
- * key to `TINT_COLORS` would also add a swatch to the Clips and Journal category
- * pickers, which share that list, and the key would be permanent.
+ * Six tints for eight systems, so two pairs share one: Games takes amber beside
+ * Classroom, and "Everything else" takes the plain surface, which is what `""`
+ * means in this palette. Adding a seventh key to `TINT_COLORS` would also add a
+ * swatch to the Clips and Journal category pickers, which share that list, and the
+ * key would be permanent.
+ *
+ * Workbench (CSV Analysis + Code Library) was retired 2027-01-01: Code Library moved
+ * to Journal & Notes and CSV Analysis to Tools. Its icon slot
+ * `homescreen_system_workbench` stays registered, unwired, so an upload isn't orphaned.
  */
 export const HOME_SYSTEMS: readonly HomeSystem[] = [
   {
@@ -90,21 +96,35 @@ export const HOME_SYSTEMS: readonly HomeSystem[] = [
     name: "Journal & Notes",
     tagline: "What happened, and everything written down about it.",
     tint: "rose",
-    slugs: ["journal", "clips", "documents"],
+    slugs: ["journal", "clips", "documents", "code-library"],
   },
   {
     id: "household",
     name: "Household",
-    tagline: "The paperwork, the lists and the utilities.",
+    tagline: "Recipes, receipts and the things around the house.",
     tint: "sage",
-    slugs: ["household", "tools"],
+    slugs: ["household"],
+  },
+  {
+    id: "tools",
+    name: "Tools",
+    tagline: "The utilities, and data to pull apart.",
+    tint: "slate",
+    slugs: ["tools", "csv-analysis"],
   },
   {
     id: "media",
     name: "Media",
-    tagline: "Music, pictures, videos and something to play.",
+    tagline: "Music, pictures and videos.",
     tint: "indigo",
-    slugs: ["music-library", "picture-gallery", "video-library", "games"],
+    slugs: ["music-library", "picture-gallery", "video-library"],
+  },
+  {
+    id: "games",
+    name: "Games",
+    tagline: "Something to play.",
+    tint: "amber",
+    slugs: ["games"],
   },
   {
     id: "classroom",
@@ -112,13 +132,6 @@ export const HOME_SYSTEMS: readonly HomeSystem[] = [
     tagline: "Registers, exams and the marks that come out of them.",
     tint: "amber",
     slugs: ["classroom"],
-  },
-  {
-    id: "workbench",
-    name: "Workbench",
-    tagline: "Data to pull apart and code worth keeping.",
-    tint: "slate",
-    slugs: ["csv-analysis", "code-library"],
   },
   {
     id: "other",

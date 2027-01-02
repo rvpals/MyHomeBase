@@ -121,7 +121,8 @@ export function ControlCenterConfigView({ config }: { config: ControlCenterConfi
           </SystemBlock>
           <SystemBlock title="Misc">
             <p className="text-sm text-muted">
-              Workbench and Everything else list their modules only — no settings yet.
+              Tools, Games and Everything else list their modules and buttons only — no
+              settings yet. Money lists the 3 newest T-Bill purchases, a fixed count.
             </p>
           </SystemBlock>
         </div>

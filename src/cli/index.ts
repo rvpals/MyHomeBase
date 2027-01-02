@@ -28,6 +28,7 @@ import { favPhotosCommand } from "./fav-photos";
 import { browsePhotosCommand } from "./browse-photos";
 import { exhibitionsCommand } from "./exhibitions";
 import { walkthroughQualityCommand } from "./walkthrough-quality";
+import { homeUrlCommand } from "./home-url";
 import { checkDependenciesCommand } from "./check-dependencies";
 import { checkR18Command } from "./check-r18";
 import { favoriteQuotesCommand } from "./favorite-quotes";
@@ -162,6 +163,7 @@ const commands: Record<string, Command> = {
   "browse-photos": browsePhotosCommand,
   exhibitions: exhibitionsCommand,
   "walk-quality": walkthroughQualityCommand,
+  "home-url": homeUrlCommand,
   "check-dependencies": checkDependenciesCommand,
   "check-r18": checkR18Command,
   chess: chessCommand,

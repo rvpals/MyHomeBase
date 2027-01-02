@@ -105,6 +105,33 @@ export type LibraryPictureKind = "carpet" | "wall";
  */
 export type LibraryPictureResolver = (id: number, kind: LibraryPictureKind) => string | undefined;
 
+// ---- Sharing (migrations/0229) -------------------------------------------------------
+
+/**
+ * Who can walk an exhibition. `private`: signed-in readers granted Picture Gallery only
+ * (the behaviour before 0229). `public`: anyone with the link. `password`: anyone with
+ * the link and the share password.
+ */
+export const SHARING_MODES = ["private", "public", "password"] as const;
+export type SharingMode = (typeof SHARING_MODES)[number];
+
+export interface ExhibitionSharing {
+  mode: SharingMode;
+  /**
+   * The random part of the link (`/share/exhibition/<token>`), or `null` until the
+   * exhibition is first shared. Kept when it goes back to private.
+   */
+  token: string | null;
+  /** The share password for `password` mode, or `""`. Stored readable, by design. */
+  password: string;
+}
+
+/** A share password's length, typed or generated. Here, not in the schema, so screens can use them. */
+export const MIN_SHARE_PASSWORD_LENGTH = 4;
+export const MAX_SHARE_PASSWORD_LENGTH = 64;
+
+export const DEFAULT_SHARING: ExhibitionSharing = { mode: "private", token: null, password: "" };
+
 export interface Exhibition {
   id: number;
   name: string;
@@ -112,6 +139,8 @@ export interface Exhibition {
   description: string;
   /** The settings a new room starts with. Changing them doesn't touch existing rooms. */
   defaults: RoomSettings;
+  /** Who can walk it, and the link and password when it is shared. */
+  sharing: ExhibitionSharing;
   createdAt: string;
   updatedAt: string;
 }

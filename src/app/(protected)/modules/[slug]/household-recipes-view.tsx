@@ -197,7 +197,10 @@ export function HouseholdRecipesView({
   category,
   tag,
   openRecipeId,
+  openAddForm = false,
 }: {
+  /** `?add=1` — arrive with the Add recipe dialog open (the home screen's Household card). */
+  openAddForm?: boolean;
   recipes: RecipeSummary[];
   /** `?recipe=` — open the viewer on this recipe once, on arrival (the home screen links here). */
   openRecipeId?: number;
@@ -240,7 +243,8 @@ export function HouseholdRecipesView({
     | { kind: "delete"; recipe: RecipeSummary }
     | { kind: "bulk-delete"; rows: RecipeSummary[]; clear: () => void }
     | { kind: "bulk-edit"; rows: RecipeSummary[]; clear: () => void }
-  >({ kind: "closed" });
+    // Same state the Add recipe button sets, so the link and the button open one dialog.
+  >(() => (openAddForm ? { kind: "edit", form: EMPTY_FORM } : { kind: "closed" }));
 
   const pictureInput = useRef<HTMLInputElement>(null);
 

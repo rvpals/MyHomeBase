@@ -39,7 +39,7 @@ import { MAX_EXHIBITION_ROOMS, MAX_ROOM_PICTURES } from "./schema";
 
 function newRepo(): { repo: SqliteExhibitionRepository; db: Database.Database } {
   const db = new Database(":memory:");
-  for (const migration of ["0223_create_exhibitions.sql", "0224_add_exhibition_room_settings.sql", "0226_add_exhibition_library_textures.sql"]) {
+  for (const migration of ["0223_create_exhibitions.sql", "0224_add_exhibition_room_settings.sql", "0226_add_exhibition_library_textures.sql", "0229_add_exhibition_sharing.sql"]) {
     db.exec(readFileSync(path.join(process.cwd(), "migrations", migration), "utf8"));
   }
   return { repo: new SqliteExhibitionRepository(db), db };

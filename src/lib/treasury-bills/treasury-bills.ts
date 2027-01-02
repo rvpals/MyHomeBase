@@ -158,6 +158,41 @@ export function deletePurchase(repo: TBillRepository, id: number): void {
   repo.deletePurchase(id);
 }
 
+/** One recent purchase as the home screen's Money card lists it. */
+export interface RecentTBillPurchase extends TBillPurchaseView {
+  /**
+   * Whole days from `today` to the payout date: positive while the bill is still
+   * running, 0 on payout day, negative once it has matured. Distinct from
+   * `daysToMaturity`, which is the bill's whole term (purchase to payout).
+   */
+  daysUntilPayout: number;
+}
+
+/**
+ * The `limit` newest purchases, by purchase date (newest first, id breaking ties), each
+ * with its derived figures and how far it is from paying out.
+ *
+ * Sorted here rather than trusting the adapter's ORDER BY, so "newest" is this
+ * function's promise and not a property of whichever repository is plugged in.
+ * `today` is "YYYY-MM-DD" (`todayIsoLocal()`), injected so tests don't read the clock.
+ */
+export function listRecentPurchases(
+  repo: Pick<TBillRepository, "listPurchases">,
+  limit: number,
+  today: string,
+): RecentTBillPurchase[] {
+  if (!Number.isInteger(limit) || limit < 0) {
+    throw new Error(`listRecentPurchases: limit must be a whole number >= 0, got ${limit}`);
+  }
+  return [...repo.listPurchases()]
+    .sort((a, b) => b.datePurchased.localeCompare(a.datePurchased) || b.id - a.id)
+    .slice(0, limit)
+    .map((purchase) => ({
+      ...describePurchase(purchase),
+      daysUntilPayout: daysBetweenIso(today, purchase.datePayout),
+    }));
+}
+
 /** The stats card's figures, read straight from the repository. */
 export function summarizePurchases(repo: TBillRepository): TBillStats {
   return computeStats(listPurchases(repo));

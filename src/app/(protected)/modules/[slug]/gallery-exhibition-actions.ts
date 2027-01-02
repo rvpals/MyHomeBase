@@ -9,7 +9,13 @@ import {
   createExhibition,
   deleteExhibition,
   deleteRoom,
+  describeSharing,
+  generateSharePassword,
   getExhibitionPlan,
+  regenerateShareLink,
+  updateExhibitionSharing,
+  type ExhibitionSharing,
+  type SharingView,
   listExhibitions,
   pinPicture,
   removePicturesFromRoom,
@@ -38,6 +44,7 @@ import {
   type WalkthroughQuality,
   type WalkthroughQualityInput,
 } from "@/lib/walkthrough-quality";
+import { getHomeUrl } from "@/lib/settings";
 import { deps } from "@/lib/wiring";
 import { requireModuleAccess } from "../../require-access";
 import { photoStore } from "./journal-photo-root";
@@ -64,6 +71,8 @@ export type ExhibitionPlan = {
   wallPictures: DashboardTextureItem[];
   /** The walk-through's graphics quality: one for every exhibition (2027-01-01). */
   quality: WalkthroughQuality;
+  /** Who can walk it, with the link built on the HOME URL (migrations/0229). */
+  sharing: SharingView;
 };
 
 /**
@@ -95,7 +104,7 @@ export async function getExhibitionPlanAction(exhibitionId: number): Promise<Exh
   const plan = getExhibitionPlan(deps.exhibitionRepo, exhibitionId, [...carpetPictures, ...wallPictures]);
   if (plan === undefined) return undefined;
   const quality = getWalkthroughQuality(deps.moduleRepo, deps.moduleSettingsRepo, ACCESS_MODULE_SLUG);
-  return { ...plan, carpetPictures, wallPictures, quality };
+  return { ...plan, carpetPictures, wallPictures, quality, sharing: sharingView(plan.exhibition.sharing) };
 }
 
 /** Saves the walk-through's graphics quality, for every exhibition. */
@@ -249,4 +258,43 @@ export async function setPictureFrameAction(
 ): Promise<ExhibitionResult<null>> {
   await requireModuleAccess(ACCESS_MODULE_SLUG);
   return guard(() => setPictureFrame(deps.exhibitionRepo, { pictureId, frameStyle }));
+}
+
+// ---- Sharing (migrations/0229) -------------------------------------------------------
+
+/** The sharing choice with its link built on the application's HOME URL. */
+function sharingView(sharing: ExhibitionSharing): SharingView {
+  return describeSharing(sharing, getHomeUrl(deps.settingsRepo));
+}
+
+/**
+ * Sets who can walk the exhibition: private, public by link, or link plus password.
+ * `password` is read only in password mode; omitted, the stored one is kept (or one is
+ * generated when none is stored).
+ */
+export async function updateExhibitionSharingAction(
+  exhibitionId: number,
+  mode: string,
+  password?: string,
+): Promise<ExhibitionResult<SharingView>> {
+  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  return guard(() => {
+    const result = updateExhibitionSharing(deps.exhibitionRepo, { exhibitionId, mode, password });
+    return result.ok ? { ok: true as const, value: sharingView(result.value) } : result;
+  });
+}
+
+/** Replaces the link; the old one stops working at once. */
+export async function regenerateShareLinkAction(exhibitionId: number): Promise<ExhibitionResult<SharingView>> {
+  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  return guard(() => {
+    const result = regenerateShareLink(deps.exhibitionRepo, exhibitionId);
+    return result.ok ? { ok: true as const, value: sharingView(result.value) } : result;
+  });
+}
+
+/** A fresh generated password for the form to show; nothing is saved until Save. */
+export async function generateSharePasswordAction(): Promise<string> {
+  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  return generateSharePassword();
 }

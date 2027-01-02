@@ -35,19 +35,11 @@ import {
   type HomeTopTrack,
 } from "./home-system-blocks";
 import { gainToneClass } from "@/components/gain-tone";
+import { homeSystemSlotId } from "./home-routes";
 
 // Resolved once at module scope; the registry is static, so this is not I/O.
 const SYSTEMS_SLOT = getIconSlot("homescreen_card_systems");
 
-const SYSTEM_SLOTS: Record<HomeSystemId, ReturnType<typeof getIconSlot>> = {
-  money: getIconSlot("homescreen_system_money"),
-  journal: getIconSlot("homescreen_system_journal"),
-  household: getIconSlot("homescreen_system_household"),
-  media: getIconSlot("homescreen_system_media"),
-  classroom: getIconSlot("homescreen_system_classroom"),
-  workbench: getIconSlot("homescreen_system_workbench"),
-  other: getIconSlot("homescreen_system_other"),
-};
 
 /** Spelled out, not interpolated — see the note at the top of this file. */
 const TINT_CLASS: Record<TintColor | "", string> = {
@@ -152,6 +144,37 @@ export interface HomeSystemPanel {
   topTracks?: HomeTopTrack[];
   /** Draw a random archive photo after mount. */
   randomPhoto?: boolean;
+  /** Money: this calendar month's spend. Set only for a reader who can open Expense. */
+  monthSpend?: HomeMonthSpend;
+  /** Money: the newest T-Bill purchases. Set only for a reader who can open Investments. */
+  tbills?: HomeTBillPurchases;
+}
+
+/** This month's Expense total, summed in `getMonthSpend` — the dashboard's own rule. */
+export interface HomeMonthSpend {
+  /** "YYYY-MM". */
+  month: string;
+  totalCents: number;
+  transactionCount: number;
+  /** Opens the Expense transactions. */
+  href: string;
+}
+
+export interface HomeTBillPurchases {
+  /** Opens the T-Bill section. */
+  href: string;
+  purchases: {
+    id: number;
+    symbol: string;
+    description: string;
+    datePurchased: string;
+    datePayout: string;
+    amountSpentCents: number;
+    payoutAmountCents: number;
+    yieldPct?: number;
+    /** From `listRecentPurchases`: negative once matured. */
+    daysUntilPayout: number;
+  }[];
 }
 
 function signed(cents: number): string {
@@ -216,6 +239,81 @@ function MoverList({ title, movers }: { title: string; movers: HomeSystemMover[]
                 {signed(mover.gainLossCents)}{" "}
                 <span className="text-xs">({signedPct(mover.changePct)})</span>
               </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** "2027-01" → "January". The year is left off: it is always this month. */
+function monthName(month: string): string {
+  const [year, monthNumber] = month.split("-").map(Number);
+  return new Date(year, monthNumber - 1, 1).toLocaleString("en-US", { month: "long" });
+}
+
+function maturityText(days: number): string {
+  if (days < 0) return "Matured";
+  if (days === 0) return "Pays out today";
+  return days === 1 ? "1 day left" : `${days} days left`;
+}
+
+/** Money's month spend line. Its own strip, so it shows with or without stock positions. */
+function MonthSpendStrip({ spend }: { spend: HomeMonthSpend }) {
+  return (
+    <div className="mt-3 border-t border-line pt-3 text-sm">
+      <Link
+        href={spend.href}
+        className="flex items-baseline justify-between gap-2 rounded px-1 py-0.5 hover:bg-paper-raised"
+      >
+        <span className="text-muted">Spent in {monthName(spend.month)}</span>
+        <span className="shrink-0 font-semibold">{formatCents(spend.totalCents)}</span>
+      </Link>
+      <p className="px-1 text-xs text-muted">
+        {spend.transactionCount === 1 ? "1 transaction" : `${spend.transactionCount} transactions`}
+      </p>
+    </div>
+  );
+}
+
+/**
+ * Money's latest T-Bill purchases. Two lines per bill rather than a table: a panel is
+ * 18-24rem wide, and a table of six columns would not fit it on a phone or a desktop.
+ */
+function TBillStrip({ tbills }: { tbills: HomeTBillPurchases }) {
+  return (
+    <div className="mt-3 border-t border-line pt-3">
+      <h4 className="mb-1 text-xs font-semibold tracking-wide text-muted uppercase">
+        Latest T-Bill purchases
+      </h4>
+      {tbills.purchases.length === 0 ? (
+        <p className="text-xs text-muted">No purchases recorded yet.</p>
+      ) : (
+        <ul className="space-y-1.5 text-sm">
+          {tbills.purchases.map((bill) => (
+            <li key={bill.id}>
+              <Link
+                href={tbills.href}
+                className="block rounded px-1 py-0.5 hover:bg-paper-raised"
+                title={bill.description}
+              >
+                <span className="flex items-baseline justify-between gap-2">
+                  <span className="truncate font-semibold">{bill.symbol}</span>
+                  <span className="shrink-0">{formatCents(bill.amountSpentCents)}</span>
+                </span>
+                <span className="flex items-baseline justify-between gap-2 text-xs text-muted">
+                  <span className="truncate">
+                    {bill.datePurchased} → {bill.datePayout}
+                    {bill.yieldPct !== undefined && ` · ${bill.yieldPct.toFixed(2)}%`}
+                  </span>
+                  <span
+                    className={`shrink-0 ${bill.daysUntilPayout < 0 ? gainToneClass(bill.payoutAmountCents - bill.amountSpentCents) : ""}`}
+                  >
+                    {maturityText(bill.daysUntilPayout)}
+                  </span>
+                </span>
+              </Link>
             </li>
           ))}
         </ul>
@@ -308,7 +406,9 @@ function ActivityStrip({ activity }: { activity: HomeSystemActivity }) {
 }
 
 function SystemPanel({ panel }: { panel: HomeSystemPanel }) {
-  const slot = SYSTEM_SLOTS[panel.id];
+  // Through `homeSystemSlotId`, the one place that knows Tools draws the retired
+  // Workbench slot. A static registry lookup, not I/O.
+  const slot = getIconSlot(homeSystemSlotId(panel.id));
   const chip = chipFor(panel.activity);
 
   return (
@@ -385,6 +485,8 @@ function SystemPanel({ panel }: { panel: HomeSystemPanel }) {
         })}
       </ul>
 
+      {panel.monthSpend && <MonthSpendStrip spend={panel.monthSpend} />}
+      {panel.tbills && <TBillStrip tbills={panel.tbills} />}
       {panel.activity && <ActivityStrip activity={panel.activity} />}
       {panel.recipes && panel.recipes.length > 0 && <SystemRecipes initial={panel.recipes} />}
       {panel.topTracks && panel.topTracks.length > 0 && (

@@ -142,6 +142,7 @@ import { DuckDuckGoVendorDomainClient } from "./vendor-logos/duckduckgo-domain-c
 import { GoogleFaviconIconClient } from "./vendor-logos/google-favicon-icon-client";
 import { SqliteAlbumRepository } from "./albums/repository";
 import { SqliteExhibitionRepository } from "./exhibitions/repository";
+import { ShareAttemptLimiter } from "./exhibitions/sharing";
 import {
   SqliteMagicScanRunRepository,
   SqlitePhotoIndexRepository,
@@ -723,6 +724,9 @@ export const deps = {
   // Exhibitions (migrations/0223): walk-through 3D galleries, Picture Gallery's own.
   // Paths only, like an album; the layout is computed, never stored.
   exhibitionRepo: new SqliteExhibitionRepository(db),
+  // Wrong share passwords per shared-exhibition link (migrations/0229): 10 a minute.
+  // In memory on purpose, so a restart clears it (Min, 2027-01-01).
+  exhibitionShareLimiter: new ShareAttemptLimiter(10, 60_000),
   // Magic Lists (migrations/0093): a saved SEARCH over the archive, as against an
   // album's hand-assembled collection. Three repositories because they have three
   // different lifetimes — the saved criteria are the reader's, the photo index is a

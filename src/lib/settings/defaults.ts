@@ -72,6 +72,7 @@ import {
   HTTP_TIMEOUT_SETTING_KEY,
   httpTimeoutValue,
 } from "./http-timeout";
+import { HOME_URL_DESCRIPTION, HOME_URL_SETTING_KEY } from "./home-url";
 import { DEFAULT_COLOR_THEME_ID } from "./themes";
 import type { Setting } from "./types";
 
@@ -328,6 +329,13 @@ export const DEFAULT_APP_SETTINGS: Setting[] = [
     key: HTTP_TIMEOUT_SETTING_KEY,
     value: httpTimeoutValue(DEFAULT_HTTP_TIMEOUT_SECONDS),
     description: HTTP_TIMEOUT_DESCRIPTION,
+  },
+  {
+    // The address the NAS answers on from outside — see migrations/0230. Blank = not
+    // set: shared links say to set it rather than guessing an address.
+    key: HOME_URL_SETTING_KEY,
+    value: "",
+    description: HOME_URL_DESCRIPTION,
   },
   {
     // Blank means "nothing to show" — see migrations/0041.

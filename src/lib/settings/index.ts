@@ -35,6 +35,15 @@ export {
   type ScriptFontId,
   type ScriptFontInfo,
 } from "./script-fonts";
+export {
+  buildHomeUrl,
+  getHomeUrl,
+  setHomeUrl,
+  HOME_URL_SETTING_KEY,
+  normaliseHomeUrl,
+  resolveHomeUrl,
+  type HomeUrlResult,
+} from "./home-url";
 export { ICON_SETS, DEFAULT_ICON_SET_ID, getIconSet, type IconSet } from "./icon-sets";
 export {
   CHROME_STYLES,

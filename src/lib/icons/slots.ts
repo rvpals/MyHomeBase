@@ -222,8 +222,9 @@ export const ICON_SLOTS: IconSlot[] = [
     namespace: "module",
   },
   {
-    // `photo` rather than `music` or `game`: the panel holds all three, and the picture
-    // glyph is the one a reader is least likely to read as "this panel is only music".
+    // `photo` rather than `music`: the panel holds music, pictures and videos (Games
+    // moved to its own card 2027-01-01), and the picture glyph is the one a reader is
+    // least likely to read as "this panel is only music".
     id: "homescreen_system_media",
     label: "Media system",
     group: "Home screen",
@@ -245,11 +246,25 @@ export const ICON_SLOTS: IconSlot[] = [
     namespace: "module",
   },
   {
+    // Shipped as the Workbench panel's heading. Workbench was retired 2027-01-01 and the
+    // Tools card replaced it (same slate tint, CSV Analysis moved with it), so the id is
+    // re-pointed here rather than retired — it is persisted in `ico_slot_overrides`, and
+    // an existing upload keeps working. `homeSystemSlotId("tools")` maps to it; the same
+    // move `journal_card_pinned_entries` made.
     id: "homescreen_system_workbench",
-    label: "Workbench system",
+    label: "Tools system",
     group: "Home screen",
-    where: "Home screen → Systems card → the Workbench panel heading.",
+    where: "Home screen → Systems card → the Tools panel heading (formerly Workbench); the one-screen home's Tools tile and tab.",
     defaultConcept: "tool",
+    wired: true,
+    namespace: "module",
+  },
+  {
+    id: "homescreen_system_games",
+    label: "Games system",
+    group: "Home screen",
+    where: "Home screen → Systems card → the Games panel heading; the one-screen home's Games tile and tab.",
+    defaultConcept: "game",
     wired: true,
     namespace: "module",
   },

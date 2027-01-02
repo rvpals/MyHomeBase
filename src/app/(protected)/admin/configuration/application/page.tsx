@@ -9,6 +9,7 @@ import { FileCenterRootControl } from "./file-center-root-control";
 import { UploadCapControl } from "./upload-cap-control";
 import { DocumentLimitsControl } from "./document-limits-control";
 import { HttpTimeoutControl } from "./http-timeout-control";
+import { HomeUrlControl } from "./home-url-control";
 import { SystemLogControl } from "./system-log-control";
 import { PhotoResizeControl } from "./photo-resize-control";
 import { PublicSignupControl } from "./signup-control";
@@ -40,6 +41,7 @@ export default function ApplicationConfigurationPage() {
           />
         </label>
 
+        <HomeUrlControl />
         <UploadCapControl />
         <CameraRollRootControl />
         <FileCenterRootControl />

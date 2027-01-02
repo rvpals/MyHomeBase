@@ -52,6 +52,7 @@ function ModuleBody({
   videoActor,
   videoShowShorts = false,
   videoCustomViewId,
+  gameKey,
 }: {
   slug: string;
   isCurrentUserAdmin: boolean;
@@ -79,6 +80,8 @@ function ModuleBody({
   videoShowShorts?: boolean;
   /** The Video Library's Custom View filter (`?customView=<id>`, 2026-12-17). */
   videoCustomViewId?: number;
+  /** The Arcade's game to open on load (`?game=<key>`), raw: an unknown key opens nothing. */
+  gameKey?: string;
 }) {
   // Investments, My Journal, and Expense all use a tree nav: the module root
   // is their home/dashboard, and every other section is its own route under
@@ -108,7 +111,7 @@ function ModuleBody({
   }
 
   if (slug === GAMES_MODULE_SLUG) {
-    return <GamesSection section="main" />;
+    return <GamesSection section="main" openGameKey={gameKey} />;
   }
 
   if (slug === PICTURE_GALLERY_MODULE_SLUG) {
@@ -218,10 +221,12 @@ export default async function ModulePage({
     actor?: string | string[];
     shorts?: string | string[];
     customView?: string | string[];
+    // The Arcade's game to open straight into -- the home screen's Games card links here.
+    game?: string | string[];
   }>;
 }) {
   const { slug } = await params;
-  const { classId, search, category, tag, tab, contents, language, kind, actor, shorts, customView } = await searchParams;
+  const { classId, search, category, tag, tab, contents, language, kind, actor, shorts, customView, game } = await searchParams;
   // The Video Library's VR/flat and actor filters. First element, raw, like the others.
   const videoKind = firstParam(kind);
   const videoActor = firstParam(actor);
@@ -272,6 +277,7 @@ export default async function ModulePage({
         videoActor={videoActor}
         videoShowShorts={videoShowShorts}
         videoCustomViewId={videoCustomViewId}
+        gameKey={firstParam(game)}
       />
     </div>
   );

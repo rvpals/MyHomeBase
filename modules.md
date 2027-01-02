@@ -3777,7 +3777,7 @@ Four things worth knowing before touching it:
   because a ticked-but-empty card would otherwise leave a stray gap at the top.
 
 **The MyHomeBase Control Center card (id `systems`) groups the modules.** It draws one panel per *system* — Money,
-Journal & Notes, Household, Media, Classroom, Workbench, and "Everything else" for
+Journal & Notes, Household, Tools, Media, Games, Classroom, and "Everything else" for
 anything the grouping has not been taught about. That registry is
 `src/lib/home-systems`, and it is **code, not data**: there is no table, no migration
 and no admin screen, because which modules belong together is editorial judgement

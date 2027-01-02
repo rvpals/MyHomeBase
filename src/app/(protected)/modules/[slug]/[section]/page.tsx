@@ -97,6 +97,8 @@ function renderSection(
   documentsKeyword: string | undefined,
   codeLanguage: string | undefined,
   requestedRecipeId: number | undefined,
+  /** `?add=1`: a Household list screen opens its Add dialog on load (home screen buttons). */
+  openAddForm: boolean,
   videoKind: string | undefined,
   videoIntakeFiles: string[],
   videoIntakeFolder: string | undefined,
@@ -185,6 +187,7 @@ function renderSection(
         category={recipeCategory}
         tag={recipeTag}
         openRecipeId={requestedRecipeId}
+        openAddForm={openAddForm}
       />
     );
   }
@@ -397,6 +400,9 @@ export default async function ModuleSectionPage({
     // Which recipe the Household Recipes screen opens its viewer on — set by the
     // home screen's Household panel. Only the id travels; the viewer re-reads it.
     recipe?: string | string[];
+    // `add=1` opens a Household list screen's Add dialog on load -- the home screen's
+    // Add recipe / Add HSA receipt / Add product buttons. Anything else is absent.
+    add?: string | string[];
     // The Video Library: `kind` is its VR/flat list filter, `file` the intake file the
     // New Video form opens on. Both raw — the module validates them itself.
     kind?: string | string[];
@@ -448,6 +454,7 @@ export default async function ModuleSectionPage({
     keyword,
     language,
     recipe,
+    add,
     kind,
     file,
     folder,
@@ -630,6 +637,7 @@ export default async function ModuleSectionPage({
     documentsKeyword,
     codeLanguage,
     requestedRecipeId,
+    firstParam(add) === "1",
     videoKind,
     videoIntakeFiles,
     videoIntakeFolder,

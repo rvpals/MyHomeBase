@@ -44,7 +44,16 @@ import type {
 } from "@/lib/exhibitions";
 // The option lists, from the types file, which has no server-only code (the module's
 // index also carries the server-only use-cases).
-import { FRAME_STYLE_NAMES, ROOM_SIZES } from "@/lib/exhibitions/types";
+import {
+  FRAME_STYLE_NAMES,
+  MAX_SHARE_PASSWORD_LENGTH,
+  MIN_SHARE_PASSWORD_LENGTH,
+  ROOM_SIZES,
+  SHARING_MODES,
+  type SharingMode,
+} from "@/lib/exhibitions/types";
+// A type only, so it brings none of sharing.ts's node:crypto into the bundle.
+import type { SharingView } from "@/lib/exhibitions";
 import { listArchiveFolderAction, readPhotoDetailsAction } from "../../photos-viewer-actions";
 import {
   addAlbumToRoomAction,
@@ -69,6 +78,9 @@ import {
   updateExhibitionDefaultsAction,
   updateRoomSettingsAction,
   saveExhibitionWalkQualityAction,
+  generateSharePasswordAction,
+  regenerateShareLinkAction,
+  updateExhibitionSharingAction,
   type ExhibitionPlan,
 } from "./gallery-exhibition-actions";
 
@@ -222,6 +234,12 @@ export function ExhibitionsView({ initialExhibitions }: { initialExhibitions: Ex
                 <p className="font-display text-base text-ink">{exhibition.name}</p>
                 <p className="text-xs text-muted">
                   {plural(exhibition.roomCount, "room")} · {plural(exhibition.pictureCount, "picture")}
+                  {exhibition.sharing.mode !== "private" && (
+                    <span className="text-brass-dark">
+                      {" "}
+                      · {exhibition.sharing.mode === "public" ? "Shared publicly" : "Shared with a password"}
+                    </span>
+                  )}
                 </p>
               </div>
             </button>
@@ -555,6 +573,21 @@ function ExhibitionEditor({ exhibitionId, onBack }: { exhibitionId: number; onBa
             onSave={async (quality) => {
               const result = await run("save the graphics quality", () => saveExhibitionWalkQualityAction(quality));
               if (result.ok) notifySuccess("Graphics quality saved");
+            }}
+          />
+          <SharingForm
+            saved={plan.sharing}
+            isBusy={isBusy}
+            onSave={async (mode, password) => {
+              const result = await run("save the sharing options", () =>
+                updateExhibitionSharingAction(exhibition.id, mode, password),
+              );
+              if (result.ok) notifySuccess(mode === "private" ? "Exhibition is private" : "Sharing saved");
+            }}
+            onNewLink={async () => {
+              if (!window.confirm("Make a new link? The current link stops working straight away.")) return;
+              const result = await run("make a new link", () => regenerateShareLinkAction(exhibition.id));
+              if (result.ok) notifySuccess("New link made");
             }}
           />
         </Modal>
@@ -1226,6 +1259,168 @@ function QualityForm({
       <div className="flex justify-end">
         <Button type="button" onClick={() => onSave(draft)} disabled={isBusy}>
           {isBusy ? "Working…" : "Save graphics"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+const SHARING_LABELS: Record<SharingMode, { label: string; hint: string }> = {
+  private: { label: "Private", hint: "Only people signed in to this app with Picture Gallery can walk it." },
+  public: { label: "Public", hint: "Anyone with the link can walk it, without signing in." },
+  password: { label: "Public with password", hint: "Anyone with the link and the password can walk it." },
+};
+
+/** Copies text, or says how to when the browser won't (clipboard needs https). */
+async function copyText(what: string, text: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(text);
+    notifySuccess(`${what} copied`);
+  } catch {
+    notifyError(`copy the ${what.toLowerCase()}`, "This browser wouldn't copy it. Select it and copy it by hand.");
+  }
+}
+
+/**
+ * Exhibition Sharing Options (migrations/0229), in Exhibition settings: private, public
+ * by link, or link plus password. Saved on its own, like Graphics quality. The link is
+ * the HOME URL plus `/share/exhibition/<token>`; with no HOME URL set it says where to
+ * set one rather than guessing an address.
+ *
+ * Narrow screens: the choices stack, and the link and password rows wrap their buttons
+ * under the text.
+ */
+function SharingForm({
+  saved,
+  isBusy,
+  onSave,
+  onNewLink,
+}: {
+  saved: SharingView;
+  isBusy: boolean;
+  onSave: (mode: SharingMode, password: string | undefined) => void;
+  onNewLink: () => void;
+}) {
+  const [mode, setMode] = useState<SharingMode>(saved.mode);
+  const [password, setPassword] = useState(saved.password);
+  const [isPasswordShown, setIsPasswordShown] = useState(false);
+
+  const isDirty = mode !== saved.mode || (mode === "password" && password.trim() !== saved.password);
+  const isLive = saved.mode !== "private";
+
+  async function generate() {
+    setPassword(await generateSharePasswordAction());
+    setIsPasswordShown(true);
+  }
+
+  return (
+    <div className="mt-6 space-y-4 border-t border-line pt-4">
+      <div>
+        <p className="font-display text-base text-ink">Exhibition Sharing Options</p>
+        <p className="text-xs text-muted">Who can walk this exhibition, and how.</p>
+      </div>
+
+      <fieldset className="space-y-2" disabled={isBusy}>
+        <legend className="sr-only">Sharing</legend>
+        {SHARING_MODES.map((option) => (
+          <label key={option} className="flex cursor-pointer items-start gap-2 text-sm">
+            <input
+              type="radio"
+              name="exhibition-sharing"
+              value={option}
+              checked={mode === option}
+              onChange={() => {
+                setMode(option);
+                // A password the app made up, ready to keep or type over.
+                if (option === "password" && password.trim() === "") void generate();
+              }}
+              className="mt-1"
+            />
+            <span>
+              <span className="font-medium text-ink">{SHARING_LABELS[option].label}</span>
+              <span className="block text-xs text-muted">{SHARING_LABELS[option].hint}</span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+
+      {mode === "password" && (
+        <div>
+          <label htmlFor="exhibition-share-password" className="mb-1 block text-sm font-medium text-ink">
+            Password
+          </label>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              id="exhibition-share-password"
+              type={isPasswordShown ? "text" : "password"}
+              autoComplete="off"
+              spellCheck={false}
+              value={password}
+              maxLength={MAX_SHARE_PASSWORD_LENGTH}
+              onChange={(event) => setPassword(event.target.value)}
+              disabled={isBusy}
+              className={`${INPUT_CLASS} min-w-0 flex-1 font-mono max-lg:basis-full`}
+            />
+            <Button type="button" size="sm" variant="secondary" onClick={() => setIsPasswordShown((shown) => !shown)}>
+              {isPasswordShown ? "Hide" : "Show"}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              disabled={password === ""}
+              onClick={() => void copyText("Password", password.trim())}
+            >
+              Copy
+            </Button>
+            <Button type="button" size="sm" variant="secondary" disabled={isBusy} onClick={() => void generate()}>
+              Generate
+            </Button>
+          </div>
+          <p className="mt-1 text-xs text-muted">
+            Made up by the app; type over it if you like ({MIN_SHARE_PASSWORD_LENGTH} to {MAX_SHARE_PASSWORD_LENGTH}{" "}
+            characters). It is stored so you can see it again here.
+          </p>
+        </div>
+      )}
+
+      {isLive && (
+        <div>
+          <p className="mb-1 text-sm font-medium text-ink">Link</p>
+          {saved.url !== undefined ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                readOnly
+                value={saved.url}
+                onFocus={(event) => event.currentTarget.select()}
+                aria-label="Share link"
+                className={`${INPUT_CLASS} min-w-0 flex-1 font-mono text-xs max-lg:basis-full`}
+              />
+              <Button type="button" size="sm" variant="secondary" onClick={() => void copyText("Link", saved.url ?? "")}>
+                Copy
+              </Button>
+              <Button type="button" size="sm" variant="secondary" disabled={isBusy} onClick={onNewLink}>
+                New link
+              </Button>
+            </div>
+          ) : (
+            <p className="rounded-md border border-dashed border-line p-3 text-xs text-muted">
+              No HOME URL is set, so the full link can&rsquo;t be shown. Set it in{" "}
+              <strong className="text-ink">Administration → Configuration → Application → HOME URL</strong>. The link
+              will be that address followed by <code className="break-all text-ink">{saved.path}</code>.
+            </p>
+          )}
+          {isDirty && <p className="mt-1 text-xs text-muted">Save to apply your changes to this link.</p>}
+        </div>
+      )}
+
+      <div className="flex justify-end">
+        <Button
+          type="button"
+          disabled={isBusy || !isDirty || (mode === "password" && password.trim().length < MIN_SHARE_PASSWORD_LENGTH)}
+          onClick={() => onSave(mode, mode === "password" ? password : undefined)}
+        >
+          {isBusy ? "Working…" : "Save sharing"}
         </Button>
       </div>
     </div>

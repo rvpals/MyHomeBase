@@ -52,7 +52,7 @@ The shell, the chrome and the services every module sits on.
   at random, with a pick-another button; "substantial" is the word count set in Journal →
   Preferences), TODO lists, and per-module cards.
 - **Module carousel**: a grid on desktop, coverflow on phones, with per-module artwork.
-- **MyHomeBase Control Center card**: every module you can open, grouped by what it is for — Money, Journal & Notes, Household, Media, Classroom, Workbench — as tinted panels, with Everything else catching any module no grouping claims. Money shows today’s portfolio move with its top gainers and losers and a **T-Bill** row beside Investments and Expenses, Household **Home Products** and **HSA Tracker** rows beside Household and Tools, the TODO completion bar and random **Recipes to try** (each opens its recipe; a button draws a fresh set), Media your **Most played** songs (click to play) and a random photo from the archive (click to open it in the photo viewer, with its own re-draw button), Journal & Notes the latest entries, and Classroom a **Take attendance** and a **Report** button plus classes (today’s first) that each open straight into taking attendance. How many rows each panel lists, and whether Media draws a photo at all, are set in Admin → Display Settings → Dashboard Widgets → **Dashboard Widget Configuration**. A card added after you rearranged your home screen lands beside its neighbours rather than at the end. Panel icons are replaceable icon slots; the card can be hidden from Dashboard Widgets or closed per reader.
+- **MyHomeBase Control Center card**: every module you can open, grouped by what it is for — Money, Journal & Notes (which includes Code Library), Household, Tools (Tools and CSV Analysis), Media, Games, Classroom — as tinted panels, with Everything else catching any module no grouping claims. Money shows **this month’s spend** (the Expense dashboard’s rule, excluded categories left out), the **3 latest T-Bill purchases** (symbol, purchase → payout dates, amount, yield, days left or Matured), today’s portfolio move with its top gainers and losers and a **T-Bill** row beside Investments and Expenses. Household has **Add recipe**, **Add HSA receipt** and **Add product** buttons that open each screen with its Add dialog already open, **Home Products** and **HSA Tracker** rows beside Household, the TODO completion bar and random **Recipes to try** (each opens its recipe; a button draws a fresh set). Tools has a button for every tool, Games a button for every game that opens straight into it (`/modules/games?game=<key>`), Media your **Most played** songs (click to play) and a random photo from the archive (click to open it in the photo viewer, with its own re-draw button), Journal & Notes the latest entries, and Classroom a **Take attendance** and a **Report** button plus classes (today’s first) that each open straight into taking attendance. How many rows each panel lists, and whether Media draws a photo at all, are set in Admin → Display Settings → Dashboard Widgets → **Dashboard Widget Configuration**. A card added after you rearranged your home screen lands beside its neighbours rather than at the end. Panel icons are replaceable icon slots; the card can be hidden from Dashboard Widgets or closed per reader.
 - **Deployment announcements** and one-shot startup notices.
 - **Two layouts, one household switch** (Admin → Configuration → Application → **Home
   screen layout**). **Classic** is everything above and stays the fallback.
@@ -617,6 +617,13 @@ against three bots), **Pac-Man**, **Bridge**, **Pictionary**, **Word Wizard**,
     exactly as uploaded. "None" keeps the drawn pattern.
   - **Exhibition settings**: the settings new rooms start with, and **Apply to every
     room**.
+  - **Exhibition Sharing Options** (in Exhibition settings): **Private** (the default),
+    **Public** (anyone with the link walks it, no sign-in) or **Public with password**
+    (the app makes up a password you can type over). The link is the **HOME URL** +
+    `/share/exhibition/<token>`, with Copy and **New link** (the old link stops working).
+    Visitors get the walk-through, notes and full-size photos, never file names, paths,
+    photo details or downloads; ten wrong passwords a minute lock a link for a minute.
+    Shared exhibitions say so on their card. CLI: `exhibitions share`, `exhibitions new-link`.
   - **Graphics quality** (here and in Library settings): Low, Standard or High for a screen and for a headset, and snap or smooth turning in a headset. Standard and up add soft reflections, warm room lights, surface bump detail, moulding and shadowed corners; walking eases in and out. F3 (or `?stats` in the address) shows frame stats. CLI: `walk-quality`.
   - Paths only, like albums: deleting never touches a file. An `exhibitions` CLI runs
     the same use-cases.
@@ -1353,7 +1360,8 @@ filing one **moves** it into the **library folder**.
   one card per group, each screen with a hint dot giving its status (failed jobs, last
   backup, unread messages, counts), and a red line under anything that needs looking at.
   **Reset to defaults** is a danger card on Configuration → Application.
-- **Configuration** — module and application configuration (including the photo-culling
+- **Configuration** — module and application configuration (including the **HOME URL**,
+  the NAS's outside address that shared links are built on (CLI: `home-url`), the photo-culling
   ceiling, a switch for resizing photos on the server to make strip thumbnails, the
   **Public sign-up** switch, the Camera Roll Sorter's and File Center's root folders and the Code Tester's **VR
   video folder**, whose Save checks the server can open it, and an **outside-service
