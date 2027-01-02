@@ -512,6 +512,85 @@ export function wallTexture(kind: WallTexture, tint: Color): Texture {
   return texture;
 }
 
+// ---- Surface detail (Standard and High quality) ------------------------------------
+
+/** A drawn surface's relief: a bump (normal) map and a roughness map, the same size. */
+export interface SurfaceDetail {
+  normal: CanvasTexture;
+  roughness: CanvasTexture;
+}
+
+/**
+ * The relief of a drawn surface, read from its own picture: darker is lower (a plank's
+ * seam, a brick's mortar, the troughs of a carpet's pile) and a touch rougher. `depth`
+ * is how deep the relief reads. Sampling wraps at the edges, so a repeating surface
+ * stays seamless. Computed once per drawn texture: a few milliseconds for 1024².
+ *
+ * Only for drawn (canvas) textures; an uploaded picture has no relief to read from and
+ * undefined comes back.
+ */
+export function surfaceDetail(source: Texture, depth = 2): SurfaceDetail | undefined {
+  const image = source.image as HTMLCanvasElement | undefined;
+  if (!(image instanceof HTMLCanvasElement)) return undefined;
+  const { width, height } = image;
+  const pixels = image.getContext("2d")?.getImageData(0, 0, width, height).data;
+  if (pixels === undefined) return undefined;
+
+  const height01 = new Float32Array(width * height);
+  for (let index = 0; index < height01.length; index += 1) {
+    const at = index * 4;
+    height01[index] = (pixels[at] * 0.299 + pixels[at + 1] * 0.587 + pixels[at + 2] * 0.114) / 255;
+  }
+  const sample = (x: number, y: number) => height01[((y + height) % height) * width + ((x + width) % width)];
+
+  const makeCanvas = () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext("2d")!;
+    return { canvas, context, image: context.createImageData(width, height) };
+  };
+  const normal = makeCanvas();
+  const rough = makeCanvas();
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      // Sobel: the slope each way, from the 3×3 around the pixel.
+      const dx =
+        sample(x + 1, y - 1) + 2 * sample(x + 1, y) + sample(x + 1, y + 1) -
+        (sample(x - 1, y - 1) + 2 * sample(x - 1, y) + sample(x - 1, y + 1));
+      const dy =
+        sample(x - 1, y + 1) + 2 * sample(x, y + 1) + sample(x + 1, y + 1) -
+        (sample(x - 1, y - 1) + 2 * sample(x, y - 1) + sample(x + 1, y - 1));
+      const nx = -dx * depth;
+      const ny = dy * depth;
+      const length = Math.hypot(nx, ny, 1);
+      const at = (y * width + x) * 4;
+      normal.image.data[at] = ((nx / length) * 0.5 + 0.5) * 255;
+      normal.image.data[at + 1] = ((ny / length) * 0.5 + 0.5) * 255;
+      normal.image.data[at + 2] = ((1 / length) * 0.5 + 0.5) * 255;
+      normal.image.data[at + 3] = 255;
+      // Roughness in green (three.js reads G), scaling the material's own: 0.8–1.
+      const roughness = (1 - sample(x, y) * 0.2) * 255;
+      rough.image.data[at] = roughness;
+      rough.image.data[at + 1] = roughness;
+      rough.image.data[at + 2] = roughness;
+      rough.image.data[at + 3] = 255;
+    }
+  }
+  normal.context.putImageData(normal.image, 0, 0);
+  rough.context.putImageData(rough.image, 0, 0);
+
+  const asTexture = (canvas: HTMLCanvasElement) => {
+    const texture = new CanvasTexture(canvas);
+    // Data, not colour: no sRGB conversion.
+    texture.wrapS = source.wrapS;
+    texture.wrapT = source.wrapT;
+    texture.anisotropy = source.anisotropy;
+    return texture;
+  };
+  return { normal: asTexture(normal.canvas), roughness: asTexture(rough.canvas) };
+}
+
 /** Metres one repeat of an uploaded carpet or wall picture covers, each way. */
 export const PICTURE_TILE = 1.5;
 

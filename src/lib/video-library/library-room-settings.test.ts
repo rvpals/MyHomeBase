@@ -55,6 +55,7 @@ const DRESSED = {
   wallTextureId: 2,
   showFurniture: false,
   showPlants: true,
+  showProjector: true,
 } as const;
 
 describe("getLibraryRoomSettings", () => {
@@ -74,6 +75,15 @@ describe("saveLibraryRoomSettings", () => {
     const settings = getLibraryRoomSettings(repo);
     expect(settings.categories).toEqual({ ...DRESSED, wallColor: "#aabbcc" });
     expect(settings.performers).toEqual(DEFAULT_LIBRARY_ROOM);
+  });
+
+  it("reads a projector left out as off, and refuses one that isn't on or off (0228)", () => {
+    const repo = makeRepo();
+    const { showProjector, ...withoutProjector } = DRESSED;
+    expect(showProjector).toBe(true);
+    expect(saveLibraryRoomSettings(repo, TEXTURES, "codes", withoutProjector).showProjector).toBe(false);
+    expect(() => saveLibraryRoomSettings(repo, TEXTURES, "codes", { ...DRESSED, showProjector: "yes" as never })).toThrow();
+    expect(getLibraryRoomSettings(repo).codes.showProjector).toBe(false);
   });
 
   it("refuses a wall picture that is really a carpet or a background", () => {

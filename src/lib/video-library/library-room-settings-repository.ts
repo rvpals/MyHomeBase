@@ -9,7 +9,7 @@ import type {
 } from "./library-room-settings";
 import type { LibraryRoomKind } from "./library-view";
 
-// `vid_library_rooms` (migrations 0225, 0227): one row per Library View room.
+// `vid_library_rooms` (migrations 0225, 0227, 0228): one row per Library View room.
 
 interface RoomRow {
   room_kind: LibraryRoomKind;
@@ -24,6 +24,7 @@ interface RoomRow {
   wall_texture_id: number | null;
   show_furniture: number;
   show_plants: number;
+  show_projector: number;
 }
 
 export class SqliteLibraryRoomSettingsRepository implements LibraryRoomSettingsRepository {
@@ -33,7 +34,7 @@ export class SqliteLibraryRoomSettingsRepository implements LibraryRoomSettingsR
     const rows = this.db
       .prepare(
         `SELECT room_kind, size, floor, carpet_pattern, carpet_color, carpet_texture_id, wall_color, wall_texture,
-                wall_texture_id, show_furniture, show_plants
+                wall_texture_id, show_furniture, show_plants, show_projector
            FROM vid_library_rooms`,
       )
       .all() as RoomRow[];
@@ -50,6 +51,7 @@ export class SqliteLibraryRoomSettingsRepository implements LibraryRoomSettingsR
         wallTextureId: row.wall_texture_id ?? undefined,
         showFurniture: row.show_furniture === 1,
         showPlants: row.show_plants === 1,
+        showProjector: row.show_projector === 1,
       };
     }
     return byKind;
@@ -60,9 +62,9 @@ export class SqliteLibraryRoomSettingsRepository implements LibraryRoomSettingsR
       .prepare(
         `INSERT INTO vid_library_rooms
                 (room_kind, size, floor, carpet_pattern, carpet_color, carpet_texture_id, wall_color,
-                 wall_texture, wall_texture_id, show_furniture, show_plants, updated_at)
+                 wall_texture, wall_texture_id, show_furniture, show_plants, show_projector, updated_at)
          VALUES (@kind, @size, @floor, @carpetPattern, @carpetColor, @carpetTextureId, @wallColor,
-                 @wallTexture, @wallTextureId, @showFurniture, @showPlants, datetime('now'))
+                 @wallTexture, @wallTextureId, @showFurniture, @showPlants, @showProjector, datetime('now'))
          ON CONFLICT(room_kind) DO UPDATE SET
                 size = excluded.size,
                 floor = excluded.floor,
@@ -74,6 +76,7 @@ export class SqliteLibraryRoomSettingsRepository implements LibraryRoomSettingsR
                 wall_texture_id = excluded.wall_texture_id,
                 show_furniture = excluded.show_furniture,
                 show_plants = excluded.show_plants,
+                show_projector = excluded.show_projector,
                 updated_at = excluded.updated_at`,
       )
       .run({
@@ -88,6 +91,7 @@ export class SqliteLibraryRoomSettingsRepository implements LibraryRoomSettingsR
         wallTextureId: settings.wallTextureId ?? null,
         showFurniture: settings.showFurniture ? 1 : 0,
         showPlants: settings.showPlants ? 1 : 0,
+        showProjector: settings.showProjector ? 1 : 0,
       });
   }
 

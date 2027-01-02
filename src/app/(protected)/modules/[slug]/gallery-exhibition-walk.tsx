@@ -21,6 +21,11 @@
 // sets `touch-action: none` so a drag turns the view instead of scrolling the page.
 // The HUD is positioned inside the canvas's own box, never `fixed`, so this adds no
 // surface to the shell's floating layer.
+//
+// Graphics quality (2027-01-01): the module's saved level (Exhibition settings) goes to
+// the engine. At High, a small pool of spotlights lights the pictures nearest the
+// visitor, fading from one picture to the next as they walk; a fixed pool, so walking
+// never changes the light count.
 
 import { useEffect, useRef, useState } from "react";
 import {
@@ -32,9 +37,11 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
+  Object3D,
   Path,
   PMREMGenerator,
   Shape,
+  SpotLight,
   SRGBColorSpace,
   TextureLoader,
   type Texture,
@@ -68,6 +75,15 @@ import type {
   RoomSettings,
   WallTexture,
 } from "@/lib/exhibitions/types";
+import { PICTURE_LIGHT_POOL, type WalkthroughQuality } from "@/lib/walkthrough-quality/types";
+
+/** The picture spotlights: warm, narrow, from high and about a metre out from the wall. */
+const PICTURE_LIGHT_COLOR = new Color(1, 0.94, 0.84);
+const PICTURE_LIGHT_INTENSITY = 8;
+const PICTURE_LIGHT_OUT = 1.3;
+/** Seconds between choosing which pictures are lit, and how fast a light fades. */
+const PICTURE_LIGHT_PICK = 0.25;
+const PICTURE_LIGHT_FADE = 4;
 
 // ---- Frames ---------------------------------------------------------------------------
 //
@@ -358,6 +374,8 @@ function placardTexture(note: string, ink: Color, background: Color): { texture:
 
 export interface ExhibitionWalkProps {
   layout: ExhibitionLayout;
+  /** Picture Gallery's walk-through graphics quality (Exhibition settings). */
+  quality: WalkthroughQuality;
   /** The thumbnail URL hung on the wall (the card size, a few dozen KB). */
   thumbUrl: (relativePath: string) => string;
   /** A picture was tapped: open it. */
@@ -367,7 +385,7 @@ export interface ExhibitionWalkProps {
   isPaused: boolean;
 }
 
-export function ExhibitionWalk({ layout, thumbUrl, onOpenPicture, onExit, isPaused }: ExhibitionWalkProps) {
+export function ExhibitionWalk({ layout, quality, thumbUrl, onOpenPicture, onExit, isPaused }: ExhibitionWalkProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [roomIndex, setRoomIndex] = useState(0);
   const [hasInteracted, setHasInteracted] = useState(false);
@@ -400,6 +418,7 @@ export function ExhibitionWalk({ layout, thumbUrl, onOpenPicture, onExit, isPaus
         constrainMove: (from, to) => constrainMove(layout, from, to),
         planWalk: (from, to) => planWalk(layout, from, to),
       },
+      quality,
       isPaused: () => pausedRef.current,
       onRoomChange: (index) => {
         currentRoom = index;
@@ -531,6 +550,8 @@ export function ExhibitionWalk({ layout, thumbUrl, onOpenPicture, onExit, isPaus
 
     // Pictures waiting for their texture, nearest room first (see `loadNext`).
     const pending: { roomIndex: number; path: string; mesh: Mesh }[] = [];
+    // Where every picture hangs, in world metres, and which way it faces: for the spotlights.
+    const hung: { roomIndex: number; x: number; y: number; z: number; facing: number }[] = [];
     // Each room's name, lettered over its doorway once the script face has loaded.
     const lettering: Parameters<typeof builder.letter>[0][number][] = [];
 
@@ -668,7 +689,63 @@ export function ExhibitionWalk({ layout, thumbUrl, onOpenPicture, onExit, isPaus
 
         scene.add(frame);
         pending.push({ roomIndex: index, path: placement.relativePath, mesh: picture });
+        hung.push({ roomIndex: index, x: frame.position.x, y: frame.position.y, z: frame.position.z, facing: placement.rotationY });
       });
+    });
+
+    // ---- Picture spotlights (High) ---------------------------------------------------
+    // A fixed pool, always in the scene (hidden below High): each light serves one of
+    // the pictures nearest the visitor in their room, and when that picture drops out
+    // of the nearest it fades out, then moves to one that came in and fades up.
+    const pictureLights = Array.from({ length: PICTURE_LIGHT_POOL }, () => {
+      const light = new SpotLight(PICTURE_LIGHT_COLOR, 0, 6, 0.42, 0.6, 2);
+      const target = new Object3D();
+      light.target = target;
+      scene.add(light, target);
+      return { light, target, picture: -1, wanted: false };
+    });
+    walk.onFeatures((features) => {
+      for (const { light } of pictureLights) light.visible = features.pictureLights;
+    });
+    const aimAt = (slot: (typeof pictureLights)[number], pictureIndex: number) => {
+      const picture = hung[pictureIndex];
+      const outX = Math.sin(picture.facing);
+      const outZ = Math.cos(picture.facing);
+      slot.light.position.set(picture.x + outX * PICTURE_LIGHT_OUT, layout.wallHeight - 0.25, picture.z + outZ * PICTURE_LIGHT_OUT);
+      slot.target.position.set(picture.x, picture.y, picture.z);
+      slot.target.updateMatrixWorld();
+      slot.picture = pictureIndex;
+    };
+    let sincePick = PICTURE_LIGHT_PICK;
+    let nearest = new Set<number>();
+    walk.onFrame((dt) => {
+      if (!walk.features().pictureLights || hung.length === 0) return;
+      sincePick += dt;
+      if (sincePick >= PICTURE_LIGHT_PICK) {
+        sincePick = 0;
+        const at = walk.visitorPosition();
+        nearest = new Set(
+          hung
+            .map((picture, pictureIndex) => ({ pictureIndex, picture }))
+            .filter(({ picture }) => picture.roomIndex === currentRoom)
+            .sort((a, b) => Math.hypot(a.picture.x - at.x, a.picture.z - at.z) - Math.hypot(b.picture.x - at.x, b.picture.z - at.z))
+            .slice(0, PICTURE_LIGHT_POOL)
+            .map(({ pictureIndex }) => pictureIndex),
+        );
+      }
+      const served = new Set(pictureLights.filter((slot) => nearest.has(slot.picture)).map((slot) => slot.picture));
+      const unserved = [...nearest].filter((pictureIndex) => !served.has(pictureIndex));
+      const fade = 1 - Math.exp(-PICTURE_LIGHT_FADE * dt);
+      for (const slot of pictureLights) {
+        slot.wanted = nearest.has(slot.picture);
+        // A light that is out (or never lit) takes the next picture waiting for one.
+        if (!slot.wanted && slot.light.intensity < 0.05 && unserved.length > 0) {
+          aimAt(slot, unserved.shift()!);
+          slot.wanted = true;
+        }
+        const goal = slot.wanted ? PICTURE_LIGHT_INTENSITY : 0;
+        slot.light.intensity += (goal - slot.light.intensity) * fade;
+      }
     });
 
     // ---- Textures: a few at a time, nearest room first ------------------------------
@@ -737,7 +814,7 @@ export function ExhibitionWalk({ layout, thumbUrl, onOpenPicture, onExit, isPaus
       enterVrRef.current = () => undefined;
       walk.dispose();
     };
-  }, [layout, thumbUrl]);
+  }, [layout, quality, thumbUrl]);
 
   const room = layout.rooms[roomIndex];
 

@@ -195,6 +195,40 @@ describe("room settings (migration 0225)", () => {
     expect(furnitureOnly.furniture.map((piece) => piece.kind)).toContain("couch");
   });
 
+  it("hangs no projector unless it is switched on (0228)", () => {
+    const [plain, off] = planLibraryRooms([
+      { name: "Plain", faceCount: 1 },
+      { name: "Off", faceCount: 1, showProjector: false },
+    ]).rooms;
+    expect(plain.projector).toBeUndefined();
+    expect(off.projector).toBeUndefined();
+  });
+
+  it("puts the screen across from the couch, a clear seat facing it, and no lamp in front (0228)", () => {
+    for (const size of ["small", "medium", "large", "huge"] as const) {
+      const plan = planLibraryRooms([0, 1, 2].map((index) => ({ name: `R${index}`, faceCount: 9, size, showProjector: true })));
+      for (const room of plan.rooms) {
+        const projector = room.projector!;
+        const { screen, seat } = projector;
+        const couch = room.furniture.find((piece) => piece.kind === "couch")!;
+        // On the side wall opposite the couch, facing back into the room.
+        expect(Math.sign(screen.x)).toBe(-Math.sign(couch.x));
+        expect(Math.abs(screen.x)).toBeCloseTo(room.width / 2, 1);
+        expect(Math.sin(screen.rotationY)).toBeCloseTo(-Math.sign(screen.x));
+        // Inside the wall, under the ceiling, within the reading corner.
+        expect(screen.y + screen.height / 2).toBeLessThan(room.wallHeight);
+        expect(screen.y - screen.height / 2).toBeGreaterThan(0.3);
+        expect(screen.z + screen.width / 2).toBeLessThan(room.depth / 2);
+        // The seat faces the screen, about 6 m out, somewhere a visitor may stand.
+        expect(Math.abs(screen.x - seat.x)).toBeCloseTo(6, 1);
+        expect(isLibraryWalkable(plan, { x: seat.x, z: room.centerZ + seat.z })).toBe(true);
+        expect(projector.projector.y).toBeLessThan(room.wallHeight);
+        // No floor lamp by the screen's wall.
+        expect(room.furniture.some((piece) => piece.kind === "floor-lamp" && Math.sign(piece.x) === Math.sign(screen.x))).toBe(false);
+      }
+    }
+  });
+
   it("walks between rooms of different widths", () => {
     const plan = planLibraryRooms([
       { name: "Huge", faceCount: 5, size: "huge" },

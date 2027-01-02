@@ -142,6 +142,27 @@ export interface ShelfStack {
 }
 
 /**
+ * The movie projector (Library settings, migration 0228): a screen on the reading
+ * corner's side wall, across the room from the couch, a projector hanging from the
+ * ceiling, and the spot a visitor is walked to when a film starts, facing the screen.
+ * In the room's own coordinates, like the furniture.
+ */
+export interface ProjectorPlan {
+  /** The screen's centre, just off the wall; `rotationY` turns its face (+z at 0) into the room. */
+  screen: { x: number; y: number; z: number; width: number; height: number; rotationY: number };
+  /** The projector's lens, under the ceiling. */
+  projector: { x: number; y: number; z: number };
+  /** Where the visitor is walked to when a film starts. */
+  seat: FloorPoint;
+}
+
+/** The screen: 16:9, as wide as fits the reading corner with a little wall either side. */
+export const PROJECTOR_SCREEN_WIDTH = 3.6;
+export const PROJECTOR_SCREEN_HEIGHT = (PROJECTOR_SCREEN_WIDTH * 9) / 16;
+/** How far from the screen the visitor is seated (Min, 2027-01-01: walk me to it). */
+const SEAT_DISTANCE = 6;
+
+/**
  * One room. `faces`, `stacks` and `furniture` are in the room's OWN coordinates (z from
  * its centre: add `centerZ` to place them); `obstacles` are already on the whole plan.
  */
@@ -159,6 +180,8 @@ export interface LibraryRoomPlan {
   faces: ShelfFace[];
   stacks: ShelfStack[];
   furniture: FurniturePiece[];
+  /** The movie projector, when the room has one switched on (0228). */
+  projector?: ProjectorPlan;
   /** Everything a visitor walks round: the stacks and the furniture that isn't flat. */
   obstacles: FloorRect[];
 }
@@ -211,7 +234,7 @@ export function furnitureRect(piece: FurniturePiece, centerZ = 0): FloorRect {
  * chairs on the other, which side seeded per room. Plants in some corners. Coordinates
  * are the room's own (z relative to its centre).
  */
-function furnishRoom(roomIndex: number, depth: number, width: number): FurniturePiece[] {
+function furnishRoom(roomIndex: number, depth: number, width: number): { pieces: FurniturePiece[]; loungeSide: -1 | 1 } {
   const random = seededRandom(1013 + roomIndex * 7919);
   const south = depth / 2;
   const north = -depth / 2;
@@ -253,7 +276,36 @@ function furnishRoom(roomIndex: number, depth: number, width: number): Furniture
     // And, now and then, one at the far end of the side aisle.
     if (random() < 0.6) pieces.push({ kind: "plant", x: side * (outer - 0.45), z: north + 0.45, rotationY: 0, tone: tone() });
   }
-  return pieces;
+  return { pieces, loungeSide };
+}
+
+/**
+ * The movie projector for a room `depth` × `width` whose couch is on `loungeSide`: the
+ * screen on the opposite side wall, centred on the reading corner, the seat
+ * `SEAT_DISTANCE` out from it and the projector a metre behind the seat, under the
+ * ceiling. The same whether or not the furniture is shown.
+ */
+export function planProjector(depth: number, width: number, wallHeight: number, loungeSide: -1 | 1): ProjectorPlan {
+  const screenSide = -loungeSide;
+  const outer = width / 2;
+  // Centred in the reading corner, a little north of its middle, clear of the plant
+  // standing in the corner by the entrance.
+  const z = depth / 2 - 2.55;
+  const y = Math.min(1.9, wallHeight - 0.2 - PROJECTOR_SCREEN_HEIGHT / 2);
+  const seatX = screenSide * (outer - SEAT_DISTANCE);
+  return {
+    screen: {
+      x: screenSide * (outer - 0.03),
+      y,
+      z,
+      width: PROJECTOR_SCREEN_WIDTH,
+      height: PROJECTOR_SCREEN_HEIGHT,
+      // Facing back into the room, away from its wall.
+      rotationY: (-screenSide * Math.PI) / 2,
+    },
+    projector: { x: seatX - screenSide, y: wallHeight - 0.4, z },
+    seat: { x: seatX, z },
+  };
 }
 
 /**
@@ -303,11 +355,15 @@ function layoutLibraryRoom(roomIndex: number, room: LibraryRoomInput, hasEntranc
 
   // The Furniture and Potted plants switches (0225) leave pieces out; the rest stand
   // where they would anyway.
-  const furniture = furnishRoom(roomIndex, depth, width).filter((piece) =>
-    piece.kind === "plant" ? room.showPlants !== false : room.showFurniture !== false,
-  );
   const wallHeight = ROOM_SIZE_SHAPES[size].wallHeight;
-  return { name, width, depth, wallHeight, hasEntrance, hasExit, faces, stacks, furniture };
+  const { pieces, loungeSide } = furnishRoom(roomIndex, depth, width);
+  const projector = room.showProjector === true ? planProjector(depth, width, wallHeight, loungeSide) : undefined;
+  const furniture = pieces.filter((piece) => {
+    // The floor lamp by the screen's wall would stand in front of it.
+    if (projector !== undefined && piece.kind === "floor-lamp" && Math.sign(piece.x) === Math.sign(projector.screen.x)) return false;
+    return piece.kind === "plant" ? room.showPlants !== false : room.showFurniture !== false;
+  });
+  return { name, width, depth, wallHeight, hasEntrance, hasExit, faces, stacks, furniture, projector };
 }
 
 /** One room to lay out: its name, how many faces of cards, and its settings. */
@@ -320,6 +376,8 @@ export interface LibraryRoomInput {
   showFurniture?: boolean;
   /** Default true. */
   showPlants?: boolean;
+  /** Default false: a movie projector and its screen (0228). */
+  showProjector?: boolean;
 }
 
 /** Lays out every room in order and strings them together, the first room at the origin. */

@@ -2,6 +2,7 @@ import { CollapsibleCard } from "@/components/collapsible-card";
 import { attachTagIcons, buildTaxonomyTree, isInTreeSelection, treeSelectionFilter } from "@/lib/shared/taxonomy-tree";
 import { listDashboardTextures } from "@/lib/dashboard-texture";
 import { joinVideoPath } from "@/lib/video";
+import { getWalkthroughQuality } from "@/lib/walkthrough-quality";
 import {
   bookmarksInGroup,
   findExistingVideoForIntake,
@@ -503,6 +504,7 @@ export async function VideoLibrarySection({
             <VideoLibraryLibraryView
               view={libraryView}
               roomSettings={libraryRooms}
+              walkQuality={getWalkthroughQuality(deps.moduleRepo, deps.moduleSettingsRepo, "video-library")}
               wallTextures={libraryWallTextures}
               carpetTextures={libraryCarpetTextures}
               videos={libraryVideos}
@@ -537,6 +539,7 @@ export async function VideoLibrarySection({
               autoEraseSourceFolder={settings.autoEraseSourceFolder}
               intakeQueueLimit={settings.intakeQueueLimit}
               autopilotPauseSeconds={settings.autopilotPauseSeconds}
+              previewAutoplay={settings.previewAutoplay}
             />
           )}
           {view === "intake-with-metadata" && intakeMetadataSettings && (
@@ -611,6 +614,7 @@ export async function VideoLibrarySection({
               eraseSourceFolder={settings.eraseSourceFolder}
               autoEraseSourceFolder={settings.autoEraseSourceFolder}
               checkDuplicateVideoId={settings.checkDuplicateVideoId}
+              previewAutoplay={settings.previewAutoplay}
               intakeQueueLimit={settings.intakeQueueLimit}
               autopilotPauseSeconds={settings.autopilotPauseSeconds}
               ffmpegPath={settings.ffmpegPath}

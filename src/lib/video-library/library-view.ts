@@ -192,7 +192,7 @@ export function buildLibraryView(
   performers: readonly VideoActor[],
   categories: readonly VideoTaxonomyItem[],
   /** Each room's Library settings that change its layout (0225); a room left out is medium, fully furnished. */
-  roomShapes: Partial<Record<LibraryRoomKind, { size: LibraryRoomSize; showFurniture: boolean; showPlants: boolean }>> = {},
+  roomShapes: Partial<Record<LibraryRoomKind, { size: LibraryRoomSize; showFurniture: boolean; showPlants: boolean; showProjector?: boolean }>> = {},
 ): LibraryView {
   const itemsFor: Record<LibraryRoomKind, LibraryShelfItem[]> = {
     performers: performerItems(videos, performers),
@@ -206,6 +206,7 @@ export function buildLibraryView(
       size: roomShapes[kind]?.size,
       showFurniture: roomShapes[kind]?.showFurniture,
       showPlants: roomShapes[kind]?.showPlants,
+      showProjector: roomShapes[kind]?.showProjector,
     })),
   );
 

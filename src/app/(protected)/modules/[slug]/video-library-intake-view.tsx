@@ -77,6 +77,7 @@ export function VideoLibraryIntakeView({
   autoEraseSourceFolder,
   intakeQueueLimit,
   autopilotPauseSeconds,
+  previewAutoplay,
 }: {
   intakeFolder: string;
   isLibraryConfigured: boolean;
@@ -91,6 +92,8 @@ export function VideoLibraryIntakeView({
   intakeQueueLimit: number;
   /** Configuration → Intake → Autopilot pause, handed to Autopilot start. */
   autopilotPauseSeconds: number;
+  /** "Autoplay when preview video file": the short-video list's ▶ previews. */
+  previewAutoplay: boolean;
 }) {
   const router = useRouter();
   const [source, setSource] = useState<IntakeSource>("folder");
@@ -147,6 +150,8 @@ export function VideoLibraryIntakeView({
         <VideoLibraryServerAutopilot queueLimit={intakeQueueLimit} />
         {source === "shorts" && (
           <VideoLibraryIntakeShorts
+            intakeFolder={intakeFolder}
+            previewAutoplay={previewAutoplay}
             isLibraryConfigured={isLibraryConfigured}
             categories={categories}
             tags={tags}

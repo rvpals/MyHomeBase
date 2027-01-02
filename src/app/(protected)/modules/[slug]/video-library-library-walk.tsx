@@ -19,6 +19,12 @@
 // tapped card is handed up (`onOpenItem`); the book it opens is the parent's, drawn over
 // this box as `children`.
 //
+// A room with "A movie projector" on (0228) gets a screen and a projector
+// (`./video-library-library-projector`). The book's ▶ Project calls `projectRef`: the
+// visitor is walked to the seat facing the screen, the engine dims the lights (cards
+// and signs too, registered with `dimMaterial`), and the file plays there; the controls
+// sit along the bottom of this box. Stop, or the last part ending, brings the lights up.
+//
 // Until the building has drawn its first frame, a "Loading the library in 3D…" cover
 // sits over the box (Min, 2026-12-30): building hundreds of cards takes a moment.
 //
@@ -84,6 +90,9 @@ import {
   type ShelfRange,
 } from "@/lib/video-library/library-view";
 import type { Video, VideoScreenshot } from "@/lib/video-library/types";
+import type { WalkthroughQuality } from "@/lib/walkthrough-quality/types";
+import { createLibraryProjectors } from "./video-library-library-projector";
+import { LibraryProjectorControls } from "./video-library-library-projector-controls";
 import { createVrBook } from "./video-library-library-vr-book";
 
 // ---- Bookcases ------------------------------------------------------------------------
@@ -360,6 +369,8 @@ export interface LibraryWalkProps {
    * rebuilds the whole building, which is how a saved setting shows.
    */
   looks: readonly LibraryRoomLook[];
+  /** Video Library's walk-through graphics quality (Library settings). Must be stable: a new one rebuilds the building. */
+  quality: WalkthroughQuality;
   /**
    * The picture URL for a card, or undefined for none. Must be a stable function (a
    * module-level one): a new one rebuilds the whole building.
@@ -383,11 +394,26 @@ export interface LibraryWalkProps {
   vrPlayRef: MutableRefObject<{ videoId: number; play: () => void } | null>;
   /** The headset book turned to a video (or away from one: undefined). */
   onVrVideoShown: (videoId: number | undefined) => void;
+  /** Filled by the scene: the movie projector (0228), for the book's Project buttons. */
+  projectRef: MutableRefObject<LibraryProjectHandle | null>;
 }
+
+/** What the book's Project buttons call (0228). */
+export interface LibraryProjectHandle {
+  /**
+   * Walks the visitor to the seat, dims the lights and projects `urls` (a video's parts'
+   * stream URLs) from part `startIndex`. Call inside the click: it starts playback.
+   */
+  project: (roomIndex: number, urls: readonly string[], startIndex: number, title: string) => void;
+}
+
+/** The light level while a film plays: dark enough to feel like a cinema, light enough to see the way out. */
+const DIMMED = 0.12;
 
 export function LibraryWalk({
   view,
   looks,
+  quality,
   cardImageUrl,
   onOpenItem,
   isPaused,
@@ -397,7 +423,13 @@ export function LibraryWalk({
   playPaths,
   vrPlayRef,
   onVrVideoShown,
+  projectRef,
 }: LibraryWalkProps) {
+  /** The film on the projector, for its controls; undefined when none plays. */
+  const [film, setFilm] = useState<{ title: string; video: HTMLVideoElement }>();
+  const [filmError, setFilmError] = useState<string>();
+  /** Filled by the scene: stops the film and brings the lights up. */
+  const stopFilmRef = useRef<() => void>(() => undefined);
   const containerRef = useRef<HTMLDivElement>(null);
   const [roomIndex, setRoomIndex] = useState(0);
   const [hasInteracted, setHasInteracted] = useState(false);
@@ -440,6 +472,7 @@ export function LibraryWalk({
         constrainMove: (from, to) => constrainLibraryMove(plan, from, to),
         planWalk: (from, to) => planLibraryWalk(plan, walkGrid, from, to),
       },
+      quality,
       isPaused: () => pausedRef.current,
       onRoomChange: (index) => {
         currentRoom = index;
@@ -478,6 +511,11 @@ export function LibraryWalk({
     const caseMaterial = track(new MeshStandardMaterial({ color: caseWood, roughness: 0.55 }));
     const caseBackMaterial = track(new MeshStandardMaterial({ color: caseWood.clone().multiplyScalar(0.7), roughness: 0.8 }));
     const cardBackMaterial = track(new MeshStandardMaterial({ color: ink.clone().lerp(caseWood, 0.4), roughness: 0.4 }));
+    /** A self-lit card or sign: tracked, and dimmed with the room when a film plays. */
+    const glowing = (material: MeshBasicMaterial) => {
+      walk.dimMaterial(material);
+      return track(material);
+    };
 
     // Each room's floor and walls (0225, 0227): a drawn carpet or wall finish, painted
     // once per distinct choice and shared by every room that makes it; a texture-library
@@ -594,7 +632,7 @@ export function LibraryWalk({
             bookcase,
             CASE_WIDTH - 0.1,
             0.18,
-            track(new MeshBasicMaterial({ map: track(rangePlateTexture(range, plaque, plaqueInk)), toneMapped: false })),
+            glowing(new MeshBasicMaterial({ map: track(rangePlateTexture(range, plaque, plaqueInk)), toneMapped: false })),
             0,
             CASE_HEIGHT + 0.1,
           );
@@ -626,7 +664,7 @@ export function LibraryWalk({
             stand,
             CARD_WIDTH,
             CARD_HEIGHT,
-            track(new MeshBasicMaterial({ map: texture, toneMapped: false })),
+            glowing(new MeshBasicMaterial({ map: texture, toneMapped: false })),
             0,
             CARD_HEIGHT / 2 + 0.01,
             pick,
@@ -653,7 +691,7 @@ export function LibraryWalk({
             end,
             0.6,
             0.87,
-            track(new MeshBasicMaterial({ map: track(endSignTexture(room.kind, range, plaque, plaqueInk)), toneMapped: false })),
+            glowing(new MeshBasicMaterial({ map: track(endSignTexture(room.kind, range, plaque, plaqueInk)), toneMapped: false })),
             0,
             1.55,
           );
@@ -704,6 +742,46 @@ export function LibraryWalk({
     loadNext();
 
     builder.letter(lettering);
+
+    // ---- The movie projector (0228), in each room that has one ------------------------
+    const projectors = createLibraryProjectors(
+      walk,
+      builder,
+      plan.rooms.map((placed) => placed.projector),
+      plan.rooms.map((placed) => placed.centerZ),
+      () => {
+        // The last part ended: the lights come back up.
+        walk.setLightLevel(1);
+        setFilm(undefined);
+      },
+    );
+    projectRef.current = {
+      project: (index, urls, startIndex, title) => {
+        const placed = plan.rooms[index];
+        const projector = placed?.projector;
+        if (placed === undefined || projector === undefined) return;
+        // To the seat, facing the screen; then the lights go down as the film starts.
+        walk.goTo(
+          { x: projector.seat.x, z: placed.centerZ + projector.seat.z },
+          { x: projector.screen.x, z: placed.centerZ + projector.screen.z },
+        );
+        walk.setLightLevel(DIMMED);
+        setFilm({ title, video: projectors.video });
+        setFilmError(undefined);
+        // Called now, inside the click: playing with sound needs the gesture.
+        void projectors.project(index, urls, startIndex).then((isPlaying) => {
+          if (isPlaying || walk.isDisposed()) return;
+          walk.setLightLevel(1);
+          setFilm(undefined);
+          setFilmError("The projector couldn't play this file.");
+        });
+      },
+    };
+    stopFilmRef.current = () => {
+      projectors.stop();
+      walk.setLightLevel(1);
+      setFilm(undefined);
+    };
 
     // ---- In a headset (Go to VR): the headset's own book ------------------------------
     //
@@ -777,9 +855,12 @@ export function LibraryWalk({
     return () => {
       goToRoomRef.current = () => undefined;
       enterVrRef.current = () => undefined;
+      projectRef.current = null;
+      stopFilmRef.current = () => undefined;
+      setFilm(undefined);
       walk.dispose();
     };
-  }, [view, looks, cardImageUrl, vrPlayRef]);
+  }, [view, looks, quality, cardImageUrl, vrPlayRef, projectRef]);
 
   const room = view.rooms[roomIndex];
   const cardCount = room?.items.length ?? 0;
@@ -814,6 +895,17 @@ export function LibraryWalk({
       }}
       isTall
     >
+      {film !== undefined && (
+        <LibraryProjectorControls video={film.video} title={film.title} onStop={() => stopFilmRef.current()} />
+      )}
+      {film === undefined && filmError !== undefined && (
+        <p
+          role="alert"
+          className="absolute inset-x-3 bottom-3 z-10 rounded-md border border-line bg-paper/90 px-3 py-2 text-xs text-red-400"
+        >
+          {filmError}
+        </p>
+      )}
       {children}
     </WalkthroughBox>
   );

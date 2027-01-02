@@ -13,6 +13,7 @@ import {
   type LibraryRoomSettings,
   type LibraryRoomSettingsInput,
 } from "@/lib/video-library";
+import { saveWalkthroughQuality, type WalkthroughQuality, type WalkthroughQualityInput } from "@/lib/walkthrough-quality";
 import { deps } from "@/lib/wiring";
 import { requireModuleAccess } from "../../require-access";
 
@@ -47,6 +48,21 @@ export async function saveLibraryRoomSettingsAction(
     return { ok: true, settings };
   } catch (error) {
     return failure(error, "Could not save the room's settings.");
+  }
+}
+
+/** Saves the walk-through's graphics quality (2027-01-01): one for the whole library, not per room. */
+export async function saveLibraryWalkQualityAction(
+  input: WalkthroughQualityInput,
+): Promise<{ ok: boolean; error?: string; quality?: WalkthroughQuality }> {
+  try {
+    await requireModuleAccess(ACCESS_MODULE_SLUG);
+    const quality = saveWalkthroughQuality(deps.moduleRepo, deps.moduleSettingsRepo, ACCESS_MODULE_SLUG, input);
+    revalidatePath("/modules/video-library", "layout");
+    return { ok: true, quality };
+  } catch (error) {
+    const issue = (error as { issues?: { message?: string }[] }).issues?.[0]?.message;
+    return { ok: false, error: issue ?? (error instanceof Error ? error.message : "Could not save the graphics quality.") };
   }
 }
 

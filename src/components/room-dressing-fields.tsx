@@ -91,8 +91,8 @@ export function pictureStillInLibrary(pictures: readonly DashboardTextureItem[],
   return id !== undefined && pictures.some((picture) => picture.id === id) ? id : undefined;
 }
 
-/** A row of mutually exclusive choices, as buttons. */
-function Choices<T extends string>({
+/** A row of mutually exclusive choices, as buttons. Also used by `WalkthroughQualityFields`. */
+export function Choices<T extends string>({
   label,
   options,
   value,

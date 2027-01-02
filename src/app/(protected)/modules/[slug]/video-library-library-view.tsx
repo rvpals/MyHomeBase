@@ -6,10 +6,12 @@ import type { DashboardTextureItem } from "@/lib/dashboard-texture";
 import type { LibraryRoomSettingsByKind } from "@/lib/video-library/library-room-settings";
 import type { LibraryShelfItem, LibraryView } from "@/lib/video-library/library-view";
 import type { ResumePoint, Video, VideoScreenshot } from "@/lib/video-library/types";
+import type { WalkthroughQuality } from "@/lib/walkthrough-quality/types";
 import { headshotUrl } from "./video-library-actors-card";
 import { LibraryBook } from "./video-library-library-book";
 import { VideoLibraryLibrarySettings } from "./video-library-library-settings";
-import type { LibraryRoomLook } from "./video-library-library-walk";
+import { videoStreamUrl } from "@/lib/video/stream";
+import type { LibraryProjectHandle, LibraryRoomLook } from "./video-library-library-walk";
 import { useVideoLibraryPlayback } from "./video-library-play-buttons";
 
 // Video Library → Library View (2026-12-30): the library as a building to walk through —
@@ -104,6 +106,7 @@ function LibraryVrPlayback({
 export function VideoLibraryLibraryView({
   view,
   roomSettings,
+  walkQuality,
   wallTextures,
   carpetTextures,
   videos,
@@ -115,6 +118,8 @@ export function VideoLibraryLibraryView({
   view: LibraryView;
   /** Each room's Library settings (0225). */
   roomSettings: LibraryRoomSettingsByKind;
+  /** The walk-through's graphics quality (2027-01-01). */
+  walkQuality: WalkthroughQuality;
   /** The texture library's Wall and Carpet pictures. */
   wallTextures: DashboardTextureItem[];
   carpetTextures: DashboardTextureItem[];
@@ -131,6 +136,8 @@ export function VideoLibraryLibraryView({
   const [vrVideoId, setVrVideoId] = useState<number>();
   const vrPlayRef = useRef<{ videoId: number; play: () => void } | null>(null);
   const vrVideo = vrVideoId === undefined ? undefined : videosById.get(vrVideoId);
+  /** Filled by the walk: the movie projector (0228). */
+  const projectRef = useRef<LibraryProjectHandle | null>(null);
 
   // Each room's floor and walls, in the walk's room order. Memoised: a new array
   // rebuilds the building, which is exactly what a saved setting should do, and only that.
@@ -151,8 +158,24 @@ export function VideoLibraryLibraryView({
     [view, roomSettings, wallTextures, carpetTextures],
   );
 
+  // Kept the same object while its values are, so a page refresh alone never rebuilds the building.
+  const { screen, headset, headsetTurn } = walkQuality;
+  const quality = useMemo((): WalkthroughQuality => ({ screen, headset, headsetTurn }), [screen, headset, headsetTurn]);
+
   const room = open === undefined ? undefined : view.rooms[open.roomIndex];
   const item = open === undefined ? undefined : room?.items[open.itemIndex];
+  // A book opened in a room with the projector on offers Project on each video's page.
+  const projectorRoom = open !== undefined && view.plan.rooms[open.roomIndex]?.projector !== undefined ? open.roomIndex : undefined;
+  const onProject =
+    projectorRoom === undefined
+      ? undefined
+      : (video: Video, partIndex: number) => {
+          const paths = playPaths[video.id] ?? [];
+          const title = video.videoCode === "" ? video.title : `${video.videoCode} — ${video.title}`;
+          // Inside the click: the projector starts playback now, with sound.
+          projectRef.current?.project(projectorRoom, paths.map(videoStreamUrl), partIndex, title);
+          setOpen(undefined);
+        };
 
   return (
     <div className="flex flex-col gap-3">
@@ -175,10 +198,16 @@ export function VideoLibraryLibraryView({
           handleRef={vrPlayRef}
         />
       )}
-      <VideoLibraryLibrarySettings rooms={roomSettings} wallTextures={wallTextures} carpetTextures={carpetTextures} />
+      <VideoLibraryLibrarySettings
+        rooms={roomSettings}
+        quality={walkQuality}
+        wallTextures={wallTextures}
+        carpetTextures={carpetTextures}
+      />
       <LibraryWalk
         view={view}
         looks={looks}
+        quality={quality}
         cardImageUrl={cardImageUrl}
         onOpenItem={onOpenItem}
         isPaused={item !== undefined}
@@ -187,6 +216,7 @@ export function VideoLibraryLibraryView({
         playPaths={playPaths}
         vrPlayRef={vrPlayRef}
         onVrVideoShown={setVrVideoId}
+        projectRef={projectRef}
       >
         {room !== undefined && item !== undefined && (
           <LibraryBook
@@ -199,6 +229,7 @@ export function VideoLibraryLibraryView({
             screenshots={screenshots}
             playPaths={playPaths}
             resume={resume}
+            onProject={onProject}
             onClose={() => setOpen(undefined)}
           />
         )}

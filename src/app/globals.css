@@ -2154,6 +2154,40 @@ html[data-music-player="minimized"] {
   justify-content: start;
 }
 
+/* A hung picture: a bevelled moulding, a thin brass lip, then a paper mat
+   around the print. Tokens only, so it follows every theme. The exhibitions
+   list wraps each cover in it. Put it on the outer box; the image goes in a
+   `.picture-frame-print` child. */
+.picture-frame {
+  padding: 0.6rem;
+  border-radius: 2px;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--ink) 70%, var(--brass)) 0%,
+    color-mix(in srgb, var(--ink) 88%, var(--paper)) 50%,
+    color-mix(in srgb, var(--ink) 78%, var(--brass)) 100%
+  );
+  box-shadow:
+    inset 1px 1px 0 color-mix(in srgb, var(--paper) 35%, transparent),
+    inset -1px -1px 0 color-mix(in srgb, var(--ink) 60%, transparent),
+    0 4px 10px color-mix(in srgb, var(--ink) 25%, transparent);
+}
+.picture-frame-mat {
+  height: 100%;
+  padding: 0.9rem;
+  background: var(--paper);
+  /* The brass lip on the moulding's inner edge, and the mat's bevel on the print. */
+  box-shadow:
+    0 0 0 2px var(--brass),
+    inset 0 1px 3px color-mix(in srgb, var(--ink) 30%, transparent);
+}
+.picture-frame-print {
+  height: 100%;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--line) 40%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 15%, transparent);
+}
+
 /* The dense sibling, for small fixed-ratio tiles (the gallery's thumbnails).
    Same rules, smaller module. */
 .tile-grid {

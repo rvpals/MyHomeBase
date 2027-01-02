@@ -11,6 +11,8 @@
 // It decides nothing: which videos are in the book and in what order come from
 // `@/lib/video-library/library-view`. Play is the shared `VideoLibraryPlayButtons`, so
 // the resume prompt, VR and the "this file can't play here" note behave as elsewhere.
+// In a room with the movie projector on (0228), the video's page also has "▶ Project"
+// per part: the book closes and the file plays on the room's screen, lights dimmed.
 //
 // Narrow behaviour: below 1024px the spread becomes one page (the two halves stacked in
 // one scroll) and the page turn sweeps the whole page instead of one side. Escape steps
@@ -20,6 +22,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Button } from "@/components/button";
 import { useIsCompact } from "@/components/viewport-context";
 import type { LibraryRoom, LibraryShelfItem } from "@/lib/video-library/library-view";
+import { isPlayableVideoFileName } from "@/lib/video/formats";
 import { formatDuration } from "@/lib/video-library/schema";
 import type { ResumePoint, Video, VideoScreenshot } from "@/lib/video-library/types";
 import { VideoThumbnail } from "./video-library-card";
@@ -122,10 +125,56 @@ export interface LibraryBookProps {
   screenshots: Record<number, VideoScreenshot[]>;
   playPaths: Record<number, string[]>;
   resume: Record<number, ResumePoint>;
+  /**
+   * Projects part `partIndex` of `video` on this room's screen (0228), or undefined when
+   * the room has no projector. Called inside the click: it starts playback.
+   */
+  onProject?: (video: Video, partIndex: number) => void;
   onClose: () => void;
 }
 
-export function LibraryBook({ room, item, pictureUrl, videosById, screenshots, playPaths, resume, onClose }: LibraryBookProps) {
+/**
+ * "▶ Project" for each part of a video (0228): not for a VR video (a 180°/360° file is
+ * two warped halves on a flat screen: Min, 2027-01-01), nor for one the browser can't
+ * play (Play already shows why beside it).
+ */
+function ProjectButtons({
+  video,
+  playPaths,
+  onProject,
+}: {
+  video: Video;
+  playPaths: string[];
+  onProject: (video: Video, partIndex: number) => void;
+}) {
+  if (video.isVr || playPaths.length === 0 || !playPaths.every(isPlayableVideoFileName)) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2 max-lg:[&>*]:w-full" role="group" aria-label="Project on the screen">
+      {playPaths.map((path, partIndex) => (
+        <Button
+          key={path}
+          variant="secondary"
+          onClick={() => onProject(video, partIndex)}
+          title="Dim the lights and play it on the room's projection screen"
+        >
+          {playPaths.length === 1 ? "▶ Project" : `▶ Project part ${partIndex + 1}`}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+export function LibraryBook({
+  room,
+  item,
+  pictureUrl,
+  videosById,
+  screenshots,
+  playPaths,
+  resume,
+  onProject,
+  onClose,
+}: LibraryBookProps) {
   const isCompact = useIsCompact();
   const rootRef = useRef<HTMLDivElement>(null);
   const timers = useRef<number[]>([]);
@@ -282,6 +331,11 @@ export function LibraryBook({ room, item, pictureUrl, videosById, screenshots, p
                   <VideoLibraryPlayButtons video={video} playPaths={playPaths[video.id] ?? []} resume={resume[video.id]} />
                   {resume[video.id] && <VideoResumeLabel resume={resume[video.id]} />}
                 </div>
+                {onProject !== undefined && (
+                  <div className="mt-2">
+                    <ProjectButtons video={video} playPaths={playPaths[video.id] ?? []} onProject={onProject} />
+                  </div>
+                )}
                 <a
                   href={videoLibraryEditHref(video.id)}
                   className="mt-3 inline-block text-xs text-muted underline-offset-2 hover:underline"

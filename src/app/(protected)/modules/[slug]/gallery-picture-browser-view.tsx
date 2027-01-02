@@ -6,6 +6,7 @@ import { CollapsibleCard } from "@/components/collapsible-card";
 import { EmptyState } from "@/components/empty-state";
 import { HoverThumbnail, type HoverThumbnailAnchor } from "@/components/hover-thumbnail";
 import { Modal } from "@/components/modal";
+import { PhotoViewer, type ViewerPhoto } from "@/components/photo-viewer";
 import { notifyError, notifyResult, notifySuccess, notifyWarning } from "@/components/toast-notify";
 import { TreeIcon } from "@/components/tree-icons";
 import { useIsCompact } from "@/components/viewport-context";
@@ -36,6 +37,10 @@ import {
 // asks `VirtualFileList` for a preview; `HoverThumbnail` draws it from the browser's
 // thumbnail route (the archive's, re-rooted) at the `card` size (an embedded preview when the camera wrote
 // one, otherwise a shrink limited across requests — see journal-photos/thumbnail.ts).
+//
+// Opening a picture (double-click, or a tap when narrow) raises the shared `PhotoViewer`,
+// set form, over the pictures in the list as shown — so the arrows walk the folder in
+// the order and filter the reader chose. Pictures a browser can't draw still download.
 //
 // Narrow: the toolbar and filter row wrap, the list drops two columns and grows its rows
 // (see VirtualFileList), a tap opens, a hold previews, and the one dialog is the shared
@@ -81,6 +86,11 @@ function thumbnailUrl(path: string): string {
   return `/api/gallery/picture-browser/thumb?${new URLSearchParams({ path, size: "card" }).toString()}`;
 }
 
+/** One picture's bytes for the photo viewer's stage: the download route, served inline. */
+function photoUrl(path: string): string {
+  return downloadUrl([path], true);
+}
+
 /** `/2019/06` for a relative path; `/` for the top. */
 function displayPath(relative: string): string {
   return `/${relative}`;
@@ -118,6 +128,8 @@ export function PictureBrowserView({
 
   const [dialog, setDialog] = useState<Dialog>();
   const [preview, setPreview] = useState<{ path: string; name: string; anchor: HoverThumbnailAnchor }>();
+  // The picture open in the photo viewer, as an index into `viewerPhotos`; -1 = closed.
+  const [viewerIndex, setViewerIndex] = useState(-1);
   const isCompact = useIsCompact();
 
   const path = listing?.path ?? "";
@@ -231,6 +243,19 @@ export function PictureBrowserView({
   const shownBytes = visibleEntries.reduce((total, entry) => total + (entry.size ?? 0), 0);
   const selectedFolders = selectedEntries.filter((entry) => entry.isFolder);
 
+  /**
+   * What the photo viewer walks: the pictures in the list as shown (filter and sort
+   * applied), limited to the ones a browser can draw. HEIC, TIFF and camera RAW still
+   * download, as before, because the viewer's stage would show nothing for them.
+   */
+  const viewerPhotos = useMemo<ViewerPhoto[]>(
+    () =>
+      visibleEntries
+        .filter((entry) => entry.kind === "image" && inlineContentType(entry.name) !== undefined)
+        .map((entry) => ({ name: entry.name, relativePath: entry.path })),
+    [visibleEntries],
+  );
+
   /** Only image rows have a thumbnail; every other row ends any preview showing. */
   const previewItem = useCallback(
     (item: VirtualFileListItem | undefined, anchor?: HoverThumbnailAnchor) => {
@@ -258,6 +283,11 @@ export function PictureBrowserView({
     setPreview(undefined);
     if (entry.isFolder) {
       void openFolder(entry.path);
+      return;
+    }
+    const viewerIndex = viewerPhotos.findIndex((photo) => photo.relativePath === entry.path);
+    if (viewerIndex >= 0) {
+      setViewerIndex(viewerIndex);
       return;
     }
     if (inlineContentType(entry.name)) window.open(downloadUrl([entry.path], true), "_blank", "noopener");
@@ -421,6 +451,18 @@ export function PictureBrowserView({
       </p>
 
       {preview && <HoverThumbnail src={thumbnailUrl(preview.path)} alt={preview.name} anchor={preview.anchor} />}
+
+      {viewerIndex >= 0 && viewerPhotos.length > 0 && (
+        <PhotoViewer
+          key={viewerIndex}
+          photos={viewerPhotos}
+          initialIndex={Math.min(viewerIndex, viewerPhotos.length - 1)}
+          folderLabel={crumbs[crumbs.length - 1]?.label}
+          photoUrl={photoUrl}
+          thumbUrl={thumbnailUrl}
+          onClose={() => setViewerIndex(-1)}
+        />
+      )}
 
       {dialog?.kind === "favorite" && (
         <FavoriteDialog

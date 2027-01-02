@@ -4,6 +4,8 @@
 // furniture and potted plants stand in it. Migration 0227 added the drawn carpet
 // pattern and colour and the drawn wall finish Exhibitions already had
 // (`@/lib/room-dressing`): a texture-library picture, when chosen, replaces them.
+// Migration 0228 (Min, 2027-01-01) added "A movie projector": a screen in the reading
+// corner that a video's file can be projected on, the lights dimming while it plays.
 //
 // Household-wide, and changeable by anyone granted Video Library: it only changes how
 // a room looks. A room with no row is the room as first built (`DEFAULT_LIBRARY_ROOM`).
@@ -47,6 +49,8 @@ export interface LibraryRoomSettings {
   wallTextureId: number | undefined;
   showFurniture: boolean;
   showPlants: boolean;
+  /** A movie projector and its screen in the reading corner (0228). */
+  showProjector: boolean;
 }
 
 /** Every room's settings, by kind. */
@@ -64,6 +68,7 @@ export const DEFAULT_LIBRARY_ROOM: LibraryRoomSettings = {
   wallTextureId: undefined,
   showFurniture: true,
   showPlants: true,
+  showProjector: false,
 };
 
 export const libraryRoomKindSchema = z.enum(["performers", "categories", "codes"], {
@@ -90,6 +95,8 @@ export const libraryRoomSettingsSchema = z.object({
   wallTextureId: textureIdSchema,
   showFurniture: z.boolean(),
   showPlants: z.boolean(),
+  // Optional, so a caller from before 0228 (an old CLI script) keeps working: off.
+  showProjector: z.boolean().optional(),
 });
 
 export type LibraryRoomSettingsInput = z.input<typeof libraryRoomSettingsSchema>;
@@ -145,6 +152,7 @@ export function saveLibraryRoomSettings(
     wallTextureId: parsed.wallTextureId,
     showFurniture: parsed.showFurniture,
     showPlants: parsed.showPlants,
+    showProjector: parsed.showProjector ?? false,
   };
   repo.saveRoom(cleanKind, settings);
   return settings;

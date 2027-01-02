@@ -5,7 +5,8 @@
 // shared `RoomDressingFields` (as Exhibitions' Room settings use): the room's size, its
 // floor (wooden planks, or a drawn carpet, or a carpet picture), its walls (a drawn
 // finish or a wall picture, in the theme's colour or a chosen one), and its furniture
-// and potted plants. Save writes the room and the building is rebuilt with it.
+// and potted plants; and, Library View's own, "A movie projector" (0228). Save writes
+// the room and the building is rebuilt with it.
 //
 // The carpet and wall pictures come from the app's one texture library (Admin →
 // Configuration → App Texture), as Carpet and Wall pictures. Only an admin uploads
@@ -13,10 +14,15 @@
 //
 // Route-local: one settings card bound to this screen's actions.
 //
+// Below the rooms, the walk-through's graphics quality (2027-01-01): one setting for the
+// whole library, saved on its own, via the shared `WalkthroughQualityFields`.
+//
 // Narrow behaviour: the same card. The room tabs and the choice buttons wrap; the
 // picture grids step down to two columns (TextureTileGrid's own grid).
 
 import { useState } from "react";
+import { WalkthroughQualityFields } from "@/components/walkthrough-quality-fields";
+import type { WalkthroughQuality } from "@/lib/walkthrough-quality/types";
 import { Button } from "@/components/button";
 import { CollapsibleCard } from "@/components/collapsible-card";
 import {
@@ -26,6 +32,7 @@ import {
   type RoomDressing,
 } from "@/components/room-dressing-fields";
 import { Tabs, type TabItem } from "@/components/tabs";
+import { ToggleSwitch } from "@/components/toggle-switch";
 import type { DashboardTextureItem } from "@/lib/dashboard-texture";
 import type { LibraryRoomSize } from "@/lib/video-library/library-floor-plan";
 import {
@@ -34,7 +41,11 @@ import {
   type LibraryRoomSettingsByKind,
 } from "@/lib/video-library/library-room-settings";
 import { LIBRARY_ROOMS, type LibraryRoomKind } from "@/lib/video-library/library-view";
-import { resetLibraryRoomSettingsAction, saveLibraryRoomSettingsAction } from "./video-library-library-settings-actions";
+import {
+  resetLibraryRoomSettingsAction,
+  saveLibraryRoomSettingsAction,
+  saveLibraryWalkQualityAction,
+} from "./video-library-library-settings-actions";
 
 const SIZES: { value: LibraryRoomSize; label: string }[] = [
   { value: "small", label: "Small" },
@@ -74,6 +85,8 @@ function RoomSettingsForm({
   onSaved: (settings: LibraryRoomSettings | undefined) => void;
 }) {
   const [draft, setDraft] = useState(() => toDressing(saved));
+  // Library View's own, beside the shared dressing (0228).
+  const [projector, setProjector] = useState(saved.showProjector);
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [note, setNote] = useState<string>();
@@ -113,6 +126,7 @@ function RoomSettingsForm({
           wallTextureId: pictureStillInLibrary(wallTextures, draft.wallPictureId),
           showFurniture: draft.furniture,
           showPlants: draft.plants,
+          showProjector: projector,
         }),
       "Saved. The room has been rebuilt.",
     );
@@ -120,7 +134,10 @@ function RoomSettingsForm({
   const reset = () =>
     void run(async () => {
       const result = await resetLibraryRoomSettingsAction(kind);
-      if (result.ok) setDraft(toDressing(DEFAULT_LIBRARY_ROOM));
+      if (result.ok) {
+        setDraft(toDressing(DEFAULT_LIBRARY_ROOM));
+        setProjector(DEFAULT_LIBRARY_ROOM.showProjector);
+      }
       return result;
     }, "The room is back the way it was first built.");
 
@@ -140,6 +157,19 @@ function RoomSettingsForm({
         furnitureHint="The reading corner: couch, armchair, tables, chairs, rugs and lamps."
         disabled={isBusy}
       />
+
+      <div className="grid gap-2 sm:grid-cols-2">
+        <ToggleSwitch
+          label="A movie projector"
+          description="A screen on the reading corner's wall. A video's page in the book gets ▶ Project: the lights dim and it plays on the screen."
+          checked={projector}
+          onChange={(next) => {
+            setProjector(next);
+            setNote(undefined);
+          }}
+          disabled={isBusy}
+        />
+      </div>
 
       {error !== undefined && (
         <p role="alert" className="text-xs text-red-400">
@@ -164,12 +194,67 @@ function RoomSettingsForm({
   );
 }
 
+/** The walk-through's graphics quality, for the whole library. */
+function QualityForm({ saved }: { saved: WalkthroughQuality }) {
+  const [draft, setDraft] = useState(saved);
+  const [isBusy, setIsBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const [note, setNote] = useState<string>();
+
+  const save = async () => {
+    setIsBusy(true);
+    setError(undefined);
+    setNote(undefined);
+    try {
+      const result = await saveLibraryWalkQualityAction(draft);
+      if (!result.ok) setError(result.error ?? "Something went wrong.");
+      else setNote("Saved. The building has been rebuilt.");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Something went wrong.");
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  return (
+    <div className="mt-5 space-y-4 border-t border-line pt-4">
+      <p className="font-display text-base text-ink">Graphics quality</p>
+      <WalkthroughQualityFields
+        value={draft}
+        onChange={(next) => {
+          setDraft(next);
+          setNote(undefined);
+        }}
+        disabled={isBusy}
+      />
+      {error !== undefined && (
+        <p role="alert" className="text-xs text-red-400">
+          {error}
+        </p>
+      )}
+      {error === undefined && note !== undefined && (
+        <p role="status" className="text-xs text-brass">
+          {note}
+        </p>
+      )}
+      <div className="flex justify-end">
+        <Button onClick={() => void save()} disabled={isBusy}>
+          {isBusy ? "Saving…" : "Save graphics"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export function VideoLibraryLibrarySettings({
   rooms,
+  quality,
   wallTextures,
   carpetTextures,
 }: {
   rooms: LibraryRoomSettingsByKind;
+  /** The walk-through's graphics quality (2027-01-01). */
+  quality: WalkthroughQuality;
   wallTextures: readonly DashboardTextureItem[];
   carpetTextures: readonly DashboardTextureItem[];
 }) {
@@ -200,6 +285,7 @@ export function VideoLibraryLibrarySettings({
         How each room is dressed, for everyone in the household. Each room saves on its own.
       </p>
       <Tabs items={items} />
+      <QualityForm saved={quality} />
     </CollapsibleCard>
   );
 }

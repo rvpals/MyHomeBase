@@ -82,6 +82,7 @@ belongs in `src/components/` as usual.
 | [`FullscreenStage`](#fullscreenstage) | **A real fullscreen display** — chromeless black stage via the Fullscreen API | [src/components/fullscreen-stage.tsx](src/components/fullscreen-stage.tsx) | yes |
 | [`WalkthroughBox` / `createWalkthrough`](#walkthroughbox--createwalkthrough) | **A 3D walk-through of rooms** — the box with its HUD, hint, loading cover and Go to VR, the Walkthrough Engine that runs the scene, walking and the headset, and the room builder for walls, doorways, floor, ceiling and lettering | [src/components/walkthrough-box.tsx](src/components/walkthrough-box.tsx), [src/components/walkthrough-engine.ts](src/components/walkthrough-engine.ts), [src/components/walkthrough-room.ts](src/components/walkthrough-room.ts) | yes |
 | [`RoomDressingFields`](#roomdressingfields) | **How a walk-through room is dressed**: size, floor and carpet, wall finish, picture and colour, furniture and plants, as form fields | [src/components/room-dressing-fields.tsx](src/components/room-dressing-fields.tsx) | yes |
+| [`WalkthroughQualityFields`](#walkthroughqualityfields) | **How much a walk-through spends on looks**: a quality level for a screen and for a headset, and snap or smooth turning, as form fields | [src/components/walkthrough-quality-fields.tsx](src/components/walkthrough-quality-fields.tsx) | yes |
 | [`FloatingLayer`](#floatinglayer) | **A component that floats over the page** — puck in a corner, window card when opened | [src/components/floating-layer.tsx](src/components/floating-layer.tsx) | yes |
 | [`OneScreenFrame`](#onescreenframe) | **The chrome of a one-screen module**: hero, spin-out menu, tab bar, floating bell + profile. Via `OneScreenShell`, **not called directly** | [src/components/one-screen-frame.tsx](src/components/one-screen-frame.tsx) | yes |
 | [`ModuleMenuFan`](#modulemenufan) | The menu that spins out beside a one-screen module's name: its sections (no Home item; the floating cluster's Home button goes home) | [src/components/module-menu-fan.tsx](src/components/module-menu-fan.tsx) | yes |
@@ -106,6 +107,7 @@ belongs in `src/components/` as usual.
 | [`VirtualFileList`](#virtualfilelist) | **A file-manager list for huge folders** — only visible rows are drawn; sortable columns, click/Ctrl/Shift/keyboard selection; optional row preview on hover / hold | [src/components/virtual-file-list.tsx](src/components/virtual-file-list.tsx) | yes |
 | [`HoverThumbnail`](#hoverthumbnail) | **A small picture popped up beside a list row** — placed below a mouse, above a finger, kept on screen | [src/components/hover-thumbnail.tsx](src/components/hover-thumbnail.tsx) | yes |
 | [`VideoPlayer`](#videoplayer) | **THE video player** — plays a server `.mp4`, flat or 180°/360° VR: WebXR headset session, or full-window | [src/components/video-player.tsx](src/components/video-player.tsx) | yes |
+| [`PopUpVideoPlayer`](#popupvideoplayer) | **A quick look at one video file** in a pop-up window — ⏪ ▶/⏸ ⏩, click-to-seek bar, `10:55 / 1:20:44`, ⛶, ✕; sizes small/medium/large/fullscreen | [src/components/pop-up-video-player.tsx](src/components/pop-up-video-player.tsx) | yes |
 | [`VideoIntakePreviewSummary`](#videointakepreviewsummary) | **"Intake Preview Summary"** — what an intake pick found, with a collapsed inline "Video Preview" player | [src/components/video-intake-preview-summary.tsx](src/components/video-intake-preview-summary.tsx) | yes |
 | [`CustomizableCard`](#customizablecard) | **Redesign sandbox** — a clone of `CollapsibleCard`, free to restyle | [src/components/customizable-card.tsx](src/components/customizable-card.tsx) | yes |
 | [`Tabs`](#tabs) | One-of-N panels in the same space | [src/components/tabs.tsx](src/components/tabs.tsx) | yes |
@@ -1215,7 +1217,20 @@ screen, so the track keeps playing while the stage is up.
   (`walk.theme`), the disposables (`walk.track`), resizing, and every way of moving: W A S D
   and the arrow keys, drag to look, tap the floor to walk, and in a headset the
   thumbsticks with a ray from each controller. The module builds its own contents into
-  `walk.scene`.
+  `walk.scene`. Walking eases in and out, a tap-to-walk slows as it arrives, and on a
+  screen the eye bobs gently while walking (never in a headset). In a headset the right
+  stick snap-turns 30° or turns smoothly, as the quality setting says.
+- **Graphics quality** (`options.quality`, from `@/lib/walkthrough-quality`): the module's
+  saved level for a screen and for a headset. `walk.features()` is what the current level
+  draws; `walk.onFeatures(listener)` runs now and again when entering or leaving a
+  headset. Standard and up add a soft reflection environment and a **fixed pool** of four
+  warm lights that `walk.addRoomLights(points)` (called once per room, in room order, by
+  the room builder) moves to the visitor's room. Lights are never added or removed while
+  walking: a change in the light count recompiles every shader. No shadow maps at any
+  level. `walk.onFrame(fn)` runs every frame; `walk.visitorPosition()` is where they stand.
+- **Frame stats:** F3 in the box, or `?stats` in the address, shows frame time, the
+  loop's own CPU time, draw calls, triangles, textures, geometries, shaders and the level
+  in force, in the box's corner. Not visible in a headset.
 - **`<WalkthroughBox>`**: the focusable box the engine draws into. It shows the room's
   name top-left, the module's buttons top-right with "Go to VR" after them (only when
   the browser can open a headset), the first-visit and in-headset hints, and the loading
@@ -1228,7 +1243,13 @@ screen, so the track keeps playing while the stage is up.
   over a doorway. `dressWithPicture` puts a texture-library picture on a floor or wall
   when it arrives. `addPlane` and `addBox` are there for the module's own contents. The
   module hands in what the room is dressed in: a floor material, and a material for each
-  wall piece. `finishMaterial` and `floorMaterial` tile a texture correctly for those.
+  wall piece. `finishMaterial` and `floorMaterial` tile a texture correctly for those,
+  and at Standard and up add bump and roughness maps read from the drawn texture
+  (`surfaceDetail` in walkthrough-surfaces.ts); an uploaded picture gets none. The shell
+  also carries crown moulding, a capped skirting, a casing round each doorway on both
+  faces (head and crown only where the wall over the door is tall enough), a recess
+  round each light panel, and a painted shadow where walls meet floor and ceiling. All
+  of one wall's trim is ONE merged mesh, and so is its shadow.
 
 The room's surfaces are [walkthrough-surfaces.ts](src/components/walkthrough-surfaces.ts):
 planks, plaster, `carpetTexture` (six drawn patterns, coloured by `carpetPalette`: five
@@ -1238,8 +1259,10 @@ the one kit [walkthrough-furniture.ts](src/components/walkthrough-furniture.ts):
 `buildFurniture(kind, footprint, tone, materials, track)` builds any of eleven pieces
 (couch, armchair, coffee table, rug, floor lamp, plant, reading table, chair, bench,
 side table, sideboard) to the footprint the module's floor plan gives, in one of three
-colourways. The option lists are `@/lib/room-dressing`'s; the settings that choose them
-are [`RoomDressingFields`](#roomdressingfields).
+colourways: rounded upholstery, turned legs, and every piece merged into one mesh per
+material. The option lists are `@/lib/room-dressing`'s; the settings that choose them
+are [`RoomDressingFields`](#roomdressingfields) and
+[`WalkthroughQualityFields`](#walkthroughqualityfields).
 
 - **Source:** [src/components/walkthrough-engine.ts](src/components/walkthrough-engine.ts),
   [src/components/walkthrough-box.tsx](src/components/walkthrough-box.tsx)
@@ -1250,6 +1273,7 @@ are [`RoomDressingFields`](#roomdressingfields).
 | Option (`createWalkthrough`) | Type | Notes |
 |------|------|-------|
 | `floor` | `WalkthroughFloor` | `start`, `roomIndexAt`, `constrainMove`, `planWalk`: the module's floor plan from its own `src/lib/`. The engine decides nothing about where the visitor may stand. |
+| `quality` | `WalkthroughQuality` | The module's saved graphics quality (`getWalkthroughQuality`). Keep it a stable object: the walk rebuilds when it changes. |
 | `isPaused` | `() => boolean` | True while something is open over the scene: keys and taps don't walk. |
 | `onRoomChange` / `onInteract` / `onFirstFrame` | callbacks | Drive the box's room name, hint and loading cover. |
 | `onPick` | `(pick: P) => void` | A tap on a pickable that's neither `floor` nor `wall`. |
@@ -1260,6 +1284,14 @@ are [`RoomDressingFields`](#roomdressingfields).
 tapped. A `{ kind: "wall" }` is in the way: it hides what's behind it, so put it on
 anything solid. Any other kind is the module's and goes to `onPick`, with a pointer
 cursor on hover.
+
+**Dimming the room (2027-01-01):** `walk.setLightLevel(level, seconds?)` fades every
+light, the reflections and every material registered with `walk.dimMaterial(material)`
+to `level` (1 as lit). Register anything self-lit (a `MeshBasicMaterial`: light panels,
+cards, signs, lettering) or it will glow in the dark; the room builder registers its
+own. Only intensities and colours change, never the light count, so nothing recompiles.
+`walk.goTo(point, lookAt?)` turns the visitor toward `lookAt`. Used by Library View's
+movie projector.
 
 **Going to VR:** the box asks for the session inside the click, which is the only place a
 browser grants one, and hands it to `vr.onEnter`. Pass `walk.enterVr` there, through a
@@ -1308,6 +1340,36 @@ since it was chosen into `undefined`, so a save clears it rather than being refu
 to four columns.
 
 **Used by:** Picture Gallery → Exhibitions → Room settings and Exhibition settings
+([gallery-exhibitions-view.tsx](src/app/(protected)/modules/[slug]/gallery-exhibitions-view.tsx)),
+and Video Library → Library View → Library settings
+([video-library-library-settings.tsx](src/app/(protected)/modules/[slug]/video-library-library-settings.tsx)).
+
+The button row is exported as **`Choices`** for the other walk-through settings.
+
+## WalkthroughQualityFields
+
+**How much a 3D walk-through spends on looks, as form fields**: a level (Low, Standard,
+High) on a screen and another in a VR headset, and snap (30° steps) or smooth turning
+in a headset. `Choices` rows from `RoomDressingFields`. What each level draws is
+`walkthroughFeatures` in `@/lib/walkthrough-quality`; the setting is stored per module
+(`sys_module_settings`, no migration) by `saveWalkthroughQuality`.
+
+**Fields only.** The host owns the draft, Save and the busy state. Both hosts save it on
+its own, apart from the room settings beside it, because it covers every room.
+
+- **Source:** [src/components/walkthrough-quality-fields.tsx](src/components/walkthrough-quality-fields.tsx)
+- **Import:** `import { WalkthroughQualityFields } from "@/components/walkthrough-quality-fields";`
+- **Client component:** yes
+
+| Prop | Type | Notes |
+|------|------|-------|
+| `value` / `onChange` | `WalkthroughQuality` | `{ screen, headset, headsetTurn }`. |
+| `disabled?` | `boolean` | While saving. |
+| `className?` | `string` | Merged onto the wrapper. |
+
+**Narrow behaviour:** the same fields; each row of choice buttons wraps.
+
+**Used by:** Picture Gallery → Exhibitions → Exhibition settings
 ([gallery-exhibitions-view.tsx](src/app/(protected)/modules/[slug]/gallery-exhibitions-view.tsx)),
 and Video Library → Library View → Library settings
 ([video-library-library-settings.tsx](src/app/(protected)/modules/[slug]/video-library-library-settings.tsx)).
@@ -2486,6 +2548,7 @@ navigation** — a selection always belongs to one folder.
 | `rootLabel?` | `string` | The breadcrumb's first step. Default `Top`. |
 | `multiple?` | `boolean` | Default `true`. `false` renders radio buttons — one file at a time. |
 | `renderDetail?` | `(file: F) => ReactNode` | A muted line under each name — its size, what the caller found for it. The component imports no lib, so a size is formatted here by the caller. |
+| `renderAction?` | `(file: F, folder: string) => ReactNode` | A control at the right end of a file's row (Intake → Short videos' ▶ preview), given the folder shown. It sits **beside** the row's label, not inside it, so pressing it never ticks the file. |
 | `emptyText?` | `string` | Shown for a folder with no files and no sub-folders. |
 | `selectAll?` | `boolean` | Default `false`. Shows **Tick all shown (N)** and **Untick all** above the list (with `multiple`). "Shown" is what the filter lets through, added in list order after any ticks already made. |
 | `numberTicks?` | `boolean` | Default `true`. `false` drops the 1., 2., … marks, for a caller to whom tick order means nothing. |
@@ -2512,6 +2575,41 @@ scrolls inside `60vh`; the breadcrumb wraps.
 and → Short videos (several at once), with `selectAll`, `numberTicks={false}` and
 `reloadKey`
 ([video-library-intake-shorts.tsx](src/app/(protected)/modules/[slug]/video-library-intake-shorts.tsx)).
+
+## PopUpVideoPlayer
+
+**A quick look at one video file, over the page** (2027-01-01). A `Modal` holding a
+`<video>` and its own toolbar: ⏪ back 10 s · ▶/⏸ · ⏩ forward 10 s · a progress bar you
+click or drag to jump · `current / total` (`10:55 / 1:20:44`, `formatPlaybackClock` in
+`src/lib/video/playback-clock.ts`) · ⛶ browser full screen on the player box, so the
+toolbar stays with it. The ✕ in the upper right, Escape and an overlay click close it.
+Keys while it has focus: Space play/pause, ← / → ±10 s.
+
+```tsx
+{previewFile && (
+  <PopUpVideoPlayer file={previewFile} size="small" autoPlay={previewAutoplay} onClose={() => setPreviewFile(undefined)} />
+)}
+```
+
+| Prop | Type | Meaning |
+|------|------|---------|
+| `file` | `string` | The file's **full server path** — same contract as `VideoPlayer`. Streams from `/api/video/stream`, which only serves files inside a configured video root the viewer may open. |
+| `size?` | `"small" \| "medium" \| "large" \| "fullscreen"` | Maps to Modal's `sm` / `md` / `lg` / `full`. Default `"medium"`. |
+| `autoPlay?` | `boolean` | Start playing as soon as it opens. Default `false`. |
+| `title?` | `string` | Window title; defaults to the file's name. |
+| `onClose` | `() => void` | The caller stops rendering it. |
+| `className?` | `string` | Merged onto the window. |
+
+**Not `VideoPlayer`:** that one takes over the whole window (or a headset), with parts,
+resume and VR. Use this for a preview. A file the browser can't decode, or the server
+refuses, shows an error line in the window rather than a blank box.
+
+**Narrow:** Modal makes every size near full width below 1024px; buttons grow to tap size
+and the progress bar takes a row of its own.
+
+**Used by:** Video Library → Intake → Short videos (several at once), each row's ▶
+(`size="small"`, `autoPlay` from Configuration → Playback → "Autoplay when preview video
+file").
 
 ## VideoPlayer
 
@@ -7174,7 +7272,12 @@ own; [PhotoOfTheDay](#photooftheday--photoofthedaybutton),
 set form over folders it has already scanned; and the home screen's Control Center
 "From the archive" photo
 ([home-system-blocks.tsx](src/app/(protected)/home-system-blocks.tsx)), folder form with
-Browse and the heart, set form for a photo loose at the archive root.
+Browse and the heart, set form for a photo loose at the archive root; and Picture
+Gallery → Picture Browser
+([gallery-picture-browser-view.tsx](src/app/(protected)/modules/[slug]/gallery-picture-browser-view.tsx)),
+set form over the browser-drawable pictures in the list as filtered and sorted, opened by
+double-click (tap when narrow). No heart, details or Browse there: its starting folder can
+sit outside the photo archive, so archive-relative actions would get the wrong path.
 
 **It owns its index and play state.** That is the difference between a viewer and a
 controlled overlay, and it is why the callers that used to hold a `lightboxIndex` no

@@ -617,6 +617,7 @@ against three bots), **Pac-Man**, **Bridge**, **Pictionary**, **Word Wizard**,
     exactly as uploaded. "None" keeps the drawn pattern.
   - **Exhibition settings**: the settings new rooms start with, and **Apply to every
     room**.
+  - **Graphics quality** (here and in Library settings): Low, Standard or High for a screen and for a headset, and snap or smooth turning in a headset. Standard and up add soft reflections, warm room lights, surface bump detail, moulding and shadowed corners; walking eases in and out. F3 (or `?stats` in the address) shows frame stats. CLI: `walk-quality`.
   - Paths only, like albums: deleting never touches a file. An `exhibitions` CLI runs
     the same use-cases.
 - **Culling** — rank a folder's photographs by sharpness, exposure and contrast, collapse
@@ -1176,7 +1177,7 @@ filing one **moves** it into the **library folder**.
   texture library), **wall finish** (plaster, damask, striped wallpaper, wood panelling,
   brick, concrete, linen, or a Wall picture from the texture library, tinted by the
   colour), **wall colour** (the theme's or one you pick), and **Furniture** and
-  **Potted plants** switches. Each room saves on its own and can be reset. CLI:
+  **Potted plants** switches, and **A movie projector**: a projection screen on the reading corner's side wall and a projector hung from the ceiling. In a room with one, a video's page offers **▶ Project** (per part), which walks you to a seat in front of the screen, dims the lights and plays the file with sound; Stop or the last part's end brings the lights up. VR videos keep Play in VR, and a projection records no position. Each room saves on its own and can be reset. CLI:
   `video-library library-rooms`.
 - The nav is grouped: **Watch** (Home, Favorites, Albums, Performers, Library View, Bookmarks, Tree, Keywords), and
   **Manage** (Intake, Meta Data, Custom View, Review, Recycled, Configuration).

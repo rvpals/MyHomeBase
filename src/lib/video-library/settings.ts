@@ -85,6 +85,11 @@ export const VIDEO_LIBRARY_SETTING_KEYS = {
    * video already holds — and again when the ID is typed over — instead of only at Save.
    */
   checkDuplicateVideoId: "check_duplicate_video_id",
+  /**
+   * "Autoplay when preview video file" (Min, 2027-01-01): `on` / `off`, no row means OFF.
+   * On, the ▶ preview on Intake → Short videos starts playing as soon as it opens.
+   */
+  previewAutoplay: "preview_autoplay",
 } as const;
 
 
@@ -124,6 +129,8 @@ export interface VideoLibrarySettings {
   ffmpegPath: string;
   /** Whether the New Video form warns early about a video ID already in the library. */
   checkDuplicateVideoId: boolean;
+  /** Whether an intake file's ▶ preview starts playing as soon as it opens. */
+  previewAutoplay: boolean;
 }
 
 const FOLDER_DESCRIPTIONS: Record<VideoFolderKind, string> = {
@@ -153,6 +160,8 @@ export function resolveVideoLibrarySettings(rows: { key: string; value: string }
     autopilotPauseSeconds: resolveAutopilotPause(byKey.get(VIDEO_LIBRARY_SETTING_KEYS.autopilotPauseSeconds)),
     ffmpegPath: (byKey.get(VIDEO_LIBRARY_SETTING_KEYS.ffmpegPath) ?? "").trim(),
     checkDuplicateVideoId: isSwitchOn(byKey.get(VIDEO_LIBRARY_SETTING_KEYS.checkDuplicateVideoId)),
+    // Off unless the row says on (Min's default).
+    previewAutoplay: isSwitchOn(byKey.get(VIDEO_LIBRARY_SETTING_KEYS.previewAutoplay), "off"),
   };
 }
 
@@ -249,7 +258,8 @@ export type VideoLibrarySwitch =
   | "showBookmarkNote"
   | "eraseSourceFolder"
   | "autoEraseSourceFolder"
-  | "checkDuplicateVideoId";
+  | "checkDuplicateVideoId"
+  | "previewAutoplay";
 
 const SWITCH_DESCRIPTIONS: Record<VideoLibrarySwitch, string> = {
   resumePlayback: "Whether the Video Library offers to resume a video where each reader stopped (on/off).",
@@ -259,6 +269,8 @@ const SWITCH_DESCRIPTIONS: Record<VideoLibrarySwitch, string> = {
     "Whether filing from a metadata folder erases that folder automatically, with no prompt (on/off; off when unset).",
   checkDuplicateVideoId:
     "Whether the Video Library's New Video form warns, before saving, that its video ID is already in the library (on/off; on when unset).",
+  previewAutoplay:
+    "Whether a Video Library intake file's preview starts playing as soon as it opens (on/off; off when unset).",
 };
 
 /**

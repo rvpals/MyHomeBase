@@ -32,6 +32,12 @@ import {
   type ExhibitionSummary,
   type ExhibitionWithRooms,
 } from "@/lib/exhibitions";
+import {
+  getWalkthroughQuality,
+  saveWalkthroughQuality,
+  type WalkthroughQuality,
+  type WalkthroughQualityInput,
+} from "@/lib/walkthrough-quality";
 import { deps } from "@/lib/wiring";
 import { requireModuleAccess } from "../../require-access";
 import { photoStore } from "./journal-photo-root";
@@ -56,6 +62,8 @@ export type ExhibitionPlan = {
   layout: ExhibitionLayout;
   carpetPictures: DashboardTextureItem[];
   wallPictures: DashboardTextureItem[];
+  /** The walk-through's graphics quality: one for every exhibition (2027-01-01). */
+  quality: WalkthroughQuality;
 };
 
 /**
@@ -85,7 +93,20 @@ export async function getExhibitionPlanAction(exhibitionId: number): Promise<Exh
   const carpetPictures = listDashboardTextures(deps.dashboardTextureRepo, "carpet");
   const wallPictures = listDashboardTextures(deps.dashboardTextureRepo, "wall");
   const plan = getExhibitionPlan(deps.exhibitionRepo, exhibitionId, [...carpetPictures, ...wallPictures]);
-  return plan === undefined ? undefined : { ...plan, carpetPictures, wallPictures };
+  if (plan === undefined) return undefined;
+  const quality = getWalkthroughQuality(deps.moduleRepo, deps.moduleSettingsRepo, ACCESS_MODULE_SLUG);
+  return { ...plan, carpetPictures, wallPictures, quality };
+}
+
+/** Saves the walk-through's graphics quality, for every exhibition. */
+export async function saveExhibitionWalkQualityAction(
+  input: WalkthroughQualityInput,
+): Promise<ExhibitionResult<WalkthroughQuality>> {
+  await requireModuleAccess(ACCESS_MODULE_SLUG);
+  return guard(() => ({
+    ok: true as const,
+    value: saveWalkthroughQuality(deps.moduleRepo, deps.moduleSettingsRepo, ACCESS_MODULE_SLUG, input),
+  }));
 }
 
 /** The albums a room can be filled from. */

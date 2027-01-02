@@ -29,6 +29,8 @@ import {
 } from "@/components/room-dressing-fields";
 import type { DashboardTextureItem } from "@/lib/dashboard-texture";
 import { notifyError, notifySuccess } from "@/components/toast-notify";
+import { WalkthroughQualityFields } from "@/components/walkthrough-quality-fields";
+import type { WalkthroughQuality } from "@/lib/walkthrough-quality/types";
 import type { AlbumSummary } from "@/lib/albums";
 import type {
   ExhibitionSummary,
@@ -66,6 +68,7 @@ import {
   updateExhibitionAction,
   updateExhibitionDefaultsAction,
   updateRoomSettingsAction,
+  saveExhibitionWalkQualityAction,
   type ExhibitionPlan,
 } from "./gallery-exhibition-actions";
 
@@ -198,16 +201,22 @@ export function ExhibitionsView({ initialExhibitions }: { initialExhibitions: Ex
               onClick={() => setOpenId(exhibition.id)}
               className="overflow-hidden rounded-lg border border-line bg-paper-raised text-left transition-colors hover:border-brass focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass"
             >
-              <div className="aspect-[4/3] bg-line/40">
-                {exhibition.coverPath !== undefined && (
-                  // eslint-disable-next-line @next/next/no-img-element -- an authenticated API route, not a static asset
-                  <img
-                    src={wallThumbUrl(exhibition.coverPath)}
-                    alt=""
-                    loading="lazy"
-                    className="h-full w-full object-cover"
-                  />
-                )}
+              <div className="bg-line/20 p-4 max-lg:p-3">
+                <div className="picture-frame aspect-[4/3]">
+                  <div className="picture-frame-mat">
+                    <div className="picture-frame-print">
+                      {exhibition.coverPath !== undefined && (
+                        // eslint-disable-next-line @next/next/no-img-element -- an authenticated API route, not a static asset
+                        <img
+                          src={wallThumbUrl(exhibition.coverPath)}
+                          alt=""
+                          loading="lazy"
+                          className="h-full w-full object-cover"
+                        />
+                      )}
+                    </div>
+                  </div>
+                </div>
               </div>
               <div className="p-3">
                 <p className="font-display text-base text-ink">{exhibition.name}</p>
@@ -435,6 +444,7 @@ function ExhibitionEditor({ exhibitionId, onBack }: { exhibitionId: number; onBa
       {isWalking ? (
         <ExhibitionWalk
           layout={layout}
+          quality={plan.quality}
           thumbUrl={wallThumbUrl}
           isPaused={viewing !== undefined}
           onExit={() => setIsWalking(false)}
@@ -537,6 +547,14 @@ function ExhibitionEditor({ exhibitionId, onBack }: { exhibitionId: number; onBa
                   setIsEditingDefaults(false);
                 }
               },
+            }}
+          />
+          <QualityForm
+            saved={plan.quality}
+            isBusy={isBusy}
+            onSave={async (quality) => {
+              const result = await run("save the graphics quality", () => saveExhibitionWalkQualityAction(quality));
+              if (result.ok) notifySuccess("Graphics quality saved");
             }}
           />
         </Modal>
@@ -1182,6 +1200,36 @@ function fromDressing(
     furniture: dressing.furniture,
     plants: dressing.plants,
   };
+}
+
+/**
+ * The walk-through's graphics quality (2027-01-01), in Exhibition settings under the
+ * room defaults: one setting for every exhibition, saved on its own.
+ */
+function QualityForm({
+  saved,
+  isBusy,
+  onSave,
+}: {
+  saved: WalkthroughQuality;
+  isBusy: boolean;
+  onSave: (quality: WalkthroughQuality) => void;
+}) {
+  const [draft, setDraft] = useState(saved);
+  return (
+    <div className="mt-6 space-y-4 border-t border-line pt-4">
+      <div>
+        <p className="font-display text-base text-ink">Graphics quality</p>
+        <p className="text-xs text-muted">For every exhibition&rsquo;s walk-through, not only this one.</p>
+      </div>
+      <WalkthroughQualityFields value={draft} onChange={setDraft} disabled={isBusy} />
+      <div className="flex justify-end">
+        <Button type="button" onClick={() => onSave(draft)} disabled={isBusy}>
+          {isBusy ? "Working…" : "Save graphics"}
+        </Button>
+      </div>
+    </div>
+  );
 }
 
 /**

@@ -49,6 +49,7 @@ export function VideoLibraryConfigurationView({
   eraseSourceFolder,
   autoEraseSourceFolder,
   checkDuplicateVideoId,
+  previewAutoplay,
   intakeQueueLimit,
   autopilotPauseSeconds,
   ffmpegPath,
@@ -66,6 +67,8 @@ export function VideoLibraryConfigurationView({
   autoEraseSourceFolder: boolean;
   /** "Check for duplicate video ID before saving". */
   checkDuplicateVideoId: boolean;
+  /** "Autoplay when preview video file". */
+  previewAutoplay: boolean;
   /** How many videos the Intake queue holds at once. */
   intakeQueueLimit: number;
   /** Intake Autopilot's pause before each video is filed, in seconds. */
@@ -123,7 +126,12 @@ export function VideoLibraryConfigurationView({
           ffmpegPath={ffmpegPath}
           canEdit={canEdit}
         />
-        <PlaybackCard resumePlayback={resumePlayback} showBookmarkNote={showBookmarkNote} canEdit={canEdit} />
+        <PlaybackCard
+          resumePlayback={resumePlayback}
+          showBookmarkNote={showBookmarkNote}
+          previewAutoplay={previewAutoplay}
+          canEdit={canEdit}
+        />
       </div>
     </div>
   );
@@ -422,10 +430,12 @@ function NumberSettingField({
 function PlaybackCard({
   resumePlayback,
   showBookmarkNote,
+  previewAutoplay,
   canEdit,
 }: {
   resumePlayback: boolean;
   showBookmarkNote: boolean;
+  previewAutoplay: boolean;
   canEdit: boolean;
 }) {
   const { isBusy, change } = useSwitchChanger();
@@ -459,6 +469,19 @@ function PlaybackCard({
             <>
               Opening a bookmark plays from its moment either way. On, its note also shows over the picture for 5
               seconds, in a headset too.
+              {adminOnly}
+            </>
+          }
+        />
+        <ToggleSwitch
+          checked={previewAutoplay}
+          onChange={(enabled) => void change("previewAutoplay", enabled, "Autoplay when preview")}
+          disabled={!canEdit || isBusy}
+          label="Autoplay when preview video file"
+          description={
+            <>
+              The ▶ beside each file on Intake → Short videos opens it in a small player. On, it starts playing straight
+              away; off, it waits for Play.
               {adminOnly}
             </>
           }

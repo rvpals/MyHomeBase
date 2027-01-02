@@ -58,6 +58,11 @@ export interface ServerFileBrowserProps<F extends ServerFileBrowserFile> {
   multiple?: boolean;
   /** An extra line under a file's name — its size, what the caller found for it. */
   renderDetail?: (file: F) => ReactNode;
+  /**
+   * A control at the right end of a file's row — a ▶ preview, say — with the folder the
+   * file is in. It sits beside the row's label, not in it, so pressing it never ticks.
+   */
+  renderAction?: (file: F, folder: string) => ReactNode;
   /** Shown when a folder has no files at all. */
   emptyText?: string;
   /**
@@ -95,6 +100,7 @@ export function ServerFileBrowser<F extends ServerFileBrowserFile>({
   rootLabel = "Top",
   multiple = true,
   renderDetail,
+  renderAction,
   emptyText = "No files here.",
   selectAll = false,
   numberTicks = true,
@@ -257,8 +263,8 @@ export function ServerFileBrowser<F extends ServerFileBrowserFile>({
               {files.map((file) => {
                 const order = ticked.indexOf(file.fileName);
                 return (
-                  <li key={`file:${file.fileName}`}>
-                    <label className="flex w-full cursor-pointer items-start gap-2 px-3 py-2 text-sm hover:bg-paper-raised max-lg:py-3">
+                  <li key={`file:${file.fileName}`} className="flex items-start hover:bg-paper-raised">
+                    <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-2 px-3 py-2 text-sm hover:bg-paper-raised max-lg:py-3">
                       <input
                         type={multiple ? "checkbox" : "radio"}
                         className="mt-0.5 h-4 w-4 shrink-0 accent-brass max-lg:h-5 max-lg:w-5"
@@ -275,6 +281,9 @@ export function ServerFileBrowser<F extends ServerFileBrowserFile>({
                         {renderDetail && <span className="text-xs text-muted">{renderDetail(file)}</span>}
                       </span>
                     </label>
+                    {renderAction && (
+                      <span className="flex shrink-0 items-center self-center pr-2">{renderAction(file, listing.path)}</span>
+                    )}
                   </li>
                 );
               })}

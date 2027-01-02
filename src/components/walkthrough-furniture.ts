@@ -9,6 +9,10 @@
 // builder returns a Group standing on the floor at its origin, its front facing +z, and
 // exactly the footprint the caller passes — its module's floor plan walks visitors
 // round that same box, so what you bump into is what you see.
+//
+// Finer (2027-01-01): upholstery is rounded (cushions, arms, backs, pillows), legs are
+// turned and tapered, plants are fuller. Each piece's parts are then merged into one
+// mesh per material, so a couch is two or three draw calls, not twenty.
 
 import {
   BoxGeometry,
@@ -21,6 +25,8 @@ import {
   type BufferGeometry,
   type Material,
 } from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 /** Every piece the kit builds. Each module's floor plan uses some of them. */
 export type WalkthroughFurnitureKind =
@@ -132,17 +138,29 @@ export function buildFurniture(
     group.add(mesh);
     return mesh;
   };
-  const box = (width: number, height: number, depth: number, material: Material, x: number, y: number, z: number, rotationY = 0) =>
-    add(new BoxGeometry(width, height, depth), material, x, y, z, rotationY);
-  const legs = (width: number, depth: number, height: number, inset: number, thickness: number, material: Material) => {
+  const fabric = materials.fabric[tone % materials.fabric.length];
+  const accent = materials.fabric[(tone + 1) % materials.fabric.length];
+  const isSoft = (material: Material) => materials.fabric.includes(material);
+  /** A box; upholstery gets rounded edges, as a stuffed cushion has. */
+  const box = (width: number, height: number, depth: number, material: Material, x: number, y: number, z: number, rotationY = 0) => {
+    const radius = Math.min(0.045, Math.min(width, height, depth) / 2.5);
+    const geometry = isSoft(material) ? new RoundedBoxGeometry(width, height, depth, 2, radius) : new BoxGeometry(width, height, depth);
+    return add(geometry, material, x, y, z, rotationY);
+  };
+  /** Four legs: turned and tapered when round, else square. */
+  const legs = (width: number, depth: number, height: number, inset: number, thickness: number, material: Material, isTurned = true) => {
     for (const sx of [-1, 1]) {
       for (const sz of [-1, 1]) {
-        box(thickness, height, thickness, material, sx * (width / 2 - inset), height / 2, sz * (depth / 2 - inset));
+        const x = sx * (width / 2 - inset);
+        const z = sz * (depth / 2 - inset);
+        if (isTurned) {
+          add(new CylinderGeometry(thickness * 0.5, thickness * 0.32, height, 10), material, x, height / 2, z);
+        } else {
+          box(thickness, height, thickness, material, x, height / 2, z);
+        }
       }
     }
   };
-  const fabric = materials.fabric[tone % materials.fabric.length];
-  const accent = materials.fabric[(tone + 1) % materials.fabric.length];
   /** A small stack of books, for a tabletop at height `y`. */
   const bookStack = (x: number, y: number, z: number, count: number) => {
     let top = y;
@@ -213,12 +231,21 @@ export function buildFurniture(
       add(new CylinderGeometry(0.2, 0.15, 0.35, 20), materials.pot, 0, 0.175, 0);
       add(new CylinderGeometry(0.18, 0.18, 0.02, 20), materials.soil, 0, 0.34, 0);
       const leaf = materials.leaf[tone % materials.leaf.length];
-      // Faceted clumps of foliage, the same shape for the same tone.
+      // A few stems up from the soil, then faceted clumps of foliage round them, the same
+      // shape for the same tone.
+      for (const [x, z, lean] of [[0.03, 0.02, 0.12], [-0.04, -0.02, -0.1], [0.01, -0.04, 0.05]] as const) {
+        const stem = add(new CylinderGeometry(0.008, 0.012, 0.5, 5), materials.darkWood, x, 0.58, z);
+        stem.rotation.z = lean;
+      }
       const clumps: [number, number, number, number][] = [
-        [0, 0.62, 0, 0.24],
-        [0.1, 0.85, 0.05, 0.18],
-        [-0.09, 0.8, -0.06, 0.17],
-        [0.02, 1.03, -0.02, 0.13],
+        [0, 0.6, 0, 0.22],
+        [0.13, 0.7, 0.04, 0.16],
+        [-0.12, 0.72, -0.05, 0.15],
+        [0.05, 0.72, -0.13, 0.14],
+        [-0.04, 0.74, 0.12, 0.14],
+        [0.1, 0.88, 0.05, 0.17],
+        [-0.09, 0.84, -0.06, 0.16],
+        [0.02, 1.05, -0.02, 0.13],
       ];
       clumps.forEach(([x, y, z, radius], index) => {
         const clump = add(new IcosahedronGeometry(radius, 1), leaf, x, y, z, index * 0.7 + tone);
@@ -283,5 +310,30 @@ export function buildFurniture(
       break;
     }
   }
-  return group;
+  return mergeByMaterial(group, track);
+}
+
+/**
+ * The piece's parts merged into one mesh per material, each part's placement baked in.
+ * Rounded boxes come unindexed, so every part is unindexed first: the merge needs them
+ * alike.
+ */
+function mergeByMaterial(group: Group, track: Track): Group {
+  const byMaterial = new Map<Material, BufferGeometry[]>();
+  for (const child of group.children) {
+    if (!(child instanceof Mesh)) continue;
+    child.updateMatrix();
+    const source = child.geometry as BufferGeometry;
+    const part = (source.index !== null ? source.toNonIndexed() : source.clone()).applyMatrix4(child.matrix);
+    source.dispose();
+    const material = child.material as Material;
+    byMaterial.set(material, [...(byMaterial.get(material) ?? []), part]);
+  }
+  const merged = new Group();
+  for (const [material, parts] of byMaterial) {
+    const geometry = mergeGeometries(parts, false);
+    for (const part of parts) part.dispose();
+    if (geometry !== null) merged.add(new Mesh(track(geometry), material));
+  }
+  return merged;
 }
