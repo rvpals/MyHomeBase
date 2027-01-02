@@ -1555,6 +1555,8 @@ npm run cli -- video-library remove-part --file 42 [--to-intake]   # deletes the
 npm run cli -- video-library library-rooms                         # Library View's room settings, every room
 npm run cli -- video-library library-rooms --room codes --size large --floor carpet --carpet 12 --wall-color "#e8e0d0" --wall none --plants off
 npm run cli -- video-library library-rooms --room codes --reset     # back the way it was first built
+npm run cli -- walk-quality picture-gallery                              # a walk-through's graphics quality
+npm run cli -- walk-quality video-library screen=standard headset=low turn=smooth
 npm run cli -- video-library intake
 npm run cli -- video-library file --name "drop.mp4" --title "Beach" --code 3DVR-344 --vr yes
 npm run cli -- video-library file --names "3DVR-344A.mp4,3DVR-344B.mp4" --code 3DVR-344 --vr yes

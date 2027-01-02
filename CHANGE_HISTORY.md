@@ -1,5 +1,17 @@
 # Change History
 
+## 2027-01-01 — Library View gets a movie projector; walk-throughs get graphics quality and richer rooms; a pop-up video player
+
+**Migration 0228** (`show_projector` on `vid_library_rooms`, default off). No `DEFAULT_MODULES` change, no new dependency. Walk-through quality uses three `sys_module_settings` rows, so no migration.
+
+- **Library View → Library settings** has **A movie projector** per room: a screen on the reading corner's wall and a projector on the ceiling. A video's page offers **▶ Project**, which seats you in front of the screen, dims the lights and plays the file with sound. VR videos keep Play in VR; a projection saves no position.
+- **Graphics quality** for Exhibitions and Library View: Low / Standard / High for a screen and a headset, plus snap or smooth VR turning. Higher levels add reflections, warm room lights, bump detail, moulding, door casings and shadowed corners; walking eases in and out. F3 or `?stats` shows frame stats. CLI: `walk-quality`.
+- Furniture is rounded and merged into one mesh per piece; the shared walk-through engine code was extended to match.
+- **Pop-up video player** (`PopUpVideoPlayer`) gives a quick look at a file; the intake short-video list's ▶ previews use it, with an "Autoplay when preview video file" setting. Server file browser rows can carry an action.
+- Exhibitions' list wraps each cover in a framed-picture style; Picture Browser gained small edits.
+- Logic in `src/lib/walkthrough-quality/`, `src/lib/video/playback-clock.ts` and `src/lib/video-library/` (with tests).
+- `MyHomeBase_feature.md`, `CLI_registry.md` and `components.md` updated.
+
 ## 2026-12-31 (night) — Administration goes one-screen; Library View and Exhibitions share one room dressing; Picture Browser gets a starting folder
 
 **Migration 0227** (`carpet_pattern`, `carpet_color`, `wall_texture` on `vid_library_rooms`; defaults reproduce every room as it was). No `DEFAULT_MODULES` change, no new dependency.
